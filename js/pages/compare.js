@@ -9,10 +9,12 @@ import { looksLikeVideo } from '../platform/video-source.js';
 import { openSource } from '../ai/pose-source.js';
 import { MODEL_KEYS, profileOf, shortName, hasFeet } from '../ai/models.js';
 import { analyzeRecording, ANGLE_KEYS } from '../data/replay-core.js';
-import { compareResults, jointsFor } from '../analysis/model-compare.js';
+import { compareResults, jointsFor, errorCounts } from '../analysis/model-compare.js';
+import { scores, percentText } from '../data/metrics.js';
+import { conditionsFor } from '../data/test-mode.js';
 import { ANGLES } from '../analysis/angles.js';
 import { WORKOUTS, isWorkout, formatSeconds } from '../analysis/workouts.js';
-import { errorShort, unjudgedRules } from '../analysis/form.js';
+import { errorShort, unjudgedRules, errorRule } from '../analysis/form.js';
 import { PoseRecorder, buildFile, downloadBlob, downloadText } from '../data/recorder.js';
 import { drawChart } from '../ui/chart.js';
 import { CONNECTIONS } from '../ui/draw.js';
@@ -305,11 +307,99 @@ function showResult() {
         span.style.setProperty('--model-color', COLORS[side]);
         return span;
     }));
+    showTruth();
     $('resultCard').hidden = false;
     drawCurves();
     // 畫面（第一格等跑完再畫，見 run 的最後）
     $('frameSlider').max = String(result.times.length - 1);
     $('frameSlider').value = '0';
+}
+
+// ---------- 老師的四個指標（12/1）：每一下的標準答案由使用者標，兩個模型各算一次 ----------
+// 標準答案的選項：做對、故意做哪一種錯（和實測模式的「這組要做的」一樣，js/data/test-mode.js）
+let truths = [];
+const truthOptions = () => conditionsFor(result.workout).map(c => [c.id, c.name]);
+const isTruth = id => truthOptions().some(([value]) => value === id);
+// 這個模型判斷得了這種錯嗎：要看腳跟、腳尖的規則，沒有腳的模型（YOLO）判斷不了
+const judgedBy = key => id => { const rule = errorRule(result.workout, id); return !rule || !rule.feet || hasFeet(key); };
+function select(options, value, label) {
+    const el = document.createElement('select');
+    el.setAttribute('aria-label', label);
+    el.append(...options.map(([v, text]) => new Option(text, v)));
+    el.value = value;
+    return el;
+}
+function showTruth() {
+    const reps = side => result.analyses[side].reps || [];
+    const n = Math.max(reps('A').length, reps('B').length);
+    truths = new Array(n).fill(null);
+    const options = truthOptions();
+    const unit = WORKOUTS[result.workout].kind === 'hold' ? ' 次' : ' 下';
+    // 沒有可以標的：自由模式不數次數、不評分（沒有選項）；兩個模型都沒數到任何一下。
+    //   整段收起來、只寫為什麼（以前照樣寫「還沒標標準答案」、列一張全是 0 的表，卻沒有可以標的）
+    const none = !options.length ? '自由模式不數次數、不評分，沒有四個指標；選了動作再比。'
+        : !n ? '兩個模型都沒數到任何一' + unit.trim() + '，沒有可以標的。' : '';
+    $('truthBox').hidden = !!none;
+    if (none) {
+        for (const id of ['truthAll', 'truthTable', 'metricTable']) $(id).replaceChildren();
+        $('metricNote').textContent = none;
+        return;
+    }
+    $('truthAll').replaceChildren(new Option('每一下自己標', ''), ...options.map(([v, text]) => new Option(text, v)));
+    // 每一下一列：標準答案（選單）、A 和 B 這一下報了什麼錯
+    const said = (side, i) => (i >= reps(side).length ? '沒數到' : (reps(side)[i].errors || []).map(errorShort).join('、') || '沒有錯誤');
+    const thead = document.createElement('thead');
+    const head = document.createElement('tr');
+    head.append(...['第幾' + unit.trim(), '標準答案', 'A 報的錯誤', 'B 報的錯誤'].map(h => cell('th', h)));
+    thead.append(head);
+    const tbody = document.createElement('tbody');
+    for (let i = 0; i < n; i++) {
+        const tr = document.createElement('tr');
+        const pick = select([['', '—（不算）'], ...options], '', '第 ' + (i + 1) + unit + '的標準答案');
+        pick.dataset.rep = String(i);
+        pick.addEventListener('change', () => {
+            // 選單的值被改過（開發工具）：不是清單裡的就改回原本的
+            if (pick.value && !isTruth(pick.value)) pick.value = truths[i] || '';
+            truths[i] = pick.value || null;
+            $('truthAll').value = '';
+            showMetrics();
+        });
+        const td = document.createElement('td');
+        td.append(pick);
+        tr.append(cell('th', '第 ' + (i + 1) + unit), td, cell('td', said('A', i)), cell('td', said('B', i)));
+        tbody.append(tr);
+    }
+    $('truthTable').replaceChildren(thead, tbody);
+    showMetrics();
+}
+$('truthAll').addEventListener('change', () => {
+    const v = $('truthAll').value;
+    if (!result || (v && !isTruth(v))) {
+        $('truthAll').value = '';
+        return;
+    }
+    if (!v) return;
+    truths = truths.map(() => v);
+    for (const pick of $('truthTable').querySelectorAll('select')) pick.value = v;
+    showMetrics();
+});
+// 兩個模型的四格和四個指標；下面一句寫沒算的（沒數到、判斷不了）
+function showMetrics() {
+    const rows = [], notes = [];
+    const unit = WORKOUTS[result.workout].kind === 'hold' ? ' 次' : ' 下';
+    for (const side of ['A', 'B']) {
+        const r = errorCounts(truths, result.analyses[side].reps, { judged: judgedBy(result.keys[side]), isTruth });
+        const s = scores(r.counts);
+        const { tp, fn, fp, tn } = r.counts;
+        rows.push([side + '：' + shortName(result.keys[side]), String(tp), String(fn), String(fp), String(tn),
+            percentText(s.precision), percentText(s.recall), percentText(s.accuracy), percentText(s.f1)]);
+        if (r.missing) notes.push(side + ' 沒數到 ' + r.missing + unit + '，不算');
+        if (r.skipped) notes.push(side + ' 有 ' + r.skipped + unit + '的錯誤判斷不了（沒有腳跟、腳尖的點），不算');
+    }
+    table($('metricTable'), ['模型', '抓到', '漏掉', '誤報', '沒事', '精確率', '召回率', '準確率', 'F1'], rows);
+    const marked = truths.filter(Boolean).length;
+    $('metricNote').textContent = !marked ? '還沒標標準答案：上面選「整段都是」或每一下自己標。'
+        : '標了 ' + marked + unit + '。' + (notes.length ? notes.join('；') + '。' : '') + '「—」是分母是 0 算不出來（例如整段都做對時，沒有「真的做錯」可以抓，召回率算不出來）。';
 }
 
 function angleSeries(r, key) {

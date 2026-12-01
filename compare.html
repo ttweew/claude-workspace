@@ -83,6 +83,17 @@
             <div class="compare-cols" id="modelCards"></div>
             <h3>每一下最低的角度</h3>
             <div class="table-wrap" tabindex="0" role="region" aria-label="每一下最低的角度（表格，可以左右捲動）"><table id="repTable" class="stats"></table></div>
+            <!-- 老師的四個指標（12/1，大跳躍第 5 彈）：每一下的標準答案由使用者標，兩個模型各算精確率、召回率、準確率、F1
+                 （js/analysis/model-compare.js 的 errorCounts、js/data/metrics.js，和實測報表同一個算法） -->
+            <h3>老師的四個指標</h3>
+            <!-- 沒有可以標的（自由模式、兩個模型都沒數到任何一下）：整個收起來，只留下面那一句寫為什麼 -->
+            <div id="truthBox">
+                <p class="note">網站不知道每一下真的做對還是做錯：照錄影時做的標好（例如實測的「故意上身前傾 5 下」，選「整段都是：故意上身前傾」），兩個模型各算一次精確率、召回率、準確率、F1。照順序配對（第 1 下對第 1 下）；模型沒數到的那一下、判斷不了的錯誤（YOLO 沒有腳跟、腳尖）不算。</p>
+                <label class="chart-pick">整段都是<select id="truthAll"></select></label>
+                <div class="table-wrap" tabindex="0" role="region" aria-label="每一下的標準答案（表格，可以左右捲動）"><table id="truthTable" class="stats"></table></div>
+                <div class="table-wrap" tabindex="0" role="region" aria-label="兩個模型的四個指標（表格，可以左右捲動）"><table id="metricTable" class="stats"></table></div>
+            </div>
+            <p id="metricNote" class="note"></p>
             <h3>兩個模型的角度差多少</h3>
             <p class="note">兩個模型這一格都找到人、這個角度都算得出來才比。「平均差」正的是 A 比較大；「9 成在幾度內」：9 成的格子差距在這個度數以內。</p>
             <div class="table-wrap" tabindex="0" role="region" aria-label="兩個模型的角度差（表格，可以左右捲動）"><table id="jointTable" class="stats"></table></div>

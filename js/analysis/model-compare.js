@@ -102,3 +102,41 @@ export function compareResults(a, b, workoutId) {
 export function jointName(key, names) {
     return names && Object.prototype.hasOwnProperty.call(names, key) ? names[key] : String(key);
 }
+
+// 老師的四個指標（12/1，大跳躍第 5 彈）：一段影片的每一下由使用者標標準答案，和一個模型數到的每一下比，數四格（js/data/metrics.js 算指標）
+// truths[i]：第 i 下的標準答案，'good'（做對）或錯誤代號（例如 'lean'）；null、其他值是還沒標，不算
+// reps[i].errors：這個模型這一下報的錯誤（analyzeRecording 的 reps，和重播分析同一套）
+//   標準答案是某種錯誤：這一下報了那種錯是抓到（tp），沒報是漏掉（fn）；標準答案是做對：報了任何錯是誤報（fp），沒報是沒事（tn）
+//   （和實測報表的算法一樣，js/data/test-report.js）
+//   照順序配對（第 1 下對第 1 下，和「每一下最低的角度」一樣）：這個模型沒數到的那幾下不算（missing）
+// judged(id)：這個模型判斷得了這種錯嗎（YOLO 沒有腳跟、腳尖，「腳跟離地」判斷不了：那一下不算，不是漏掉，skipped）
+// isTruth(id)：標準答案的代號在不在這個動作的清單裡（外面來的值先比對清單）
+// 回傳 { counts: { tp, fn, fp, tn }, used（算了幾下）, missing（沒數到的幾下）, skipped（判斷不了的幾下） }
+export function errorCounts(truths, reps, { judged = () => true, isTruth = () => true } = {}) {
+    const counts = { tp: 0, fn: 0, fp: 0, tn: 0 };
+    let used = 0, missing = 0, skipped = 0;
+    const list = Array.isArray(truths) ? truths : [];
+    const done = Array.isArray(reps) ? reps : [];
+    list.forEach((truth, i) => {
+        if (typeof truth !== 'string' || !isTruth(truth)) return;
+        if (i >= done.length) {
+            missing++;
+            return;
+        }
+        if (truth !== 'good' && !judged(truth)) {
+            skipped++;
+            return;
+        }
+        const errors = done[i] && Array.isArray(done[i].errors) ? done[i].errors : [];
+        used++;
+        if (truth === 'good') {
+            if (errors.length) counts.fp++;
+            else counts.tn++;
+        } else if (errors.includes(truth)) {
+            counts.tp++;
+        } else {
+            counts.fn++;
+        }
+    });
+    return { counts, used, missing, skipped };
+}
