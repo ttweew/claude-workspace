@@ -1,4 +1,4 @@
-// 內容安全政策（CSP，11/17 大翻查）：每一頁（11/21 起七頁，多了模型對照）的 <meta http-equiv="Content-Security-Policy"> 一模一樣、放在最前面、
+// 內容安全政策（CSP，11/17 大翻查）：每一頁（11/21 起七頁，多了模型對照；12/1 起八頁，多了雙人對戰）的 <meta http-equiv="Content-Security-Policy"> 一模一樣、放在最前面、
 // 網站真的會用到的外部網址都有列、nomodule 那段文字改了要一起改指紋
 // 瀏覽器實際跑起來有沒有被擋：tests/browser/csp.test.mjs
 import { test } from 'node:test';
@@ -21,8 +21,8 @@ function policy(html) {
     return { text: all[0][1], at: all[0].index, map };
 }
 
-test('七頁都有、內容一模一樣，放在任何程式和樣式之前', () => {
-    assert.equal(PAGES.length, 7);
+test('八頁都有、內容一模一樣，放在任何程式和樣式之前', () => {
+    assert.equal(PAGES.length, 8);
     const texts = new Set();
     for (const f of PAGES) {
         const html = read(f);

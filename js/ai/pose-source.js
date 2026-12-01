@@ -42,7 +42,8 @@ export async function openSource(key, onProgress, attempt = 0, { loaders = LOADE
         get gpuName() { return current.gpuName; },
         get timings() { return current.timings; },
         get background() { return current.background; },
-        detect: (video, timeMs) => current.detect(video, timeMs),
+        // options（12/1）：{ all: true } 一次回傳畫面裡的每一個人（雙人對戰，YOLO 才有；MediaPipe 不看這個）
+        detect: (video, timeMs, options) => current.detect(video, timeMs, options),
         lostReason: () => current.lostReason(),
         restart: () => current.restart(),
         // 改跟著畫面上這一點的人（11/22）：這一家有這個功能（YOLO）回傳 true，沒有（MediaPipe 一次只找一個人）回傳 false

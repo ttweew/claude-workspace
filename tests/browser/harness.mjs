@@ -142,6 +142,7 @@ export const fakeWorkerScript = frames => '(() => {\n' + fakeBody(frames) + '\ns
 //   量速度時（還沒畫畫面）回傳沒有人
 //   others（11/22，畫面裡有好幾個人）：另外站著不動的人 [{ dx, scale, score }]：第 0 格的姿勢以腳底為準縮小 scale 倍、往右移 dx（畫面寬的比例），
 //     分數 score；不在這次給模型看的那一塊裡（「先框出人」只看人附近）就找不到他，和真的模型一樣
+//     frames（12/1，雙人對戰）：這個人自己的骨架（script() 排的，和 frames 同一個時間），有的話他照這個動，不是站著不動
 //   gpu（11/27，手機的 GPU 算錯）：假裝有真的 GPU（背景執行緒的 navigator.gpu），用 GPU 算時：
 //     'ok' 和 CPU 一樣、'zeros' 每個數字都是 0（這台電腦的軟體 GPU 強制半精度時就是這樣）、'blind' 啟動時正常，畫面上有人時全部給 0；
 //     CPU 每次多花 15 毫秒，GPU 才會被選上（手機也是 GPU 比較快）；量速度時給像真的模型看全灰畫面的輸出（300 個框、分數很低），對答案才比得出來
@@ -208,7 +209,7 @@ export async function loadAndCompile(model, options) {
             COCO.forEach((k, j) => out.set([xs[j], ys[j], f[k][3]], 6 + j * 3));
             let row = 1;
             for (const o of OTHERS) {
-                const g = FRAMES[0];
+                const g = o.frames ? o.frames[Math.min(i, o.frames.length - 1)] : FRAMES[0];
                 const ox = COCO.map(k => x(0.45 + (g[k][0] - 0.45) * o.scale + o.dx)), oy = COCO.map(k => y(0.93 - (0.93 - g[k][1]) * o.scale));
                 if (Math.max(...ox) < d.dx || Math.min(...ox) > d.dx + d.dw || Math.max(...oy) < d.dy || Math.min(...oy) > d.dy + d.dh) continue;
                 out.set([Math.min(...ox), Math.min(...oy), Math.max(...ox), Math.max(...oy), o.score, 0], row * 57);

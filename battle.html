@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <!-- 內容安全政策（CSP，11/17 大翻查）：只准從下面這些地方載入程式和連線，萬一哪裡被塞進奇怪的 HTML，裡面的程式也不會執行
+         改了這裡要一起改每一頁（8 頁一模一樣；12/1 多了雙人對戰）；要加新的外部網址、改 nomodule 那段文字，見 tests/csp.test.mjs
+         11/17 加 reCAPTCHA（App Check：AI 教練問 Gemini 前先拿通行證）：程式、背景的小框在 www.google.com/recaptcha/，換通行證在 content-firebaseappcheck.googleapis.com -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://apis.google.com https://www.google.com/recaptcha/ 'sha256-iQEbWtFX42m3EIMX/PbE/O4/U22oWzjxnHeW3ZJKxSw=' 'sha256-hUz9vlIPhn29/M8dszu4kkysvLVNd1zHZc/JBEmGQ8U=' 'sha256-yT2XKdpb+SAGm4vquUYsabTlZ0gk85cZyn+VPZeaVEU='; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com https://www.gstatic.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://firebasevertexai.googleapis.com https://www.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/ http://127.0.0.1:* http://localhost:*; worker-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src https://ai-sport-analysis-bf82e.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="兩個人並排做同一個動作，AI 各數各的，誰先做到目標的下數誰贏">
+    <meta name="theme-color" content="#131416">
+    <!-- 加到手機主畫面（10/29）：manifest.webmanifest 寫名稱、圖示、從主畫面打開時沒有網址列；iPhone 的 Safari 看 apple- 開頭的設定 -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="AI 運動分析">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <title>雙人對戰 · AI 智慧運動分析系統</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23131416'/%3E%3Cg stroke='%23EDEBE6' stroke-width='2.6' stroke-linecap='round' fill='none'%3E%3Ccircle cx='16' cy='7.5' r='2.6'/%3E%3Cpath d='M16 11v8M9 14l7-2 7 2M16 19l-5 7M16 19l5 7'/%3E%3C/g%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/replay.css">
+    <link rel="stylesheet" href="css/battle.css">
+</head>
+<body>
+    <nav class="site-nav" aria-label="網站導覽">
+        <a class="nav-brand" href="./" aria-label="AI 運動分析（首頁）">
+            <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+                <rect width="32" height="32" rx="9"/>
+                <g><circle cx="16" cy="7.5" r="2.6"/><path d="M16 11v8M9 14l7-2 7 2M16 19l-5 7M16 19l5 7"/></g>
+            </svg>
+            <span class="nav-name">AI 運動分析</span>
+        </a>
+        <div class="nav-links">
+            <a href="./" aria-current="page">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg>首頁
+            </a>
+            <a href="replay.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 15l4-5 3 3 5-7"/></svg>重播分析
+            </a>
+            <a href="help.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg>使用說明
+            </a>
+        </div>
+    </nav>
+
+    <!-- 雙人對戰（12/1，大跳躍第 3 彈，js/pages/battle.js、js/analysis/battle.js）：YOLO 一次找到畫面裡每一個人，左右兩位各數各的，誰先做到目標誰贏
+         導覽列標在「首頁」：和首頁一樣是開鏡頭運動 -->
+    <main class="page replay battle">
+        <header class="replay-head">
+            <h1>雙人對戰</h1>
+            <p class="intro">兩個人並排、<strong>側身</strong>對著手機做同一個動作，AI 各數各的，<strong>誰先做到目標的下數誰贏</strong>。用 YOLO 模型（一次找到畫面裡的每一個人），第一次要下載約 12 MB。影像只在這支手機裡處理，不會上傳。</p>
+            <p class="back-link"><a href="./">← 回首頁</a> · <a href="help.html#battle">怎麼玩？</a></p>
+        </header>
+
+        <section id="setupCard" class="card" aria-labelledby="setupTitle">
+            <h2 id="setupTitle">比賽設定</h2>
+            <div class="battle-picks">
+                <label>動作
+                    <select id="battleWorkout">
+                        <option value="squat">深蹲</option>
+                        <option value="pushup">伏地挺身</option>
+                        <option value="lunge">弓箭步</option>
+                    </select>
+                </label>
+                <label>目標
+                    <select id="battleTarget">
+                        <option value="5">5 下</option>
+                        <option value="10" selected>10 下</option>
+                        <option value="20">20 下</option>
+                    </select>
+                </label>
+            </div>
+            <ol class="battle-steps">
+                <li>手機<strong>橫放</strong>在地上或架子上，離兩個人約 3 公尺</li>
+                <li>兩個人並排、中間隔一個人寬，<strong>都側身朝同一邊</strong>，全身都要拍到</li>
+                <li>兩個人都站好不動，網站倒數 3、2、1 就開始，先做到目標的贏</li>
+            </ol>
+            <button id="openBtn" type="button" class="primary-btn">開鏡頭、準備比賽</button>
+            <p id="loadStatus" class="load-status" role="status" aria-live="polite"></p>
+        </section>
+
+        <section id="arena" class="card arena" aria-label="比賽畫面" hidden>
+            <div id="arenaStage" class="arena-stage">
+                <video id="battleVideo" playsinline muted></video>
+                <canvas id="battleOverlay" aria-hidden="true"></canvas>
+                <div class="arena-side arena-left" aria-hidden="true">
+                    <span class="side-name">左邊</span>
+                    <span id="countLeft" class="side-count">0</span>
+                    <span class="side-bar"><i id="barLeft"></i></span>
+                </div>
+                <div class="arena-side arena-right" aria-hidden="true">
+                    <span class="side-name">右邊</span>
+                    <span id="countRight" class="side-count">0</span>
+                    <span class="side-bar"><i id="barRight"></i></span>
+                </div>
+                <div id="arenaBanner" class="arena-banner" aria-hidden="true"></div>
+            </div>
+            <!-- 給螢幕閱讀器：比賽的狀態（等人、倒數、每 5 下、誰贏）用念的 -->
+            <p id="arenaStatus" class="arena-status" role="status" aria-live="polite"></p>
+            <div class="arena-tools">
+                <button id="againBtn" type="button" class="primary-btn" hidden>再比一次</button>
+                <button id="stopBtn" type="button">結束、關鏡頭</button>
+            </div>
+        </section>
+    </main>
+
+    <script type="module" src="js/pages/battle.js"></script>
+    <script nomodule>
+        document.getElementById('loadStatus').textContent = '此瀏覽器版本太舊，請改用新版 Chrome、Safari 或 Edge';
+    </script>
+</body>
+</html>
