@@ -3,7 +3,8 @@
 // 網站自己的程式（yolo-core.js）和放在網站裡的 LiteRT.js（vendor/litertjs/）用 import() 載入
 //
 // 和主畫面溝通的訊息（type）：
-//   收到：init（AI 引擎和模型檔，主畫面下載好了才送來，下載進度由主畫面顯示）、detect（一格畫面；focus：使用者點的位置，11/22）
+//   收到：init（AI 引擎和模型檔，主畫面下載好了才送來，下載進度由主畫面顯示）、detect（一格畫面；focus：使用者點的位置，11/22；
+//         all：12/1 雙人對戰，看整個畫面、result 多一個 people：每一個人的點和框）
 //   送出：ready（準備好了：用 GPU 還是 CPU、兩種各量到每格幾毫秒；gpuWrong：GPU 和 CPU 對答案對不起來；checking：用 GPU、前幾格還在對答案）、
 //         fatal（無法啟動）、result（找到的 17 個點；沒有人是 null；focus：點的那裡有沒有人 'ok'、沒有 'miss'、就是正在跟著的人 'same'）、
 //         detect-error、mode（11/27，前幾格對完答案：mode 'GPU' checked 對過了；mode 'CPU' gpuWrong 對不起來，改用 CPU）
@@ -205,13 +206,27 @@ function focusOf(f, W, H) {
     return typeof x === 'number' && typeof y === 'number' && x >= 0 && x <= 1 && y >= 0 && y <= 1 ? [x * W, y * H] : null;
 }
 
-// 一格：m：{ id, bitmap, ts（送出這一格的時間，毫秒）, focus（使用者點的位置 { x, y }，可省略） }
+// 雙人對戰（12/1，js/pages/battle.js）：一次回傳畫面裡的每一個人，最多這麼多個（框最大的；手機前面比賽的人最大）
+const MAX_PEOPLE = 4;
+
+// 一格：m：{ id, bitmap, ts（送出這一格的時間，毫秒）, focus（使用者點的位置 { x, y }，可省略）,
+//          all（12/1 雙人對戰：看整個畫面、回傳每一個人，不挑跟著誰） }
 async function detect(m) {
     const bitmap = m.bitmap;
     try {
         if (!model) throw new Error('模型還沒準備好');
         const t0 = performance.now();
         const W = bitmap.width, H = bitmap.height;
+        if (m.all === true) {
+            // 不「先框出人」：兩個人站在畫面的兩邊，只看一個人附近會漏掉另一個；框換成畫面的比例（0～1），和點一樣
+            const people = (await peopleIn(bitmap, { rx: 0, ry: 0, rw: W, rh: H }, W, H))
+                .sort((a, b) => (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]) - (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]))
+                .slice(0, MAX_PEOPLE)
+                .map(p => ({ k: p.k, score: p.score, box: [p.box[0] / W, p.box[1] / H, p.box[2] / W, p.box[3] / H] }));
+            box = lostAt = null;
+            self.postMessage({ type: 'result', id: m.id, k: people.length ? people[0].k : null, people, ms: performance.now() - t0 });
+            return;
+        }
         const ts = typeof m.ts === 'number' && Number.isFinite(m.ts) ? m.ts : null;
         if (!last || ts === null || ts - last.ts > GAP_MS || ts < last.ts || W !== last.W || H !== last.H) box = lostAt = null;
         last = ts === null ? null : { ts, W, H };

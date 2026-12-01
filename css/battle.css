@@ -1,0 +1,156 @@
+/* 雙人對戰頁（12/1，battle.html）；卡片、按鈕、選單沿用 style.css、replay.css */
+
+.battle-picks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    margin-bottom: 10px;
+}
+.battle-picks label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 14px;
+}
+.battle-steps {
+    margin: 0 0 14px;
+    padding-left: 1.4em;
+    color: var(--muted);
+    line-height: 1.7;
+}
+
+/* 比賽畫面：鏡頭畫面整個放進來（不裁切），兩邊上角是兩位的次數，中間是倒數、誰贏 */
+.arena {
+    padding: 10px;
+}
+.arena-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    max-height: 75vh;
+    border-radius: 10px;
+    background: #000000;
+    overflow: hidden;
+}
+.arena-stage video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+/* 前鏡頭：畫面像照鏡子；骨架在 js/pages/battle.js 算鏡像（畫布不翻，頭上的數字才不會顛倒）
+   class 不叫 mirrored：style.css 的 .mirrored 會把整塊翻過來（首頁給鏡頭畫面和骨架用），兩邊的次數、倒數的字都會左右顛倒 */
+.arena-stage.flip-video video {
+    transform: scaleX(-1);
+}
+.arena-stage canvas {
+    position: absolute;
+    pointer-events: none;
+}
+.arena-side {
+    position: absolute;
+    top: 8px;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    min-width: 76px;
+    padding: 6px 10px;
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.6);
+}
+.arena-left { left: 8px; }
+.arena-right { right: 8px; }
+/* 兩位的顏色：左橘、右藍（和 js/pages/battle.js 的 COLORS 一樣），黑底上對比都在 7 以上 */
+.arena-left .side-name, .arena-left .side-count { color: #FF9F43; }
+.arena-right .side-name, .arena-right .side-count { color: #4CC3FF; }
+.side-name {
+    font-size: 13px;
+    font-weight: 700;
+}
+.side-count {
+    font-size: clamp(36px, 9vw, 64px);
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+/* 多一下：數字跳一下 */
+.side-count.bump {
+    animation: battle-bump 0.3s ease-out;
+}
+@keyframes battle-bump {
+    from { transform: scale(1.35); }
+    to { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .side-count.bump { animation: none; }
+}
+.side-bar {
+    display: block;
+    width: 64px;
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.2);
+    overflow: hidden;
+}
+.side-bar i {
+    display: block;
+    width: 0;
+    height: 100%;
+    transition: width 0.25s;
+}
+.arena-left .side-bar i { background: #FF9F43; }
+.arena-right .side-bar i { background: #4CC3FF; }
+
+.arena-banner {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    max-width: 90%;
+    padding: 10px 18px;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.65);
+    color: #FFFFFF;
+    font-size: 18px;
+    font-weight: 800;
+    text-align: center;
+    transform: translate(-50%, -50%);
+}
+.arena-banner:empty {
+    display: none;
+}
+/* 等人：放在下面，不擋住兩個人 */
+.arena-banner.wait {
+    top: auto;
+    bottom: 10px;
+    font-size: 15px;
+    font-weight: 700;
+    transform: translateX(-50%);
+}
+.arena-banner.count {
+    background: rgba(0, 0, 0, 0.35);
+    font-size: clamp(64px, 18vw, 140px);
+    line-height: 1;
+}
+.arena-banner.go {
+    color: #3DC98A;
+    font-size: clamp(40px, 10vw, 80px);
+}
+.arena-banner.win {
+    font-size: clamp(32px, 8vw, 64px);
+}
+.arena-banner.win.left { color: #FF9F43; }
+.arena-banner.win.right { color: #4CC3FF; }
+
+.arena-status {
+    min-height: 1.5em;
+    margin: 10px 0 0;
+    font-weight: 700;
+}
+.arena-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}

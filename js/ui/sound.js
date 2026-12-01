@@ -20,7 +20,11 @@ export const SOUNDS = {
     // 影子跟練（12/1，js/analysis/shadow.js）：影子開始往下「嗶↘」（高到低）、開始往上「嗶↗」（低到高），人站遠看不到螢幕也跟得上
     // 用 G5、C5 兩個音：和上面入鏡提示的音（440、660、880、1320、1760）都不一樣，聽得出是影子
     shadowDown: [{ f: 784, d: 0.1, gap: 0.03 }, { f: 523, d: 0.16 }],
-    shadowUp: [{ f: 523, d: 0.1, gap: 0.03 }, { f: 784, d: 0.16 }]
+    shadowUp: [{ f: 523, d: 0.1, gap: 0.03 }, { f: 784, d: 0.16 }],
+    // 雙人對戰（12/1，js/pages/battle.js）：左邊多一下低一點、右邊高一點（兩個人一起做時聽得出是誰），贏的時候三個音往上
+    battleLeft: [{ f: 587, d: 0.09 }],
+    battleRight: [{ f: 988, d: 0.09 }],
+    battleWin: [{ f: 784, d: 0.14, gap: 0.04 }, { f: 988, d: 0.14, gap: 0.04 }, { f: 1319, d: 0.5, bell: true }]
 };
 
 export class Sound {

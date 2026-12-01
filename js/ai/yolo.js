@@ -276,7 +276,13 @@ function yoloPose(firstWorker, firstInfo, files, firstKey, timings) {
             if (p) clearTimeout(p.timer);
             if (!p || p.id !== m.id) return;
             // focus（11/22）：這一格帶了使用者點的位置時，點的地方有沒有人（'ok' 改跟他、'miss' 沒有人、'same' 就是正在跟著的人），main.js 寫出來
-            if (m.type === 'result') p.resolve({ landmarks: m.k ? cocoToLandmarks(m.k) : null, world: null, focus: ['ok', 'miss', 'same'].includes(m.focus) ? m.focus : undefined });
+            if (m.type === 'result') {
+                p.resolve({
+                    landmarks: m.k ? cocoToLandmarks(m.k) : null, world: null, focus: ['ok', 'miss', 'same'].includes(m.focus) ? m.focus : undefined,
+                    // 雙人對戰（12/1，detect 的 all）：畫面裡的每一個人 [{ landmarks（33 點）, box（畫面的比例 0～1）, score }]
+                    people: Array.isArray(m.people) ? m.people.map(q => ({ landmarks: cocoToLandmarks(q.k), box: q.box, score: q.score })).filter(q => q.landmarks) : undefined
+                });
+            }
             else p.reject(new Error(m.message));
         };
         w.onerror = e => {
@@ -325,7 +331,8 @@ function yoloPose(firstWorker, firstInfo, files, firstKey, timings) {
         computeMode: '', computeDetail: '', gpuName: '',
         timings,
         background: true,
-        async detect(video, timeMs) {
+        // options.all（12/1，雙人對戰 js/pages/battle.js）：看整個畫面，結果多一個 people（每一個人）；首頁不用
+        async detect(video, timeMs, options = {}) {
             if (pending) throw new Error('上一格還在處理');
             let bitmap;
             try {
@@ -342,7 +349,7 @@ function yoloPose(firstWorker, firstInfo, files, firstKey, timings) {
                 const f = focus;
                 focus = null;
                 try {
-                    worker.postMessage({ type: 'detect', id, bitmap, ts: timeMs, focus: f }, [bitmap]);
+                    worker.postMessage({ type: 'detect', id, bitmap, ts: timeMs, focus: f, all: options.all === true }, [bitmap]);
                 } catch (err) {
                     clearTimeout(pending.timer);
                     pending = null;
