@@ -140,6 +140,8 @@
                     <p id="aiSummaryBox" class="fluency ai-line" hidden></p>
                     <p id="scoreSummaryBox" class="fluency ai-line" hidden></p>
                     <p id="explainSummaryBox" class="fluency ai-line" hidden></p>
+                    <!-- 影子跟練（12/1，js/analysis/shadow.js）：同步平均幾分、最好和最差的一下；只在畫面上，不存、不上傳 -->
+                    <p id="shadowSummaryBox" class="fluency shadow-line" hidden></p>
                     <!-- 你這一下 vs 標準動作（11/12，js/ui/pose-compare.js）：分數最差的那一下最低點的骨架和示範動畫並排 -->
                     <div id="poseCompareBox" class="pose-compare" hidden></div>
                     <!-- 每一下的圖表（10/27，js/ui/rep-chart.js）：深度、每下幾秒（棒式：每一次撐幾秒），下面有表格 -->
@@ -523,6 +525,12 @@
             <p id="demoLock" class="demo-lock" hidden>錄製中不能換動作（錄下來的檔案用開始錄的動作分析），停止錄製後再換</p>
             <svg id="demoArt" class="demo-art" viewBox="0 0 240 180" role="img"></svg>
             <ul id="demoCues" class="demo-cues"></ul>
+            <!-- 影子跟練（12/1，js/ui/shadow-panel.js、js/analysis/shadow.js）：鏡頭畫面上一個影子照節奏做標準動作，跟著做、每一下打同步分 -->
+            <div id="shadowBox" class="shadow-box">
+                <label class="shadow-toggle"><input type="checkbox" id="shadowToggle"> 跟著影子做</label>
+                <label class="shadow-tempo">節奏 <select id="shadowTempo"></select></label>
+                <p id="shadowNote" class="shadow-note"></p>
+            </div>
         </section>
         <!-- 數據面板：主要關節的原始數值，以及錄製、下載 -->
         <div id="dataPanel" hidden>

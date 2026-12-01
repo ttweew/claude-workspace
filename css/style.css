@@ -2608,6 +2608,62 @@ code {
     margin-top: 8px;
     color: var(--text);
 }
+/* 影子跟練（12/1）：示範視窗最下面；開關和節奏一行（太窄時換行），說明小字 */
+.shadow-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+.shadow-box[hidden] {
+    display: none;
+}
+.shadow-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    font-weight: 700;
+    color: #6ED7FF;
+    cursor: pointer;
+}
+.shadow-toggle input {
+    width: 20px;
+    height: 20px;
+    accent-color: #6ED7FF;
+}
+.shadow-tempo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+}
+.shadow-tempo select {
+    min-height: 36px;
+    max-width: 100%;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #FFFFFF;
+    font: inherit;
+    font-size: 14px;
+}
+.shadow-tempo select:disabled {
+    opacity: 0.45;
+}
+.shadow-tempo select option {
+    color: #000000;
+}
+.shadow-note {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
 /* 點開運算標籤時出現的每秒格數、AI 模型選單 */
 #fpsLive, #modelLive {
     max-width: 100%;
@@ -3331,6 +3387,13 @@ code {
     font-weight: 700;
 }
 #repToast .ai-toast.ai-differ { color: var(--info); }
+/* 影子跟練（12/1）：提示多一行「跟練 92 分」，顏色和影子一樣（淡藍） */
+#repToast .shadow-toast {
+    display: block;
+    color: #6ED7FF;
+    font-size: 0.6em;
+    font-weight: 700;
+}
 /* 多了次數（或棒式秒數），直式手機下方要排三格（左組、次數、右組）：字跟著螢幕寬度縮小（360 寬的手機數字約 40 像素高，站遠仍看得到）
    棒式的「0:23」比次數寬，數字再小一點，三格才不會擠在一起 */
 @media (orientation: portrait) {
