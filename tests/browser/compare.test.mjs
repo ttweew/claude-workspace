@@ -69,11 +69,48 @@ test('模型對照：lite 對 YOLO26n、同一串骨架 → 次數一樣、角�
     const lines = readFileSync(await csv.path(), 'utf8').replace(/^﻿/, '').trim().split('\n');
     assert.match(lines[0], /^t,A_LEFT_KNEE,.*B_RIGHT_ELBOW$/);
     assert.ok(lines.length > 200, '每一格一列：' + lines.length);
+    // 老師的四個指標（12/1）：還沒標 → 寫「還沒標」；整段都是做對 → 兩個模型都沒事 2 下、準確率 100%（沒有真的做錯的，召回率算不出來）
+    const metrics = () => page.$$eval('#metricTable tbody tr', rows => rows.map(r => [...r.children].map(c => c.textContent)));
+    assert.match(await page.textContent('#metricNote'), /還沒標/);
+    assert.deepEqual((await metrics()).map(r => r.slice(1, 5)), [['0', '0', '0', '0'], ['0', '0', '0', '0']]);
+    await page.selectOption('#truthAll', 'good');
+    const good = await metrics();
+    assert.deepEqual(good.map(r => r.slice(1)), [['0', '0', '0', '2', '—', '—', '100%', '—'], ['0', '0', '0', '2', '—', '—', '100%', '—']]);
+    assert.deepEqual(good.map(r => r[0].slice(0, 2)), ['A：', 'B：']);
+    // 整段都是故意腳跟離地：A（MediaPipe，有腳跟）這兩下都沒報 → 漏掉 2、召回率 0%；B（YOLO 沒有腳跟）判斷不了，不算
+    await page.selectOption('#truthAll', 'heel');
+    const heel = await metrics();
+    assert.deepEqual(heel[0].slice(1), ['0', '2', '0', '0', '—', '0%', '0%', '0%']);
+    assert.deepEqual(heel[1].slice(1), ['0', '0', '0', '0', '—', '—', '—', '—']);
+    assert.match(await page.textContent('#metricNote'), /B 有 2 下的錯誤判斷不了/);
+    // 自己標一下：第 1 下改成做對 → A 沒事 1、漏掉 1；整段那個選單回到「每一下自己標」
+    await page.selectOption('#truthTable select[data-rep="0"]', 'good');
+    assert.equal(await page.$eval('#truthAll', el => el.value), '');
+    assert.deepEqual((await metrics())[0].slice(1, 5), ['0', '1', '0', '1']);
+    // 選單被改成不在清單裡的值：改回原本的
+    await page.$eval('#truthTable select[data-rep="1"]', el => {
+        const bad = document.createElement('option');
+        bad.value = 'constructor';
+        el.append(bad);
+        el.value = 'constructor';
+        el.dispatchEvent(new Event('change'));
+    });
+    assert.equal(await page.$eval('#truthTable select[data-rep="1"]', el => el.value), 'heel');
     // 畫面：拖到中間一格，畫得出來、不出錯
     await page.$eval('#frameSlider', el => { el.value = '120'; el.dispatchEvent(new Event('input')); });
     await page.waitForFunction(() => document.getElementById('frameTime').textContent === '4.0 秒', null, { timeout: 10000 });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.ok(overflow <= 0, '不超出畫面：' + overflow);
+    assert.deepEqual(await violations(page), []);
+    assert.deepEqual(page.errors, []);
+    // 自由模式（不數次數、不評分）：四個指標那一段收起來，只寫一句為什麼（12/1：以前寫「還沒標」，卻沒有可以標的）
+    await page.selectOption('#workoutPick', 'free');
+    await page.selectOption('#ratePick', '15');
+    await page.click('#runBtn');
+    await page.waitForFunction(() => /自由模式/.test(document.getElementById('metricNote').textContent), null, { timeout: 240000 });
+    assert.equal(await page.textContent('#metricNote'), '自由模式不數次數、不評分，沒有四個指標；選了動作再比。');
+    assert.equal(await page.isVisible('#truthBox'), false);
+    assert.equal(await page.$$eval('#truthTable tr, #metricTable tr, #truthAll option', els => els.length), 0);
     assert.deepEqual(await violations(page), []);
     assert.deepEqual(page.errors, []);
     await context.close();
