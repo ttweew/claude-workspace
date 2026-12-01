@@ -71,6 +71,9 @@ import { setupLibraryPanel } from '../ui/library-panel.js';
 import { RecCountdown } from '../ui/rec-countdown.js';
 import { setupRecLimit } from '../ui/rec-limit.js';
 import { RecBar } from '../ui/rec-bar.js';
+import { ShadowCoach, depthOfAngle, hasShadow, shadowLine } from '../analysis/shadow.js';
+import { ghostFigure, drawGhost } from '../ui/shadow-view.js';
+import { setupShadowPanel } from '../ui/shadow-panel.js';
 
 // ---------- 畫面元素 ----------
 const stage = document.getElementById('stage');
@@ -234,6 +237,39 @@ scoreVoiceToggle.addEventListener('change', () => {
 });
 const advancedNote = document.getElementById('advancedNote');
 const framingSound = new FramingSound(cueFraming);  // 離開畫面、站位不對、站好了
+
+// ---------- 影子跟練（12/1，js/analysis/shadow.js、js/ui/shadow-view.js、js/ui/shadow-panel.js） ----------
+// 鏡頭畫面的示範視窗打開「跟著影子做」：畫面上一個淡藍色的影子照節奏做標準動作，你一往下影子就一起開始；
+// 影子開始往下、往上時各嗶一聲（人站遠、看不到螢幕也跟得上）；每一下的提示多一行「跟練 N 分」，總結寫平均和最好、最差的一下
+// 同步分只在畫面上：不存進運動紀錄、不上傳雲端（js/cloud/sync.js 的白名單沒有）、不錄進錄製檔
+let shadowCoach = null;      // 打開、而且這個動作有影子時是 ShadowCoach，不然 null
+const shadowScores = [];     // 這次運動每一下的同步分 { n, score }（總結用）
+const shadowPanel = setupShadowPanel({
+    box: document.getElementById('shadowBox'),
+    toggle: document.getElementById('shadowToggle'),
+    tempo: document.getElementById('shadowTempo'),
+    note: document.getElementById('shadowNote')
+}, reason => {
+    // 按開關的當下喚醒聲音（iPhone 要在按的當下才能出聲，js/ui/sound.js）
+    sound.unlock();
+    resetShadow();
+    if (reason === 'toggle' && currentStream && shadowCoach) {
+        showAutoNote(shadowCoach.timed ? '影子跟練：往下做，影子就跟你一起開始，之後跟著影子的節奏' : '影子跟練：對著影子的一直線，看身體有沒有塌、有沒有翹');
+    }
+});
+function resetShadow() {
+    shadowCoach = shadowPanel.on && hasShadow(workout.id) ? new ShadowCoach(workout.id, shadowPanel.tempo) : null;
+}
+// 影子這一格：計次的角度換成深度給影子；影子剛開始往下、往上時嗶一聲。回傳影子這一格（沒開、這個動作沒有影子是 null）
+function shadowTick(tracked, now) {
+    if (!shadowCoach) return null;
+    const value = tracked && tracked.count ? tracked.count.value : null;
+    const frame = shadowCoach.update(now, depthOfAngle(workout.id, value));
+    if (frame && frame.cue) sound.play(frame.cue === 'down' ? 'shadowDown' : 'shadowUp');
+    return frame;
+}
+resetShadow();
+shadowPanel.show(workout.id);
 const framing = new FramingHint();    // 入鏡提示（請往後退、請站到中間…）
 const recorder = new PoseRecorder();  // 錄製關鍵點資料，匯出 CSV / JSON
 let testMode = loadTestMode();        // 實測模式（js/data/test-mode.js）：{ on, subject（受測者代號） }
@@ -877,12 +913,15 @@ function showResult(result, now) {
         // 次數、動作錯誤：做錯的部位畫成紅線
         // 智慧課表剛換下一項的那幾秒在換姿勢（站著 → 趴下），不數：當成沒有人，骨架照畫
         const tracked = tracker.update(plan && plan.preparing(performance.now()) ? null : processed, now);
+        const ghost = shadowTick(tracked, now);
         // 個人校正（js/analysis/calibrate.js）：站直不動約 2 秒後，依這個人調整，短暫說明
         if (tracked.calibrated) showAutoNote(calibrationText(tracked.calibrated));
         // 重心：數字用沒預測的點；畫的記號用畫出來的點（往前預測過），才會和骨架對齊
         const balance = BALANCE.workouts.includes(workout.id) ? balanceMeter.update(processed, now) : null;
         const drawn = balance && shown !== landmarks ? balanceOf({ ...processed, landmarks: shown }) : balance;
         ctx.clearRect(0, 0, overlay.width, overlay.height);
+        // 影子跟練（12/1）：影子畫在骨架下面，你的骨架永遠看得清楚
+        if (ghost) drawGhost(ctx, ghostFigure(workout.id, ghost.depth, shown, overlay.width, overlay.height, processed.view.facing), dpr);
         drawSkeleton(ctx, shown, shownDerived, dpr, tracked.form.red);
         if (drawn) drawBalance(ctx, drawn, dpr);
         // 拍攝方向（view）之後做動作判斷時使用，目前顯示在數據面板
@@ -905,6 +944,8 @@ function showResult(result, now) {
         // 「未偵測到人體」的提示也和其他提示一樣，要持續一下才換上去，不會突然跳出大橫幅又馬上消失
         if (!lastPose || now - lastSeen > KEEP_POSE_MS) hidePose();
         showCount(tracker.update(null, now));
+        // 影子：看不到人時不畫；太久沒看到（休息、走開）影子回到站直等
+        if (shadowCoach) shadowCoach.update(now, null);
         balanceMeter.update(null, now);
         showForm(null);
         const hint = framing.update(NO_PERSON, now);
@@ -1304,7 +1345,11 @@ function finishRep(rep, depth) {
     const judged = judgeRep(workout.id, rep);
     const score = judged ? repScore(rep, judged.ai) : null;
     const ai = judged ? { text: 'AI：' + judgeCell(judged.ai) + (score === null ? '' : ' · ' + score + ' 分'), differ: judged.ai.label !== judged.rule } : null;
-    showRepToast(workout.toast(rep) + (shorts.length ? ' · ' + shorts.join('、') : '') + (tired ? ' · ' + TIRED_WORDS[tired] : '') + stall + similar, kind, ai);
+    // 影子跟練（12/1）：這一下和影子同步幾分（提示多一行；總結寫平均、最好、最差）；影子這一下沒在帶就沒有
+    const synced = shadowCoach ? shadowCoach.scoreRep(rep.start * 1000, rep.end * 1000) : null;
+    if (synced !== null) shadowScores.push({ n: rep.n, score: synced });
+    showRepToast(workout.toast(rep) + (shorts.length ? ' · ' + shorts.join('、') : '') + (tired ? ' · ' + TIRED_WORDS[tired] : '') + stall + similar, kind, ai,
+        synced === null ? null : '跟練 ' + synced + ' 分');
     sayRep(rep, depth, tired, score);
 }
 
@@ -1379,7 +1424,8 @@ function showForm(formResult) {
 }
 
 // kind：'good' 綠、'close' 黃、'shallow' 紅；ai：AI 判斷那一行 { text, differ }（11/7），沒有時 null
-function showRepToast(text, kind, ai = null) {
+// shadow：影子跟練那一行（12/1，「跟練 92 分」），沒有時 null
+function showRepToast(text, kind, ai = null, shadow = null) {
     // 數據面板打開時，大字儀表板也是收起來的（近距離看數字用），提示也不顯示，避免疊在面板上
     if (!dataPanel.hidden) return;
     formTip.hidden = true;
@@ -1389,6 +1435,12 @@ function showRepToast(text, kind, ai = null) {
         line.className = 'ai-toast' + (ai.differ ? ' ai-differ' : '');
         line.textContent = ai.text;
         // 前面空一格：畫面上換行看不出來，螢幕閱讀器念的時候「相似 96%」和「AI」才不會連在一起
+        repToast.append(' ', line);
+    }
+    if (shadow) {
+        const line = document.createElement('span');
+        line.className = 'shadow-toast';
+        line.textContent = shadow;
         repToast.append(' ', line);
     }
     repToast.className = kind;
@@ -1417,11 +1469,16 @@ function resetCounter() {
     hudRepsBox.classList.remove('holding');
     clearTimeout(toastTimer);
     repToast.hidden = true;
+    // 影子跟練：新的一次運動，同步分重新記；影子回到站直等
+    shadowScores.length = 0;
+    if (shadowCoach) shadowCoach.reset();
 }
 
 // 鏡頭中斷（重開鏡頭）：進行中的這一下作廢、提示收起來，已經做完的次數保留
 function interruptCounter() {
     tracker.interrupt();
+    // 影子：鏡頭重開時回到站直等（不然重開後影子接著上一輪的節奏，對不上）
+    if (shadowCoach) shadowCoach.reset();
     formTip.hidden = true;
     formShown.clear();
     resetSpeech();
@@ -1450,6 +1507,8 @@ function finishSession() {
     const k = s ? worstIndex(tracker.items, judged) : -1;
     const posed = k >= 0 ? tracker.items[k].pose : null;
     const compare = posed ? { pose: userFigure(workout.id, posed.landmarks, posed.width, posed.height, posed.facing), n: tracker.items[k].n } : null;
+    // 影子跟練（12/1）：這次每一下的同步分（resetCounter 會清掉，先算好）
+    const shadow = s ? shadowLine(shadowScores, shadowPanel.tempo) : '';
     // 這次的目標記進總結（「目標 10 下：達成」）；只存在這台裝置，不上傳雲端（js/cloud/sync.js 的白名單沒有）
     const goal = currentGoal();
     if (s && goal !== null) s.goal = goal;
@@ -1462,11 +1521,11 @@ function finishSession() {
     }
     // 示範影片（10/26）：不是自己運動，不存進運動紀錄、不上傳雲端、不和上一次比；總結照樣顯示
     if (demo) {
-        showSummary(s, null, true, series, goal, ai, score, explain, compare);
+        showSummary(s, null, true, series, goal, ai, score, explain, compare, shadow);
         return;
     }
     const previous = saveSession(s);
-    showSummary(s, previous, false, series, goal, ai, score, explain, compare);
+    showSummary(s, previous, false, series, goal, ai, score, explain, compare, shadow);
     // 智慧課表：紀錄多了一筆，下次的課表跟著重排
     planCard.refresh();
     // 雲端同步：上傳這一筆、還沒打開也還沒問過時在總結下面問一次（js/ui/cloud-panel.js）
@@ -1483,6 +1542,7 @@ const stabilityBox = document.getElementById('stabilityBox');
 const aiSummaryBox = document.getElementById('aiSummaryBox');
 const scoreSummaryBox = document.getElementById('scoreSummaryBox');   // AI 動作評分（11/10）
 const explainSummaryBox = document.getElementById('explainSummaryBox');   // AI 解釋（11/11）
+const shadowSummaryBox = document.getElementById('shadowSummaryBox');   // 影子跟練（12/1）
 const poseCompareBox = document.getElementById('poseCompareBox');   // 你這一下 vs 標準動作（11/12）
 const autoSummaryBox = document.getElementById('autoSummaryBox');   // AI 全自動這次做了哪些動作（11/8 追加）
 // 分享這次的結果（11/14，js/analysis/share-text.js、js/ui/share.js）：把畫面上這幾行整理成一段文字；按了才分享，只有文字
@@ -1497,7 +1557,8 @@ shareBtn.addEventListener('click', () => {
         // 「（每個動作各存成一次運動，下面是最後一個）」是給看這一頁的人的說明，分享出去的不用
         list: autoSummaryBox.hidden ? '' : autoSummaryBox.textContent.replace(/（每個動作各存成一次運動，下面是最後一個）$/, ''),
         lines: texts('#summaryLines li'),
-        ai: scoreSummaryBox.hidden ? [] : [scoreSummaryBox.textContent],
+        // 影子跟練的同步分（12/1）也一起分享：和 AI 評分一樣是一句分數
+        ai: [scoreSummaryBox, shadowSummaryBox].filter(box => !box.hidden).map(box => box.textContent),
         advice: document.getElementById('coachAdvice').hidden ? [] : texts('#coachLines li'),
         url: location.origin + location.pathname.replace(/[^/]*$/, '')
     });
@@ -1507,7 +1568,8 @@ shareBtn.addEventListener('click', () => {
 // ai：AI 判斷那一句（js/analysis/ai-judge.js 的 aiLine，不含句號；這個動作沒有模型時 ''）
 // score：AI 動作評分那一句（11/10，ai-judge.js 的 scoreLine，不含句號；沒有時 ''）；explain：AI 解釋那一句（11/11，explainLine）
 // compare：你這一下 vs 標準動作（11/12）{ pose（userFigure 的結果）, n（第幾下） }，沒有時 null
-function showSummary(s, previous, fromDemo = false, series = null, goal = null, ai = '', score = '', explain = '', compare = null) {
+// shadow：影子跟練那一句（12/1，shadow.js 的 shadowLine，不含句號；沒開時 ''）
+function showSummary(s, previous, fromDemo = false, series = null, goal = null, ai = '', score = '', explain = '', compare = null, shadow = '') {
     // model：這次用的模型（YOLO 判斷不了的錯誤，總結也寫出來）
     shownSummary = { s, previous, model: currentModel() };
     writeSummary();
@@ -1546,6 +1608,8 @@ function showSummary(s, previous, fromDemo = false, series = null, goal = null, 
     scoreSummaryBox.textContent = score ? score + '。' : '';
     explainSummaryBox.hidden = !explain;
     explainSummaryBox.textContent = explain ? explain + '。' : '';
+    shadowSummaryBox.hidden = !shadow;
+    shadowSummaryBox.textContent = shadow ? shadow + '。' : '';
     poseCompareBox.hidden = !(compare && compare.pose && renderCompare(poseCompareBox, s.workout, compare.pose, '你（第 ' + compare.n + ' 下）', ''));
     // 教練建議（10/31）：兩三句；AI 教練打開時請 Gemini 寫，不然（或連不上）用固定句子
     // AI 全自動換動作時（還在運動）只寫固定句子，不唸、不問 Gemini（11/9 保養）
@@ -1737,6 +1801,9 @@ function showWorkout() {
     hudRepsBox.classList.toggle('time', workout.kind === 'hold');
     showGoal(null);
     hudRoot.classList.toggle('lab', !!tracker.counter);
+    // 影子跟練（12/1）：換了動作就換這個動作的影子；自由模式沒有影子（示範視窗那一塊收起來）
+    resetShadow();
+    shadowPanel.show(workout.id);
     resetCounter();
     showPoseLabels();
     showTestBar();
