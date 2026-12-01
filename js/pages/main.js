@@ -74,6 +74,9 @@ import { RecBar } from '../ui/rec-bar.js';
 import { ShadowCoach, depthOfAngle, hasShadow, shadowLine } from '../analysis/shadow.js';
 import { ghostFigure, drawGhost } from '../ui/shadow-view.js';
 import { setupShadowPanel } from '../ui/shadow-panel.js';
+import { VoiceChat, voiceChatSupported } from '../ui/voice-chat.js';
+import { HELP_TEXT } from '../analysis/voice-intent.js';
+import { countReply, reportReply } from '../analysis/voice-reply.js';
 
 // ---------- 畫面元素 ----------
 const stage = document.getElementById('stage');
@@ -235,6 +238,98 @@ scoreVoiceToggle.addEventListener('change', () => {
     scoreVoiceOn = scoreVoiceToggle.checked;
     try { localStorage.setItem(SCORE_VOICE_KEY, scoreVoiceOn ? '1' : '0'); } catch (err) { /* 不能存就這次有效 */ }
 });
+// 語音對話教練（12/1，js/ui/voice-chat.js 聽、js/analysis/voice-intent.js 聽懂、voice-reply.js 回答）：
+// 首頁「語音提示」卡片勾「語音對話」，開著鏡頭時一直聽；叫「教練」再說「幾下了」「開始錄影」「換伏地挺身」「打開影子」「我做得怎樣」「結束」
+// 預設關：Chrome 的語音辨識會把聲音送到 Google 變成文字（網站只拿到文字、不錄音），勾的地方寫清楚；勾了會記住；關鏡頭就不聽
+const VOICE_CHAT_KEY = 'voiceChat';
+const voiceChatToggle = document.getElementById('voiceChatToggle');
+const voiceChatNote = document.getElementById('voiceChatNote');
+const voiceChatChip = document.getElementById('voiceChatChip');
+let voiceChatOn = false;
+try { voiceChatOn = localStorage.getItem(VOICE_CHAT_KEY) === '1'; } catch (err) { /* 不能讀就用預設（關） */ }
+voiceChatToggle.checked = voiceChatOn && voiceChatSupported();
+voiceChatToggle.disabled = !voiceChatSupported();
+if (!voiceChatSupported()) voiceChatNote.textContent = '這個瀏覽器不能語音辨識（電腦、Android 請用 Chrome；iPhone 請用 Safari）';
+voiceChatToggle.addEventListener('change', () => {
+    voiceChatOn = voiceChatToggle.checked;
+    try { localStorage.setItem(VOICE_CHAT_KEY, voiceChatOn ? '1' : '0'); } catch (err) { /* 不能存就這次有效 */ }
+    if (voiceChatOn && currentStream) voiceChat.start();
+    else voiceChat.stop();
+});
+let lastVoiceReply = '';
+let lastCount = null;   // 最近一格的次數（棒式是秒數）：問「幾下了」時回答和儀表板一樣的數字
+const voiceChat = new VoiceChat({
+    onCommand: (intent, text) => answerVoice(intent, text),
+    onState: (state, why) => {
+        voiceChatChip.hidden = state !== 'listening';
+        if (state === 'denied') flashGesture('🎤 沒有允許使用麥克風，語音對話停了（網址列旁邊的鎖頭可以改）');
+        else if (state === 'error') flashGesture('🎤 語音辨識一直出錯（' + (why || '原因不明') + '），語音對話停了；Chrome 的辨識要連網路');
+    },
+    // 手機自己正在講話：聽到的是自己的聲音，不理（回答也不會講「教練」兩個字，見 voice-intent.js 的 HELP_TEXT）
+    ignore: () => voice.busy
+});
+// 聽到叫「教練」的一句：先做（錄影、換動作、影子、結束），再回答（換動作會清掉排隊的話，所以先做再講）；回答寫在畫面上方 2.5 秒、唸出來
+function answerVoice(intent, text) {
+    if (!currentStream) return;
+    let reply;
+    switch (intent.type) {
+        case 'wake': reply = '我在，請說'; break;
+        case 'count':
+        case 'time': reply = countReply(workout, lastCount, currentGoal()); break;
+        case 'report': reply = reportReply(workout, tracker.items, errorShort); break;
+        case 'help': reply = HELP_TEXT; break;
+        case 'repeat': reply = lastVoiceReply || '我還沒說過話'; break;
+        case 'record': reply = voiceRecord(intent.on); break;
+        case 'shadow': reply = voiceShadow(intent.on); break;
+        case 'workout': reply = voiceWorkout(intent.id); break;
+        case 'finish':
+            // 結束：和按「結束」一樣（關鏡頭、看總結）；不另外講話（關鏡頭時會清掉排隊的話）
+            closeCamera();
+            return;
+        default: reply = '我聽不懂，可以問我會什麼';
+    }
+    if (!reply) return;
+    if (intent.type !== 'repeat') lastVoiceReply = reply;
+    flashGesture('🎤 ' + text + ' → ' + reply);
+    if (voice.supported && voice.chinese && sound.level !== 'off') speech.offer('setup', reply, performance.now());
+}
+// 開始、停止錄影（和手勢、錄影控制列的大圓鈕一樣）；實測的一組、測 AI 速度時不能用講的
+function voiceRecord(on) {
+    if (testSet || speedOn) return '現在不能用講的錄影';
+    if (on) {
+        if (recorder.recording) return '已經在錄了';
+        if (recCountdown.counting) return '正在倒數';
+        startCountdown();
+        return '開始錄影';
+    }
+    if (recorder.recording) {
+        stopRecording();
+        return '停止錄影';
+    }
+    if (recCountdown.counting) {
+        cancelCountdown();
+        return '取消倒數';
+    }
+    return '現在沒有在錄';
+}
+// 打開、關掉影子跟練（和示範視窗的「跟著影子做」一樣，會記住）
+function voiceShadow(on) {
+    if (!hasShadow(workout.id)) return '這個動作沒有影子，先換深蹲、伏地挺身、棒式或弓箭步';
+    if (shadowPanel.on === on) return on ? '影子已經開著' : '影子已經關了';
+    const toggle = document.getElementById('shadowToggle');
+    toggle.checked = on;
+    toggle.dispatchEvent(new Event('change'));
+    return on ? '影子打開了，往下做影子就一起開始' : '影子關掉了';
+}
+// 換動作（和右上角選擇動作一樣）；錄製中、實測的一組進行中不能換
+function voiceWorkout(id) {
+    if (!isWorkout(id)) return '';
+    if (id === workout.id) return '現在就是' + WORKOUTS[id].name;
+    if (workoutLocked) return '錄影中不能換動作，先停止錄影';
+    if (testSet) return '實測中不能換動作';
+    setWorkout(id);
+    return '換成' + WORKOUTS[id].name;
+}
 const advancedNote = document.getElementById('advancedNote');
 const framingSound = new FramingSound(cueFraming);  // 離開畫面、站位不對、站好了
 
@@ -1280,6 +1375,7 @@ let toastTimer = null;
 function showCount(tracked) {
     const result = tracked.count;
     if (!result) return null;
+    lastCount = result;
     let text;
     if (workout.kind === 'hold') {
         text = formatSeconds(result.seconds);
@@ -1472,6 +1568,8 @@ function resetCounter() {
     // 影子跟練：新的一次運動，同步分重新記；影子回到站直等
     shadowScores.length = 0;
     if (shadowCoach) shadowCoach.reset();
+    // 語音對話：問「幾下了」時從 0 開始
+    lastCount = null;
 }
 
 // 鏡頭中斷（重開鏡頭）：進行中的這一下作廢、提示收起來，已經做完的次數保留
@@ -1922,6 +2020,8 @@ async function startCamera(deviceId) {
     video.play().catch(() => {});
     statusText.textContent = demo ? '示範影片播放中' : '鏡頭已開啟';
     showStage(true);
+    // 語音對話教練（12/1）：開著鏡頭才聽
+    if (voiceChatOn) voiceChat.start();
     showClipTag();
     hudRoot.hidden = !dataPanel.hidden;
     // 影片不用鏡像（影片裡的左邊本來就在畫面左邊）
@@ -1967,6 +2067,8 @@ async function startCamera(deviceId) {
 function stopStream() {
     // 換鏡頭、畫面轉向時鏡頭會重開：測到一半的 AI 速度不準了，停下來（卡片留著寫原因）
     if (speedCard) speedCard.stop('鏡頭重開了');
+    // 語音對話教練（12/1）：關鏡頭就不聽（重開鏡頭時 startCamera 再開始）
+    voiceChat.stop();
     cancelCountdown();
     hideRecNotice();
     if (recorder.recording) stopRecording();

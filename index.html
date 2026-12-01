@@ -222,6 +222,9 @@
                         </div>
                         <!-- 每一下也唸 AI 分數（11/14）：「3 下，92 分」；預設關，選「完整」才唸（AI 是合成資料訓練的示範） -->
                         <label class="check-pick"><input type="checkbox" id="scoreVoiceToggle"> 每一下也唸 AI 分數（「3 下，92 分」；語音選「完整」才唸）</label>
+                        <!-- 語音對話教練（12/1，js/ui/voice-chat.js）：開著鏡頭時一直聽，叫「教練」再說要做什麼；預設關（Chrome 會把聲音送到 Google 辨識成文字） -->
+                        <label class="check-pick"><input type="checkbox" id="voiceChatToggle" aria-describedby="voiceChatNote"> 語音對話（實驗）：運動中叫「教練」，再說「幾下了」「開始錄影」「換伏地挺身」「打開影子」「我做得怎樣」「結束」</label>
+                        <p id="voiceChatNote" class="switch-more">要用麥克風。語音辨識由瀏覽器處理：Chrome 會把聲音送到 Google 變成文字（網站只拿到文字、不錄音）；關鏡頭就不聽</p>
                     </fieldset>
                     <!-- 雲端同步（js/cloud/cloud.js）：預設關閉，打開才把運動總結的數字存一份到雲端（Firebase）；網站還沒接上 Firebase 時整段不出現 -->
                     <div id="cloudBox" class="set-card" hidden>
@@ -462,6 +465,8 @@
             <!-- 手勢控制（11/8）：舉著手時倒數「✋ 再舉 1.2 秒開始錄影」、舉滿 2 秒「✋ 手勢：開始錄影」；
                  數字每一格都在變，不給螢幕閱讀器唸（開始、結束錄影另外會講或嗶一聲） -->
             <span id="gestureNote" aria-hidden="true" hidden></span>
+            <!-- 語音對話教練（12/1，js/ui/voice-chat.js）：正在聽的時候狀態列多一個小標籤，提醒要先叫「教練」 -->
+            <span id="voiceChatChip" hidden>🎤 叫「教練」</span>
             <!-- 示範模式：寫出正在播的影片，看的人知道不是現場的鏡頭 -->
             <span id="clipTag" hidden></span>
             <!-- 光線太暗時提醒（js/analysis/light.js）：骨架容易不準，鏡頭每秒格數也會變少 -->

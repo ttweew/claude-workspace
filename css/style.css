@@ -2695,6 +2695,11 @@ code {
     font-size: 1.15em;
     font-weight: 700;
 }
+/* 語音對話教練（12/1）：正在聽的時候狀態列的小標籤，藍框和手勢一樣（不用碰手機的操作） */
+#voiceChatChip {
+    border-color: rgba(76, 195, 255, 0.8);
+    color: var(--info);
+}
 /* 示範模式（10/26）：藍框寫出影片的檔名；檔名很長時只顯示前面，不撐開標籤列 */
 #clipTag {
     max-width: 100%;
