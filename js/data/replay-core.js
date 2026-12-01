@@ -130,6 +130,8 @@ export function needsFrameSize(meta) {
 //   boneRaw / boneStable：WORLD_BONES 每根骨頭的 3D 長度（公尺），原始 / 處理過（js/skeleton/world.js，和錄製時存的 swx… 相同方法）
 //   knee3dRaw / knee3dStable：WORLD_KNEES 的 3D 膝蓋角度；兩端關節在畫面上看得到時才算（看不到的點，3D 座標是猜的）
 //   balance：每一格 BALANCE_FIELDS 的重心數字（沒選動作、自由模式、深蹲才算，和鏡頭畫面一樣）
+//   world：每一格 33 點處理過的 3D 座標（x、y、z，公尺；3D 動作實驗室畫立體骨架用，12/1，js/analysis/motion3d.js）；
+//          沒有的格子是 NaN；整個檔案都沒有 3D 座標（YOLO、舊檔案）時是空的陣列，不多佔記憶體
 export async function analyzeRecording(parsed, width, height, { workout = null, lab = false, onProgress = null, pause = null } = {}) {
     if (!workout && lab) workout = 'squat';
     const frames = parsed.frames;
@@ -155,7 +157,8 @@ export async function analyzeRecording(parsed, width, height, { workout = null, 
         boneStable: new Float32Array(n * WORLD_BONES.length).fill(NaN),
         knee3dRaw: new Float32Array(n * WORLD_KNEES.length).fill(NaN),
         knee3dStable: new Float32Array(n * WORLD_KNEES.length).fill(NaN),
-        balance: new Float32Array(n * BALANCE_FIELDS.length).fill(NaN)
+        balance: new Float32Array(n * BALANCE_FIELDS.length).fill(NaN),
+        world: new Float32Array(0)
     };
     const pipeline = new PosePipeline();
     // 用 YOLO 錄的（meta.model，先比對清單）：照頭朝哪邊挑靠近鏡頭的那一側，和錄的時候畫面上一樣（11/22，js/skeleton/pipeline.js）；
@@ -210,8 +213,12 @@ export async function analyzeRecording(parsed, width, height, { workout = null, 
             });
         }
         if (f.raw && f.world) {
+            // 第一次遇到 3D 座標才準備整段的空間（5 分鐘約 9000 格 × 33 點 × 3 ≈ 3.6 MB）
+            if (!out.hasWorld) out.world = new Float32Array(n * POINTS * 3).fill(NaN);
             out.hasWorld = true;
-            measureWorld(out, i, f.raw, f.world, stabilizer.process(f.world, f.t));
+            const stable = stabilizer.process(f.world, f.t);
+            measureWorld(out, i, f.raw, f.world, stable);
+            if (stable) stable.forEach((q, j) => out.world.set([q.x, q.y, q.z], (i * POINTS + j) * 3));
         }
         if ((i & 511) === 511) {
             if (onProgress) onProgress(i / n);
@@ -251,6 +258,6 @@ function measureWorld(out, i, raw, world, stable) {
 // 可以「整塊交給」另一個執行緒的陣列（不用複製）
 export function transferables(result) {
     return ['t', 'present', 'angles', 'signed', 'rawAngles', 'view', 'ratio', 'facing', 'smooth', 'smoothVis', 'rawPresent', 'raw', 'rawVis',
-        'boneRaw', 'boneStable', 'knee3dRaw', 'knee3dStable', 'balance']
+        'boneRaw', 'boneStable', 'knee3dRaw', 'knee3dStable', 'balance', 'world']
         .map(k => result[k].buffer);
 }
