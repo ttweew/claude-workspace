@@ -115,6 +115,25 @@
                 <p id="readout" class="readout" aria-live="off"></p>
             </section>
 
+            <!-- 3D 動作實驗室（12/1，js/ui/lab3d.js）：MediaPipe 的 3D 座標畫成立體骨架，轉著看；時間和上面的曲線圖、播放同一個 -->
+            <section id="labCard" class="card" aria-labelledby="labTitle">
+                <h2 id="labTitle">3D 動作實驗室</h2>
+                <p class="note">把 AI 估計的 3D 座標立起來：在骨架上拖曳（或點一下再按方向鍵）轉著看。側面拍的也能轉到正面，看膝蓋有沒有往內夾、身體有沒有歪一邊。前後深度是 AI 從單一畫面猜的，看大方向就好。</p>
+                <p id="labNone" class="note" hidden>這個檔案沒有 3D 座標（YOLO 模型錄的，或很舊的檔案），看不了立體骨架。用 MediaPipe 錄一段就有。</p>
+                <div id="labBody">
+                    <div id="labViews" class="lab-views" role="group" aria-label="視角"></div>
+                    <canvas id="lab3d" class="lab-canvas" tabindex="0" aria-label="立體骨架"></canvas>
+                    <div class="lab-play">
+                        <button id="labPlay" type="button">▶ 播放</button>
+                        <input id="labTime" type="range" min="0" max="0" step="1" value="0" aria-label="時間">
+                        <span id="labClock" class="lab-clock"></span>
+                    </div>
+                    <label class="workout-pick">軌跡 <select id="labTrack"></select></label>
+                    <p id="labReadout" class="readout lab-readout" aria-live="off"></p>
+                    <p class="legend"><span class="sw sw-left"></span>左半身 <span class="sw sw-right"></span>右半身 <span class="sw sw-track"></span>軌跡（這一下，亮的是做過的部分）· 虛線＝畫面上看不到、AI 猜的關節 · 地上一格 25 公分，箭頭指向人的前面</p>
+                </div>
+            </section>
+
             <!-- 動作分析：用錄製時選的運動模式算次數、深度、錯誤（和鏡頭畫面同一套），也可以自己選 -->
             <section id="squatCard" class="card" aria-labelledby="squatTitle" hidden>
                 <h2 id="squatTitle">動作分析</h2>

@@ -255,6 +255,10 @@
 .sw-oblique { background: #FFC857; }
 .sw-front { background: #FF5C5C; }
 .sw-none { background: rgba(255, 255, 255, 0.18); }
+/* 3D 動作實驗室的圖例（12/1，顏色和 js/ui/lab3d-view.js 一樣） */
+.sw-left { background: #FF9F43; }
+.sw-right { background: #2ED3E6; }
+.sw-track { background: #FFC857; }
 .chart-side {
     display: grid;
     gap: 8px;
@@ -280,6 +284,62 @@
 /* 多一行重心（10/24）：沒選動作、深蹲 */
 .readout.three {
     min-height: 4.5em;
+}
+
+/* 3D 動作實驗室（12/1，js/ui/lab3d.js）：視角按鈕、可以拖曳轉的畫布、時間拉桿 */
+.lab-views {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.replay .lab-views button {
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-size: 13px;
+}
+.replay .lab-views button[aria-pressed="true"] {
+    border-color: var(--info);
+    background: rgba(76, 195, 255, 0.16);
+}
+/* 高度跟著寬度（手機直的時候不會太扁），最高 420；手機上下滑照樣捲動頁面，左右滑才是轉（js/ui/lab3d.js） */
+.lab-canvas {
+    display: block;
+    width: 100%;
+    height: min(75vw, 420px);
+    border-radius: 10px;
+    background: #17191B;
+    cursor: grab;
+    touch-action: pan-y;
+}
+.lab-canvas:active {
+    cursor: grabbing;
+}
+.lab-canvas:focus-visible {
+    outline: 2px solid var(--info);
+    outline-offset: 2px;
+}
+.lab-play {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 10px 0;
+}
+.lab-play input {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--accent);
+}
+.lab-clock {
+    min-width: 5em;
+    text-align: right;
+    color: var(--muted);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+.lab-readout {
+    min-height: 3em;
 }
 
 .table-wrap {

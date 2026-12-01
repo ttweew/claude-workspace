@@ -7,6 +7,7 @@ import { P } from '../skeleton/landmarks.js';
 import { VIEW_NAMES } from '../analysis/view.js';
 import { drawChart, xToTime } from '../ui/chart.js';
 import { makeDemoRecording } from '../data/synth.js';
+import { setupLab3d } from '../ui/lab3d.js';
 import { downloadText } from '../data/recorder.js';
 import { DEPTH_TEXT } from '../analysis/squat.js';
 import { WORKOUTS, isWorkout, formatSeconds } from '../analysis/workouts.js';
@@ -364,6 +365,7 @@ async function analyze() {
     showStats();
     showSquats();
     showWorld();
+    lab.load({ world: r.world, n: r.n, times: analysis.times, reps: analysis.reps, rawVis: r.rawVis, workout: analysis.workout, hasWorld: r.hasWorld });
     buildToggles();
     redraw();
 }
@@ -625,6 +627,19 @@ function showWorld() {
         : '這段錄影沒有判斷為側面拍的格子，沒有標準答案可以對照。正面拍的 3D 膝角準不準，請用兩支手機同時錄（實驗 H），兩個檔案各下載角度 CSV 來比較；曲線圖可以按「3D 膝角」看。';
 }
 
+// ---------- 3D 動作實驗室（12/1，js/ui/lab3d.js、js/ui/lab3d-view.js、js/analysis/motion3d.js） ----------
+// 立體骨架轉著看；時間和曲線圖同一個：點曲線圖、播放、拉這裡的時間拉桿，兩邊一起動
+const lab = setupLab3d({
+    none: $('labNone'), body: $('labBody'), canvas: $('lab3d'), views: $('labViews'), track: $('labTrack'),
+    play: $('labPlay'), time: $('labTime'), clock: $('labClock'), readout: $('labReadout')
+}, {
+    onSeek: i => {
+        stopPlaying();
+        selectTime(analysis.times[i]);
+    },
+    onPlay: togglePlay
+});
+
 // ---------- 摘要 ----------
 
 function showSummary() {
@@ -839,6 +854,7 @@ function redraw() {
     drawChart(chart, { key, times, series, bands: viewBands(), markers, cursor: rows[cursor].t, yMin: 0, yMax: 200, yStep: 30 });
     drawSkeleton();
     showReadout();
+    lab.draw(cursor);
 }
 
 // ---------- 選擇時間點：骨架與數字 ----------
@@ -960,6 +976,7 @@ function togglePlay() {
     if (cursor >= rows.length - 1) cursor = 0;
     playing = { start: performance.now(), from: rows[cursor].t };
     playBtn.textContent = '❚❚ 暫停';
+    lab.setPlaying(true);
     requestAnimationFrame(step);
 }
 
@@ -979,6 +996,7 @@ function step(now) {
 function stopPlaying() {
     playing = null;
     playBtn.textContent = '▶ 播放';
+    lab.setPlaying(false);
 }
 
 // ---------- 匯出 ----------

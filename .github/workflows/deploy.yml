@@ -31,9 +31,10 @@ jobs:
         run: |
           v="${GITHUB_SHA::8}"
           # 最上層的每一頁（*.html）都加：以前只寫了 index、replay、help 三頁，10/21 新增的實測報表（report.html）沒加到
-          sed -i "s#href=\"css/\([a-z-]*\)\.css\"#href=\"css/\1.css?v=$v\"#g; s#src=\"js/\([a-z/-]*\)\.js\"#src=\"js/\1.js?v=$v\"#g" *.html
+          # 檔名可以有數字（12/1 的 lab3d.js、motion3d.js）：以前只認英文字母，有數字的檔名加不到版本號，下面的安全檢查會停止發布
+          sed -i "s#href=\"css/\([a-z0-9-]*\)\.css\"#href=\"css/\1.css?v=$v\"#g; s#src=\"js/\([a-z0-9/-]*\)\.js\"#src=\"js/\1.js?v=$v\"#g" *.html
           # js 分在幾個子資料夾裡：每個檔案的 import（./x.js、../skeleton/x.js）都加上版本號
-          find js -name '*.js' -exec sed -i -E "s#(from '\.{1,2}/[A-Za-z/.-]*\.js)'#\1?v=$v'#g" {} +
+          find js -name '*.js' -exec sed -i -E "s#(from '\.{1,2}/[A-Za-z0-9/.-]*\.js)'#\1?v=$v'#g" {} +
           grep -c "?v=$v" *.html $(find js -name '*.js' | sort)
           # 安全檢查：每一頁的 CSS、JS 連結都要加到版本號
           if grep -nE 'href="css/[^"?]*\.css"|src="js/[^"?]*\.js"' *.html; then echo "有頁面的連結沒加到版本號"; exit 1; fi
