@@ -80,7 +80,8 @@ export function resultSummary(r) {
 }
 
 // 兩個模型的結果並排：{ a, b（resultSummary）, joints（主要關節的角度差）, sameReps（次數一樣）, repDiffs（每一下最低角度差 A − B） }
-// 每一下照順序配對（第 1 下對第 1 下）：次數不一樣時只配到少的那邊
+// 捷徑：每一下照順序配對（第 1 下對第 1 下），次數不一樣時只配到少的那邊；一個模型中間漏數或多數一下，後面就會對錯下。
+//   要比兩個模型次數不一樣的影片時，改成照每一下的時間配對
 export function compareResults(a, b, workoutId) {
     const sa = resultSummary(a), sb = resultSummary(b);
     const pairs = Math.min(sa.mins.length, sb.mins.length);
@@ -109,6 +110,9 @@ export function jointName(key, names) {
 //   標準答案是某種錯誤：這一下報了那種錯是抓到（tp），沒報是漏掉（fn）；標準答案是做對：報了任何錯是誤報（fp），沒報是沒事（tn）
 //   （和實測報表的算法一樣，js/data/test-report.js）
 //   照順序配對（第 1 下對第 1 下，和「每一下最低的角度」一樣）：這個模型沒數到的那幾下不算（missing）
+//   捷徑：照順序配對。模型中間漏數一下（例如第 2 下），第 2 下的標準答案就會拿去對它數到的下一下（其實是第 3 下），
+//     後面都差一下，沒數到的算成最後那幾下。「整段都是」同一種（實測錄的影片）不受影響；
+//     要一下一下標不同的答案時，改成照每一下的時間配對
 // judged(id)：這個模型判斷得了這種錯嗎（YOLO 沒有腳跟、腳尖，「腳跟離地」判斷不了：那一下不算，不是漏掉，skipped）
 // isTruth(id)：標準答案的代號在不在這個動作的清單裡（外面來的值先比對清單）
 // 回傳 { counts: { tp, fn, fp, tn }, used（算了幾下）, missing（沒數到的幾下）, skipped（判斷不了的幾下） }
