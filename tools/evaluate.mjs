@@ -61,6 +61,21 @@ export function score(rows, predictions, { kinds = true } = {}) {
     return out;
 }
 
+// 幾個動作的成績加起來（DTW 分不出種類的，種類也是「不比」）
+// 12/5 從 tools/train.mjs 搬來：tools/curve.mjs 也要用，放在 train.mjs 的話兩個檔案互相 import，
+// 命令列跑 train.mjs --curve 時兩邊互等，node 什麼都沒印就結束
+export function addScores(list) {
+    const out = { n: 0, kind: 0, binary: 0, good: { hit: 0, n: 0 }, wrong: { hit: 0, n: 0 } };
+    for (const s of list) {
+        if (!s.n) continue;
+        out.n += s.n;
+        out.kind = out.kind === null || s.kind === null ? null : out.kind + s.kind;
+        out.binary += s.binary;
+        for (const side of ['good', 'wrong']) { out[side].hit += s[side].hit; out[side].n += s[side].n; }
+    }
+    return out;
+}
+
 // AI 模型學到的門檻（11/3：說得出模型為什麼和規則不一樣）：拿訓練資料裡做對的那幾下每個數字的中位數當「標準的一下」，
 // 只把這種錯誤的數字從那裡每次加 0.1 慢慢加大，加到多少模型改猜成這種錯（和規則的門檻同一個單位）；加到規則門檻的 3 倍還不改，回傳 null
 // 伏地挺身、棒式的腰往下彎和屁股往上翹是同一個數字的正負（features.js），一起動，不然會試到真人做不出來的姿勢

@@ -137,7 +137,7 @@ test('EC3D 的標籤表：每個標籤有名字，對到網站的說法（做對
     }
 });
 
-test('EC3D 報告：數次數、規則判成什麼、四個指標、深度、網站的 AI 模型、用 EC3D 自己訓練（每次留一位當測試）', async () => {
+test('EC3D 報告：數次數、規則判成什麼、四個指標、深度、網站的 AI 模型、用 EC3D 自己訓練（每次留一位當測試）、學習曲線', async () => {
     // 兩位「受測者」：S1、S2 做得有一點不一樣
     const seqs = [];
     for (const [subject, k] of [['S1', 0], ['S2', 1]]) {
@@ -170,7 +170,7 @@ test('EC3D 報告：數次數、規則判成什麼、四個指標、深度、網
     assert.equal(rows.length, 10);
     assert.ok(rows.every(r => r.file.startsWith('ec3d_' + r.subject + '_')));
     const text = reportLines(all).join('\n');
-    for (const heading of ['## 1. 數次數', '## 2. 規則', '### 四個指標', '## 3. 深度', '## 4. AI 模型', '交叉驗證：每次留一位受測者當測試']) assert.ok(text.includes(heading), heading);
+    for (const heading of ['## 1. 數次數', '## 2. 規則', '### 四個指標', '## 3. 深度', '## 4. AI 模型', '交叉驗證：每次留一位受測者當測試', '## 5. 資料越多越準嗎', '  訓練 1 位（每次平均 5 下，試 2 次）']) assert.ok(text.includes(heading), heading);
     assert.ok(text.includes('| 弓箭步 | 2 | 0 | 0 | 2 | 0 | 100% | 100% | 100% | 100% |'));
     assert.ok(!text.includes('S1') && !text.includes('S2'), '報告只寫代號');
 });

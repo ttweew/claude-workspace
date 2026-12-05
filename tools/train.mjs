@@ -3,6 +3,7 @@
 //   node tools/train.mjs --synthetic A,B,C,D,E,F,G,H --test G,H         合成的受測者（tests/synthetic-sets.mjs，不是真人），G、H 當測試
 //   node tools/train.mjs 實測檔或資料夾… --test C [--out models.json]    真人的實測檔
 //   node tools/train.mjs --synthetic A,B,C,D --cv [--out models.json]    交叉驗證（11/3 保養）：每一位輪流當測試
+//   node tools/train.mjs 實測檔或資料夾… --curve                         學習曲線（12/5，tools/curve.mjs）：多幾個人、多做幾下各準多少
 // 每個動作一個模型：用訓練的受測者長森林，拿測試的受測者比 AI 模型、規則、DTW 各猜對幾下（tools/evaluate.mjs）
 // 訓練和測試照受測者分（tools/split.mjs），混到就不訓練；--out 把每個動作的模型存成一個 JSON
 // （加 --cv 時存的是用全部受測者訓練的模型：交叉驗證只是用來估準確率）
@@ -13,12 +14,16 @@ import { writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { buildDataset, readSources } from './dataset.mjs';
 import { splitBySubject, checkSplit, splitLine } from './split.mjs';
-import { rulePrediction, fitSimilarity, similarityPrediction, score, ratio, learnedLimit } from './evaluate.mjs';
+import { rulePrediction, fitSimilarity, similarityPrediction, score, addScores, ratio, learnedLimit } from './evaluate.mjs';
+import { curveLines } from './curve.mjs';
 import { trainModel, predictModel, featureUse } from '../js/analysis/forest.js';
 import { featureColumns } from '../js/analysis/features.js';
 import { FORM_RULES } from '../js/analysis/form.js';
 import { WORKOUTS } from '../js/analysis/workouts.js';
 import { WORKOUT_ORDER } from '../js/data/test-report.js';
+
+// addScores 12/5 搬到 evaluate.mjs（tools/curve.mjs 也用）；從這裡拿的照樣拿得到
+export { addScores };
 
 // 一個動作：用 train 訓練、拿 test 比 → { workout, model, threshold（DTW 的門檻）, train, test（幾下）, forest, rules, dtw（成績） }
 export function compareOne(workout, train, test, options = {}) {
@@ -37,19 +42,6 @@ export function compareOne(workout, train, test, options = {}) {
 // 訓練、測試都有的每個動作（照實測報表的順序）
 export function compareAll(train, test, options = {}) {
     return WORKOUT_ORDER.filter(w => train.some(r => r.workout === w) && test.some(r => r.workout === w)).map(w => compareOne(w, train, test, options));
-}
-
-// 幾個動作的成績加起來（DTW 分不出種類的，種類也是「不比」）
-export function addScores(list) {
-    const out = { n: 0, kind: 0, binary: 0, good: { hit: 0, n: 0 }, wrong: { hit: 0, n: 0 } };
-    for (const s of list) {
-        if (!s.n) continue;
-        out.n += s.n;
-        out.kind = out.kind === null || s.kind === null ? null : out.kind + s.kind;
-        out.binary += s.binary;
-        for (const side of ['good', 'wrong']) { out[side].hit += s[side].hit; out[side].n += s[side].n; }
-    }
-    return out;
 }
 
 // AI 模型學到的門檻（和規則比）、最常看的三個數字（11/3：說得出模型為什麼和規則不一樣）
@@ -145,7 +137,7 @@ export function moduleText(file, command, cvSummary) {
 }
 
 async function main(args) {
-    let out = null, synthetic = null, testSubjects = null, cv = false, moduleOut = null;
+    let out = null, synthetic = null, testSubjects = null, cv = false, moduleOut = null, curve = false;
     const paths = [];
     const codes = text => String(text || '').split(',').map(c => c.trim()).filter(Boolean);
     for (let i = 0; i < args.length; i++) {
@@ -153,11 +145,12 @@ async function main(args) {
         else if (args[i] === '--synthetic') synthetic = args[++i];
         else if (args[i] === '--test') testSubjects = codes(args[++i]);
         else if (args[i] === '--cv') cv = true;
+        else if (args[i] === '--curve') curve = true;
         else if (args[i] === '--module') moduleOut = args[++i];
         else paths.push(args[i]);
     }
-    if ((!paths.length && !synthetic) || (!cv && (!testSubjects || !testSubjects.length)) || (moduleOut && !cv)) {
-        console.error('用法：node tools/train.mjs 實測檔或資料夾… --test C（或 --cv）[--out models.json]，或 node tools/train.mjs --synthetic A,B,C,D --test D（或 --cv）；--module 要和 --cv 一起用');
+    if ((!paths.length && !synthetic) || (!cv && !curve && (!testSubjects || !testSubjects.length)) || (moduleOut && !cv)) {
+        console.error('用法：node tools/train.mjs 實測檔或資料夾… --test C（或 --cv、--curve）[--out models.json]，或 node tools/train.mjs --synthetic A,B,C,D --test D（或 --cv、--curve）；--module 要和 --cv 一起用');
         process.exitCode = 1;
         return;
     }
@@ -169,6 +162,11 @@ async function main(args) {
     const { rows, failed } = await buildDataset(sources);
     for (const f of failed) console.log('沒有讀到 ' + f.name + '：' + f.why);
     const synth = rows.filter(r => r.synthetic).length;
+    if (curve) {
+        if (synth) console.log('其中 ' + synth + ' 列是合成的（示範動畫的火柴人，不是真人）：只能拿來試流程');
+        console.log(curveLines(rows).join('\n'));
+        return;
+    }
     if (cv) {
         if (synth) console.log('其中 ' + synth + ' 列是合成的（示範動畫的火柴人，不是真人）：只能拿來試流程，準確率不能當成研究結果');
         let folds;
