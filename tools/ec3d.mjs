@@ -31,7 +31,8 @@ export function subjectCodes(sequences) {
 // 全部的段：先檢查（不對的跳過、寫原因），再一段一段算
 // 回傳 { results: [{ exercise, workout, label, info（LABELS 的那一筆）, subject（代號）, rep（第幾段）, items（網站算到的每一下） }],
 //        skipped: [{ index, why }] }
-export async function analyzeAll(sequences, { mirror = false } = {}) {
+// codes：受測者的代號（subjectCodes 的結果）；只算一部分的段時要傳整份的，同一個人的代號才會和整份一樣（tools/ec3d-mix.mjs）
+export async function analyzeAll(sequences, { mirror = false, codes = null } = {}) {
     const list = Array.isArray(sequences) ? sequences : [];
     const skipped = [], good = [];
     list.forEach((seq, index) => {
@@ -39,14 +40,14 @@ export async function analyzeAll(sequences, { mirror = false } = {}) {
         if (why) skipped.push({ index, why });
         else good.push(seq);
     });
-    const codes = subjectCodes(good);
+    const code = codes || subjectCodes(good);
     const results = [];
     for (const seq of good) {
         const workout = WORKOUT_OF.get(seq.exercise);
         const r = await analyzeRecording(toRecording(seq, { mirror }), VIEW.width, VIEW.height, { workout });
         results.push({
             exercise: seq.exercise, workout, label: seq.label, info: LABELS.get(seq.exercise).get(seq.label),
-            subject: codes.get(seq.subject), rep: Number.isInteger(seq.rep) ? seq.rep : null, items: r.reps
+            subject: code.get(seq.subject) || null, rep: Number.isInteger(seq.rep) ? seq.rep : null, items: r.reps
         });
     }
     return { results, skipped };
