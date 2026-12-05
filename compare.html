@@ -92,6 +92,13 @@
                 <label class="chart-pick">整段都是<select id="truthAll"></select></label>
                 <div class="table-wrap" tabindex="0" role="region" aria-label="每一下的標準答案（表格，可以左右捲動）"><table id="truthTable" class="stats"></table></div>
                 <div class="table-wrap" tabindex="0" role="region" aria-label="兩個模型的四個指標（表格，可以左右捲動）"><table id="metricTable" class="stats"></table></div>
+                <!-- 下載標好的錄製檔（12/5，js/data/labels.js）：教練影片、示範影片一下一下標好之後，給 AI 模型當真人的訓練資料
+                     （tools/dataset.mjs、tools/train.mjs 讀得懂）；骨架用模型 A 的，標好的每一下寫進 meta.labels -->
+                <div class="compare-actions label-download">
+                    <label>影片裡的人（代號）<input id="labelSubject" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="labelNote"></label>
+                    <button id="downloadLabeled" type="button">下載標好的錄製檔（給 AI 訓練）</button>
+                </div>
+                <p id="labelNote" class="note" role="status" aria-live="polite">標好之後下載，拿去訓練 AI 模型（tools/train.mjs）。只用代號（例如 C1），不寫名字；同一個人每段影片用同一個代號。骨架用模型 A 的，「—（不算）」的那幾下不放進去。</p>
             </div>
             <p id="metricNote" class="note"></p>
             <h3>兩個模型的角度差多少</h3>

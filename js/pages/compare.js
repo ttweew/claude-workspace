@@ -11,7 +11,8 @@ import { MODEL_KEYS, profileOf, shortName, hasFeet } from '../ai/models.js';
 import { analyzeRecording, ANGLE_KEYS } from '../data/replay-core.js';
 import { compareResults, jointsFor, errorCounts, repsInRows } from '../analysis/model-compare.js';
 import { scores, percentText } from '../data/metrics.js';
-import { conditionsFor } from '../data/test-mode.js';
+import { conditionsFor, subjectCode } from '../data/test-mode.js';
+import { labelReps } from '../data/labels.js';
 import { ANGLES } from '../analysis/angles.js';
 import { WORKOUTS, isWorkout, formatSeconds } from '../analysis/workouts.js';
 import { errorShort, unjudgedRules, errorRule } from '../analysis/form.js';
@@ -389,6 +390,8 @@ function showTruth() {
         tbody.append(tr);
     }
     $('truthTable').replaceChildren(thead, tbody);
+    // 換了一段影片、重新跑：上一次「下載了幾下」的那句改回說明（代號留著：下一段可能是同一個人）
+    setStatus($('labelNote'), LABEL_NOTE);
     showMetrics();
 }
 $('truthAll').addEventListener('change', () => {
@@ -481,7 +484,8 @@ $('frameSlider').addEventListener('input', () => showFrame(Number($('frameSlider
 
 // ---------- 下載 ----------
 // 錄製檔：和首頁錄的同一個格式（js/data/recorder.js），可以拿到重播分析打開
-async function downloadRecording(side) {
+// extra：多寫進 meta 的（標好的答案 labels）；prefix：檔名開頭
+async function downloadRecording(side, extra = {}, prefix = 'compare_') {
     if (!result) return;
     const key = result.keys[side];
     const rec = new PoseRecorder();
@@ -494,14 +498,39 @@ async function downloadRecording(side) {
         videoWidth: result.width,
         videoHeight: result.height,
         workout: result.workout,
-        sampleRate: result.rate
+        sampleRate: result.rate,
+        ...extra
     }, Math.ceil(result.times[result.times.length - 1]) + 10);
     for (const f of result.frames[side]) rec.add(f.t, f.raw, f.world);
     rec.stop();
     const blob = await buildFile(rec.jsonChunks(), 'application/json');
-    downloadBlob('compare_' + side + '_' + profileOf(key).file + '_' + result.workout + '.json', blob);
+    downloadBlob(prefix + side + '_' + profileOf(key).file + '_' + result.workout + '.json', blob);
 }
 $('downloadA').addEventListener('click', () => downloadRecording('A'));
+
+// 下載標好的錄製檔那一句本來的說明（showTruth 每次重新跑都改回來）
+const LABEL_NOTE = $('labelNote').textContent;
+// 標好的錄製檔（12/5，js/data/labels.js）：模型 A 的骨架＋標好的每一下（meta.labels），給 AI 模型當真人的訓練資料
+// （tools/dataset.mjs、tools/train.mjs 讀得懂）。「—（不算）」的那幾下不放；代號和實測模式同一個規則（只有英文字母和數字）
+$('downloadLabeled').addEventListener('click', async () => {
+    if (!result) return;
+    const note = $('labelNote');
+    const unit = WORKOUTS[result.workout].kind === 'hold' ? ' 次' : ' 下';
+    const reps = labelReps(result.cmp.pairs, truths, { a: result.analyses.A.reps || [], b: result.analyses.B.reps || [] }, 'a');
+    const subject = subjectCode($('labelSubject').value);
+    if (!reps.length) {
+        setStatus(note, '還沒標：先在上面標每一' + unit.trim() + '的標準答案（「—（不算）」的不放進去）。', true);
+        return;
+    }
+    if (!subject) {
+        setStatus(note, '先填影片裡的人的代號（英文字母或數字，例如 C1），不寫名字。', true);
+        return;
+    }
+    $('labelSubject').value = subject;
+    // 檔案做好、交給瀏覽器下載之後才寫「下載了」
+    await downloadRecording('A', { labels: { subject, reps } }, 'labeled_' + subject + '_');
+    setStatus(note, '下載了 ' + reps.length + unit + '標好的（代號 ' + subject + '）：拿去訓練 AI 模型（tools/train.mjs 檔案或資料夾 --cv）。');
+});
 $('downloadB').addEventListener('click', () => downloadRecording('B'));
 
 // 角度 CSV：每一格一列，兩個模型的每個角度各一欄（看不到的空著）

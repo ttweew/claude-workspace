@@ -2,12 +2,14 @@
 //   選影片（tests/browser/fixtures/clip.webm：ffmpeg 的測試畫面 8 秒，不是真人）→ 深蹲、lite 對 YOLO26n → 兩邊數到一樣的次數、
 //   角度差 0（同一串骨架）；YOLO 那張卡片寫「判斷不了：腳跟離地」；下載兩份錄製檔（重播分析讀得懂）和 CSV；320 寬、axe-core
 //   12/5：每一下照時間配對：YOLO 播的那一串中間少一下 → 第 2 下寫 B 沒數到，第 3 下照樣對到同一下
+//   12/5：下載標好的錄製檔（js/data/labels.js）：還沒標、沒填代號的說清楚；「—（不算）」的不放；訓練工具（tools/dataset.mjs）讀得懂
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { launch, serve, open, script, rep, violations } from './harness.mjs';
 import { parseRecording, analyzeRecording } from '../../js/data/replay-core.js';
+import { buildDataset } from '../../tools/dataset.mjs';
 
 const CLIP = fileURLToPath(new URL('./fixtures/clip.webm', import.meta.url));
 const stand = (id, frames) => ({ id, depth: 0, frames });
@@ -147,6 +149,36 @@ test('模型對照：YOLO 中間漏數一下 → 照時間配對，第 2 下寫 
     const truthRows = await page.$$eval('#truthTable tbody tr', rows => rows.map(r => [...r.children].map(c => c.textContent)));
     assert.equal(truthRows.length, 3);
     assert.equal(truthRows[1][3], '沒數到');
+    // 下載標好的錄製檔：還沒標 → 說要先標；沒填代號 → 說要填（都不下載）
+    let downloads = 0;
+    page.on('download', () => downloads++);
+    const labelNote = () => page.$eval('#labelNote', el => [el.textContent, el.classList.contains('error')]);
+    await page.click('#downloadLabeled');
+    assert.deepEqual(await labelNote(), ['還沒標：先在上面標每一下的標準答案（「—（不算）」的不放進去）。', true]);
+    // 第 1 下做對、第 2 下（B 沒數到，A 有）故意腳跟離地、第 3 下不算
+    await page.selectOption('#truthTable select[data-rep="0"]', 'good');
+    await page.selectOption('#truthTable select[data-rep="1"]', 'heel');
+    await page.click('#downloadLabeled');
+    assert.deepEqual(await labelNote(), ['先填影片裡的人的代號（英文字母或數字，例如 C1），不寫名字。', true]);
+    assert.equal(downloads, 0);
+    // 代號整理成大寫、只留英文字母和數字（和實測模式一樣）
+    await page.fill('#labelSubject', 'c-1');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#downloadLabeled')]);
+    assert.equal(await page.inputValue('#labelSubject'), 'C1');
+    assert.deepEqual(await labelNote(), ['下載了 2 下標好的（代號 C1）：拿去訓練 AI 模型（tools/train.mjs 檔案或資料夾 --cv）。', false]);
+    assert.match(dl.suggestedFilename(), /^labeled_C1_A_pose_landmarker_lite_squat\.json$/);
+    const text = readFileSync(await dl.path(), 'utf8');
+    const labeled = parseRecording(text);
+    assert.equal(labeled.meta.model, 'pose_landmarker_lite');
+    assert.equal(labeled.meta.source, 'compare');
+    assert.equal(labeled.meta.labels.subject, 'C1');
+    assert.deepEqual(labeled.meta.labels.reps.map(r => r.condition), ['good', 'heel']);
+    // 訓練工具讀得懂：重算之後兩下都配得到，每一下的標記是標的答案、有特徵
+    const data = await buildDataset([{ name: dl.suggestedFilename(), text }]);
+    assert.deepEqual(data.failed, []);
+    assert.deepEqual(data.labels, { files: 1, rows: 2, missed: 0, relabeled: 0 });
+    assert.deepEqual(data.rows.map(r => [r.subject, r.workout, r.condition, r.n, r.blind, r.synthetic]), [['C1', 'squat', 'good', 1, false, false], ['C1', 'squat', 'heel', 2, false, false]]);
+    assert.ok(data.rows.every(r => typeof r.features.min === 'number' && typeof r.features.heel === 'number'));
     await page.selectOption('#truthAll', 'good');
     const metrics = await page.$$eval('#metricTable tbody tr', rows => rows.map(r => [...r.children].map(c => c.textContent)));
     assert.deepEqual(metrics.map(r => r.slice(1, 5)), [['0', '0', '0', '3'], ['0', '0', '0', '2']]);

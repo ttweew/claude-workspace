@@ -8,7 +8,11 @@ import { WORKOUTS } from '../analysis/workouts.js';
 import { keyOfFile } from '../ai/models.js';
 
 export async function analyzeOne(text) {
-    const parsed = parseRecording(text);
+    return analyzeParsed(parseRecording(text));
+}
+
+// 已經讀好的錄製檔（parseRecording 的結果）：tools/dataset.mjs 先讀一次看是不是標好答案的檔案（12/5），不用再讀第二次
+export async function analyzeParsed(parsed) {
     const info = testInfo(parsed.meta);
     if (!info) throw new Error('不是實測模式錄的檔案');
     if (needsFrameSize(parsed.meta)) throw new Error('檔案沒有記錄畫面大小');

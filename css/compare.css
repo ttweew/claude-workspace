@@ -111,3 +111,29 @@
     font-weight: 400;
     color: var(--muted);
 }
+
+/* 下載標好的錄製檔（12/5）：代號的格子窄一點，和按鈕排在同一行（手機上放不下時換行）
+   格子和首頁實測模式的受測者代號一樣（深色、圓角、字 16px：iPhone 點選時才不會自動放大畫面） */
+.label-download {
+    align-items: flex-end;
+}
+.label-download label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--muted);
+    font-size: 14px;
+}
+.label-download input {
+    width: 8em;
+    max-width: 100%;
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #24272B;
+    color: #FFFFFF;
+    font: inherit;
+    font-size: 16px;
+    text-transform: uppercase;
+}
