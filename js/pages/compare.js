@@ -9,7 +9,7 @@ import { looksLikeVideo } from '../platform/video-source.js';
 import { openSource } from '../ai/pose-source.js';
 import { MODEL_KEYS, profileOf, shortName, hasFeet } from '../ai/models.js';
 import { analyzeRecording, ANGLE_KEYS } from '../data/replay-core.js';
-import { compareResults, jointsFor, errorCounts } from '../analysis/model-compare.js';
+import { compareResults, jointsFor, errorCounts, repsInRows } from '../analysis/model-compare.js';
 import { scores, percentText } from '../data/metrics.js';
 import { conditionsFor } from '../data/test-mode.js';
 import { ANGLES } from '../analysis/angles.js';
@@ -223,9 +223,11 @@ async function run() {
 }
 
 // ---------- 結果 ----------
+// text：字，或做好的一小塊畫面（例如 repLabel 的兩行）
 function cell(tag, text) {
     const el = document.createElement(tag);
-    el.textContent = text;
+    if (text instanceof Node) el.append(text);
+    else el.textContent = text;
     return el;
 }
 function table(el, head, rows) {
@@ -243,6 +245,20 @@ function table(el, head, rows) {
 }
 const deg = v => (v === null || v === undefined ? '—' : v + '°');
 const signedDeg = v => (v === null || v === undefined ? '—' : (v > 0 ? '+' : '') + v + '°');
+// 照時間配好的第 k 下（compareResults 的 pairs）：「第 2 下」，下面一行小字「（4.3 秒）」是這一下在影片裡開始的時間，
+//   和下面拖曳畫面的秒數同一種寫法（小數 1 位），拖到那裡就看得到這一下。
+//   秒數放第二行：放同一行時第一欄變寬，手機（390 寬）上「B 報的錯誤」那一欄被擠到要左右捲才看得到（12/5 截圖）
+function repLabel(k, t, unit) {
+    const label = document.createDocumentFragment();
+    label.append('第 ' + (k + 1) + unit);
+    if (Number.isFinite(t)) {
+        const time = document.createElement('span');
+        time.className = 'rep-time';
+        time.textContent = '（' + t.toFixed(1) + ' 秒）';
+        label.append(time);
+    }
+    return label;
+}
 
 function modelCard(side) {
     const key = result.keys[side];
@@ -279,11 +295,9 @@ function showResult() {
     const kind = WORKOUTS[result.workout].kind;
     const repRows = [];
     if (kind === 'reps') {
-        const n = Math.max(cmp.a.mins.length, cmp.b.mins.length);
-        for (let i = 0; i < n; i++) {
-            const d = i < cmp.repDiffs.length ? cmp.repDiffs[i] : null;
-            repRows.push(['第 ' + (i + 1) + ' 下', deg(cmp.a.mins[i] ?? null), deg(cmp.b.mins[i] ?? null), signedDeg(d)]);
-        }
+        // 照時間配對（12/5）：只有一個模型數到的那一下，另一邊寫「沒數到」
+        const min = (s, i) => (i === null ? '沒數到' : deg(s.mins[i] ?? null));
+        cmp.pairs.forEach((p, k) => repRows.push([repLabel(k, p.t, ' 下'), min(cmp.a, p.a), min(cmp.b, p.b), signedDeg(p.diff)]));
     }
     $('repTable').hidden = !repRows.length;
     table($('repTable'), ['第幾下', 'A 最低', 'B 最低', '差（A－B）'], repRows);
@@ -331,7 +345,9 @@ function select(options, value, label) {
 }
 function showTruth() {
     const reps = side => result.analyses[side].reps || [];
-    const n = Math.max(reps('A').length, reps('B').length);
+    // 每一列是照時間配好的一下（12/5，compareResults 的 pairs）：兩個模型都數到，或只有一個數到
+    const pairs = result.cmp.pairs;
+    const n = pairs.length;
     truths = new Array(n).fill(null);
     const options = truthOptions();
     const unit = WORKOUTS[result.workout].kind === 'hold' ? ' 次' : ' 下';
@@ -347,7 +363,10 @@ function showTruth() {
     }
     $('truthAll').replaceChildren(new Option('每一下自己標', ''), ...options.map(([v, text]) => new Option(text, v)));
     // 每一下一列：標準答案（選單）、A 和 B 這一下報了什麼錯
-    const said = (side, i) => (i >= reps(side).length ? '沒數到' : (reps(side)[i].errors || []).map(errorShort).join('、') || '沒有錯誤');
+    const said = (side, i) => {
+        const k = pairs[i][side.toLowerCase()];
+        return k === null ? '沒數到' : (reps(side)[k].errors || []).map(errorShort).join('、') || '沒有錯誤';
+    };
     const thead = document.createElement('thead');
     const head = document.createElement('tr');
     head.append(...['第幾' + unit.trim(), '標準答案', 'A 報的錯誤', 'B 報的錯誤'].map(h => cell('th', h)));
@@ -366,7 +385,7 @@ function showTruth() {
         });
         const td = document.createElement('td');
         td.append(pick);
-        tr.append(cell('th', '第 ' + (i + 1) + unit), td, cell('td', said('A', i)), cell('td', said('B', i)));
+        tr.append(cell('th', repLabel(i, pairs[i].t, unit)), td, cell('td', said('A', i)), cell('td', said('B', i)));
         tbody.append(tr);
     }
     $('truthTable').replaceChildren(thead, tbody);
@@ -388,7 +407,7 @@ function showMetrics() {
     const rows = [], notes = [];
     const unit = WORKOUTS[result.workout].kind === 'hold' ? ' 次' : ' 下';
     for (const side of ['A', 'B']) {
-        const r = errorCounts(truths, result.analyses[side].reps, { judged: judgedBy(result.keys[side]), isTruth });
+        const r = errorCounts(truths, repsInRows(result.cmp.pairs, result.analyses[side].reps, side.toLowerCase()), { judged: judgedBy(result.keys[side]), isTruth });
         const s = scores(r.counts);
         const { tp, fn, fp, tn } = r.counts;
         rows.push([side + '：' + shortName(result.keys[side]), String(tp), String(fn), String(fp), String(tn),

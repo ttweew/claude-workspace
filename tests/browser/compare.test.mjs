@@ -1,6 +1,7 @@
 // 模型對照頁（compare.html，11/21）：瀏覽器端到端，假的 MediaPipe 和假的 YOLO 播同一串骨架（harness.mjs），合成的測試影片
 //   選影片（tests/browser/fixtures/clip.webm：ffmpeg 的測試畫面 8 秒，不是真人）→ 深蹲、lite 對 YOLO26n → 兩邊數到一樣的次數、
 //   角度差 0（同一串骨架）；YOLO 那張卡片寫「判斷不了：腳跟離地」；下載兩份錄製檔（重播分析讀得懂）和 CSV；320 寬、axe-core
+//   12/5：每一下照時間配對：YOLO 播的那一串中間少一下 → 第 2 下寫 B 沒數到，第 3 下照樣對到同一下
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,6 +13,10 @@ const CLIP = fileURLToPath(new URL('./fixtures/clip.webm', import.meta.url));
 const stand = (id, frames) => ({ id, depth: 0, frames });
 // 8 秒（240 格）裡排 2 下深蹲
 const SQUAT = script([stand('squat', 20), ...[1, 2].flatMap(() => rep('squat', { rest: 30 })), stand('squat', 40)]);
+// 8 秒裡排 3 下快一點的深蹲（一下 62 格，約 2 秒）；給 YOLO 的那一串把第 2 下換成站著不動 62 格（YOLO 漏數第 2 下），其他格子一樣
+const quick = () => rep('squat', { half: 20, rest: 20 });
+const THREE = script([stand('squat', 20), ...quick(), ...quick(), ...quick(), stand('squat', 30)]);
+const MISS_SECOND = script([stand('squat', 20), ...quick(), stand('squat', 62), ...quick(), stand('squat', 30)]);
 
 let browser, site;
 test.before(async () => {
@@ -55,6 +60,8 @@ test('模型對照：lite 對 YOLO26n、同一串骨架 → 次數一樣、角�
     assert.equal(await page.$eval('#chartJoint', s => s.selectedOptions[0].textContent), Number(right[1]) > Number(left[1]) ? right[0] : left[0]);
     const reps = await page.$$eval('#repTable tbody tr', rows => rows.map(r => [...r.children].map(c => c.textContent)));
     assert.deepEqual(reps.map(r => r[3]), ['0°', '0°']);
+    // 每一列寫這一下在影片的第幾秒開始（照時間配對，12/5）
+    assert.ok(reps.every((r, k) => new RegExp('^第 ' + (k + 1) + ' 下（\\d+\\.\\d 秒）$').test(r[0])), reps.map(r => r[0]).join('、'));
     // 下載：錄製檔是網站的格式，重播分析的算法讀得懂、一樣數到 2 下
     for (const [btn, model] of [['#downloadA', 'pose_landmarker_lite'], ['#downloadB', 'yolo26n-pose']]) {
         const [dl] = await Promise.all([page.waitForEvent('download'), page.click(btn)]);
@@ -112,6 +119,38 @@ test('模型對照：lite 對 YOLO26n、同一串骨架 → 次數一樣、角�
     assert.equal(await page.isVisible('#truthBox'), false);
     assert.equal(await page.$$eval('#truthTable tr, #metricTable tr, #truthAll option', els => els.length), 0);
     assert.deepEqual(await violations(page), []);
+    assert.deepEqual(page.errors, []);
+    await context.close();
+});
+
+test('模型對照：YOLO 中間漏數一下 → 照時間配對，第 2 下寫 B 沒數到，後面不會對錯', async () => {
+    const { context, page } = await open(browser, THREE, { yoloFrames: MISS_SECOND });
+    await page.goto(site.base + 'compare.html');
+    await page.setInputFiles('#videoInput', CLIP);
+    await page.waitForFunction(() => /選好動作/.test(document.getElementById('loadStatus').textContent), null, { timeout: 20000 });
+    await page.selectOption('#workoutPick', 'squat');
+    await page.selectOption('#modelA', 'lite');
+    await page.selectOption('#modelB', 'yolo-n');
+    await page.click('#runBtn');
+    await page.waitForFunction(() => /完成/.test(document.getElementById('runStatus').textContent), null, { timeout: 240000 });
+    const cards = await page.$$eval('#modelCards .model-card', els => els.map(e => e.textContent));
+    assert.match(cards[0], /次數：3 下/);
+    assert.match(cards[1], /次數：2 下/);
+    // 每一下最低的角度：第 2 下 B 沒數到；第 3 下兩邊是同一下、差 0°
+    //   （以前照順序：A 的第 2 下對到 B 的第 2 下，其實是第 3 下；B 的第 3 欄留空）
+    const reps = await page.$$eval('#repTable tbody tr', rows => rows.map(r => [...r.children].map(c => c.textContent)));
+    assert.equal(reps.length, 3);
+    assert.match(reps[1][0], /^第 2 下（\d+\.\d 秒）$/);
+    assert.equal(reps[1][2], '沒數到');
+    assert.deepEqual(reps.map(r => r[3]), ['0°', '—', '0°']);
+    // 四個指標：第 2 列 B 寫沒數到；整段都是做對 → A 沒事 3、B 沒事 2，下面寫 B 沒數到 1 下
+    const truthRows = await page.$$eval('#truthTable tbody tr', rows => rows.map(r => [...r.children].map(c => c.textContent)));
+    assert.equal(truthRows.length, 3);
+    assert.equal(truthRows[1][3], '沒數到');
+    await page.selectOption('#truthAll', 'good');
+    const metrics = await page.$$eval('#metricTable tbody tr', rows => rows.map(r => [...r.children].map(c => c.textContent)));
+    assert.deepEqual(metrics.map(r => r.slice(1, 5)), [['0', '0', '0', '3'], ['0', '0', '0', '2']]);
+    assert.match(await page.textContent('#metricNote'), /B 沒數到 1 下/);
     assert.deepEqual(page.errors, []);
     await context.close();
 });
