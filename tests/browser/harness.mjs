@@ -323,7 +323,8 @@ const MODEL = 'https://storage.googleapis.com/mediapipe-models/**';
 // 一個瀏覽環境（等於一個乾淨的瀏覽器分頁）：假 AI 播 frames；errors 收集網頁的程式錯誤
 // 擋在整個環境上（context.route），Service Worker 發出的請求也攔得到
 // yoloOthers：假的 YOLO 畫面裡另外站著的人（fakeLiteRt 的 others，11/22）；yoloGpu：假的 GPU（fakeLiteRt 的 gpu，11/27）
-export async function open(browser, frames, { width = 1280, height = 900, mobile = false, yoloOthers = [], yoloGpu = null } = {}) {
+// yoloFrames：假的 YOLO 改播這一串（12/5，模型對照測「YOLO 中間漏數一下」）；沒給就和 MediaPipe 播同一串 frames
+export async function open(browser, frames, { width = 1280, height = 900, mobile = false, yoloOthers = [], yoloGpu = null, yoloFrames = null } = {}) {
     const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
     const page = await context.newPage();
     page.errors = [];
@@ -343,7 +344,7 @@ export async function open(browser, frames, { width = 1280, height = 900, mobile
         await context.route(cdn, route => route.fulfill({ body: 'fake-engine', contentType: 'application/octet-stream', headers: { 'Access-Control-Allow-Origin': '*' } }));
     }
     await context.route('**/models/yolo/*.tflite*', route => route.fulfill({ body: 'fake-model', contentType: 'application/octet-stream' }));
-    await context.route('**/vendor/litertjs/litert-core.js*', route => route.fulfill({ body: fakeLiteRt(frames, yoloOthers, yoloGpu), contentType: 'text/javascript' }));
+    await context.route('**/vendor/litertjs/litert-core.js*', route => route.fulfill({ body: fakeLiteRt(yoloFrames || frames, yoloOthers, yoloGpu), contentType: 'text/javascript' }));
     await context.route('https://www.gstatic.com/firebasejs/**', route => {
         const file = new URL(route.request().url()).pathname.split('/').pop();
         const body = Object.prototype.hasOwnProperty.call(FAKE_FIREBASE, file) ? FAKE_FIREBASE[file] : null;

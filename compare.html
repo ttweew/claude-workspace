@@ -88,7 +88,7 @@
             <h3>老師的四個指標</h3>
             <!-- 沒有可以標的（自由模式、兩個模型都沒數到任何一下）：整個收起來，只留下面那一句寫為什麼 -->
             <div id="truthBox">
-                <p class="note">網站不知道每一下真的做對還是做錯：照錄影時做的標好（例如實測的「故意上身前傾 5 下」，選「整段都是：故意上身前傾」），兩個模型各算一次精確率、召回率、準確率、F1。照順序配對（第 1 下對第 1 下）；模型沒數到的那一下、判斷不了的錯誤（YOLO 沒有腳跟、腳尖）不算。</p>
+                <p class="note">網站不知道每一下真的做對還是做錯：照錄影時做的標好（例如實測的「故意上身前傾 5 下」，選「整段都是：故意上身前傾」），兩個模型各算一次精確率、召回率、準確率、F1。照時間配對：兩個模型同一下的時間重疊才算同一下，每一列寫這一下在影片的第幾秒開始；某個模型沒數到的那一下、判斷不了的錯誤（YOLO 沒有腳跟、腳尖）不算。</p>
                 <label class="chart-pick">整段都是<select id="truthAll"></select></label>
                 <div class="table-wrap" tabindex="0" role="region" aria-label="每一下的標準答案（表格，可以左右捲動）"><table id="truthTable" class="stats"></table></div>
                 <div class="table-wrap" tabindex="0" role="region" aria-label="兩個模型的四個指標（表格，可以左右捲動）"><table id="metricTable" class="stats"></table></div>

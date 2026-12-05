@@ -103,3 +103,11 @@
     outline: 3px solid var(--info);
     outline-offset: 2px;
 }
+
+/* 照時間配好的每一下（12/5，js/pages/compare.js 的 repLabel）：秒數放第二行小字，第一欄不會太寬 */
+.rep-time {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted);
+}

@@ -1,7 +1,8 @@
 // 兩個模型對照（js/analysis/model-compare.js，11/21）：角度差、次數、每一下最低角度的配對、錯誤統計
+//   12/5：每一下照時間配對（matchReps）：中間漏數、多數一下，後面不會對錯；時間壞掉的不配、不出錯
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { angleDiff, resultSummary, compareResults, jointsFor, MAIN_JOINTS } from '../js/analysis/model-compare.js';
+import { angleDiff, resultSummary, compareResults, jointsFor, MAIN_JOINTS, matchReps, overlapRatio, OVERLAP_MIN } from '../js/analysis/model-compare.js';
 import { ANGLE_KEYS, analyzeRecording } from '../js/data/replay-core.js';
 import { demoLandmarks } from './helpers.mjs';
 
@@ -59,12 +60,18 @@ test('一個模型的整理：找到人的比例、幾下、每一下最低角�
     assert.deepEqual(resultSummary(null), { frames: 0, seen: 0, reps: 0, mins: [], seconds: [], errors: {} });
 });
 
-test('兩個模型並排：次數不一樣時每一下照順序配到少的那邊', () => {
-    const a = fake(3, () => 90, { reps: [{ min: 80 }, { min: 90 }, { min: 100 }] });
-    const b = fake(3, () => 85, { reps: [{ min: 70 }, { min: 95 }] });
+test('兩個模型並排：每一下照時間配對，B 中間漏數一下，後面不會對錯', () => {
+    // A 數到 3 下；B 漏了第 2 下（1～3 秒、4～6 秒、7～9 秒；B 的時間差零點幾秒）
+    const a = fake(3, () => 90, { reps: [{ start: 1, end: 3, min: 80 }, { start: 4, end: 6, min: 90 }, { start: 7, end: 9, min: 100 }] });
+    const b = fake(3, () => 85, { reps: [{ start: 1.2, end: 3.1, min: 70 }, { start: 6.9, end: 9.2, min: 95 }] });
     const c = compareResults(a, b, 'squat');
     assert.equal(c.sameReps, false);
-    assert.deepEqual(c.repDiffs, [10, -5]);
+    // 以前照順序：A 的第 2 下（90°）對到 B 的第 2 下（其實是第 3 下，95°），差 −5°；現在第 2 下寫 B 沒數到
+    assert.deepEqual(c.pairs, [
+        { a: 0, b: 0, t: 1, diff: 10 },
+        { a: 1, b: null, t: 4, diff: null },
+        { a: 2, b: 1, t: 6.9, diff: 5 }
+    ]);
     assert.equal(c.joints.length, 4);
     assert.equal(c.joints[0].key, 'LEFT_KNEE');
     assert.equal(c.joints[0].mean, 5);
@@ -82,6 +89,35 @@ test('真的重播算法：同一串骨架給兩個模型，結果一模一樣�
     const c = compareResults(ra, rb, 'squat');
     assert.equal(c.a.reps, 3);
     assert.equal(c.sameReps, true);
-    assert.deepEqual(c.repDiffs, [0, 0, 0]);
+    assert.deepEqual(c.pairs.map(p => [p.a, p.b, p.diff]), [[0, 0, 0], [1, 1, 0], [2, 2, 0]]);
+    // 時間是這一下開始的秒數，照順序變大
+    assert.ok(c.pairs.every((p, k) => Number.isFinite(p.t) && (k === 0 || p.t > c.pairs[k - 1].t)));
     for (const j of c.joints) if (j.frames) assert.equal(j.meanAbs, 0, j.key);
+});
+
+test('照時間配對：重疊比例、多數一下、邊界差一點、兩邊交錯、時間壞掉的', () => {
+    const r = (start, end) => ({ start, end });
+    // 重疊比例：重疊的秒數 ÷ 短的那一下；只碰到邊是 0；一瞬間的一下落在裡面算 1
+    assert.equal(overlapRatio(r(1, 3), r(2, 4)), 0.5);
+    assert.equal(overlapRatio(r(1, 3), r(1.5, 2.5)), 1);
+    assert.equal(overlapRatio(r(1, 3), r(3, 5)), 0);
+    assert.equal(overlapRatio(r(1, 3), r(2, 2)), 1);
+    assert.equal(overlapRatio(r(1, 3), { start: 'x', end: 2 }), 0);
+    assert.equal(OVERLAP_MIN, 0.5);
+    // 一樣的時間：一對一
+    assert.deepEqual(matchReps([r(1, 3), r(4, 6)], [r(1, 3), r(4, 6)]).map(x => [x.a, x.b]), [[0, 0], [1, 1]]);
+    // 兩個模型的邊界差 0.4 秒（A 的第 1 下和 B 的第 2 下只碰到 0.4 秒，不到一半）：照樣一對一
+    assert.deepEqual(matchReps([r(1, 3), r(3, 5)], [r(1.4, 3.4), r(3.4, 5.4)]).map(x => [x.a, x.b]), [[0, 0], [1, 1]]);
+    // B 多數了一下（中間 3.2～3.6 秒的小動作）：自己一列，A 寫沒數到
+    assert.deepEqual(matchReps([r(1, 3), r(4, 6)], [r(1, 3), r(3.2, 3.6), r(4, 6)]).map(x => [x.a, x.b, x.t]),
+        [[0, 0, 1], [null, 1, 3.2], [1, 2, 4]]);
+    // 兩邊各漏一下、交錯：照時間排（A 只有的 2 秒在 B 只有的 5 秒前面）
+    assert.deepEqual(matchReps([r(2, 3), r(8, 9)], [r(5, 6), r(8, 9)]).map(x => [x.a, x.b, x.t]),
+        [[0, null, 2], [null, 0, 5], [1, 1, 8]]);
+    // 重疊不到一半：不算同一下，兩列
+    assert.deepEqual(matchReps([r(0, 2)], [r(1.5, 3.5)]).map(x => [x.a, x.b]), [[0, null], [null, 0]]);
+    // 時間壞掉的（被改過、很舊的資料）：不配、排最後、不出錯
+    assert.deepEqual(matchReps([r(1, 3), { start: NaN, end: 2 }], [r(1, 3)]).map(x => [x.a, x.b, x.t]), [[0, 0, 1], [1, null, null]]);
+    assert.deepEqual(matchReps(null, undefined), []);
+    assert.deepEqual(matchReps([null], [r(1, 2)]).map(x => [x.a, x.b]), [[null, 0], [0, null]]);
 });

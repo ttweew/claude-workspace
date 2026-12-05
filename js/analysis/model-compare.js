@@ -79,23 +79,112 @@ export function resultSummary(r) {
     };
 }
 
-// 兩個模型的結果並排：{ a, b（resultSummary）, joints（主要關節的角度差）, sameReps（次數一樣）, repDiffs（每一下最低角度差 A − B） }
-// 捷徑：每一下照順序配對（第 1 下對第 1 下），次數不一樣時只配到少的那邊；一個模型中間漏數或多數一下，後面就會對錯下。
-//   要比兩個模型次數不一樣的影片時，改成照每一下的時間配對
+// 兩個模型數到的每一下照時間配對（12/5）：同一段影片的同一下，兩個模型算出來的時間會重疊（開始、結束差零點幾秒）
+//   以前照順序配對（第 1 下對第 1 下）：一個模型中間漏數一下，後面每一下都會對錯
+// 重疊比例 = 重疊的秒數 ÷ 短的那一下的秒數；不到 OVERLAP_MIN 不算同一下。
+//   為什麼是 0.5：同一下兩個模型幾乎整段重疊（合成資料完全一樣）；不同的兩下頂多碰到邊（上一下站直了，下一下才開始），
+//   兩個模型的邊界差零點幾秒時，碰到的那一點除以一下 1～2 秒，遠低於一半
+export const OVERLAP_MIN = 0.5;
+
+// 一下（或棒式的一次）的時間 [開始, 結束]（秒）；不是數字、結束比開始早的（壞掉的資料）回傳 null
+function span(rep) {
+    const s = rep ? Number(rep.start) : NaN, e = rep ? Number(rep.end) : NaN;
+    return Number.isFinite(s) && Number.isFinite(e) && e >= s ? [s, e] : null;
+}
+
+// 兩下的重疊比例（0～1）；一瞬間的一下（開始就是結束）落在另一下裡面算 1
+export function overlapRatio(x, y) {
+    const p = span(x), q = span(y);
+    if (!p || !q) return 0;
+    const inter = Math.min(p[1], q[1]) - Math.max(p[0], q[0]);
+    const shorter = Math.min(p[1] - p[0], q[1] - q[0]);
+    if (shorter <= 0) return inter >= 0 ? 1 : 0;
+    return Math.max(0, inter) / shorter;
+}
+
+// a、b：兩個模型的 reps（analyzeRecording 的，計次是每一下、棒式是每一次，照時間順序記），每一個有 start、end（秒）
+// 回傳照時間排好的列：[{ a: A 的第幾個（從 0 算）或 null, b: 同上, t: 這一下開始的時間（秒，兩邊早的那個；壞掉的資料是 null） }]
+//   兩邊都有是同一下；只有一邊是另一個模型沒數到（或這個模型多數了一下）
+// 配法：找一種不交叉的配法（A 的第 3 下配了 B 的第 3 下，A 的第 4 下就不能配 B 的第 2 下），讓配到的每一對重疊比例加起來最大；
+//   動態規劃，和比對兩段文字找共同部分同一個做法。一段影片幾十下，算一次不到 1 毫秒
+export function matchReps(a, b) {
+    const A = Array.isArray(a) ? a : [], B = Array.isArray(b) ? b : [];
+    const n = A.length, m = B.length;
+    const ratio = (i, j) => {
+        const r = overlapRatio(A[i], B[j]);
+        return r >= OVERLAP_MIN ? r : -1;
+    };
+    // best[i][j]：A 的前 i 個、B 的前 j 個，配到的重疊比例加起來最多是多少
+    const best = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
+    for (let i = 1; i <= n; i++) {
+        for (let j = 1; j <= m; j++) {
+            const r = ratio(i - 1, j - 1);
+            best[i][j] = Math.max(best[i - 1][j], best[i][j - 1], r > 0 ? best[i - 1][j - 1] + r : 0);
+        }
+    }
+    // 從最後往回走：能配就配，不然看是哪一邊自己一列
+    const rows = [];
+    let i = n, j = m;
+    while (i > 0 || j > 0) {
+        const r = i > 0 && j > 0 ? ratio(i - 1, j - 1) : -1;
+        if (r > 0 && best[i][j] === best[i - 1][j - 1] + r) {
+            rows.push({ a: --i, b: --j });
+        } else if (i > 0 && (j === 0 || best[i][j] === best[i - 1][j])) {
+            rows.push({ a: --i, b: null });
+        } else {
+            rows.push({ a: null, b: --j });
+        }
+    }
+    rows.reverse();
+    const startOf = (list, k) => (k === null ? Infinity : (span(list[k]) || [Infinity])[0]);
+    for (const row of rows) {
+        const t = Math.min(startOf(A, row.a), startOf(B, row.b));
+        row.t = Number.isFinite(t) ? t : null;
+    }
+    // 兩個配好的列中間、只有一邊的那幾列，往回走時 A 的、B 的先後是隨便的：這幾列照時間排（時間壞掉的排最後）。
+    //   配好的列不動：整張一起照時間排的話，一個模型某一下特別長時，可能把同一個模型的前後順序排反
+    const byTime = (x, y) => (x.t === null) - (y.t === null) || (x.t ?? 0) - (y.t ?? 0);
+    const out = [];
+    let run = [];
+    const flush = () => {
+        out.push(...run.sort(byTime));
+        run = [];
+    };
+    for (const row of rows) {
+        if (row.a !== null && row.b !== null) {
+            flush();
+            out.push(row);
+        } else {
+            run.push(row);
+        }
+    }
+    flush();
+    return out;
+}
+
+// 配好的列換成一個模型每一列的那一下（沒數到是 null），給 errorCounts 用；key 是 'a' 或 'b'
+export function repsInRows(rows, reps, key) {
+    const list = Array.isArray(reps) ? reps : [];
+    return (Array.isArray(rows) ? rows : []).map(row => {
+        const k = row ? row[key] : null;
+        return Number.isInteger(k) && k >= 0 && k < list.length ? list[k] : null;
+    });
+}
+
+// 兩個模型的結果並排：{ a, b（resultSummary）, joints（主要關節的角度差）, sameReps（次數一樣）,
+//   pairs（每一下照時間配對，matchReps 的列再加上 diff：最低角度差 A − B，兩邊都有、都算得出來才有，不然是 null） }
 export function compareResults(a, b, workoutId) {
     const sa = resultSummary(a), sb = resultSummary(b);
-    const pairs = Math.min(sa.mins.length, sb.mins.length);
-    const repDiffs = [];
-    for (let i = 0; i < pairs; i++) {
-        const x = sa.mins[i], y = sb.mins[i];
-        repDiffs.push(x !== null && y !== null ? x - y : null);
-    }
+    const pairs = matchReps(a && a.reps, b && b.reps).map(row => {
+        const x = row.a === null ? null : sa.mins[row.a], y = row.b === null ? null : sb.mins[row.b];
+        return { ...row, diff: x !== null && y !== null ? x - y : null };
+    });
     return {
         a: sa,
         b: sb,
         joints: jointsFor(workoutId).map(key => angleDiff(a, b, key)),
         sameReps: sa.reps === sb.reps,
-        repDiffs
+        pairs
     };
 }
 
@@ -105,14 +194,11 @@ export function jointName(key, names) {
 }
 
 // 老師的四個指標（12/1，大跳躍第 5 彈）：一段影片的每一下由使用者標標準答案，和一個模型數到的每一下比，數四格（js/data/metrics.js 算指標）
-// truths[i]：第 i 下的標準答案，'good'（做對）或錯誤代號（例如 'lean'）；null、其他值是還沒標，不算
-// reps[i].errors：這個模型這一下報的錯誤（analyzeRecording 的 reps，和重播分析同一套）
+// truths[i]：第 i 列（照時間配好的第 i 下，matchReps）的標準答案，'good'（做對）或錯誤代號（例如 'lean'）；null、其他值是還沒標，不算
+// reps[i]：這個模型在第 i 列的那一下（repsInRows 換好的），沒數到是 null（不算，missing）；
+//   reps[i].errors 是這個模型這一下報的錯誤（analyzeRecording 的 reps，和重播分析同一套）
 //   標準答案是某種錯誤：這一下報了那種錯是抓到（tp），沒報是漏掉（fn）；標準答案是做對：報了任何錯是誤報（fp），沒報是沒事（tn）
 //   （和實測報表的算法一樣，js/data/test-report.js）
-//   照順序配對（第 1 下對第 1 下，和「每一下最低的角度」一樣）：這個模型沒數到的那幾下不算（missing）
-//   捷徑：照順序配對。模型中間漏數一下（例如第 2 下），第 2 下的標準答案就會拿去對它數到的下一下（其實是第 3 下），
-//     後面都差一下，沒數到的算成最後那幾下。「整段都是」同一種（實測錄的影片）不受影響；
-//     要一下一下標不同的答案時，改成照每一下的時間配對
 // judged(id)：這個模型判斷得了這種錯嗎（YOLO 沒有腳跟、腳尖，「腳跟離地」判斷不了：那一下不算，不是漏掉，skipped）
 // isTruth(id)：標準答案的代號在不在這個動作的清單裡（外面來的值先比對清單）
 // 回傳 { counts: { tp, fn, fp, tn }, used（算了幾下）, missing（沒數到的幾下）, skipped（判斷不了的幾下） }
@@ -123,7 +209,7 @@ export function errorCounts(truths, reps, { judged = () => true, isTruth = () =>
     const done = Array.isArray(reps) ? reps : [];
     list.forEach((truth, i) => {
         if (typeof truth !== 'string' || !isTruth(truth)) return;
-        if (i >= done.length) {
+        if (i >= done.length || !done[i]) {
             missing++;
             return;
         }
@@ -131,7 +217,7 @@ export function errorCounts(truths, reps, { judged = () => true, isTruth = () =>
             skipped++;
             return;
         }
-        const errors = done[i] && Array.isArray(done[i].errors) ? done[i].errors : [];
+        const errors = Array.isArray(done[i].errors) ? done[i].errors : [];
         used++;
         if (truth === 'good') {
             if (errors.length) counts.fp++;
