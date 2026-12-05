@@ -10,9 +10,10 @@
 // --module js/analysis/ai-model.js（要加 --cv，11/4）：存成網站用的模型（JS 模組，重播分析、實測報表的「AI 判斷」）：
 //   node tools/train.mjs --synthetic A,B,C,D,E,F,G,H --cv --module js/analysis/ai-model.js
 //   真人的實測檔來了：node tools/train.mjs 實測檔資料夾 --cv --module js/analysis/ai-model.js
+// 12/5 起資料夾裡也可以放模型對照頁「下載標好的錄製檔」（教練、示範影片一下一下標好答案的；tools/dataset.mjs 讀）
 import { writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { buildDataset, readSources } from './dataset.mjs';
+import { buildDataset, readSources, labelLines } from './dataset.mjs';
 import { splitBySubject, checkSplit, splitLine } from './split.mjs';
 import { rulePrediction, fitSimilarity, similarityPrediction, score, addScores, ratio, learnedLimit } from './evaluate.mjs';
 import { curveLines } from './curve.mjs';
@@ -159,8 +160,9 @@ async function main(args) {
         const { syntheticSubject } = await import('../tests/synthetic-sets.mjs');
         for (const code of codes(synthetic)) sources.push(...syntheticSubject(code));
     }
-    const { rows, failed } = await buildDataset(sources);
+    const { rows, failed, labels } = await buildDataset(sources);
     for (const f of failed) console.log('沒有讀到 ' + f.name + '：' + f.why);
+    for (const line of labelLines(labels)) console.log(line);
     const synth = rows.filter(r => r.synthetic).length;
     if (curve) {
         if (synth) console.log('其中 ' + synth + ' 列是合成的（示範動畫的火柴人，不是真人）：只能拿來試流程');

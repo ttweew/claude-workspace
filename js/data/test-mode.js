@@ -18,7 +18,8 @@ const ACT = new Map([['knee', '前膝超過腳尖']]);
 
 // 受測者代號：只留英文字母和數字（全形也認得），最多 8 個字，英文一律大寫；什麼都沒有時回傳空字串
 // 只收文字和數字：存的資料被改成物件時（String 會變成 "[object Object]"）當成沒有
-function subjectCode(text) {
+// 12/5 起標好答案的錄製檔（js/data/labels.js）也用同一個規則
+export function subjectCode(text) {
     const t = typeof text === 'string' || typeof text === 'number' ? String(text) : '';
     return t.normalize('NFKC').replace(/[^A-Za-z0-9]/g, '').slice(0, SUBJECT_MAX).toUpperCase();
 }
