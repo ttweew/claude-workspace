@@ -30,7 +30,8 @@ tests/                自動測試（npm test；雲端的安全規則：npm run 
 LICENSE               授權全文：GNU AGPL-3.0（11/22 起整個專案；見最後的「授權」）
 docs/                 文件：architecture.md（程式架構）、data-format.md（資料格式與驗證實驗）、
                       design-plan.md（版面規劃）、roadmap.md（日後改進）、firebase-setup.md（雲端同步）、
-                      devlog.md（開發日誌，每天一段）、yolo-training.md（YOLO 的校正和自己訓練）
+                      devlog.md（開發日誌，每天一段）、yolo-training.md（YOLO 的校正和自己訓練）、
+                      ec3d.md（公開資料集 EC3D：第一次用真人資料算準確率）、coach-notes.md（教練知識庫：教練影片怎麼說，和網站比）
 .github/workflows/    自動化：deploy.yml（發布網站）、test.yml（每次推送都跑測試）
 ```
 
