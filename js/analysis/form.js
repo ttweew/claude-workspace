@@ -147,7 +147,8 @@ export const FORM_RULES = {
     squat: [
         { id: 'lean', short: '上身前傾', text: '上身太前傾，胸口挺起來', speech: '胸口挺起來', parts: ['torso'], active: m => lt(m.knee, 130), bad: m => gt(m.lean, 50),
           why: { label: '上身前傾', unit: '°', value: m => m.lean, limit: 50 } },
-        { id: 'heel', short: '腳跟離地', text: '腳跟離地了，重心放在腳跟', speech: '腳跟踩穩', parts: ['foot'], feet: true, active: m => lt(m.knee, 150), bad: m => gt(m.heel, HEEL),
+        // 提示 12/5 照教練影片改（docs/coach-notes.md）：本來寫「重心放在腳跟」；教練說重心在腳掌中間，太後面會往後倒
+        { id: 'heel', short: '腳跟離地', text: '腳跟離地了，重心放在腳掌中間', speech: '腳跟踩穩', parts: ['foot'], feet: true, active: m => lt(m.knee, 150), bad: m => gt(m.heel, HEEL),
           why: { label: '腳跟比站直時高', unit: '%', value: m => has(m.heel) ? m.heel * 100 : null, limit: HEEL * 100 } }
     ],
     pushup: PLANK_RULES,
