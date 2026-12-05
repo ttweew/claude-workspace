@@ -4,6 +4,28 @@
 
 每個 PR 合併前都跑完整回歸測試（約 50 分鐘、39 項情境），結果和改之前一樣才合併；每次推送到 GitHub 也會自動跑專案裡的測試。
 
+## 12/5（六）再看組員推薦的 24 個 AI 工具：都不裝，Claude Security 值得做一次（#159）
+
+**為什麼**：組員又推薦 24 個 AI 工具，交給 Claude 決定用不用。
+
+**怎麼看的**：照 12/4 訂的規則。先查每個是什麼、對專案有沒有用；可能會用、或要確定它會不會自己執行程式的，才把原始碼抓下來讀（Superpowers、Claude Code Setup、Claude Security、fast-anything），都沒有裝進專案。
+
+| 決定 | 工具 | 原因 |
+|---|---|---|
+| 值得做一次（要組員同意，很耗用量） | Claude Security（Anthropic 官方） | 派一組 AI 代理掃整個專案的安全漏洞、每一個都再驗證，可以產生修補檔。會自動執行的部分只管它自己的代理、不連網。期末前程式穩定時掃一次 |
+| 已經有了 | Playwright | 瀏覽器測試、截圖本來就直接用它 |
+| 已經有了 | Claude Code Setup（Anthropic 官方） | 只給一份建議清單；它會建議的（Playwright、無障礙檢查）我們都有，自動排版要先裝 Prettier、ESLint，我們刻意不裝套件 |
+| 已經有了 | Perplexity、Firecrawl | 上網搜尋、讀網頁內建的就夠；它們要付費的金鑰 |
+| 不用：會改變做事方式 | Superpowers | 每次開工自動塞一段「只要有 1% 可能用得到技能就一定要用」；做新東西前要列方案讓組員選、寫設計文件、等核准（組員把決定交給 Claude，會一直被問）；每個小任務開一個分身 AI，很耗用量 |
+| 不用：會改變做事方式 | Caveman | 讓 AI 用超短句回答省用量；組員需要白話、完整的說明 |
+| 不用：誠信疑慮 | watermarks-remover、Sepia | 一個洗掉「這是 AI 做的」標記，一個把 AI 寫的文字改得不像 AI；專題用這種工具等於隱瞞用了 AI。我們的 commit 都寫了 AI 協作 |
+| 不用：同 12/4 的 FreeLLMAPI | OmniRoute | 串很多家 AI 的入口；AI 教練已經免費接 Gemini |
+| 不用：跟專案無關 | Flameshot、ffmpeg-skill、stitch-skills、n8n（`n8n-io/nod` 查不到，應該是 n8n 這套工具）、obsidian-skills、plannotator、PostHog、Composio、fast-anything、字幕金句圖、Hiring Panel、Translate Book、Podcast to Article | 依序是：電腦截圖軟體（組員做簡報想在截圖上畫箭頭可以自己裝）、剪影片、Google Stitch 設計畫面、串接各種服務的自動化、Obsidian 筆記、在本機網頁批註 AI 的計畫（雲端環境開不了）、網站流量分析（要加追蹤，和網站不收個人資料的原則不合）、連幾百種 App、把伺服器程式最慢的部分改寫成 Rust（我們的網站在瀏覽器跑）、做金句圖、招募面試、翻譯整本書、Podcast 轉文章 |
+| 找不到 | RealFactory | 查不到這個名字，有連結再看 |
+
+**測了什麼**
+- 只改了開發日誌。`npm test` 454 項全過；完整回歸測試和基準一樣（摘要相同、39 項 PASS、擋鬼點評估一致）。
+
 ## 12/4（五）看了組員推薦的 6 個 AI 工具：現在都不裝，學兩個習慣（#158）
 
 **為什麼**：組員推薦 6 個 AI 工具（Ponytail、Harness²、FreeLLMAPI、Lemo Opuscar、Agent Reach、NVIDIA SkillSpector），交給 Claude 決定用不用。
