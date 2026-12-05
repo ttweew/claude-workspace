@@ -46,12 +46,13 @@ claude-workspace/
 ├── models/yolo/        YOLO 姿勢模型（11/21，實驗）：YOLO26n、YOLO26s 轉成 LiteRT 的檔案；AGPL-3.0（LICENSE、README.md 寫來源和轉檔方法）
 ├── vendor/litertjs/    LiteRT.js（Google，Apache-2.0）：在瀏覽器裡執行 YOLO（改過一行，README.md 寫改了哪裡）
 ├── tools/              命令列工具（開發用，11/2 起）：dataset.mjs 實測檔 → AI 模型的資料（CSV）、split.mjs 訓練和測試照受測者分、
-│                       train.mjs 訓練 AI 模型（Random Forest）並和規則、DTW 比（--test 一種分法、--cv 交叉驗證、--module 存成網站用的模型）、
+│                       train.mjs 訓練 AI 模型（Random Forest）並和規則、DTW 比（--test 一種分法、--cv 交叉驗證、--module 存成網站用的模型、--curve 學習曲線）、
 │                       evaluate.mjs 三種判斷法各猜對幾下、train-activity.mjs 訓練「AI 自動辨識動作」的模型（11/8）、
 │                       export-yolo.py 把 Ultralytics 的 YOLO 模型轉成網站用的檔案（11/21，Python）、
 │                       calibrate-models.mjs 兩個模型的角度差幾度、門檻換成另一個模型要改成幾度（11/21）、
 │                       yolo-dataset.py、yolo-train.py 自己訓練有腳跟腳尖的 YOLO（11/21，Python，見 yolo-training.md）、
-│                       ec3d-export.py、ec3d-convert.mjs、ec3d.mjs 公開資料集 EC3D（4 位真人）算網站的規則、AI 模型準不準（12/5，見 ec3d.md）
+│                       ec3d-export.py、ec3d-convert.mjs、ec3d.mjs 公開資料集 EC3D（4 位真人）算網站的規則、AI 模型準不準（12/5，見 ec3d.md）、
+│                       curve.mjs 學習曲線：多找幾個人、同一群人多做幾下，AI 模型各準多少（12/5）
 ├── tests/              自動測試（node --test tests/）
 ├── docs/               文件（這份、資料格式、設計規劃、日後改進；YOLO 的校正和自己訓練：yolo-training.md；公開資料集 EC3D：ec3d.md）
 └── .github/workflows/  自動化：發布網站、每次推送時跑測試
@@ -287,6 +288,7 @@ npm test
 | `tests/share.test.mjs` | 分享這次的結果（11/14）：日期時間、照畫面上的順序、沒有的段落不寫、太長從後面拿掉（網址留著） |
 | `tests/auto-segments.test.mjs` | 重播分析的 AI 全自動分段（11/8 追加 3）：合成受測者 K 深蹲 → 伏地挺身 → 弓箭步各 10 下，分出來的每一段、每一段幾下和照 main.js 的做法跑的一樣（都數到 10 下）；重播分析只分自由模式錄的（和沒記動作的舊檔案），選了動作錄的、被改壞的動作名稱不分 |
 | `tests/train.test.mjs` | AI 模型和規則、DTW 比（11/3）：規則的判斷（報了好幾種取超過門檻最多的）、DTW 的門檻只看訓練資料、成績的每一種算法、模型學到的門檻；合成的三位受測者訓練＋比較；命令列（存模型、混到不訓練、用法） |
+| `tests/curve.test.mjs` | 學習曲線（12/5，`tools/curve.mjs`）：從幾個取幾個的每一種組合、每個人每種標記只留前幾下；照人數（1～3 位、每一種組合都試、每一位輪流當測試，規則每一點一樣）、照下數（超過最多的那一組就停），兩條的最後一點都和交叉驗證一模一樣；訓練資料沒有這個動作時不算；命令列 `tools/train.mjs --synthetic A,B --curve` |
 | `tests/coach.test.mjs` | 教練建議、AI 教練：給教練看的數字（沒有日期、不認得的錯誤不算）、固定句子的每一種（錯誤、沒到位、疲勞、節奏、卡住、做得好、棒式、最多 3 句）、給 Gemini 的話、檢查回答（每一種怪怪的回答、整理列點）、假的模型：沒打開不送、成功、還沒開通、逾時、回答不能用、載入失敗或卡住下次再試、沒有網路不送、Google 回的錯誤（429、404、擋下） |
 
 每次推送到 GitHub 時，`.github/workflows/test.yml` 會自動跑一次，結果在 GitHub 的 Actions 頁面。

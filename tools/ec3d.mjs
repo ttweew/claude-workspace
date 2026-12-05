@@ -4,6 +4,7 @@
 //   --mirror：人改成面向畫面左邊（網站的判斷應該一模一樣，檢查有沒有只對一邊寫的程式）
 // 報告：1. 每一段數到幾下  2. 規則（網站現在的判斷）：每個標籤判成什麼、四個指標  3. 深度（「不夠低」）
 //       4. AI 模型：網站現在的（合成資料訓練）、用 EC3D 自己訓練（每次留一位受測者當測試，tools/train.mjs 的交叉驗證）
+//       5. 學習曲線（12/5，tools/curve.mjs）：多幾個人、同一群人多做幾下，AI 模型各準多少
 // 受測者寫代號 E1～E4（照資料檔裡第一次出現的順序），不寫名字。資料怎麼來、結果怎麼看見 docs/ec3d.md
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -15,6 +16,7 @@ import { datasetRows } from '../js/data/dataset.js';
 import { errorShort } from '../js/analysis/form.js';
 import { WORKOUTS } from '../js/analysis/workouts.js';
 import { crossValidate, cvLines } from './train.mjs';
+import { curveLines } from './curve.mjs';
 import { checkSequence, toRecording, LABELS, WORKOUT_OF, EXERCISES, VIEW } from './ec3d-convert.mjs';
 
 const DEPTH_NAME = { good: '到位', close: '再低一點', shallow: '太淺' };
@@ -188,6 +190,8 @@ export function reportLines({ results, skipped }, { mirror = false } = {}) {
     lines.push('', '### 用 EC3D 自己訓練（每次留一位受測者當測試）', '');
     if (new Set(rows.map(r => r.subject)).size >= 2) lines.push('```', ...cvLines(crossValidate(rows)), '```');
     else lines.push('受測者不到 2 位，不能交叉驗證');
+    lines.push('', '## 5. 資料越多越準嗎（學習曲線）', '', '弓箭步、棒式（同第 4 節）。「照人數」最後一行、「照下數」最後一行，就是上面的交叉驗證。', '',
+        '```', ...curveLines(rows), '```');
     return lines;
 }
 
