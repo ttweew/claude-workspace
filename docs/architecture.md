@@ -50,9 +50,10 @@ claude-workspace/
 │                       evaluate.mjs 三種判斷法各猜對幾下、train-activity.mjs 訓練「AI 自動辨識動作」的模型（11/8）、
 │                       export-yolo.py 把 Ultralytics 的 YOLO 模型轉成網站用的檔案（11/21，Python）、
 │                       calibrate-models.mjs 兩個模型的角度差幾度、門檻換成另一個模型要改成幾度（11/21）、
-│                       yolo-dataset.py、yolo-train.py 自己訓練有腳跟腳尖的 YOLO（11/21，Python，見 yolo-training.md）
+│                       yolo-dataset.py、yolo-train.py 自己訓練有腳跟腳尖的 YOLO（11/21，Python，見 yolo-training.md）、
+│                       ec3d-export.py、ec3d-convert.mjs、ec3d.mjs 公開資料集 EC3D（4 位真人）算網站的規則、AI 模型準不準（12/5，見 ec3d.md）
 ├── tests/              自動測試（node --test tests/）
-├── docs/               文件（這份、資料格式、設計規劃、日後改進；YOLO 的校正和自己訓練：yolo-training.md）
+├── docs/               文件（這份、資料格式、設計規劃、日後改進；YOLO 的校正和自己訓練：yolo-training.md；公開資料集 EC3D：ec3d.md）
 └── .github/workflows/  自動化：發布網站、每次推送時跑測試
 ```
 
@@ -271,6 +272,8 @@ npm test
 | `tests/near-side.test.mjs` | 用 YOLO 時挑靠近鏡頭的那一側（11/22）：能力表；頭朝哪邊；像 YOLO 的點（兩側一樣清楚）照可信度會挑到被擋住的那一側、看頭朝哪邊和 MediaPipe 一樣；看不出來時沿用；計次、量角器用同一側；重播分析看錄製檔記的模型，每一下最低的角度和 MediaPipe 一樣 |
 | `tests/yolo-core.test.mjs` | YOLO 的數字（11/21）：補灰邊縮成 320、先框出人的範圍、模型的輸出換回整個畫面（看整個畫面、只看人附近、0～1 的匯出）、沒有人和壞掉的輸出；21 點的模型（一列 69 個數字）；畫面裡有好幾個人（11/22）：每一個人都讀出來、同一個人兩個框只留一個、跟著和上一格重疊最多的、一開始挑最大的、點哪個跟哪個；GPU 和 CPU 對答案（11/27）：全部是 0、有 NaN、框的大小差太多就不用 GPU，YOLO26s 實測的差距（框小 2%）算一樣；有人的畫面 GPU 看不到人、多看到人、框不在同一個地方、點跑掉、點的可信度掉光算不一樣，兩邊都沒有清楚的人看不出來 |
 | `tests/calibrate-models.test.mjs` | 兩個模型的校正（11/21，`tools/calibrate-models.mjs`）：每個動作的門檻和網站的設定一樣、照角度每 15° 一段算差幾度（彎和直分得出來）、門檻換成另一個模型要幾度、資料不夠不建議、看不看得到的差別；兩份錄製檔算到報告 |
+| `tests/ec3d.test.mjs` | 公開資料集 EC3D 的工具（12/5，`tools/ec3d-convert.mjs`、`tools/ec3d.mjs`）：作者把脊椎轉正之後，深蹲、弓箭步、棒式還原得回地板（前傾、前膝超過腳尖多少、髖部凹多少和真的一樣，腳跟不會往上飄）；側面拍面向右邊、mirror 面向左邊；轉好的錄製檔丟進網站的算法數到 1 下、做對的不誤報、四種錯抓得到；外面來的資料先比對清單（`constructor` 這種名字、形狀不對、NaN 都跳過）；標籤表；報告的每一段（兩位合成受測者也算得出交叉驗證、只寫代號） |
+| `tests/ec3d-fixtures.mjs` | （不是測試，給 `tests/ec3d.test.mjs` 用）自己做的 3D 火柴人（OpenPose 的 25 點）：深蹲、弓箭步（往前跨一步再退回來，前膝超不超過腳尖看髖部在哪）、直手臂棒式（髖部凹多少可以調），再照 EC3D 作者的做法每一格轉成「髖部在原點、脊椎朝正上方」；不是 EC3D 的真資料（沒有授權條款，不放進 repo） |
 | `tests/model-compare.test.mjs` | 兩個模型對照的數字（11/21）：角度差只比兩邊都有的格子、正負和絕對差、錯誤統計（被改過的代號不算）；每一下照時間配對（12/5：中間漏數、多數一下、邊界差一點、兩邊交錯、時間壞掉的）；真的重播算法給兩個模型同一串骨架，差 0 |
 | `tests/model-metrics.test.mjs` | 一支影片兩個模型的四個指標（12/1）：抓到、漏掉、誤報、沒事和實測報表同一個算法，接起來的四個指標；模型沒數到的、判斷不了的（沒有腳跟的模型）、還沒標的、被改過的代號不算；照時間配對後，A 中間漏數那一下不會拿後面那一下去對（12/5） |
 | `tests/motion3d.test.mjs` | 3D 動作實驗室（12/1，合成示範資料，知道真正的 3D 位置）：重算時存下處理過的 3D 座標（和 3D 檢查同一份、沒有 3D 座標的檔案不佔記憶體）；人面向哪裡（4 種拍攝角度都在 4° 以內）；五個視角轉過去對不對；地板、範圍（很長的檔案只挑 3000 格看）；最深那一下髖往下約 26 公分、往後約 5 公分；側面拍「左右」、正面拍「前後」、斜 45° 兩個都算 AI 猜的；再平滑一次假移動少一半以上、上下只少 1 公分以內、沒有的格子不補；外面來的視角、軌跡名稱 |
@@ -353,6 +356,7 @@ npm run test:browser
 | 換 YOLO 的模型檔（例如自己訓練的） | `tools/export-yolo.py` 轉檔，放進 `models/yolo/`；`js/config.js` 的 `YOLO_FILES`（檔名、大小）、`sw.js` 的 `AI_SHA256`、`models/yolo/README.md` 的表 |
 | 自己訓練有腳跟、腳尖的 YOLO | 照 [yolo-training.md](yolo-training.md)：`tools/yolo-dataset.py`（影片＋MediaPipe 的錄製檔 → 訓練資料）、`tools/yolo-train.py`（訓練、轉檔）；放進網站時 `js/ai/models.js` 那一筆寫 `feet: true`、`kpts: 21`，首頁選單是 `js/ai/model-choice.js` 的 `MODEL_CHOICES`、`js/pages/main.js` 的 `MODEL_TEXT`、`MODEL_GROUPS` |
 | 換成另一個模型時門檻要改多少 | 模型對照頁下載兩份錄製檔，`node tools/calibrate-models.mjs A.json B.json`（[yolo-training.md](yolo-training.md) 第 5 步）；門檻在 `js/analysis/` 的設定 |
+| 用公開資料集（EC3D）算網站在真人身上準不準 | 照 [ec3d.md](ec3d.md)：`tools/ec3d-export.py`（作者的 pickle → JSON）、`node tools/ec3d.mjs datasets/ec3d/ec3d.json`（報告）；標籤怎麼對到網站的說法在 `tools/ec3d-convert.mjs` 的 `LABELS` |
 | 某個錯誤判斷要看腳跟、腳尖 | `js/analysis/form.js` 的規則加 `feet: true`：用沒有腳的模型（YOLO）時不判斷，鏡頭畫面、總結寫出來（`unjudgedRules`） |
 | 加新的外部網址（程式、連線） | 每一頁的 CSP（`<meta http-equiv="Content-Security-Policy">`，七頁一模一樣），`tests/csp.test.mjs` 會檢查 |
 | 加一頁 | 照 `compare.html` 的開頭（CSP 那一行一模一樣、nomodule 那段用已經有指紋的文字），`tests/csp.test.mjs` 的頁數、`tests/browser/csp.test.mjs` 的 `PAGES` |
