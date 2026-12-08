@@ -53,9 +53,10 @@ claude-workspace/
 │                       yolo-dataset.py、yolo-train.py 自己訓練有腳跟腳尖的 YOLO（11/21，Python，見 yolo-training.md）、
 │                       ec3d-export.py、ec3d-convert.mjs、ec3d.mjs 公開資料集 EC3D（4 位真人）算網站的規則、AI 模型準不準（12/5，見 ec3d.md）、
 │                       curve.mjs 學習曲線：多找幾個人、同一群人多做幾下，AI 模型各準多少（12/5）、
-│                       ec3d-mix.mjs EC3D 混進網站的 AI 會不會變好（12/5：四種訓練法、做出來的前傾）
+│                       ec3d-mix.mjs EC3D 混進網站的 AI 會不會變好（12/5：四種訓練法、做出來的前傾）、
+│                       zenodo-squat.mjs 公開資料集 Zenodo 深蹲（17 位真人的 MediaPipe 骨架）算網站準不準（12/8，見 zenodo-squat.md）
 ├── tests/              自動測試（node --test tests/）
-├── docs/               文件（這份、資料格式、設計規劃、日後改進；YOLO 的校正和自己訓練：yolo-training.md；公開資料集 EC3D：ec3d.md）
+├── docs/               文件（這份、資料格式、設計規劃、日後改進；YOLO 的校正和自己訓練：yolo-training.md；公開資料集 EC3D：ec3d.md、Zenodo 深蹲：zenodo-squat.md）
 └── .github/workflows/  自動化：發布網站、每次推送時跑測試
 ```
 
@@ -278,6 +279,7 @@ npm test
 | `tests/ec3d.test.mjs` | 公開資料集 EC3D 的工具（12/5，`tools/ec3d-convert.mjs`、`tools/ec3d.mjs`）：作者把脊椎轉正之後，深蹲、弓箭步、棒式還原得回地板（前傾、前膝超過腳尖多少、髖部凹多少和真的一樣，腳跟不會往上飄）；側面拍面向右邊、mirror 面向左邊；轉好的錄製檔丟進網站的算法數到 1 下、做對的不誤報、四種錯抓得到；外面來的資料先比對清單（`constructor` 這種名字、形狀不對、NaN 都跳過）；標籤表；報告的每一段（兩位合成受測者也算得出交叉驗證、只寫代號） |
 | `tests/ec3d-fixtures.mjs` | （不是測試，給 `tests/ec3d.test.mjs` 用）自己做的 3D 火柴人（OpenPose 的 25 點）：深蹲、弓箭步（往前跨一步再退回來，前膝超不超過腳尖看髖部在哪）、直手臂棒式（髖部凹多少可以調），再照 EC3D 作者的做法每一格轉成「髖部在原點、脊椎朝正上方」；不是 EC3D 的真資料（沒有授權條款，不放進 repo） |
 | `tests/ec3d-mix.test.mjs` | EC3D 混進網站的 AI（12/5，`tools/ec3d-mix.mjs`）：做出來的前傾（上半身多轉 30°，還原地板後前傾剛好多 30°、腿不動）；照我們的標準挑標籤（不用 EC3D 的「正確」棒式、「不夠低」、網站沒有的規則）；四種訓練法各拿哪些資料；每次留一位真人當測試、只有火柴人的訓練法不看真人資料（真人答案全換掉成績也不變）；給人看的表 |
+| `tests/zenodo-squat.test.mjs` | 公開資料集 Zenodo 深蹲的工具（12/8，`tools/zenodo-squat.mjs`），只用示範動畫的火柴人做成資料集的 CSV：欄位、數字、Frame 連號、範圍都要對（空的格子、Infinity、NaN、十六進位、`constructor` 這種欄位名字都不讀），Windows 換行、BOM 照樣讀；前後補 1.5 秒站直、時間照每秒幾格；側面拍的數到 1 下、做對沒報錯，轉向正面的照設計不計算；檔名、資料夾不認得的跳過；報告的每一段（只比剛好數到 1 下的、角度四捨五入、只寫代號）；命令列的參數檢查 |
 | `tests/model-compare.test.mjs` | 兩個模型對照的數字（11/21）：角度差只比兩邊都有的格子、正負和絕對差、錯誤統計（被改過的代號不算）；每一下照時間配對（12/5：中間漏數、多數一下、邊界差一點、兩邊交錯、時間壞掉的）；真的重播算法給兩個模型同一串骨架，差 0 |
 | `tests/model-metrics.test.mjs` | 一支影片兩個模型的四個指標（12/1）：抓到、漏掉、誤報、沒事和實測報表同一個算法，接起來的四個指標；模型沒數到的、判斷不了的（沒有腳跟的模型）、還沒標的、被改過的代號不算；照時間配對後，A 中間漏數那一下不會拿後面那一下去對（12/5） |
 | `tests/motion3d.test.mjs` | 3D 動作實驗室（12/1，合成示範資料，知道真正的 3D 位置）：重算時存下處理過的 3D 座標（和 3D 檢查同一份、沒有 3D 座標的檔案不佔記憶體）；人面向哪裡（4 種拍攝角度都在 4° 以內）；五個視角轉過去對不對；地板、範圍（很長的檔案只挑 3000 格看）；最深那一下髖往下約 26 公分、往後約 5 公分；側面拍「左右」、正面拍「前後」、斜 45° 兩個都算 AI 猜的；再平滑一次假移動少一半以上、上下只少 1 公分以內、沒有的格子不補；外面來的視角、軌跡名稱 |
@@ -365,6 +367,7 @@ npm run test:browser
 | 自己訓練有腳跟、腳尖的 YOLO | 照 [yolo-training.md](yolo-training.md)：`tools/yolo-dataset.py`（影片＋MediaPipe 的錄製檔 → 訓練資料）、`tools/yolo-train.py`（訓練、轉檔）；放進網站時 `js/ai/models.js` 那一筆寫 `feet: true`、`kpts: 21`，首頁選單是 `js/ai/model-choice.js` 的 `MODEL_CHOICES`、`js/pages/main.js` 的 `MODEL_TEXT`、`MODEL_GROUPS` |
 | 換成另一個模型時門檻要改多少 | 模型對照頁下載兩份錄製檔，`node tools/calibrate-models.mjs A.json B.json`（[yolo-training.md](yolo-training.md) 第 5 步）；門檻在 `js/analysis/` 的設定 |
 | 用公開資料集（EC3D）算網站在真人身上準不準 | 照 [ec3d.md](ec3d.md)：`tools/ec3d-export.py`（作者的 pickle → JSON）、`node tools/ec3d.mjs datasets/ec3d/ec3d.json`（報告）；標籤怎麼對到網站的說法在 `tools/ec3d-convert.mjs` 的 `LABELS` |
+| 用 Zenodo 的深蹲資料（MediaPipe 的 CSV）算網站準不準 | 照 [zenodo-squat.md](zenodo-squat.md)：`node tools/zenodo-squat.mjs datasets/zenodo-squat`；資料夾怎麼對到網站的說法在 `tools/zenodo-squat.mjs` 的 `CLASSES`，畫面寬高比 `--aspect` |
 | 某個錯誤判斷要看腳跟、腳尖 | `js/analysis/form.js` 的規則加 `feet: true`：用沒有腳的模型（YOLO）時不判斷，鏡頭畫面、總結寫出來（`unjudgedRules`） |
 | 加新的外部網址（程式、連線） | 每一頁的 CSP（`<meta http-equiv="Content-Security-Policy">`，七頁一模一樣），`tests/csp.test.mjs` 會檢查 |
 | 加一頁 | 照 `compare.html` 的開頭（CSP 那一行一模一樣、nomodule 那段用已經有指紋的文字），`tests/csp.test.mjs` 的頁數、`tests/browser/csp.test.mjs` 的 `PAGES` |
