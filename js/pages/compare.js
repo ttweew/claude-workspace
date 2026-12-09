@@ -32,6 +32,15 @@ const progress = $('runProgress');
 const COLORS = { A: '#4cc3ff', B: '#ffb02e' };
 const ANGLE_NAMES = Object.fromEntries(ANGLES.map(([key, name]) => [key, name]));
 const SEEK_TIMEOUT_MS = 5000;   // 跳到某一格超過 5 秒沒好：影片壞了或瀏覽器不支援這種格式
+// 跳到每一格的時間多 1 毫秒（12/9）：影片裡每一格的時間存成整數（webm 是毫秒；手機錄的 mp4 有 B 幀時換算也會差一點），
+//   剛好跳到「第 i 格 ÷ 每秒格數」時常常比那一格的時間早一點點，瀏覽器就給前一格。
+//   量過：每一格寫了自己是第幾格的測試影片（tests/browser/fixtures/frames.webm，每秒 30 格）60 格錯 20 格；
+//   Mendeley 的手機影片（每秒 15 格，和 ffmpeg 解出來的畫面比）116 格錯 38 格。多 1 毫秒都對；每秒 1000 格以下的影片不會跳到下一格
+const SEEK_NUDGE_S = 0.001;
+// 「跳好了」（seeked）有時比新的那一格畫出來早，讀到的還是舊的那一格（12/9：測試影片 10 次有 4 次錯 1～2 格）：
+//   再等瀏覽器真的畫出新的一格（requestVideoFrameCallback，10 次都對）。跳到同一格時瀏覽器不會再畫一次，最多等這麼久就繼續
+//   （畫面本來就是那一格；只在選的每秒格數比影片多時才會碰到，例如每秒 15 格的影片選 30 格）
+const FRAME_WAIT_MS = 100;
 
 let file = null, fileUrl = null;
 let running = false, cancelled = false;
@@ -90,19 +99,37 @@ async function openVideo(f) {
     $('runBtn').disabled = false;
 }
 
-// 跳到第 t 秒，等那一格的畫面準備好
+// 跳到第 t 秒，等那一格的畫面準備好（跳好了、而且新的一格畫出來了，見 FRAME_WAIT_MS）
 // 用 addEventListener（不用 onseeked）：拖滑桿時前一次還沒跳好又跳下一次，每一次都等得到，不會互相蓋掉
+// 不支援 requestVideoFrameCallback 的瀏覽器（iOS 15.4 以前）只等「跳好了」，和以前一樣
 function seek(t) {
     return new Promise((resolve, reject) => {
-        const done = () => {
+        let seeked = false, shown = typeof video.requestVideoFrameCallback !== 'function';
+        let wait = null;
+        const finish = () => {
+            if (!seeked || !shown) return;
             clearTimeout(timer);
+            clearTimeout(wait);
             resolve();
         };
+        const onSeeked = () => {
+            seeked = true;
+            if (!shown) wait = setTimeout(() => {
+                shown = true;
+                finish();
+            }, FRAME_WAIT_MS);
+            finish();
+        };
         const timer = setTimeout(() => {
-            video.removeEventListener('seeked', done);
+            clearTimeout(wait);
+            video.removeEventListener('seeked', onSeeked);
             reject(new Error('影片跳到 ' + t.toFixed(2) + ' 秒超過 ' + SEEK_TIMEOUT_MS / 1000 + ' 秒'));
         }, SEEK_TIMEOUT_MS);
-        video.addEventListener('seeked', done, { once: true });
+        if (!shown) video.requestVideoFrameCallback(() => {
+            shown = true;
+            finish();
+        });
+        video.addEventListener('seeked', onSeeked, { once: true });
         video.currentTime = t;
     });
 }
@@ -183,7 +210,7 @@ async function run() {
         // （照片量角器 10/22 踩過：從 100 開始，在主畫面跑 AI 時比暖機早，AI 直接出錯）；錄製檔記的是影片裡的時間
         const base = Math.ceil(performance.now()) + 1000;
         for (let i = 0; i < n && !cancelled; i++) {
-            const t = Math.min(i / rate, Math.max(0, duration - 0.001));
+            const t = Math.min(i / rate + SEEK_NUDGE_S, Math.max(0, duration - 0.001));
             await seek(t);
             const at = Math.round(i * 1000 / rate);
             for (const side of ['A', 'B']) {

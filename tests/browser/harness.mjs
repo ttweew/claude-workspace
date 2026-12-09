@@ -110,16 +110,30 @@ export function rep(id, { half = 30, hold = 0, rest = 30, move } = {}) {
 // 假的 MediaPipe：第一次偵測時開始算時間，每 1000/30 毫秒換下一格；排完了就是「沒有人」
 //   self.__fakeUsed：網站真的拿到的每一格 [第幾格, 時間]（測試用 usedFrames() 讀，在 node 照一樣的格子重算）
 //   電腦慢的時候網站來不及每格都拿（10/31 CI 的測試機器：跳了好幾格），算出來的數字會和每秒 30 格不一樣
+//   測試影片 fixtures/frames.webm（12/9，96×32，每一格用 6 條黑白條紋寫自己是第幾格，左邊是最低位）：網站真的拿到的是影片的第幾格
+//     （模型對照頁跳格準不準）。用 BroadcastChannel 送回主畫面（window.__fakeSeen，INIT 收）：模型對照頁算完會關掉背景執行緒，
+//     存在背景執行緒裡的就讀不到了。只看 96×32 的畫面，別的測試不多花時間
 function fakeBody(frames) {
     return `const FRAMES = ${JSON.stringify(frames)};
 const toPoints = f => f.map(([x, y, z, visibility]) => ({ x, y, z, visibility }));
 const toWorld = f => f.map(([x, y]) => ({ x: x - 0.5, y: y - 0.5, z: 0 }));
 const used = self.__fakeUsed = [];
+const seenChannel = new BroadcastChannel('fake-seen');
+let probe = null;
+function frameCode(source) {
+    probe = probe || new OffscreenCanvas(6, 1).getContext('2d', { willReadFrequently: true });
+    probe.drawImage(source, 0, 0, 6, 1);
+    const d = probe.getImageData(0, 0, 6, 1).data;
+    let n = 0;
+    for (let b = 0; b < 6; b++) if (d[b * 4] > 128) n |= 1 << b;
+    return n;
+}
 let t0 = null;
 const fake = {
     detectForVideo(source, ts) {
         // 網站量畫面亮度、開頭試算用的小圖（64 寬）：不算
         if (source && source.width === 64) return { landmarks: [], worldLandmarks: [] };
+        if (source && (source.videoWidth || source.width) === 96 && (source.videoHeight || source.height) === 32) seenChannel.postMessage(frameCode(source));
         if (t0 === null) t0 = ts;
         const i = Math.floor((ts - t0) / (1000 / 30));
         used.push([i, ts]);
@@ -230,10 +244,17 @@ export async function usedFrames(page) {
     return lists.flat().sort((a, b) => a[1] - b[1]);
 }
 
+// 網站真的拿到的是測試影片 fixtures/frames.webm 的第幾格（12/9，照拿到的順序）：假的 MediaPipe 在背景執行緒或主畫面都會送回來
+export async function seenFrames(page) {
+    return page.evaluate(() => window.__fakeSeen.slice());
+}
+
 // 假鏡頭（640×480）、假的講話（記下講了什麼，在 window.__said）；錄製前不倒數
 // 每一下的提示（#repToast，2.5 秒就收起來）：出現時記下 AI 判斷那一行（11/7）、和規則不一樣（藍色）、提示的左右邊，在 window.__toasts
 const INIT = `(() => {
   try { localStorage.setItem('recordCountdown', '0'); } catch (e) {}
+  const seen = window.__fakeSeen = [];
+  new BroadcastChannel('fake-seen').onmessage = e => seen.push(e.data);
   navigator.mediaDevices.getUserMedia = async () => {
     const c = document.createElement('canvas'); c.width = 640; c.height = 480;
     const g = c.getContext('2d'); let n = 0;
