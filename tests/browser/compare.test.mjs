@@ -7,11 +7,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { launch, serve, open, script, rep, violations } from './harness.mjs';
+import { launch, serve, open, script, rep, violations, seenFrames } from './harness.mjs';
 import { parseRecording, analyzeRecording } from '../../js/data/replay-core.js';
 import { buildDataset } from '../../tools/dataset.mjs';
 
 const CLIP = fileURLToPath(new URL('./fixtures/clip.webm', import.meta.url));
+// 12/9：2 秒、每秒 30 格、96×32，每一格用 6 條黑白條紋寫自己是第幾格（左邊是最低位）；無損的 VP9，條紋讀得準
+//   ffmpeg -f lavfi -i "nullsrc=s=96x32:r=30:d=2" -vf "format=yuv420p,geq=lum='16+219*mod(floor(N/pow(2,floor(X*6/W))),2)':cb=128:cr=128" -c:v libvpx-vp9 -lossless 1 frames.webm
+const FRAMES = fileURLToPath(new URL('./fixtures/frames.webm', import.meta.url));
 const stand = (id, frames) => ({ id, depth: 0, frames });
 // 8 秒（240 格）裡排 2 下深蹲
 const SQUAT = script([stand('squat', 20), ...[1, 2].flatMap(() => rep('squat', { rest: 30 })), stand('squat', 40)]);
@@ -196,6 +199,29 @@ test('模型對照：不是影片、打不開的檔案 → 說清楚，不能按
     await page.setInputFiles('#videoInput', { name: 'broken.mp4', mimeType: 'video/mp4', buffer: Buffer.from('not a video') });
     await page.waitForFunction(() => /打不開/.test(document.getElementById('loadStatus').textContent), null, { timeout: 10000 });
     assert.equal(await page.evaluate(() => document.getElementById('runBtn').disabled), true);
+    assert.deepEqual(page.errors, []);
+    await context.close();
+});
+
+// 12/9：影片裡每一格的時間存成整數（webm 是毫秒），剛好跳到「第 i 格 ÷ 每秒格數」時三格有一格拿到前一格；
+//   「跳好了」有時比新的一格畫出來早。網站真的拿到的每一格（假的 MediaPipe 讀條紋）要剛好是第 0、1、2…格，不重複、不跳過
+test('模型對照：跳格準（每秒 30 格：第 0～59 格各一次；每秒 15 格：第 0、2、4…格）', async () => {
+    const { context, page } = await open(browser, script([stand('squat', 60)]));
+    await page.goto(site.base + 'compare.html');
+    for (const [rate, want] of [['30', Array.from({ length: 60 }, (_, i) => i)], ['15', Array.from({ length: 30 }, (_, i) => i * 2)]]) {
+        await page.setInputFiles('#videoInput', FRAMES);
+        await page.waitForFunction(() => /選好動作/.test(document.getElementById('loadStatus').textContent), null, { timeout: 20000 });
+        await page.selectOption('#workoutPick', 'squat');
+        await page.selectOption('#modelA', 'lite');
+        await page.selectOption('#modelB', 'yolo-n');
+        await page.selectOption('#ratePick', rate);
+        const before = (await seenFrames(page)).length;
+        await page.click('#runBtn');
+        await page.waitForFunction(() => /完成/.test(document.getElementById('runStatus').textContent), null, { timeout: 120000 });
+        // 背景執行緒送回來的訊息可能還在路上：等到數量夠（或 5 秒）
+        await page.waitForFunction(n => window.__fakeSeen.length >= n, before + want.length, { timeout: 5000 }).catch(() => {});
+        assert.deepEqual((await seenFrames(page)).slice(before), want, '每秒 ' + rate + ' 格');
+    }
     assert.deepEqual(page.errors, []);
     await context.close();
 });
