@@ -6,6 +6,7 @@
 //   node tools/zenodo-squat.mjs datasets/zenodo-squat [--aspect 16:9] [--fps 30] [--out 報告.md]
 //   資料夾裡是解壓縮出來的 00_Standard、01_Err_Shallow、02_Err_GoodMorning
 // 報告：1. 拍攝角度（網站看成側面、斜側面還是正面）  2. 每一種深蹲網站數到幾下、判成什麼  3. 深度  4. 網站現在的 AI 模型
+//   5. 試算：正面也數（看屁股的高度，tools/hip-count.mjs；12/9，門檻是用 MM-Fit 選的，選的時候沒看過這份資料）
 import { readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -13,6 +14,10 @@ import { analyzeRecording, VIEW_CODES } from '../js/data/replay-core.js';
 import { judgeRep } from '../js/analysis/ai-judge.js';
 import { errorShort } from '../js/analysis/form.js';
 import { VIEW_NAMES } from '../js/analysis/view.js';
+import { HIP_RULES, hipHeights, hipCount } from './hip-count.mjs';
+
+// 試算正面也數用的門檻：這份資料只有深蹲（分析和報告用同一個，報告寫的門檻就是算的時候用的）
+const HIP = HIP_RULES.squat;
 
 // 三個資料夾（資料集的三種深蹲）→ 網站的說法
 //   truth：要判成的（'good'，或 js/analysis/form.js 的錯誤代號）；depth：「太淺」，看網站每一下的深度（到位、再低一點、太淺）
@@ -94,7 +99,8 @@ export function mainView(result) {
 }
 
 // 整個資料夾：只認得 CLASSES 的三個資料夾、FILE 的檔名，其他的跳過、寫原因
-// 回傳 { results: [{ folder, info（CLASSES 的那一筆）, subject（p01）, file, view, items（網站算到的每一下） }], skipped: [{ file, why }] }
+// 回傳 { results: [{ folder, info（CLASSES 的那一筆）, subject（p01）, file, view, items（網站算到的每一下）,
+//   hip（看屁股的高度數到幾下，量不到是 null） }], skipped: [{ file, why }] }
 export async function analyzeFolder(base, { aspect = ASPECT, fps = 30 } = {}) {
     const results = [], skipped = [];
     const { width, height } = frameSize(aspect);
@@ -124,8 +130,9 @@ export async function analyzeFolder(base, { aspect = ASPECT, fps = 30 } = {}) {
                 skipped.push({ file: name, why: parsed.why });
                 continue;
             }
-            const r = await analyzeRecording(toRecording(parsed.frames, { aspect, fps }), width, height, { workout: 'squat' });
-            results.push({ folder, info, subject: 'p' + m[1], file, view: mainView(r), items: r.reps });
+            const rec = toRecording(parsed.frames, { aspect, fps });
+            const r = await analyzeRecording(rec, width, height, { workout: 'squat' });
+            results.push({ folder, info, subject: 'p' + m[1], file, view: mainView(r), items: r.reps, hip: hipCount(hipHeights(rec.frames), HIP) });
         }
     }
     return { results, skipped };
@@ -192,6 +199,18 @@ export function aiRows(results) {
     }).filter(r => r.n);
 }
 
+// 5. 試算正面也數：每一種深蹲（一個檔是一下），網站現在剛好數到 1 下的、看屁股的高度剛好 1 下、0 下、2 下以上、量不到
+export function hipRows(results) {
+    return [...CLASSES].map(([folder, info]) => {
+        const list = results.filter(r => r.folder === folder);
+        const hip = list.map(r => (Number.isInteger(r.hip) ? r.hip : null));
+        return {
+            folder, info, n: list.length, site: list.filter(only).length, one: hip.filter(h => h === 1).length,
+            zero: hip.filter(h => h === 0).length, many: hip.filter(h => h !== null && h > 1).length, none: hip.filter(h => h === null).length
+        };
+    }).filter(r => r.n);
+}
+
 const frac = (a, n) => (n ? a + '／' + n + '（' + Math.round(a / n * 1000) / 10 + '%）' : '—');
 const errorText = errors => (errors.size ? [...errors].map(([e, c]) => errorShort(e) + ' ' + c).join('、') : '—');
 const target = info => (info.truth === 'good' ? '做對' : info.truth ? errorShort(info.truth) : '看深度（第 3 節）');
@@ -225,6 +244,14 @@ export function reportLines({ results, skipped }, { aspect = ASPECT, fps = 30 } 
     const ai = aiRows(results);
     if (!ai.length) lines.push('| （沒有數到的） | 0 | — | — |');
     for (const r of ai) lines.push('| ' + r.info.name + ' | ' + r.n + ' | ' + frac(r.ai, r.n) + ' | ' + frac(r.rule, r.n) + ' |');
+
+    lines.push('', '## 5. 試算：正面也數（看屁股的高度；網站沒有改）', '',
+        '網站用膝蓋的角度數，正面、斜前方拍時照設計不數。這裡改看「屁股離腳踝多高」（tools/hip-count.mjs）：站直時當作 1，低於 ' + HIP.down + ' 算蹲下、回到 '
+        + HIP.up + ' 以上算一下。門檻是用 MM-Fit 選的，選的時候沒看過這份資料。一個檔是一下，應該剛好數到 1 下。', '',
+        '| 資料集的標籤 | 下數 | 網站現在剛好 1 下 | 屁股的高度剛好 1 下 | 0 下 | 2 下以上 | 量不到（屁股、腳踝看不清楚） |', '|---|---|---|---|---|---|---|');
+    for (const r of hipRows(results)) {
+        lines.push('| ' + r.info.name + ' | ' + r.n + ' | ' + frac(r.site, r.n) + ' | ' + frac(r.one, r.n) + ' | ' + r.zero + ' | ' + r.many + ' | ' + r.none + ' |');
+    }
     return lines;
 }
 

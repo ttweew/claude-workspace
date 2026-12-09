@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
     CLASSES, COLUMNS, MIN_FRAMES, PAD_S, parseCsv, frameSize, toRecording, parseAspect, analyzeFolder,
-    viewRows, classRows, depthRows, aiRows, reportLines, main
+    viewRows, classRows, depthRows, aiRows, hipRows, reportLines, main
 } from '../tools/zenodo-squat.mjs';
 import { demoLandmarks } from './helpers.mjs';
 
@@ -96,6 +96,9 @@ test('Zenodo 深蹲：側面拍的深蹲數到 1 下、做對沒報錯；正面�
         assert.equal(side.items[0].depth, 'good');
         assert.equal(front.view, 'front');
         assert.equal(front.items.length, 0);
+        // 試算正面也數（12/9）：看屁股的高度，側面、正面都數到 1 下
+        assert.equal(side.hip, 1);
+        assert.equal(front.hip, 1, '正面拍網站照設計不數，看屁股的高度數得到');
         const why = Object.fromEntries(data.skipped.map(s => [s.file, s.why]));
         assert.equal(why['00_Standard/constructor.csv'], '檔名不對');
         assert.equal(why['00_Standard/p01_GM_01.csv'], '檔名不對');
@@ -157,6 +160,28 @@ test('Zenodo 深蹲：報告的每一段（拍攝角度、判對、深度、只�
     }
     // 一下都沒數到：AI 那一節寫沒有，不會壞掉
     assert.match(reportLines({ results: [result('00_Standard', 'p01', [], 'front')], skipped: [] }).join('\n'), /沒有數到的/);
+});
+
+test('Zenodo 深蹲：試算正面也數（12/9，看屁股的高度）：每個檔應該剛好 1 下；0 下、2 下以上、量不到分開數', () => {
+    const withHip = (r, hip) => ({ ...r, hip });
+    const results = [
+        withHip(result('00_Standard', 'p01', [item()]), 1),
+        withHip(result('00_Standard', 'p02', [], 'front'), 1),
+        withHip(result('00_Standard', 'p02', [], 'front'), 0),
+        withHip(result('00_Standard', 'p03', [item(), item()], 'oblique'), 2),
+        withHip(result('00_Standard', 'p03', [], 'oblique'), null),
+        withHip(result('02_Err_GoodMorning', 'p04', [], 'front'), 1),
+        result('02_Err_GoodMorning', 'p04', [], 'front')
+    ];
+    const rows = Object.fromEntries(hipRows(results).map(r => [r.folder, r]));
+    assert.deepEqual(rows['00_Standard'], { folder: '00_Standard', info: CLASSES.get('00_Standard'), n: 5, site: 1, one: 2, zero: 1, many: 1, none: 1 });
+    assert.deepEqual([rows['02_Err_GoodMorning'].one, rows['02_Err_GoodMorning'].none], [1, 1], '沒有算的（hip 不是整數）當作量不到');
+    assert.equal(rows['01_Err_Shallow'], undefined, '沒有的種類不列');
+    const text = reportLines({ results, skipped: [] }).join('\n');
+    for (const s of ['## 5. 試算：正面也數（看屁股的高度；網站沒有改）', '低於 0.75 算蹲下、回到 0.9 以上算一下。門檻是用 MM-Fit 選的',
+        '| 標準 | 5 | 1／5（20%） | 2／5（40%） | 1 | 1 | 1 |', '| 早安式 | 2 | 0／2（0%） | 1／2（50%） | 0 | 0 | 1 |']) {
+        assert.ok(text.includes(s), '報告裡要有：' + s);
+    }
 });
 
 test('Zenodo 深蹲：命令列（存報告、參數不對、資料夾裡讀不到任何一下）', async () => {
