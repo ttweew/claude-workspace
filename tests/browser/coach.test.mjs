@@ -12,7 +12,9 @@ import { FAILURE_TEXT } from '../../js/cloud/ai-coach.js';
 import { AI_MODEL, APP_CHECK_SITE_KEY } from '../../js/cloud/config.js';
 
 const require = createRequire(import.meta.url);
-const SQUAT = script([{ id: 'squat', depth: 0, frames: 60 }, ...[1, 2, 3, 4, 5, 6].flatMap(() => rep('squat', { rest: 30 }))]);
+// 每一下在底部停 10 格（12/9）：沒停的話膝蓋 90° 以下只有約 4 格，CI 的機器慢、每 4 格才拿一格時可能整段跳過，
+// 那一下就判成「再低一點」，建議少了「每一下都到位」（#169 的 browser 失敗過一次）。停 10 格時每 5 格拿一格也都到位（85～86°）
+const SQUAT = script([{ id: 'squat', depth: 0, frames: 60 }, ...[1, 2, 3, 4, 5, 6].flatMap(() => rep('squat', { hold: 10, rest: 30 }))]);
 const SIX = () => document.getElementById('hudReps').textContent === '6';
 
 let browser, site;
