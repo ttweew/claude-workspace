@@ -58,9 +58,10 @@ claude-workspace/
 │                       mmfit.mjs 公開資料集 MM-Fit 的伏地挺身、深蹲、弓箭步（模型對照頁算的錄製檔）數得準不準、伸直的門檻試算、正面也數的試算（12/9，見 mmfit.md）、
 │                       hip-count.mjs 正面也數的試算：看屁股離腳踝多高數深蹲、弓箭步（12/9，mmfit.mjs、zenodo-squat.mjs 共用）、
 │                       alexgym.mjs 公開資料集 ALEX-GYM-1（45 人的深蹲、弓箭步，有教練評分）對網站的規則（12/9，見 alexgym.md）、
+│                       mendeley.mjs 公開資料集 Mendeley（三支手機同時拍的深蹲、伏地挺身，模型對照頁算的錄製檔）：拍攝角度、數次數、站直的門檻試算、做對做錯（12/10，見 mendeley.md）、
 │                       xlsx.mjs 讀 Excel 檔的第一個工作表（不裝套件，ALEX-GYM-1 的評分表用）
 ├── tests/              自動測試（node --test tests/）
-├── docs/               文件（這份、資料格式、設計規劃、日後改進；YOLO 的校正和自己訓練：yolo-training.md；公開資料集 EC3D：ec3d.md、Zenodo 深蹲：zenodo-squat.md、MM-Fit：mmfit.md、ALEX-GYM-1：alexgym.md）
+├── docs/               文件（這份、資料格式、設計規劃、日後改進；YOLO 的校正和自己訓練：yolo-training.md；公開資料集 EC3D：ec3d.md、Zenodo 深蹲：zenodo-squat.md、MM-Fit：mmfit.md、ALEX-GYM-1：alexgym.md、Mendeley：mendeley.md）
 └── .github/workflows/  自動化：發布網站、每次推送時跑測試
 ```
 
@@ -287,6 +288,7 @@ npm test
 | `tests/mmfit.test.mjs` | 公開資料集 MM-Fit 的工具（12/9，`tools/mmfit.mjs`），只用火柴人和手寫的標註：標註每一行要 4 個欄位、數字、10 種動作之一（`constructor` 這種名字、小數、負數、超過 500 行都不讀）；跪姿看膝蓋中位數；拍攝角度取看得到人的格子裡最多的那種、看不到手肘是兩邊都算不出來；錄製檔用網站的算法算（不是伏地挺身、壞掉的、沒記畫面大小的不算）；試算伸直的門檻算完一定改回來（出錯也一樣）；手臂最多伸到 142° 的火柴人，網站現在一下都不數、門檻放到 140° 以下就數得到；每一組對到模型 A、B 的錄製檔；報告的每一段；命令列的參數檢查；深蹲、弓箭步（12/9 第二輪：照動作找錄製檔、別的動作的檔案不看、看不到膝蓋的比例、段落照順序編號、一下都沒數到不列空表格、YOLO 判斷不了要看腳的錯寫出來；正面也數的試算把選門檻用的 w00～w08 和沒看過的段分開列） |
 | `tests/hip-count.test.mjs` | 正面也數的試算（12/9，`tools/hip-count.mjs`），只用手寫的高度、手做的點：屁股、腳踝四個點都要看得清楚（可信度 0.65）；站直當 1，低於門檻算蹲下、回到門檻以上算一下（兩個門檻中間不算）；一格亂跳不算一下、也不會拉高站直的高度（第 95 百分位）；量得到的格子少於 1 秒、站直的高度不是正的不數；弓箭步的門檻比深蹲高 |
 | `tests/alexgym.test.mjs` | 公開資料集 ALEX-GYM-1 的工具（12/9，`tools/alexgym.mjs`、`tools/xlsx.mjs`），只用火柴人和自己做的 Excel 檔：Excel 的共用字串（分段的文字接起來）、行內字串、數字、跳過的格子、AA 欄、XML 跳脫字；被改過的整份不讀（不是 zip、沒有工作表、文字編號不對、格子位置不對、壓縮炸彈）；骨架檔每一下的形狀、數字都檢查，全部是 0 的格子是沒偵測到人；16 格補成每秒 30 格（前面站直、直線補、最後回到站直，中間缺太多格的當作沒看到人）；評分表對到每一下（腳跟往上移 30% 的那一下才報腳跟離地；列數不一樣、缺欄、讀不到都說原因）；報告的每一段（現在的腳跟門檻和規則一樣）；命令列的參數檢查 |
+| `tests/mendeley.test.mjs` | 公開資料集 Mendeley 的工具（12/10，`tools/mendeley.mjs`），只用火柴人和手寫的結果：檔名照資料集的固定格式（`constructor`、`../` 這種不認得）；錄製檔用網站的算法算、錄了幾秒；只算要的檔；三支手機和正面的長度差 3 秒還比、多一點就不比；同一段側面影片的參考答案要 B 找到人 80% 以上；站直的門檻暫時換掉，算完（出錯也一樣）一定改回來，不合理的門檻不收；報告的每一段；命令列會跑站直的門檻試算 |
 | `tests/model-compare.test.mjs` | 兩個模型對照的數字（11/21）：角度差只比兩邊都有的格子、正負和絕對差、錯誤統計（被改過的代號不算）；每一下照時間配對（12/5：中間漏數、多數一下、邊界差一點、兩邊交錯、時間壞掉的）；真的重播算法給兩個模型同一串骨架，差 0 |
 | `tests/model-metrics.test.mjs` | 一支影片兩個模型的四個指標（12/1）：抓到、漏掉、誤報、沒事和實測報表同一個算法，接起來的四個指標；模型沒數到的、判斷不了的（沒有腳跟的模型）、還沒標的、被改過的代號不算；照時間配對後，A 中間漏數那一下不會拿後面那一下去對（12/5） |
 | `tests/motion3d.test.mjs` | 3D 動作實驗室（12/1，合成示範資料，知道真正的 3D 位置）：重算時存下處理過的 3D 座標（和 3D 檢查同一份、沒有 3D 座標的檔案不佔記憶體）；人面向哪裡（4 種拍攝角度都在 4° 以內）；五個視角轉過去對不對；地板、範圍（很長的檔案只挑 3000 格看）；最深那一下髖往下約 26 公分、往後約 5 公分；側面拍「左右」、正面拍「前後」、斜 45° 兩個都算 AI 猜的；再平滑一次假移動少一半以上、上下只少 1 公分以內、沒有的格子不補；外面來的視角、軌跡名稱 |
@@ -378,6 +380,7 @@ npm run test:browser
 | 用影片＋標註（MM-Fit）算網站的伏地挺身、深蹲、弓箭步數得準不準、門檻改了會怎樣 | 照 [mmfit.md](mmfit.md)：剪出每一組 → 模型對照頁算兩個模型的錄製檔 → `node tools/mmfit.mjs 標註資料夾 錄製檔資料夾 [--exercise squats]`；要試的伸直門檻在 `tools/mmfit.mjs` 的 `UP_TRIALS` |
 | 試算正面也數（看屁股的高度） | `tools/hip-count.mjs` 的 `HIP_RULES`（門檻，12/9 用 MM-Fit w00～w08 選的）、`hipHeights`、`hipCount`；MM-Fit、Zenodo 的報告都會算一次。要放進網站時搬到 `js/analysis/`，站直的高度改成邊做邊量（見 [mmfit.md](mmfit.md)「下一步」） |
 | 用有教練評分的骨架（ALEX-GYM-1）比網站的規則、試算門檻 | 照 [alexgym.md](alexgym.md)：`node tools/alexgym.mjs datasets/alexgym`；評分表的哪一欄對網站的哪條規則在 `tools/alexgym.mjs` 的 `EXERCISES`，腳跟門檻的試算在 `HEEL_TRIALS`、到位門檻在 `DEPTH_TRIALS`；別的 Excel 檔用 `tools/xlsx.mjs` 的 `readXlsx` |
+| 用三支手機同時拍的影片（Mendeley）比拍攝角度、試算深蹲站直的門檻 | 照 [mendeley.md](mendeley.md)：模型對照頁算兩個模型的錄製檔 → `node tools/mendeley.mjs datasets/mendeley/rec`；和正面比的長度差在 `MAX_LENGTH_GAP_S`、參考答案在 `REF_SIDE`、`REF_MIN_FOUND`，站直的門檻試算在 `STAND_TRIALS` |
 | 某個錯誤判斷要看腳跟、腳尖 | `js/analysis/form.js` 的規則加 `feet: true`：用沒有腳的模型（YOLO）時不判斷，鏡頭畫面、總結寫出來（`unjudgedRules`） |
 | 加新的外部網址（程式、連線） | 每一頁的 CSP（`<meta http-equiv="Content-Security-Policy">`，七頁一模一樣），`tests/csp.test.mjs` 會檢查 |
 | 加一頁 | 照 `compare.html` 的開頭（CSP 那一行一模一樣、nomodule 那段用已經有指紋的文字），`tests/csp.test.mjs` 的頁數、`tests/browser/csp.test.mjs` 的 `PAGES` |
