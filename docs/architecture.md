@@ -55,9 +55,11 @@ claude-workspace/
 │                       curve.mjs 學習曲線：多找幾個人、同一群人多做幾下，AI 模型各準多少（12/5）、
 │                       ec3d-mix.mjs EC3D 混進網站的 AI 會不會變好（12/5：四種訓練法、做出來的前傾）、
 │                       zenodo-squat.mjs 公開資料集 Zenodo 深蹲（17 位真人的 MediaPipe 骨架）算網站準不準（12/8，見 zenodo-squat.md）、
-│                       mmfit.mjs 公開資料集 MM-Fit 的伏地挺身（模型對照頁算的錄製檔）數得準不準、伸直的門檻試算（12/9，見 mmfit.md）
+│                       mmfit.mjs 公開資料集 MM-Fit 的伏地挺身（模型對照頁算的錄製檔）數得準不準、伸直的門檻試算（12/9，見 mmfit.md）、
+│                       alexgym.mjs 公開資料集 ALEX-GYM-1（45 人的深蹲、弓箭步，有教練評分）對網站的規則（12/9，見 alexgym.md）、
+│                       xlsx.mjs 讀 Excel 檔的第一個工作表（不裝套件，ALEX-GYM-1 的評分表用）
 ├── tests/              自動測試（node --test tests/）
-├── docs/               文件（這份、資料格式、設計規劃、日後改進；YOLO 的校正和自己訓練：yolo-training.md；公開資料集 EC3D：ec3d.md、Zenodo 深蹲：zenodo-squat.md、MM-Fit：mmfit.md）
+├── docs/               文件（這份、資料格式、設計規劃、日後改進；YOLO 的校正和自己訓練：yolo-training.md；公開資料集 EC3D：ec3d.md、Zenodo 深蹲：zenodo-squat.md、MM-Fit：mmfit.md、ALEX-GYM-1：alexgym.md）
 └── .github/workflows/  自動化：發布網站、每次推送時跑測試
 ```
 
@@ -282,6 +284,7 @@ npm test
 | `tests/ec3d-mix.test.mjs` | EC3D 混進網站的 AI（12/5，`tools/ec3d-mix.mjs`）：做出來的前傾（上半身多轉 30°，還原地板後前傾剛好多 30°、腿不動）；照我們的標準挑標籤（不用 EC3D 的「正確」棒式、「不夠低」、網站沒有的規則）；四種訓練法各拿哪些資料；每次留一位真人當測試、只有火柴人的訓練法不看真人資料（真人答案全換掉成績也不變）；給人看的表 |
 | `tests/zenodo-squat.test.mjs` | 公開資料集 Zenodo 深蹲的工具（12/8，`tools/zenodo-squat.mjs`），只用示範動畫的火柴人做成資料集的 CSV：欄位、數字、Frame 連號、範圍都要對（空的格子、Infinity、NaN、十六進位、`constructor` 這種欄位名字都不讀），Windows 換行、BOM 照樣讀；前後補 1.5 秒站直、時間照每秒幾格；側面拍的數到 1 下、做對沒報錯，轉向正面的照設計不計算；檔名、資料夾不認得的跳過；報告的每一段（只比剛好數到 1 下的、角度四捨五入、只寫代號）；命令列的參數檢查 |
 | `tests/mmfit.test.mjs` | 公開資料集 MM-Fit 的工具（12/9，`tools/mmfit.mjs`），只用火柴人和手寫的標註：標註每一行要 4 個欄位、數字、10 種動作之一（`constructor` 這種名字、小數、負數、超過 500 行都不讀）；跪姿看膝蓋中位數；拍攝角度取看得到人的格子裡最多的那種、看不到手肘是兩邊都算不出來；錄製檔用網站的算法算（不是伏地挺身、壞掉的、沒記畫面大小的不算）；試算伸直的門檻算完一定改回來（出錯也一樣）；手臂最多伸到 142° 的火柴人，網站現在一下都不數、門檻放到 140° 以下就數得到；每一組對到模型 A、B 的錄製檔；報告的每一段；命令列的參數檢查 |
+| `tests/alexgym.test.mjs` | 公開資料集 ALEX-GYM-1 的工具（12/9，`tools/alexgym.mjs`、`tools/xlsx.mjs`），只用火柴人和自己做的 Excel 檔：Excel 的共用字串（分段的文字接起來）、行內字串、數字、跳過的格子、AA 欄、XML 跳脫字；被改過的整份不讀（不是 zip、沒有工作表、文字編號不對、格子位置不對、壓縮炸彈）；骨架檔每一下的形狀、數字都檢查，全部是 0 的格子是沒偵測到人；16 格補成每秒 30 格（前面站直、直線補、最後回到站直，中間缺太多格的當作沒看到人）；評分表對到每一下（腳跟往上移 30% 的那一下才報腳跟離地；列數不一樣、缺欄、讀不到都說原因）；報告的每一段（現在的腳跟門檻和規則一樣）；命令列的參數檢查 |
 | `tests/model-compare.test.mjs` | 兩個模型對照的數字（11/21）：角度差只比兩邊都有的格子、正負和絕對差、錯誤統計（被改過的代號不算）；每一下照時間配對（12/5：中間漏數、多數一下、邊界差一點、兩邊交錯、時間壞掉的）；真的重播算法給兩個模型同一串骨架，差 0 |
 | `tests/model-metrics.test.mjs` | 一支影片兩個模型的四個指標（12/1）：抓到、漏掉、誤報、沒事和實測報表同一個算法，接起來的四個指標；模型沒數到的、判斷不了的（沒有腳跟的模型）、還沒標的、被改過的代號不算；照時間配對後，A 中間漏數那一下不會拿後面那一下去對（12/5） |
 | `tests/motion3d.test.mjs` | 3D 動作實驗室（12/1，合成示範資料，知道真正的 3D 位置）：重算時存下處理過的 3D 座標（和 3D 檢查同一份、沒有 3D 座標的檔案不佔記憶體）；人面向哪裡（4 種拍攝角度都在 4° 以內）；五個視角轉過去對不對；地板、範圍（很長的檔案只挑 3000 格看）；最深那一下髖往下約 26 公分、往後約 5 公分；側面拍「左右」、正面拍「前後」、斜 45° 兩個都算 AI 猜的；再平滑一次假移動少一半以上、上下只少 1 公分以內、沒有的格子不補；外面來的視角、軌跡名稱 |
@@ -371,6 +374,7 @@ npm run test:browser
 | 用公開資料集（EC3D）算網站在真人身上準不準 | 照 [ec3d.md](ec3d.md)：`tools/ec3d-export.py`（作者的 pickle → JSON）、`node tools/ec3d.mjs datasets/ec3d/ec3d.json`（報告）；標籤怎麼對到網站的說法在 `tools/ec3d-convert.mjs` 的 `LABELS` |
 | 用 Zenodo 的深蹲資料（MediaPipe 的 CSV）算網站準不準 | 照 [zenodo-squat.md](zenodo-squat.md)：`node tools/zenodo-squat.mjs datasets/zenodo-squat`；資料夾怎麼對到網站的說法在 `tools/zenodo-squat.mjs` 的 `CLASSES`，畫面寬高比 `--aspect` |
 | 用影片＋標註（MM-Fit）算網站的伏地挺身數得準不準、門檻改了會怎樣 | 照 [mmfit.md](mmfit.md)：剪出每一組 → 模型對照頁算兩個模型的錄製檔 → `node tools/mmfit.mjs 標註資料夾 錄製檔資料夾`；要試的門檻在 `tools/mmfit.mjs` 的 `UP_TRIALS` |
+| 用有教練評分的骨架（ALEX-GYM-1）比網站的規則、試算門檻 | 照 [alexgym.md](alexgym.md)：`node tools/alexgym.mjs datasets/alexgym`；評分表的哪一欄對網站的哪條規則在 `tools/alexgym.mjs` 的 `EXERCISES`，腳跟門檻的試算在 `HEEL_TRIALS`、到位門檻在 `DEPTH_TRIALS`；別的 Excel 檔用 `tools/xlsx.mjs` 的 `readXlsx` |
 | 某個錯誤判斷要看腳跟、腳尖 | `js/analysis/form.js` 的規則加 `feet: true`：用沒有腳的模型（YOLO）時不判斷，鏡頭畫面、總結寫出來（`unjudgedRules`） |
 | 加新的外部網址（程式、連線） | 每一頁的 CSP（`<meta http-equiv="Content-Security-Policy">`，七頁一模一樣），`tests/csp.test.mjs` 會檢查 |
 | 加一頁 | 照 `compare.html` 的開頭（CSP 那一行一模一樣、nomodule 那段用已經有指紋的文字），`tests/csp.test.mjs` 的頁數、`tests/browser/csp.test.mjs` 的 `PAGES` |
