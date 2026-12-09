@@ -237,3 +237,15 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - `raw.mjs [?engine=litert_wasm_compat_internal][&model=/models/yolo/<檔名>]`：網站的 `vendor/litertjs/litert-core.js`＋本機的引擎，同一個模型用 CPU、GPU（預設、`precision: 'fp32'`、`'fp16'`）各算全灰的畫面、全黑的畫面、真人照片，印最高分數、不是 0 的數字有幾個、框和點的平均大小、分數最高那一列。11/27 結果：CPU、GPU 預設、GPU fp32 一模一樣（真人照片 0.939、17100 個裡 16800 個不是 0）；**GPU fp16 每個數字都是 0、不會報錯**；相容版引擎和一般版一樣；YOLO26s（w8a32）CPU 和 GPU 真人照片框重疊 0.997、點差不到框對角線的 0.3%，全灰的畫面最高分數 0.22、0.42。
   - `diag.mjs <寬> <高> [cpu|gpu] [forcegpu] [fp16] [blind] [old] [yolo-s] [截圖.png]`：真的網站（`index.html?workout=squat&model=yolo-n`）、真的 YOLO、真的引擎，假鏡頭畫 `pose.jpg` 裁成那個長寬比（直的 480 640、720 1280），印背景執行緒回報的運算方式、送出幾格、幾格找到人、運算標籤點開的字、GPU 對答案的訊息（`mode`）。`gpu`：軟體 GPU 也當作真的（網頁平常不試）；`forcegpu`：比 CPU 慢也用 GPU；`fp16`：GPU 強制半精度（模擬手機算壞）；`blind`：GPU 啟動時正常、畫面上有東西時給 0；`old`：用改之前的 `yolo-worker.js`（先 `git -C /home/user/claude-workspace show 0625579:js/ai/yolo-worker.js > $S/yphone/old-worker.js`），GPU 半精度、選 GPU。11/27 結果：直的、橫的 CPU 每一格都找到人；改之前的程式＋GPU 半精度 0／75 格（「未偵測到人體，請站進畫面」，就是組員遇到的）；改之後 GPU 正常 23／23（3 格對過答案後只用 GPU）、半精度 350／350（啟動時就改用 CPU）、blind 324／324（第 2 格改用 CPU）。
   - 專案裡的瀏覽器測試（`tests/browser/yolo-gpu.test.mjs`，假的 GPU）也可以拿改之前的程式跑：`git archive 0625579 | tar -x -C <資料夾>`，`SITE_ROOT=<資料夾> node --test tests/browser/yolo-gpu.test.mjs`（11/27：3 項都沒過，GPU 算錯的兩項一下都數不到）。
+- 12/9 公開資料集 MM-Fit（PR：`tools/mmfit.mjs`、`docs/mmfit.md`）：`mmfit_run/` 的檔案放回 `$S/mmfit_run`。
+  - 要先準備：`$S/mp`（上面的 MediaPipe 套件和模型）；LiteRT 引擎 `mkdir -p $S/lrweb && cd $S/lrweb && npm init -y && npm install @litertjs/core@2.6.0`（模型對照頁的 YOLO 用，jsDelivr 在這個環境連不到，改成本機的同一個版本）。
+  - 標註：專案網站（https://mmfit.github.io）的 `mm-fit.zip`（1.7 GB，MD5 `cd7456492da79a2fab31439ae8a09afe`），21 個 `wXX/wXX_labels.csv` 放到 `$S/datasets/mmfit/labels/`。影片 `wXX_rgb.mp4` 在 Zenodo（https://zenodo.org/records/7672767，CC BY 4.0），`md5.txt` 是 Zenodo 上寫的 MD5。預設環境的允許清單要有 `zenodo.org`、`mmfit.github.io`。
+  - `fetch_cut.sh`：每一段錄影下載（對 MD5、斷了接著下載）→ 照標註剪出每一組伏地挺身（前後各多 2 秒、每一格都是完整的畫面）→ 刪掉整段影片（w19 留著）。剪好的在 `$S/datasets/mmfit/clips/`，做完一段寫 `wXX.done`，可以中斷後重跑。
+  - `compare_run.mjs <網站資料夾> <輸出資料夾> <片段.mp4…>`：網站自己架在本機，CDN 的 MediaPipe、LiteRT、模型檔改成本機的同一個版本，其他外部網址擋掉；模型對照頁選伏地挺身、A MediaPipe lite、B YOLO26n、每秒 30 格，存兩份錄製檔（`<片段>_A.json`、`_B.json`）和 `<片段>_run.json`（花幾秒、結果卡片的字）。一組約 1～1.5 分鐘。
+  - `compare_loop.sh`：照順序等每一段剪好，沒算過的丟進 `compare_run.mjs`（和 `fetch_cut.sh` 同時在背景跑）。12/9：65 組約 2 小時。
+  - 報告：`node tools/mmfit.mjs $S/datasets/mmfit/labels <只放 _A、_B 的資料夾>`（`_run.json` 會被當成檔名不對而跳過，所以另外做一個只放 `_A.json`、`_B.json` 的資料夾，12/9 用連結 `rec_ab/`）。
+  - 診斷（`node <檔> <網站資料夾> <錄製檔…>`，`diag.mjs`、`peaks.mjs`、`check_one.mjs` 是早期的版本）：
+    - `diag2.mjs`：網站計次用的手肘角度（RepCounter 看到的那個數字）每一格記下來：看不到、正面、沒趴好的格數，高點、低點的中位數，有幾個高點到 150°、低點到 120°。12/9：w02、w07、w09 第一組、w15 的高點只有約 135～149°；w17 用 YOLO 低點約 126～147°。
+    - `sim_up.mjs <網站資料夾> <標註> <錄製檔資料夾> [門檻,…]`：伸直的門檻換成別的數字各算一次（工具報告的第 2 段做一樣的事）。
+    - `unseen_why.mjs`、`unseen_why2.mjs`、`unseen_why3.mjs`：看不到手肘的格子是哪一條規則擋掉的（可信度、肢體太短、平滑後）、哪一個點沒把握。12/9：w00、w01、w02、w04、w07 是靠近鏡頭那隻手的手腕可信度不到 0.65、遠的那隻手被擋住。
+    - `knees.mjs <標註> <錄製檔資料夾>`：每一組的膝蓋中位數（跪姿 71～75°、標準 150° 以上）；`sidecount.mjs`：正側面的 w16～w19 每個模型數對幾組、有沒有多數。
