@@ -32,7 +32,8 @@ docs/                 文件：architecture.md（程式架構）、data-format.m
                       design-plan.md（版面規劃）、roadmap.md（日後改進）、firebase-setup.md（雲端同步）、
                       devlog.md（開發日誌，每天一段）、yolo-training.md（YOLO 的校正和自己訓練）、
                       ec3d.md（公開資料集 EC3D：第一次用真人資料算準確率）、coach-notes.md（教練知識庫：教練影片怎麼說，和網站比）、
-                      zenodo-squat.md（公開資料集 Zenodo 深蹲：17 位真人的 MediaPipe 骨架）
+                      zenodo-squat.md（公開資料集 Zenodo 深蹲：17 位真人的 MediaPipe 骨架）、
+                      mmfit.md（公開資料集 MM-Fit：21 段真人錄影的伏地挺身，網站數得準不準）
 .github/workflows/    自動化：deploy.yml（發布網站）、test.yml（每次推送都跑測試）
 ```
 

@@ -1,0 +1,342 @@
+// MM-Fit（公開資料集，12/9）：真人健身影片裡的伏地挺身（鏡頭在房間前面：有側面、斜側面，也有從頭那一側拍的）→ 模型對照頁算的錄製檔（MediaPipe lite、YOLO26n）→ 數次數、錯誤、深度
+// 資料：Strömbäck, Huang, Radu, "MM-Fit: Multimodal Deep Learning for Automatic Exercise Logging Across Sensing Devices", IMWUT 2020
+//   影片：https://zenodo.org/records/7672767（CC BY 4.0）；每一組做幾下：https://mmfit.github.io 的 mm-fit.zip 裡的 wXX_labels.csv
+// 原始資料、影片、錄製檔都不放進 repo（.gitignore 的 datasets/）；怎麼做、結果、限制見 docs/mmfit.md
+// 用法（在專案資料夾）：
+//   node tools/mmfit.mjs 標註資料夾 錄製檔資料夾 [--out 報告.md]
+//   標註資料夾：wXX_labels.csv；錄製檔：wXX_pushups_<這一組開始的格數>_A.json（模型 A）、_B.json（模型 B），模型對照頁下載的
+// 報告：1. 數次數（照拍攝角度分）  2. 伸直的門檻改成幾度會怎樣  3. 每一下報的錯  4. 網站現在的 AI 模型  5. 深度（手肘最低的角度）  6. 每一組
+import { readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseRecording, analyzeRecording, needsFrameSize, ANGLE_KEYS, VIEW_CODES } from '../js/data/replay-core.js';
+import { keyOfFile, profileOf } from '../js/ai/models.js';
+import { judgeRep } from '../js/analysis/ai-judge.js';
+import { errorShort } from '../js/analysis/form.js';
+import { PUSHUP_CONFIG } from '../js/analysis/workouts.js';
+import { VIEW_NAMES } from '../js/analysis/view.js';
+
+// 標註裡的 10 種動作（MM-Fit 的名字）：只認得這些，其他的整份不讀
+export const EXERCISES = ['squats', 'lunges', 'pushups', 'bicep_curls', 'situps', 'tricep_extensions', 'dumbbell_rows', 'jumping_jacks',
+    'dumbbell_shoulder_press', 'lateral_shoulder_raises'];
+const LABEL_FILE = /^(w\d{2})_labels\.csv$/;
+const REC_FILE = /^(w\d{2})_pushups_(\d{1,7})_([AB])\.json$/;
+export const SIDES = ['A', 'B'];
+const MAX_BYTES = 50e6;      // 錄製檔最大 50 MB（一組約 800 格，MediaPipe 約 1.5 MB）
+
+// 一個標註檔 → { rows: [{ start, end, reps, exercise }] } 或 { why }
+// 每一行：開始的格數,結束的格數,下數,動作（影片每秒 30 格）；外面來的檔案可能被改過，數字和動作都比對過才收
+export function parseLabels(text) {
+    if (typeof text !== 'string') return { why: '不是文字檔' };
+    const rows = [];
+    for (const line of text.replace(/^﻿/, '').split(/\r?\n/)) {
+        if (!line.trim()) continue;
+        const c = line.split(',');
+        if (c.length !== 4 || !c.slice(0, 3).every(x => /^\d{1,7}$/.test(x)) || !EXERCISES.includes(c[3])) {
+            return { why: '每一行要是「開始的格數,結束的格數,下數,動作」' };
+        }
+        const [start, end, reps] = c.slice(0, 3).map(Number);
+        if (end <= start || reps > 100) return { why: '格數或下數不對' };
+        rows.push({ start, end, reps, exercise: c[3] });
+    }
+    if (!rows.length || rows.length > 500) return { why: '沒有標註，或超過 500 行' };
+    return { rows };
+}
+
+// 跪姿（膝蓋著地、腳翹起來）還是標準（腳伸直）：看得到人的格子裡，膝蓋角度的中位數（每一格取比較直的那一腳）
+// 12/9 MM-Fit 65 組（MediaPipe）：跪姿 3 組 71～75°、標準 62 組 150° 以上（YOLO 量的跪姿 81～85°）；130° 在中間
+// 捷徑：一整組只分一種姿勢。同一組裡換姿勢（例如累了改跪姿）分不出來；網站要支援跪姿時要改成每一下看
+export const KNEELING_BELOW = 130;
+export function kneeMedian(result) {
+    const A = ANGLE_KEYS.length, left = ANGLE_KEYS.indexOf('LEFT_KNEE'), right = ANGLE_KEYS.indexOf('RIGHT_KNEE');
+    const knees = [];
+    for (let i = 0; i < result.n; i++) {
+        const v = [result.angles[i * A + left], result.angles[i * A + right]].filter(Number.isFinite);
+        if (v.length) knees.push(Math.max(...v));
+    }
+    if (!knees.length) return null;
+    knees.sort((a, b) => a - b);
+    return knees[knees.length >> 1];
+}
+export const postureOf = knee => (knee === null ? null : knee < KNEELING_BELOW ? 'kneel' : 'full');
+export const POSTURE_NAMES = { kneel: '跪姿', full: '標準' };
+
+// 拍攝角度：看得到人的格子裡，網站判斷成側面、斜側面、正面的哪一種最多（和網站一樣：正面不數，會請人側身）
+// MM-Fit 的鏡頭放在房間前面，每一組人趴的方向不一樣，有的從頭那一側斜斜地拍（12/9 看過畫面）
+export const VIEWS = ['side', 'oblique', 'front'];
+export function mainView(result) {
+    const count = { side: 0, oblique: 0, front: 0 };
+    for (let i = 0; i < result.n; i++) {
+        const v = VIEW_CODES[result.view[i]];
+        if (result.present[i] && VIEWS.includes(v)) count[v]++;
+    }
+    let best = null;
+    for (const v of VIEWS) if (count[v] && (best === null || count[v] > count[best])) best = v;
+    return best;
+}
+
+// 看不到手肘：看得到人的格子裡，左右手肘的角度都算不出來（點的可信度不夠）的比例；網站計次的角度這時是空的
+export function unseenShare(result) {
+    const A = ANGLE_KEYS.length, left = ANGLE_KEYS.indexOf('LEFT_ELBOW'), right = ANGLE_KEYS.indexOf('RIGHT_ELBOW');
+    let present = 0, unseen = 0;
+    for (let i = 0; i < result.n; i++) {
+        if (!result.present[i]) continue;
+        present++;
+        if (!Number.isFinite(result.angles[i * A + left]) && !Number.isFinite(result.angles[i * A + right])) unseen++;
+    }
+    return present ? unseen / present : null;
+}
+
+// 一個錄製檔 → { model（js/ai/models.js 的代號，不認得的是空字串）, items（網站算到的每一下）, knee, view（拍攝角度）, unseen（看不到手肘的比例） } 或 { why }
+// 檔案先用網站的 parseRecording 檢查（和重播分析同一套），不是伏地挺身、沒記畫面大小的不算
+export async function analyzeFile(text) {
+    let parsed;
+    try {
+        parsed = parseRecording(text);
+    } catch {
+        return { why: '不是網站的錄製檔' };
+    }
+    const meta = parsed.meta;
+    if (meta.workout !== 'pushup') return { why: '不是伏地挺身的錄製檔' };
+    if (needsFrameSize(meta)) return { why: '檔案沒有記錄畫面大小' };
+    const r = await analyzeRecording(parsed, meta.videoWidth, meta.videoHeight, { workout: 'pushup' });
+    return { model: keyOfFile(meta.model), items: r.reps, knee: kneeMedian(r), view: mainView(r), unseen: unseenShare(r) };
+}
+
+// 試算「伸直」的門檻（js/analysis/workouts.js 的 PUSHUP_CONFIG.up）換成別的數字：暫時改掉、算完一定改回來
+// 網站每次開始計次才照設定建立計次器（tracker.js），所以算的期間改掉就會用新的數字；只用在這個工具，不改網站
+// 12/9 MM-Fit 側面拍的組，很多人伸直時畫面上的手肘只有 135～148°，沒到 150° 就一下都不算（見 docs/mmfit.md）
+export const UP_TRIALS = [150, 145, 140, 135, 130];
+export async function withUp(up, fn) {
+    if (!Number.isFinite(up) || up <= PUSHUP_CONFIG.down || up > 180) throw new Error('伸直的門檻要在 ' + PUSHUP_CONFIG.down + '° 和 180° 之間');
+    const before = PUSHUP_CONFIG.up;
+    PUSHUP_CONFIG.up = up;
+    try {
+        return await fn();
+    } finally {
+        PUSHUP_CONFIG.up = before;
+    }
+}
+
+// 標註資料夾＋錄製檔資料夾 → { sets: [{ session, start, end, truth, posture, sides: { A, B } }], skipped: [{ file, why }] }
+// 每一組伏地挺身找 wXX_pushups_<start>_A.json、_B.json；跪姿或標準看模型 A 量的膝蓋，沒有 A 才看 B
+export async function collect(labelDir, recDir) {
+    const sets = [], skipped = [];
+    const recNames = new Set((await readdir(recDir)).filter(n => n.endsWith('.json')));
+    const used = new Set();
+    for (const file of (await readdir(labelDir)).sort()) {
+        const m = LABEL_FILE.exec(file);
+        if (!m) continue;
+        const labels = parseLabels(await readFile(join(labelDir, file), 'utf8'));
+        if (labels.why) {
+            skipped.push({ file, why: labels.why });
+            continue;
+        }
+        for (const row of labels.rows.filter(r => r.exercise === 'pushups')) {
+            const sides = {};
+            for (const side of SIDES) {
+                const name = m[1] + '_pushups_' + row.start + '_' + side + '.json';
+                if (!recNames.has(name)) continue;
+                used.add(name);
+                const path = join(recDir, name);
+                const st = await stat(path);
+                if (!st.isFile() || st.size > MAX_BYTES) {
+                    skipped.push({ file: name, why: '不是檔案或太大' });
+                    continue;
+                }
+                const r = await analyzeFile(await readFile(path, 'utf8'));
+                if (r.why) skipped.push({ file: name, why: r.why });
+                else sides[side] = r;
+            }
+            if (!Object.keys(sides).length) continue;
+            const knee = sides.A ? sides.A.knee : sides.B.knee;
+            sets.push({ session: m[1], start: row.start, end: row.end, truth: row.reps, posture: postureOf(knee), knee, sides });
+        }
+    }
+    for (const name of recNames) {
+        if (used.has(name)) continue;
+        skipped.push({ file: name, why: REC_FILE.test(name) ? '對不到標註裡的伏地挺身' : '檔名不對' });
+    }
+    return { sets, skipped };
+}
+
+const modelName = key => (key ? profileOf(key).label : 'MediaPipe（檔案沒寫模型）');
+// 每個模型位置（A、B）用的是哪個模型：照檔案裡寫的，第一個看到的
+export function sideModels(sets) {
+    const out = {};
+    for (const side of SIDES) {
+        const s = sets.find(x => x.sides[side]);
+        if (s) out[side] = s.sides[side].model;
+    }
+    return out;
+}
+
+// 1. 數次數：每個模型、每種拍攝角度（那個模型自己判斷的），幾組、剛好、差 1 下、差 2 下以上，標註和數到的總下數
+export function countRows(sets) {
+    const rows = [];
+    for (const side of SIDES) {
+        for (const view of [...VIEWS, null]) {
+            const list = sets.filter(s => s.sides[side] && (view === null || s.sides[side].view === view));
+            if (!list.length) continue;
+            const diff = list.map(s => s.sides[side].items.length - s.truth);
+            rows.push({
+                side, view, n: list.length, exact: diff.filter(d => d === 0).length, off1: diff.filter(d => Math.abs(d) === 1).length,
+                off2: diff.filter(d => Math.abs(d) >= 2).length, truth: list.reduce((a, s) => a + s.truth, 0),
+                counted: list.reduce((a, s) => a + s.sides[side].items.length, 0)
+            });
+        }
+    }
+    return rows;
+}
+
+// 2. 伸直的門檻：trials = [{ up, sets }]（每個門檻算一次）；只看網站會數的組（那個模型判斷成側面、斜側面）
+export function trialRows(trials) {
+    const rows = [];
+    for (const { up, sets } of trials) {
+        for (const side of SIDES) {
+            const list = sets.filter(s => s.sides[side] && ['side', 'oblique'].includes(s.sides[side].view));
+            if (!list.length) continue;
+            const diff = list.map(s => s.sides[side].items.length - s.truth);
+            rows.push({
+                up, side, n: list.length, exact: diff.filter(d => d === 0).length, under: diff.filter(d => d < 0).length, over: diff.filter(d => d > 0).length,
+                truth: list.reduce((a, s) => a + s.truth, 0), counted: list.reduce((a, s) => a + s.sides[side].items.length, 0)
+            });
+        }
+    }
+    return rows;
+}
+
+// 2～4. 每一下：報的錯、網站現在的 AI 模型怎麼判、手肘最低的角度（四捨五入，和網站運動中的提示一樣）
+export function repRows(sets) {
+    const rows = [];
+    for (const side of SIDES) {
+        for (const posture of ['kneel', 'full']) {
+            const items = sets.filter(s => s.sides[side] && s.posture === posture).flatMap(s => s.sides[side].items);
+            if (!items.length) continue;
+            const errors = new Map();
+            let clean = 0, aiGood = 0, aiN = 0;
+            for (const it of items) {
+                const list = it.errors || [];
+                if (!list.length) clean++;
+                for (const e of list) errors.set(e, (errors.get(e) || 0) + 1);
+                const j = judgeRep('pushup', it);
+                if (j) {
+                    aiN++;
+                    if (j.ai.label === 'good') aiGood++;
+                }
+            }
+            const mins = items.map(it => it.min).filter(Number.isFinite).map(Math.round).sort((a, b) => a - b);
+            const depth = { good: 0, close: 0, shallow: 0 };
+            for (const it of items) if (Object.prototype.hasOwnProperty.call(depth, it.depth)) depth[it.depth]++;
+            rows.push({ side, posture, n: items.length, clean, errors, aiGood, aiN, depth, median: mins.length ? mins[mins.length >> 1] : null });
+        }
+    }
+    return rows;
+}
+
+const pct = (a, n) => (n ? a + '／' + n + '（' + Math.round(a / n * 1000) / 10 + '%）' : '—');
+const errorText = errors => (errors.size ? [...errors].map(([e, c]) => errorShort(e) + ' ' + c).join('、') : '—');
+const postureText = p => (p ? POSTURE_NAMES[p] : '看不出來');
+const viewText = v => (v ? VIEW_NAMES[v] : '看不出來');
+const percent = x => (x === null ? '—' : Math.round(x * 100) + '%');
+
+export function reportLines({ sets, skipped, trials = [] }) {
+    const models = sideModels(sets);
+    const lines = ['# MM-Fit 真人的伏地挺身：網站數得準不準、會不會報錯', ''];
+    const sessions = new Set(sets.map(s => s.session));
+    const kneel = sets.filter(s => s.posture === 'kneel').length;
+    lines.push('伏地挺身 ' + sets.length + ' 組（' + sessions.size + ' 段錄影；跪姿 ' + kneel + ' 組、標準 ' + sets.filter(s => s.posture === 'full').length + ' 組）、標註共 '
+        + sets.reduce((a, s) => a + s.truth, 0) + ' 下'
+        + (skipped.length ? '；跳過 ' + skipped.length + ' 個（' + [...new Set(skipped.map(s => s.why))].join('、') + '）' : ''));
+    lines.push('', '模型：' + SIDES.filter(s => s in models).map(s => s + ' ' + modelName(models[s])).join('、') + '（模型對照頁算的，每秒 30 格）。'
+        + '拍攝角度照每個模型自己判斷的（和網站一樣：側面、斜側面才數，正面會請人側身）。'
+        + '跪姿還是標準看膝蓋角度（中位數小於 ' + KNEELING_BELOW + '° 是跪姿）。', '');
+
+    lines.push('## 1. 數次數（每一組和標註比）', '', '| 模型 | 拍攝角度 | 組數 | 剛好 | 差 1 下 | 差 2 下以上 | 標註的下數 | 網站數到 |', '|---|---|---|---|---|---|---|---|');
+    for (const r of countRows(sets)) {
+        const view = r.view === null ? '全部' : r.view === 'front' ? '正面（網站請人側身，照設計不數）' : VIEW_NAMES[r.view];
+        lines.push('| ' + r.side + ' ' + modelName(models[r.side]) + ' | ' + view + ' | ' + r.n + ' | ' + pct(r.exact, r.n)
+            + ' | ' + r.off1 + ' | ' + r.off2 + ' | ' + r.truth + ' | ' + r.counted + ' |');
+    }
+
+    if (trials.length) {
+        lines.push('', '## 2. 伸直的門檻改成幾度會怎樣（側面、斜側面的組）', '',
+            '網站現在手肘 ' + PUSHUP_CONFIG.up + '° 以上才算伸直、這一下做完。只是試算，網站沒有改。', '',
+            '| 伸直的門檻 | 模型 | 組數 | 剛好 | 少算的組 | 多算的組 | 標註的下數 | 網站數到 |', '|---|---|---|---|---|---|---|---|');
+        for (const r of trialRows(trials)) {
+            lines.push('| ' + r.up + '°' + (r.up === PUSHUP_CONFIG.up ? '（現在）' : '') + ' | ' + r.side + ' ' + modelName(models[r.side]) + ' | ' + r.n + ' | ' + pct(r.exact, r.n)
+                + ' | ' + r.under + ' | ' + r.over + ' | ' + r.truth + ' | ' + r.counted + ' |');
+        }
+    }
+
+    const reps = repRows(sets);
+    lines.push('', '## 3. 每一下報的錯', '', 'MM-Fit 沒有標動作做得對不對（受測者照平常的方式做），所以報的錯不一定是誤報；跪姿是網站沒有設計的做法。', '',
+        '| 模型 | 姿勢 | 數到的下數 | 沒報錯 | 報的錯 |', '|---|---|---|---|---|');
+    for (const r of reps) lines.push('| ' + r.side + ' ' + modelName(models[r.side]) + ' | ' + POSTURE_NAMES[r.posture] + ' | ' + r.n + ' | ' + pct(r.clean, r.n) + ' | ' + errorText(r.errors) + ' |');
+
+    lines.push('', '## 4. 網站現在的 AI 模型（用合成的火柴人訓練）', '', '| 模型 | 姿勢 | AI 說做對 |', '|---|---|---|');
+    for (const r of reps) lines.push('| ' + r.side + ' ' + modelName(models[r.side]) + ' | ' + POSTURE_NAMES[r.posture] + ' | ' + pct(r.aiGood, r.aiN) + ' |');
+
+    lines.push('', '## 5. 深度（手肘最低的角度；網站：95° 以下到位）', '', '| 模型 | 姿勢 | 到位 | 再低一點 | 太淺 | 手肘最低（中位數） |', '|---|---|---|---|---|---|');
+    for (const r of reps) {
+        lines.push('| ' + r.side + ' ' + modelName(models[r.side]) + ' | ' + POSTURE_NAMES[r.posture] + ' | ' + r.depth.good + ' | ' + r.depth.close + ' | ' + r.depth.shallow
+            + ' | ' + (r.median === null ? '—' : r.median + '°') + ' |');
+    }
+
+    const used = SIDES.filter(s => s in models);
+    lines.push('', '## 6. 每一組', '', '看不到手肘：看得到人的格子裡，兩邊手肘的角度都算不出來的比例（這時網站沒辦法計次）。', '',
+        '| 錄影 | 開始的格數 | 姿勢 | 標註 | ' + used.map(s => s + ' 數到（報的錯） | ' + s + ' 拍攝角度 | ' + s + ' 看不到手肘').join(' | ') + ' |',
+        '|---|---|---|---|' + used.map(() => '---|---|---|').join(''));
+    for (const s of sets) {
+        const cells = used.map(x => {
+            const r = s.sides[x];
+            if (!r) return '— | — | —';
+            const errors = new Map();
+            for (const it of r.items) for (const e of it.errors || []) errors.set(e, (errors.get(e) || 0) + 1);
+            return r.items.length + (errors.size ? '（' + errorText(errors) + '）' : '') + ' | ' + viewText(r.view) + ' | ' + percent(r.unseen);
+        });
+        lines.push('| ' + s.session + ' | ' + s.start + ' | ' + postureText(s.posture) + ' | ' + s.truth + ' | ' + cells.join(' | ') + ' |');
+    }
+    return lines;
+}
+
+export async function main(args) {
+    let out = null;
+    const paths = [];
+    for (let i = 0; i < args.length; i++) {
+        if (args[i] === '--out') out = args[++i];
+        else paths.push(args[i]);
+    }
+    if (paths.length !== 2 || out === undefined) {
+        console.error('用法：node tools/mmfit.mjs 標註資料夾 錄製檔資料夾 [--out 報告.md]（怎麼做錄製檔見 docs/mmfit.md）');
+        process.exitCode = 1;
+        return;
+    }
+    let data;
+    try {
+        data = await collect(paths[0], paths[1]);
+    } catch (err) {
+        console.error('讀不到資料夾：' + err.message);
+        process.exitCode = 1;
+        return;
+    }
+    if (!data.sets.length) {
+        console.error('對不到任何一組伏地挺身：' + (data.skipped.map(s => s.file + '（' + s.why + '）').slice(0, 5).join('、') || '資料夾是空的'));
+        process.exitCode = 1;
+        return;
+    }
+    // 每個門檻都重算一次（網站現在的門檻就用上面算好的）
+    const trials = [];
+    for (const up of UP_TRIALS) {
+        trials.push({ up, sets: up === PUSHUP_CONFIG.up ? data.sets : (await withUp(up, () => collect(paths[0], paths[1]))).sets });
+    }
+    const text = reportLines({ ...data, trials }).join('\n') + '\n';
+    if (out) {
+        await writeFile(out, text);
+        console.log('報告存到 ' + out);
+    } else {
+        process.stdout.write(text);
+    }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv.slice(2));
