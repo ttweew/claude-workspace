@@ -259,5 +259,14 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
     - 診斷（`node <檔> <網站資料夾> …`）：`lunge_misses.mjs`（看屁股的高度數錯的組）、`w18_why.mjs`、`w18_why2.mjs`（w18 MediaPipe 蹲到最低時腳踝的可信度掉下去：YOLO 量到最低的格子 MediaPipe 393 格裡 389 格量不到）、`w13_why2.mjs`（每一下的最低點：一邊腳蹲得比較淺，0.77～0.81 倍）、`synth_check.mjs`（火柴人的深蹲、弓箭步看屁股的高度數幾下）。
 - 12/9 公開資料集 Mendeley 七種健身動作影片（https://data.mendeley.com/datasets/kgbb3yn47p/3，CC BY 4.0）：下載的地方有「確認你是真人」的檢查，程式不能下載，請組員用瀏覽器下載、放到自己的 Google 雲端硬碟（知道連結的任何人）。
   - `mendeley_run/fetch.sh <檔案 ID>`：從雲端硬碟下載 `Dataset Exercise-wise.zip`（斷了接著下載），對大小 3113452092 和 SHA-256（Mendeley 檔案清單寫的）。預設環境的允許清單要有 `drive.google.com`、`drive.usercontent.google.com`。下載完請組員把共用改回「限制」。檔案 ID 不要寫進 repo。
+- 12/10 Mendeley 的深蹲、伏地挺身 294 段 → 模型對照頁的錄製檔（報告的工具在 repo：`node tools/mendeley.mjs datasets/mendeley/rec`，見 docs/mendeley.md）：
+  - `mendeley_run/loop_ll.sh <清單> <名字>`：清單每行一段影片的路徑（只用檔名，影片從 `datasets/mendeley/videos/` 讀）。
+    - 每一段先無損轉檔成每一格都是完整畫面的影片（畫素一模一樣，約 140 MB，算完就刪）：當時模型對照頁跳格三次有一次拿到前一格（#172 修好）。
+    - 再用 `mendeley_run/compare_run_m.mjs` 自動開模型對照頁（A MediaPipe lite、B YOLO26n、每秒 15 格），錄製檔存到 `datasets/mendeley/rec/`。
+    - 1 小時 40 分後不開始新的一段（背景工作最多 2 小時）；再跑一次會接著做（算過的、有 `_run.json` 的跳過）。4 個清單同時跑約 3 小時。
+    - 要先照上面還原 `mp/`（MediaPipe）、`lrweb/`（LiteRT）；`compare_run_m.mjs` 照 `model1121/real.mjs` 把 CDN 換成本機的同一個版本。
+  - 看為什麼漏數：
+    - `node mendeley_run/knee_series.mjs <錄製檔> [squat|pushup]`：每 0.5 秒的左右膝角度、網站數到的每一下（s010 做對：站起來只到 148～156°，網站要 160°）。
+    - 截圖（人放大）：`ffmpeg -i 影片.mp4 -vf "crop=$(python3 -I mendeley_run/sheet.py 錄製檔_A.json),fps=4,scale=-2:96,tile=20x7" -frames:v 1 截圖.jpg`。
   - 解壓縮只取深蹲、伏地挺身：路徑和檔名照 `Dataset Exercise-wise/<動作>/<good|bad>/<front|side|diagonal>/subject_XXX_<動作>_<good|bad>_<角度>.mp4` 比對過才寫（294 段，每段約 30 秒、每秒 15 格）。
     - `knees.mjs <標註> <錄製檔資料夾>`：每一組的膝蓋中位數（跪姿 71～75°、標準 150° 以上）；`sidecount.mjs`：正側面的 w16～w19 每個模型數對幾組、有沒有多數。
