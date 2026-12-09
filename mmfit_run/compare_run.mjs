@@ -55,7 +55,10 @@ for (const clip of clips) {
     errors.length = 0;
     await pg.setInputFiles('#videoInput', clip);
     await pg.waitForFunction(() => !document.getElementById('runBtn').disabled, null, { timeout: 120000 });
-    await pg.selectOption('#workoutPick', 'pushup');
+    // 檔名裡的 MM-Fit 動作 → 網站的動作（12/9 起也剪深蹲、弓箭步）
+    const workout = { pushups: 'pushup', squats: 'squat', lunges: 'lunge' }[(/_(pushups|squats|lunges)_/.exec(name) || [])[1]];
+    if (!workout) { console.log(JSON.stringify({ clip: name, skipped: '檔名看不出動作' })); continue; }
+    await pg.selectOption('#workoutPick', workout);
     await pg.selectOption('#modelA', 'lite');
     await pg.selectOption('#modelB', 'yolo-n');
     await pg.selectOption('#ratePick', '30');

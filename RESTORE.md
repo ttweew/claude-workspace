@@ -248,4 +248,16 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
     - `diag2.mjs`：網站計次用的手肘角度（RepCounter 看到的那個數字）每一格記下來：看不到、正面、沒趴好的格數，高點、低點的中位數，有幾個高點到 150°、低點到 120°。12/9：w02、w07、w09 第一組、w15 的高點只有約 135～149°；w17 用 YOLO 低點約 126～147°。
     - `sim_up.mjs <網站資料夾> <標註> <錄製檔資料夾> [門檻,…]`：伸直的門檻換成別的數字各算一次（工具報告的第 2 段做一樣的事）。
     - `unseen_why.mjs`、`unseen_why2.mjs`、`unseen_why3.mjs`：看不到手肘的格子是哪一條規則擋掉的（可信度、肢體太短、平滑後）、哪一個點沒把握。12/9：w00、w01、w02、w04、w07 是靠近鏡頭那隻手的手腕可信度不到 0.65、遠的那隻手被擋住。
+- 12/9 第二輪：MM-Fit 的深蹲、弓箭步＋試算「正面也數」（PR #171：`tools/mmfit.mjs --exercise`、`tools/hip-count.mjs`、`docs/mmfit.md`）。
+  - `mmfit_run/fetch_cut2.sh [wXX…]`：和 `fetch_cut.sh` 一樣，改剪深蹲、弓箭步（`$S/datasets/mmfit/clips2/`）。可以只做指定的幾段：背景工作最多跑 2 小時，一批 4 段約 1 小時。
+  - `mmfit_run/compare_loop2.sh [wXX…]`：等那幾段剪好，丟進 `compare_run.mjs`（照檔名選動作），存到 `$S/datasets/mmfit/rec2/`；剪片的程式結束了還沒剪好的那段跳過。12/9：126 組約 3 小時（最多 4 個同時跑）。
+  - 報告：做一個只放 `_A.json`、`_B.json` 的資料夾（12/9 用連結 `rec2_ab/`），`node tools/mmfit.mjs $S/datasets/mmfit/labels <那個資料夾> --exercise squats`（或 `lunges`）。
+  - `front_exp/`：正面也數的試算。
+    - `PREREG.md`、`PREREG.sha256`：12/9 選好門檻時記下來的（時間、做法、在 w00～w08 的結果、程式的 SHA-256），之後才看 w09～w20 和 Zenodo。
+    - `front_squat.py <MM-Fit 資料夾> A|B`、`front_lunge.py`：最早的版本（Python，`python3 -I`），試 4 組門檻；工具 `tools/hip-count.mjs` 的數字和它一模一樣。
+    - `zenodo_hip.py <Zenodo 資料夾>`：Zenodo 深蹲每個檔數幾下（工具報告的第 5 段做一樣的事）。
+    - 診斷（`node <檔> <網站資料夾> …`）：`lunge_misses.mjs`（看屁股的高度數錯的組）、`w18_why.mjs`、`w18_why2.mjs`（w18 MediaPipe 蹲到最低時腳踝的可信度掉下去：YOLO 量到最低的格子 MediaPipe 393 格裡 389 格量不到）、`w13_why2.mjs`（每一下的最低點：一邊腳蹲得比較淺，0.77～0.81 倍）、`synth_check.mjs`（火柴人的深蹲、弓箭步看屁股的高度數幾下）。
+- 12/9 公開資料集 Mendeley 七種健身動作影片（https://data.mendeley.com/datasets/kgbb3yn47p/3，CC BY 4.0）：下載的地方有「確認你是真人」的檢查，程式不能下載，請組員用瀏覽器下載、放到自己的 Google 雲端硬碟（知道連結的任何人）。
+  - `mendeley_run/fetch.sh <檔案 ID>`：從雲端硬碟下載 `Dataset Exercise-wise.zip`（斷了接著下載），對大小 3113452092 和 SHA-256（Mendeley 檔案清單寫的）。預設環境的允許清單要有 `drive.google.com`、`drive.usercontent.google.com`。下載完請組員把共用改回「限制」。檔案 ID 不要寫進 repo。
+  - 解壓縮只取深蹲、伏地挺身：路徑和檔名照 `Dataset Exercise-wise/<動作>/<good|bad>/<front|side|diagonal>/subject_XXX_<動作>_<good|bad>_<角度>.mp4` 比對過才寫（294 段，每段約 30 秒、每秒 15 格）。
     - `knees.mjs <標註> <錄製檔資料夾>`：每一組的膝蓋中位數（跪姿 71～75°、標準 150° 以上）；`sidecount.mjs`：正側面的 w16～w19 每個模型數對幾組、有沒有多數。
