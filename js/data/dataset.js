@@ -21,13 +21,15 @@ export const DATASET_FEATURES = (() => {
 // 一組 → 每一下一列
 // info：test-mode.js 的 testInfo（受測者、動作、這組要做的）；items：tracker 的每一下（重播、實測報表算的）；
 // file：檔名；synthetic：合成的實測檔（tests/synthetic-sets.mjs，不是真人）
+// 正面數的那一下（12/14 正面也數）不放：沒有角度、沒判斷錯誤，量到的數字不能拿來訓練、和規則比；第幾下照原本的編號
 export function datasetRows(info, items, { file = '', synthetic = false } = {}) {
-    return (Array.isArray(items) ? items : []).map((it, i) => {
+    return (Array.isArray(items) ? items : []).flatMap((it, i) => {
+        if (it && it.front === true) return [];
         const features = itemFeatures(info.workout, it);
-        return {
+        return [{
             file, subject: info.subject, workout: info.workout, condition: info.condition, conditionName: info.name,
             n: i + 1, features, ruleErrors: Array.isArray(it.errors) ? [...it.errors] : [], synthetic: !!synthetic
-        };
+        }];
     });
 }
 

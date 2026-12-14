@@ -93,3 +93,19 @@ test('雲端讀回來的：和上傳的同一套檢查，多的欄位不要、�
     const p = plank(at(10, 21), [32.6, 20]);
     assert.deepEqual(fromCloud(cloudSession(p)).seconds, [32, 20]);
 });
+
+test('正面也數（12/14）：到位、沒有錯誤的比例只算側面數的；那天全部是正面數的就不畫比例的點（次數照畫）', () => {
+    const frontRep = i => ({ n: i, min: null, depth: null, start: i * 3, end: i * 3 + 2, errors: [], front: true });
+    const mixed = summarize('squat', [{ n: 1, min: 85, depth: 'good', start: 0, end: 2, errors: [] }, { n: 2, min: 120, depth: 'shallow', start: 3, end: 5, errors: ['lean'] }, frontRep(3), frontRep(4)], at(11, 3), at(11, 3) + 60000);
+    const allFront = summarize('squat', [frontRep(1), frontRep(2), frontRep(3)], at(11, 4), at(11, 4) + 60000);
+    const records = [mixed, allFront];
+    assert.deepEqual(growthSeries(records, 'squat', 'good').days.map(d => [d.label, d.value]), [['11/3', 50]]);
+    assert.deepEqual(growthSeries(records, 'squat', 'clean').days.map(d => [d.label, d.value]), [['11/3', 50]]);
+    assert.deepEqual(growthSeries(records, 'squat', 'count').days.map(d => [d.label, d.value]), [['11/3', 4], ['11/4', 3]]);
+    // 和總結「和上次比」同一個算法：只做一組的那天一樣
+    assert.ok(compare(mixed, mixed).includes('到位比例 50%，和上次一樣'));
+    // 雲端讀回來的也一樣（格式第 2 版：有 front、全部正面的沒有角度）
+    const back = records.map(s => fromCloud(cloudSession(s)));
+    assert.deepEqual(back.map(s => [s.front, s.best]), [[2, 85], [3, undefined]]);
+    assert.deepEqual(growthSeries(back, 'squat', 'good').days.map(d => d.value), [50]);
+});

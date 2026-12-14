@@ -18,7 +18,8 @@ const good6 = () => squat(Array.from({ length: 6 }, () => [85, 2]));
 
 test('給教練看的數字：只有數字和動作名稱，沒有日期、時間、說出原因的數字；不認得的錯誤不算', () => {
     const f = squat([[85, 2, ['lean']], [85, 2, ['lean', 'constructor']], [85, 2], [85, 2], [85, 2]]);
-    assert.deepEqual(Object.keys(f).sort(), ['average', 'clean', 'close', 'count', 'errors', 'fatigue', 'good', 'kind', 'lowest', 'name', 'rhythm', 'shallow', 'similarity', 'stability', 'stalls', 'tempo', 'workout'].sort());
+    assert.deepEqual(Object.keys(f).sort(), ['average', 'clean', 'close', 'count', 'errors', 'fatigue', 'front', 'good', 'kind', 'lowest', 'name', 'rhythm', 'shallow', 'similarity', 'stability', 'stalls', 'tempo', 'workout'].sort());
+    assert.equal(f.front, 0, '沒有正面數的是 0');
     assert.deepEqual(f.errors, [{ id: 'lean', name: '上身前傾', count: 2 }]);
     assert.equal(f.name, '深蹲');
     assert.equal(coachFacts(summarize('free', [{}], 0, 1), null), null);
@@ -176,4 +177,40 @@ test('Google 回的錯誤：429 用量用完、404 模型停用、回答被擋�
     assert.equal(failureOf(err('api-not-enabled', 403)), 'disabled');
     assert.equal(failureOf(new TypeError('Failed to fetch')), 'error');
     for (const k of ['offline', 'busy', 'model']) assert.match(FAILURE_TEXT[k], /固定的建議$/);
+});
+
+// 正面也數（12/14）：正面數的那一下沒有角度、沒判斷錯誤
+const frontRep = (n, start) => ({ n, min: null, depth: null, errors: [], start, end: start + 1.6, front: true, samples: [] });
+function mixed(angled, fronts) {
+    const items = angled.map(([min, errors = []], i) => ({ n: i + 1, min, depth: min <= 90 ? 'good' : min <= 110 ? 'close' : 'shallow', start: i * 4, end: i * 4 + 2, errors, similarity: 95 }));
+    for (let k = 0; k < fronts; k++) items.push(frontRep(items.length + 1, items.length * 4));
+    const s = summarize('squat', items, 0, 60000);
+    return coachFacts(s, repSeries('squat', items));
+}
+
+test('正面也數：比例只算側面數的；正面數的佔一半以上先提醒側身；稱讚寫「側面數的」', () => {
+    // 側面 2 下都到位、沒錯誤，正面 4 下：不說「到位 2／6 下」，先說側身
+    const f = mixed([[85], [85]], 4);
+    assert.deepEqual([f.count, f.front, f.good, f.clean], [6, 4, 2, 2]);
+    const lines = fixedAdvice(f);
+    assert.equal(lines[0], '有 4 下是正面數的，看不到姿勢：側身對著手機，才能判斷有沒有到位、有沒有錯誤。');
+    assert.ok(!lines.some(l => l.startsWith('到位 ')), lines.join('｜'));
+    assert.match(lines[1], /^做得好：側面數的每一下都到位、側面數的都沒有偵測到錯誤/);
+    // 正面數的不到一半：不提醒側身；錯誤的比例也只算側面數的（3 下裡 1 下 = 三成以上，要說）
+    const few = mixed([[85, ['lean']], [85], [85]], 1);
+    const advice = fixedAdvice(few);
+    assert.ok(!advice.some(l => l.includes('側身')), advice.join('｜'));
+    assert.equal(advice[0], '「上身前傾」出現 1 下：上身太前傾，胸口挺起來。');
+});
+
+test('正面也數：全部是正面數的沒有角度（給 AI 教練的不送角度）；建議只有側身和下一步', () => {
+    const f = mixed([], 3);
+    assert.deepEqual([f.count, f.front, f.good, f.clean, f.lowest, f.average], [3, 3, 0, 0, null, null]);
+    const lines = fixedAdvice(f);
+    assert.deepEqual(lines, ['有 3 下是正面數的，看不到姿勢：側身對著手機，才能判斷有沒有到位、有沒有錯誤。', '下次可以多做 2 下，或每一下放慢一點。']);
+    const prompt = coachPrompt(f);
+    assert.ok(!prompt.includes('最低角度') && !prompt.includes('null'), prompt);
+    assert.ok(prompt.includes('"正面數的（只數次數，看不到姿勢）":3'), prompt);
+    // 有側面數的：照常送角度
+    assert.ok(coachPrompt(mixed([[85]], 1)).includes('"最低角度":85'));
 });

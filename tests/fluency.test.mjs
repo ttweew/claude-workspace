@@ -97,3 +97,15 @@ test('10/29 保養：卡住的下數很多（運動 30 分鐘做 550 下、卡�
     // 剛好 5 下：全部列出來、沒有⋯
     assert.ok(!fluencyLine(fluencyOf(repSeries('squat', set(Array.from({ length: 10 }, (_, i) => [1.4, i < 5 ? 1 : 0]))))).includes('⋯'));
 });
+
+test('正面也數（12/14）：正面數的那一下不記錯誤（正面看不到姿勢，轉身前、半蹲時的紅字不算在這一下）', () => {
+    const tracker = new WorkoutTracker('squat');
+    tracker.errors.add({ id: 'lean' });
+    const front = { front: true, samples: [] };
+    tracker.attach(front);
+    assert.deepEqual([front.errors, front.peaks, front.similarity, front.stalls], [[], {}, null, null]);
+    tracker.errors.add({ id: 'lean' });
+    const side = { samples: [] };
+    tracker.attach(side);
+    assert.deepEqual(side.errors, ['lean'], '側面數的照記');
+});

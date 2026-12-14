@@ -5,11 +5,13 @@
 // 一天裡好幾組怎麼合起來（每一種數字都寫在 METRICS 裡）：
 //   一次最多幾下、最久撐幾秒：那天最好的一組（「我最多能做幾下」）
 //   到位比例、沒有錯誤的比例：那天全部的下數加起來再算（和總結的「到位比例 83%」同一個算法：四捨五入到整數 %），
-//     只做一組的那天就和那一組總結寫的一樣
+//     只做一組的那天就和那一組總結寫的一樣；正面數的那幾下（12/14 正面也數）沒判斷姿勢，不算在分母裡，
+//     那天全部是正面數的就沒有這個點
 //   和示範動作相似：照下數加權平均（做 10 下的組比做 2 下的組算得重）
 //   一天總共撐幾秒：加起來
 
 import { WORKOUTS, isWorkout } from './workouts.js';
+import { judgedCount } from './session.js';
 
 export const GROWTH = {
     MAX_DAYS: 30   // 最多畫最近 30 天（有紀錄的天）：手機上 30 個點還分得開；更早的看表格、CSV
@@ -63,8 +65,11 @@ const isNum = v => typeof v === 'number' && Number.isFinite(v);
 function dayValue(list, metric) {
     switch (metric) {
         case 'count': return Math.max(...list.map(s => s.count));
-        case 'good': return pct(sum(list, s => s.good), sum(list, s => s.count));
-        case 'clean': return pct(sum(list, s => s.clean), sum(list, s => s.count));
+        case 'good':
+        case 'clean': {
+            const judged = sum(list, judgedCount);
+            return judged ? pct(sum(list, s => s[metric]), judged) : null;
+        }
         case 'similarity': {
             const sims = list.filter(s => isNum(s.similarity));
             return sims.length ? Math.round(sum(sims, s => s.similarity * s.count) / sum(sims, s => s.count)) : null;

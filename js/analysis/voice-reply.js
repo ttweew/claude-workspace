@@ -27,14 +27,18 @@ export function reportReply(workout, items, names) {
     if (!list.length) return '還沒有做完一下，做完再問我';
     const hold = workout.kind === 'hold';
     const head = hold ? workout.name + '撐了 ' + list.length + ' 次' : workout.name + ' ' + list.length + ' 下';
-    const good = hold ? null : list.filter(r => r.depth === DEPTH_GOOD).length;
+    // 正面數的那幾下（12/14 正面也數）只數次數：到位只看側面數的，另外說正面數了幾下
+    const front = hold ? 0 : list.filter(r => r.front === true).length;
+    const judged = list.length - front;
+    const good = hold || !judged ? null : list.filter(r => r.depth === DEPTH_GOOD).length;
     // 最常出現的錯誤（一樣多時先出現的那一種）
     const tally = new Map();
     for (const r of list) for (const id of Array.isArray(r.errors) ? r.errors : []) tally.set(id, (tally.get(id) || 0) + 1);
     let worst = null;
     for (const [id, n] of tally) if (!worst || n > worst.n) worst = { id, n };
     const parts = [head];
-    if (good !== null) parts.push(good === list.length ? '每一下都到位' : '到位 ' + good + ' 下');
-    parts.push(worst ? '最常出現的是' + names(worst.id) + ' ' + worst.n + (hold ? ' 次' : ' 下') : '沒有動作錯誤');
+    if (good !== null) parts.push(good === judged ? (front ? '側面數的每一下都到位' : '每一下都到位') : '到位 ' + good + ' 下');
+    if (front) parts.push('正面數的 ' + front + ' 下只數次數');
+    parts.push(worst ? '最常出現的是' + names(worst.id) + ' ' + worst.n + (hold ? ' 次' : ' 下') : judged || hold ? '沒有動作錯誤' : '側身才看得到姿勢');
     return parts.join('，');
 }

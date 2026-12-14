@@ -68,7 +68,7 @@ test('報表 CSV：Excel 打得開（BOM）；檔名開頭是 = 時不會被當�
     const csv = reportCsv(markRedos([r]));
     assert.ok(csv.startsWith('﻿受測者,動作,這組,應做'));
     const line = csv.split('\r\n')[1];
-    assert.ok(line.startsWith('A,深蹲,故意上身前傾,5,下,5,對,1,,'), line);
+    assert.ok(line.startsWith('A,深蹲,故意上身前傾,5,下,5,0,對,1,,'), line);
     assert.ok(line.includes(`"'=HYPERLINK(""x""),a.json"`), line);
     // 開頭是 Tab、換行的檔名（10/24 安全複查）
     for (const name of ['\t=1+1.json', '\r=1+1.json']) {
@@ -122,6 +122,15 @@ test('一個實測檔重算：和重播分析同一套算法；不是實測模�
     await assert.rejects(analyzeOne(JSON.stringify(rec)), /不是實測/);
     rec.meta.test = { subject: 'A', condition: 'constructor' };
     await assert.rejects(analyzeOne(JSON.stringify(rec)), /不是實測/);
+    // 正面拍的（12/14 正面也數）：每一下記著是正面數的，報表才扣得掉
+    const front = makeDemoRecording({ yaw: 85 });
+    front.meta.workout = 'squat';
+    front.meta.test = testMeta('A', 'good', 'squat');
+    const f = await analyzeOne(JSON.stringify(front));
+    assert.equal(f.items.length, 4);
+    assert.ok(f.items.every(i => i.front === true), JSON.stringify(f.items.map(i => i.front)));
+    assert.ok(r.items.every(i => i.front === false), '側面拍的不是');
+    assert.equal(setResult(f.info, f.items, f.kind).front, 4);
 });
 
 // ---------- 老師的四個指標（11/18 白板，11/25 放進實測報表；js/data/metrics.js） ----------
@@ -233,4 +242,25 @@ test('研究成果頁的四個指標和四格算出來的一樣（改了數字�
     // 和最上面「一眼看完」的 49／50、7／50 是同一批
     assert.ok(html.includes('<span class="stat-value">' + c.tp + '／' + (c.tp + c.fn) + '</span>'));
     assert.ok(html.includes('<span class="stat-value">' + c.fp + '／' + (c.fp + c.tn) + '</span>'));
+});
+
+test('正面也數（12/14）：正面數的那幾下記下數；不算漏掉、也不算沒事（四個指標、誤報的分母扣掉）；次數照算', () => {
+    const f = () => ({ errors: [], front: true });
+    // 做對的 10 下：2 下正面數的；誤報 1 下 → 沒事 7 下
+    const good = setResult(info('squat', 'good'), [...reps('', 'heel', '', '', '', '', '', ''), f(), f()], 'reps', 1, 'a.json', 'lite');
+    assert.deepEqual([good.counted, good.countOk, good.front, good.falseAlarms], [10, true, 2, 1]);
+    assert.equal(countedText(good), '10 下（正面數的 2 下沒判斷錯誤）');
+    // 故意前傾 5 下：1 下正面數的；抓到 3 下 → 漏掉 1 下（不是 2 下）
+    const lean = setResult(info('squat', 'lean'), [...reps('lean', 'lean', '', 'lean'), f()], 'reps', 2, 'b.json', 'lite');
+    assert.deepEqual([lean.counted, lean.front, lean.caught], [5, 1, 3]);
+    const [mp] = ruleTables([good, lean]);
+    assert.deepEqual(mp.lines.map(l => [l.label, l.counts]), [['深蹲', { tp: 3, fn: 1, fp: 1, tn: 7 }]]);
+    const s = summarizeReport([good, lean]);
+    assert.deepEqual([s.falseAlarms.reps, s.falseAlarms.of], [1, 8]);
+    assert.deepEqual(s.errors.map(e => [e.caught, e.total]), [[3, 4]]);
+    // 舊的報表資料沒有 front：和以前一樣
+    const old = { ...lean, front: undefined };
+    assert.deepEqual(ruleTables([old])[0].lines[0].counts, { tp: 3, fn: 2, fp: 0, tn: 0 });
+    // 下載的 CSV：「正面數的」一欄
+    assert.ok(reportCsv([good]).split('\r\n')[1].startsWith('A,深蹲,做對,10,下,10,2,對,'), reportCsv([good]));
 });

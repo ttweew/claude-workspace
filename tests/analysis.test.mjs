@@ -33,9 +33,10 @@ test('深蹲：側面拍 5 下全部算到，最低膝蓋角度誤差 5° 以內
     r.reps.forEach((rep, i) => assert.ok(Math.abs(rep.minKnee - depths[i]) <= 5, `第 ${i + 1} 下：${rep.minKnee.toFixed(1)}° vs ${depths[i]}°`));
 });
 
-test('深蹲：正面拍不計算（角度不準）', async () => {
+test('深蹲：正面拍只數次數（看屁股的高度，12/14 起）：沒有角度、深度；太淺的那一下（125°）屁股沒降到門檻不算', async () => {
     const r = await analyze({ yaw: 85 });
-    assert.equal(r.reps.length, 0);
+    assert.equal(r.reps.length, 4, r.reps.map(x => x.minRatio.toFixed(2)).join());
+    assert.ok(r.reps.every(x => x.front === true && x.min === null && x.minKnee === null && x.depth === null));
 });
 
 test('深蹲：只是小幅晃動不會誤算', async () => {

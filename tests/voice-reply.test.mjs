@@ -35,3 +35,10 @@ test('做得怎樣：幾下、到位幾下、最常出現的錯誤', () => {
     assert.match(reportReply(WORKOUTS.free, reps, errorShort), /自由模式/);
     assert.match(reportReply(WORKOUTS.squat, [null, undefined, { depth: 'good', errors: 'lean' }], errorShort), /^深蹲 1 下，每一下都到位，沒有動作錯誤$/);
 });
+
+test('做得怎樣（正面也數，12/14）：到位只看側面數的，另外說正面數了幾下；全部正面說側身才看得到姿勢', () => {
+    const front = { depth: null, errors: [], front: true };
+    assert.equal(reportReply(WORKOUTS.squat, [{ depth: 'good', errors: [] }, front, front], errorShort), '深蹲 3 下，側面數的每一下都到位，正面數的 2 下只數次數，沒有動作錯誤');
+    assert.equal(reportReply(WORKOUTS.lunge, [front, front], errorShort), '弓箭步 2 下，正面數的 2 下只數次數，側身才看得到姿勢');
+    assert.equal(reportReply(WORKOUTS.squat, [{ depth: 'close', errors: ['lean'] }, front], errorShort), '深蹲 2 下，到位 0 下，正面數的 1 下只數次數，最常出現的是' + errorShort('lean') + ' 1 下');
+});

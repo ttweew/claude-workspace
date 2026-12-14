@@ -2,11 +2,12 @@
 // 只有這台裝置上的紀錄（最多 50 次，js/analysis/session.js）；雲端上的不在這裡
 // 紀錄可能被改過：loadHistory 先整理掉欄位不對的那一筆；每一欄再檢查一次，不對的留空（不寫出 NaN、[object Object]）
 import { WORKOUTS, isWorkout } from '../analysis/workouts.js';
-import { errorName, countsReps, countAccuracy, ACTUAL_MAX } from '../analysis/session.js';
+import { errorName, countsReps, countAccuracy, ACTUAL_MAX, frontCount } from '../analysis/session.js';
 import { errorRule } from '../analysis/form.js';
 import { validGoal, goalText } from '../analysis/goal.js';
 
-export const HISTORY_HEAD = ['日期', '時間', '動作', '次數', '沒有錯誤的', '到位', '再低一點', '太淺', '最低角度', '平均角度', '每下秒數',
+// 正面數的（12/14 正面也數）：只數次數、沒判斷姿勢的下數；到位＋再低一點＋太淺＋正面數的＝次數
+export const HISTORY_HEAD = ['日期', '時間', '動作', '次數', '沒有錯誤的', '到位', '再低一點', '太淺', '正面數的', '最低角度', '平均角度', '每下秒數',
     '相似度', '最久（秒）', '總共（秒）', '錯誤', '目標', '達成目標', '自己數的', '計次準確率', '分鐘'];
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
@@ -45,6 +46,7 @@ export function historyRow(s) {
         reps && isCount(s.good) ? s.good : '',
         reps && isCount(s.close) ? s.close : '',
         reps && isCount(s.shallow) ? s.shallow : '',
+        reps ? frontCount(s) : '',
         reps && isNum(s.best) ? s.best : '',
         reps && isNum(s.average) ? s.average : '',
         reps && isNum(s.tempo) ? s.tempo : '',

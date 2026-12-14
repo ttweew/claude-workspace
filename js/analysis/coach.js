@@ -8,12 +8,14 @@ import { errorRule, errorShort } from './form.js';
 import { fatigueOf } from './fatigue.js';
 import { fluencyOf, repList } from './fluency.js';
 import { stabilityOf } from './stability.js';
+import { frontCount } from './session.js';
 
 export const COACH = {
     MAX_LINES: 3,
     ERROR_REPS: 2,       // 同一種錯誤至少 2 下（或三成以上的下數）才說：只出現一下可能是偵測跳動
     ERROR_SHARE: 0.3,
-    GOOD_SHARE: 0.6      // 到位不到六成才說「再低一點」
+    GOOD_SHARE: 0.6,     // 到位不到六成才說「再低一點」
+    FRONT_SHARE: 0.5     // 正面數的（只數次數、看不到姿勢）佔一半以上，才提醒側身（12/14 正面也數）
 };
 
 // 每個動作「到位」怎麼做（說得出來、照著做就好）
@@ -39,6 +41,10 @@ export function coachFacts(s, series) {
         Object.assign(f, { best: s.best, total: s.total });
     } else {
         Object.assign(f, { good: s.good, close: s.close, shallow: s.shallow, lowest: s.best, average: s.average, tempo: s.tempo, similarity: isNum(s.similarity) ? s.similarity : null });
+        // 正面也數（12/14）：正面數的那幾下只數次數，沒有深度、沒判斷錯誤；全部是正面數的沒有最低、平均的角度
+        f.front = frontCount(s);
+        if (!isNum(f.lowest)) f.lowest = null;
+        if (!isNum(f.average)) f.average = null;
     }
     const fatigue = fatigueOf(series);
     f.fatigue = fatigue && fatigue.enough && fatigue.signs.length ? fatigue.signs.map(x => x.text) : null;
@@ -56,7 +62,8 @@ export function coachFacts(s, series) {
 export function fixedAdvice(f) {
     if (!f) return [];
     const lines = [];
-    const total = f.count || 0;
+    // 有判斷姿勢的下數：正面數的那幾下（12/14）沒有深度、沒判斷錯誤，不算在比例的分母裡
+    const total = Math.max(0, (f.count || 0) - (f.front || 0));
     // 1. 最常出現的錯誤：用畫面上的紅字（例如「上身太前傾，胸口挺起來」）
     const top = f.errors[0];
     if (top && (top.count >= COACH.ERROR_REPS || (total && top.count / total >= COACH.ERROR_SHARE))) {
@@ -64,6 +71,10 @@ export function fixedAdvice(f) {
         lines.push('「' + top.name + '」出現 ' + top.count + (f.kind === 'hold' ? ' 次' : ' 下') + '：' + rule.text + '。');
     }
     if (f.kind === 'reps') {
+        // 正面數的佔一半以上：最要緊的是側身，網站才看得到姿勢
+        if (f.front && f.front / f.count >= COACH.FRONT_SHARE) {
+            lines.push('有 ' + f.front + ' 下是正面數的，看不到姿勢：側身對著手機，才能判斷' + (DEPTH_CUE[f.workout] ? '有沒有到位、' : '') + '有沒有錯誤。');
+        }
         // 2. 到位的不到六成
         if (total && f.good / total < COACH.GOOD_SHARE && DEPTH_CUE[f.workout]) {
             lines.push('到位 ' + f.good + '／' + total + ' 下：' + DEPTH_CUE[f.workout] + '。');
@@ -86,8 +97,11 @@ function praise(f) {
         if (f.count && f.clean === f.count) good.push('每一次都沒有偵測到錯誤');
         return (good.length ? '做得好：' + good.join('、') + '。' : '') + '最久撐了 ' + formatSeconds(f.best) + '，下次試試多撐 5 秒。';
     }
-    if (f.count && f.good === f.count) good.push('每一下都到位');
-    if (f.count && f.clean === f.count) good.push('沒有偵測到錯誤');
+    // 正面數的那幾下（12/14）沒判斷姿勢：只看側面數的，說「側面數的」
+    const judged = Math.max(0, (f.count || 0) - (f.front || 0));
+    const side = f.front ? '側面數的' : '';
+    if (judged && f.good === judged) good.push(side + '每一下都到位');
+    if (judged && f.clean === judged) good.push(side ? '側面數的都沒有偵測到錯誤' : '沒有偵測到錯誤');
     if (f.rhythm === 'steady') good.push('節奏穩');
     if (isNum(f.similarity) && f.similarity >= 90) good.push('和示範動作很像（相似 ' + f.similarity + '%）');
     return (good.length ? '做得好：' + good.join('、') + '。' : '') + '下次可以多做 2 下，或每一下放慢一點。';

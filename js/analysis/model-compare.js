@@ -56,7 +56,7 @@ export function angleDiff(a, b, key) {
 
 // 一個模型的結果整理成一張卡片要的數字
 // 回傳 { frames, seen（偵測到人的格子 %）, reps（幾下；棒式是撐了幾次）, mins（每一下最低角度）, seconds（棒式每次撐幾秒）,
-//        errors（每種錯誤幾下，{ lean: 2 }） }
+//        fronts（每一下是不是正面數的，12/14 正面也數：沒有角度）, errors（每種錯誤幾下，{ lean: 2 }） }
 export function resultSummary(r) {
     const n = r ? r.n : 0;
     let present = 0;
@@ -75,6 +75,7 @@ export function resultSummary(r) {
         reps: items.length,
         mins: items.map(item => (Number.isFinite(item.min) ? Math.round(item.min) : null)),
         seconds: items.map(item => (Number.isFinite(item.seconds) ? Math.floor(item.seconds) : null)),
+        fronts: items.map(item => item.front === true),
         errors
     };
 }

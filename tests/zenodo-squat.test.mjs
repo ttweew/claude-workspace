@@ -75,7 +75,7 @@ async function folder(files) {
     return dir;
 }
 
-test('Zenodo 深蹲：側面拍的深蹲數到 1 下、做對沒報錯；正面拍的照設計不計算；檔名、資料夾不認得的跳過', async () => {
+test('Zenodo 深蹲：側面拍的深蹲數到 1 下、做對沒報錯；正面拍的只數次數（12/14 起）；檔名、資料夾不認得的跳過', async () => {
     const dir = await folder({
         '00_Standard/p01_Standard_01.csv': csv(squat(0)),
         '00_Standard/p02_Standard_01.csv': csv(squat(1)),
@@ -95,10 +95,12 @@ test('Zenodo 深蹲：側面拍的深蹲數到 1 下、做對沒報錯；正面�
         assert.deepEqual(side.items[0].errors, []);
         assert.equal(side.items[0].depth, 'good');
         assert.equal(front.view, 'front');
-        assert.equal(front.items.length, 0);
+        assert.equal(front.items.length, 1, '正面也數（網站，12/14）');
+        assert.equal(front.items[0].front, true);
+        assert.equal(front.items[0].depth, null);
         // 試算正面也數（12/9）：看屁股的高度，側面、正面都數到 1 下
         assert.equal(side.hip, 1);
-        assert.equal(front.hip, 1, '正面拍網站照設計不數，看屁股的高度數得到');
+        assert.equal(front.hip, 1);
         const why = Object.fromEntries(data.skipped.map(s => [s.file, s.why]));
         assert.equal(why['00_Standard/constructor.csv'], '檔名不對');
         assert.equal(why['00_Standard/p01_GM_01.csv'], '檔名不對');

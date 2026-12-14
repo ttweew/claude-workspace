@@ -10,6 +10,7 @@ import { makeDemoRecording } from '../data/synth.js';
 import { setupLab3d } from '../ui/lab3d.js';
 import { downloadText } from '../data/recorder.js';
 import { DEPTH_TEXT } from '../analysis/squat.js';
+import { FRONT_WORKOUTS, FRONT_REP_TEXT } from '../analysis/front-count.js';
 import { WORKOUTS, isWorkout, formatSeconds } from '../analysis/workouts.js';
 import { summarize, describe, autoList, AUTO_LIST_MAX } from '../analysis/session.js';
 import { repSeries } from '../analysis/rep-series.js';
@@ -126,15 +127,18 @@ function showAi(id, reps, judged) {
     explainBox.hidden = explainMore.hidden = !explain;
     explainBox.textContent = explain ? explain + '。' : '';
     const each = explain && WORKOUTS[id].kind === 'hold' ? '次' : '下';
+    // 正面數的那幾下（12/14）AI 沒判（judged[k] 是 null）：寫「正面（只數次數），AI 沒判斷」
     explainList.replaceChildren(...(explain ? reps.map((r, k) => {
         const li = document.createElement('li');
-        li.textContent = '第 ' + r.n + ' ' + each + ' ' + judgeText(judged[k].ai.label) + '：' + (explainRep(id, r, judged[k].ai) || '—');
+        li.textContent = '第 ' + r.n + ' ' + each + ' ' + (judged[k] ? judgeText(judged[k].ai.label) + '：' + (explainRep(id, r, judged[k].ai) || '—') : FRONT_REP_TEXT + '，AI 沒判斷');
         return li;
     }) : []));
     // 你這一下 vs 標準動作（11/12）：分數最差的那一下最低點那一格的骨架（和首頁的運動總結同一下）
     const k = explain ? worstIndex(reps, judged) : -1;
     poseCompareBox.hidden = !(k >= 0 && renderCompare(poseCompareBox, id, replayPose(id, reps[k]), '你（第 ' + reps[k].n + ' ' + each + '）', ''));
-    aiBox.hidden = !judged || !judged.length;
+    // 只看 AI 判了的（正面數的那幾下沒判）；全部是正面數的就沒有這一段
+    const done = judged ? judged.filter(Boolean) : [];
+    aiBox.hidden = !done.length;
     if (aiBox.hidden) {
         aiBox.textContent = '';
         return;
@@ -143,9 +147,9 @@ function showAi(id, reps, judged) {
     let text = aiLine(id, reps, judged);
     const test = data ? testInfo(data.meta) : null;
     if (test && test.workout === id) {
-        const hit = pick => judged.filter(j => pick(j) === test.condition).length;
-        text += '。這組要做的是「' + test.name + '」：AI 猜對 ' + hit(j => j.ai.label) + '／' + judged.length + ' ' + unit
-            + '、規則 ' + hit(j => j.rule) + '／' + judged.length + ' ' + unit;
+        const hit = pick => done.filter(j => pick(j) === test.condition).length;
+        text += '。這組要做的是「' + test.name + '」：AI 猜對 ' + hit(j => j.ai.label) + '／' + done.length + ' ' + unit
+            + '、規則 ' + hit(j => j.rule) + '／' + done.length + ' ' + unit;
         if (seenInTraining(test.subject, data.meta.synthetic === true)) text += '（受測者 ' + test.subject + ' 的資料訓練時看過，AI 猜對的不能算數）';
     }
     aiBox.textContent = text + '。';
@@ -438,7 +442,10 @@ function showSquats() {
         return;
     }
     const s = summarize(id, reps, 0, 0);
-    squatSummary.textContent = s ? describe(s).join('。') : '沒有偵測到完整的' + w.name + '（要側面拍；每一下都要伸直再彎下去' + (id === 'pushup' || id === 'plank' ? '，而且要趴著' : '') + '）';
+    // 正面也數的動作（12/14，深蹲、弓箭步）：正面拍也數得到次數
+    const frontOk = FRONT_WORKOUTS.includes(id);
+    squatSummary.textContent = s ? describe(s).join('。') : '沒有偵測到完整的' + w.name + '（' + (frontOk ? '側面拍最好，正面拍只數次數' : '要側面拍')
+        + '；每一下都要伸直再彎下去' + (id === 'pushup' || id === 'plank' ? '，而且要趴著' : '') + '）';
     // 棒式：錄製開始時已經在撐了（11/1 保養，資料一致性）：第 1 次是從檔案的第一格開始（差不到 0.5 秒，AI 要一兩格才認得出趴好），
     // 按錄製前撐的秒數沒錄到，這一次的秒數、晃動會比運動完首頁的總結少一點；寫出來才知道為什麼和首頁不一樣
     // 停止錄製時還在撐也一樣：最後一次趴著到檔案的最後一格（lying，reps.js；不用 end：起身 3 秒才算結束，檔案結束時 end 一定是最後一格），
@@ -450,7 +457,8 @@ function showSquats() {
     squatNote.textContent = (lateStart ? '錄製開始時已經在撐了：第 1 次只算錄到的秒數。' : '')
         + (earlyStop ? '停止錄製時還在撐：最後一次只算到停止錄製。' : '')
         + (lateStart || earlyStop ? '先按錄製、撐完起身再停止錄製，重播和首頁的總結才會一樣。' : '')
-        + w.hint + '。只在側面、斜側面拍時計算；斜側面角度誤差約 10°，僅供參考。曲線圖上的虛線是每一下最低（棒式是開始）的時間點。';
+        + w.hint + '。' + (frontOk ? '側面、斜側面拍時量角度、判斷姿勢；正面拍時只數次數（看屁股的高度），沒有角度、不判斷錯誤' : '只在側面、斜側面拍時計算')
+        + '；斜側面角度誤差約 10°，僅供參考。曲線圖上的虛線是每一下最低（棒式是開始）的時間點。';
     // 每一下的圖表：和首頁的運動總結同一套數字和畫法；下面的表格比較詳細，圖表就不再附表格
     const series = s ? repSeries(id, reps) : null;
     renderRepChart(repChart, series, { table: false });
@@ -473,20 +481,24 @@ function showSquats() {
         const errors = (r.errors || []).map(e => errorShort(e) + peakText(id, e, r.peaks)).join('、') || '—';
         const cells = hold
             ? [r.n, r.start.toFixed(1) + '～' + r.end.toFixed(1) + ' 秒', formatSeconds(r.seconds), errors]
-            : [r.n, r.start.toFixed(1) + '～' + r.end.toFixed(1) + ' 秒', Math.round(r.min) + '°', depthText[r.depth] + (r.oblique ? '（斜側面）' : ''),
+            // 正面數的那一下（12/14）：沒有角度、深度（AI 也沒判）
+            : [r.n, r.start.toFixed(1) + '～' + r.end.toFixed(1) + ' 秒', r.front ? '—' : Math.round(r.min) + '°',
+                r.front ? FRONT_REP_TEXT : depthText[r.depth] + (r.oblique ? '（斜側面）' : ''),
                 r.similarity === null || r.similarity === undefined ? '—' : r.similarity + '%', ...(balanced ? [lowestBalance(r.bottom)] : []), errors];
         const errorsAt = cells.length - 1;
+        // 正面數的那一下 AI 沒判（judged[k] 是 null）
+        const jk = judged ? judged[k] : null;
         if (judged) {
-            const score = repScore(r, judged[k].ai);
-            cells.push(score === null ? '—' : score + ' 分', judgeCell(judged[k].ai));
+            const score = jk ? repScore(r, jk.ai) : null;
+            cells.push(score === null ? '—' : score + ' 分', jk ? judgeCell(jk.ai) : '—');
         }
         cells.forEach((c, i) => {
             const td = document.createElement(i ? 'td' : 'th');
             td.textContent = c;
-            if (!hold && i === 3) td.className = 'depth-' + r.depth;
+            if (!hold && i === 3 && !r.front) td.className = 'depth-' + r.depth;
             if (c !== '—' && i === errorsAt) td.className = 'has-errors';
             // AI 判斷和規則不一樣的那幾下標出來
-            if (judged && i === errorsAt + 2 && judged[k].ai.label !== judged[k].rule) td.className = 'ai-differ';
+            if (jk && i === errorsAt + 2 && jk.ai.label !== jk.rule) td.className = 'ai-differ';
             tr.appendChild(td);
         });
         // 點一列（或用鍵盤選到後按 Enter）跳到那一下最低的時間（棒式跳到開始）

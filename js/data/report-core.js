@@ -27,8 +27,9 @@ export async function analyzeParsed(parsed) {
         // 錄的時候用哪個 AI 模型（meta.model 是模型的檔名，先比對清單；不認得的是空字串，報表當作 MediaPipe）：四個指標分開算
         model: keyOfFile(parsed.meta.model),
         // 只留比對、AI 模型的資料要用的（每一下的錯誤、棒式的秒數、上面那些數字）：角度曲線那些大陣列不傳回主畫面
+        // front：正面數的那一下（12/14 正面也數）：沒有角度、沒判斷錯誤（報表另外算、AI 模型的資料不放）
         items: r.reps.map(it => ({
-            errors: Array.isArray(it.errors) ? it.errors : [], seconds: it.seconds,
+            errors: Array.isArray(it.errors) ? it.errors : [], seconds: it.seconds, front: it.front === true,
             start: it.start, end: it.end, min: it.min, similarity: it.similarity, stalls: it.stalls, sway: it.sway, features: it.features
         }))
     };

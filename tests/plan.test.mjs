@@ -229,3 +229,16 @@ test('課表進行：卡片寫弱點；空的課表一開始就是結束', () =>
         assert.equal(none.step, null);
     }
 });
+
+test('正面也數（12/14）：比例只算側面數的；全部是正面數的看不出做得好不好，做一樣多、提醒側身', () => {
+    // 10 下：6 下正面數的、側面 4 下都到位沒錯誤 → 做得不錯，多 1 下（以前會用 4／10 算成普通）
+    const mixed = { ...reps('squat', 10, 4, 4), close: 0, front: 6 };
+    assert.equal(validSession(mixed), true);
+    const step = suggestStep('squat', [mixed]);
+    assert.deepEqual([step.goal, step.why], [11, '上次 10 下、做得不錯，多 1 下']);
+    // 全部是正面數的：沒有角度、沒判斷
+    const all = { workout: 'lunge', date: 1, minutes: 1, count: 8, clean: 0, errors: {}, good: 0, close: 0, shallow: 0, front: 8, tempo: 2 };
+    assert.equal(validSession(all), true);
+    const same = suggestStep('lunge', [all]);
+    assert.deepEqual([same.goal, same.why], [8, '上次 8 下都是正面數的、看不到姿勢；這次側身做，網站才能判斷']);
+});
