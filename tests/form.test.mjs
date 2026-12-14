@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { P } from '../js/skeleton/landmarks.js';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
-import { FormChecker, measure, unjudgedRules, FORM_RULES, bendDegrees, KNEEL } from '../js/analysis/form.js';
+import { FormChecker, measure, unjudgedRules, FORM_RULES, bendDegrees, KNEEL, HEEL_MAX } from '../js/analysis/form.js';
 import { demoLandmarks } from './helpers.mjs';
 import { WorkoutTracker } from '../js/analysis/tracker.js';
 import { WORKOUTS } from '../js/analysis/workouts.js';
@@ -63,6 +63,11 @@ test('深蹲：腳跟比站直時往上移超過 14%（小腿長）算腳跟離�
     assert.deepEqual(run('squat').seen, [], '腳跟一直貼地');
     assert.deepEqual(run('squat', (lm, d) => move(lm, both('HEEL'), 0, up(0.25) * d)).seen, ['heel'], '往上移 25%');
     assert.deepEqual(run('squat', (lm, d) => move(lm, both('HEEL'), 0, up(0.10) * d)).seen, [], '往上移 10%：不算');
+    // 往上移超過小腿長的 60%（12/14）：人不可能這樣墊腳，是點跳掉或追到別人，不判斷；剛好在下面的照樣抓
+    assert.deepEqual(run('squat', (lm, d) => move(lm, both('HEEL'), 0, up(0.9) * Math.min(1, 2 * d))).seen, [], '往上移 90%：不算');
+    // ALEX-GYM-1 教練評「腳掌沒貼地」的，網站量到的有到 54～58%：這些要照樣抓
+    assert.deepEqual(run('squat', (lm, d) => move(lm, both('HEEL'), 0, up(0.55) * d)).seen, ['heel'], '往上移 55%：照樣抓');
+    assert.ok(HEEL_MAX > 0.55);
     // 以前的量法（腳跟比腳尖高）：腳尖往下移，看起來就像腳跟比較高；現在不看腳尖
     assert.deepEqual(run('squat', (lm, d) => move(lm, both('FOOT_INDEX'), 0, -up(0.4) * d)).seen, [], '腳尖往下移不算');
 });
