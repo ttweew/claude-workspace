@@ -70,7 +70,8 @@ export function kneeMedian(result) {
 export const postureOf = knee => (knee === null ? null : knee < KNEELING_BELOW ? 'kneel' : 'full');
 export const POSTURE_NAMES = { kneel: '跪姿', full: '標準' };
 
-// 拍攝角度：看得到人的格子裡，網站判斷成側面、斜側面、正面的哪一種最多（和網站一樣：正面不數，會請人側身）
+// 拍攝角度：看得到人的格子裡，網站判斷成側面、斜側面、正面的哪一種最多
+//（和網站一樣：伏地挺身正面不數、會請人側身；深蹲、弓箭步 12/14 起正面看屁股的高度數，見 js/analysis/front-count.js）
 // MM-Fit 的鏡頭放在房間前面，每一組人趴的方向不一樣，有的從頭那一側斜斜地拍（12/9 看過畫面）
 export const VIEWS = ['side', 'oblique', 'front'];
 export function mainView(result) {
@@ -97,7 +98,8 @@ export function unseenShare(result, joint = 'ELBOW') {
     return present ? unseen / present : null;
 }
 
-// 試算正面也數（12/9，網站沒有改）：看屁股的高度（tools/hip-count.mjs），MM-Fit 的深蹲全部、弓箭步大多是正面拍的
+// 正面也數（12/9 試算、12/14 網站打開）：看屁股的高度（試算是 tools/hip-count.mjs 整組算完才數，網站是邊做邊數），
+// MM-Fit 的深蹲全部、弓箭步大多是正面拍的
 // 門檻是用這 9 段選的（HIP_PICKED），報告把選門檻用的段和選的時候沒看過的段分開列
 export const HIP_PICKED = ['w00', 'w01', 'w02', 'w03', 'w04', 'w05', 'w06', 'w07', 'w08'];
 const hipRule = exercise => (Object.prototype.hasOwnProperty.call(HIP_RULES, TARGETS[exercise].workout) ? HIP_RULES[TARGETS[exercise].workout] : null);
@@ -213,7 +215,7 @@ export function countRows(sets) {
     return rows;
 }
 
-// 試算正面也數：每個模型，網站現在、看屁股的高度（全部、選門檻用的段、沒看過的段）；量不到（null）當作數到 0 下
+// 正面也數：每個模型，網站（12/14 起正面也數，邊做邊數）、試算看屁股的高度（全部、選門檻用的段、沒看過的段）；量不到（null）當作數到 0 下
 const tally = (list, count) => {
     const diff = list.map(s => count(s) - s.truth);
     return { n: list.length, exact: diff.filter(d => d === 0).length, off1: diff.filter(d => Math.abs(d) === 1).length,
@@ -226,11 +228,11 @@ export function hipRows(sets) {
         if (!list.length) continue;
         const hip = s => s.sides[side].hip || 0;
         const picked = list.filter(s => HIP_PICKED.includes(s.session)), unseen = list.filter(s => !HIP_PICKED.includes(s.session));
-        rows.push({ side, how: '網站現在（正面不數）', ...tally(list, s => s.sides[side].items.length) });
-        rows.push({ side, how: '屁股的高度（每一組都用）', ...tally(list, hip) });
+        rows.push({ side, how: '網站（正面也數，邊做邊數）', ...tally(list, s => s.sides[side].items.length) });
+        rows.push({ side, how: '試算：屁股的高度（每一組都用）', ...tally(list, hip) });
         if (picked.length && unseen.length) {
-            rows.push({ side, how: '屁股的高度：選門檻用的 ' + HIP_PICKED[0] + '～' + HIP_PICKED[HIP_PICKED.length - 1], ...tally(picked, hip) });
-            rows.push({ side, how: '屁股的高度：選門檻時沒看過的', ...tally(unseen, hip) });
+            rows.push({ side, how: '試算：選門檻用的 ' + HIP_PICKED[0] + '～' + HIP_PICKED[HIP_PICKED.length - 1], ...tally(picked, hip) });
+            rows.push({ side, how: '試算：選門檻時沒看過的', ...tally(unseen, hip) });
         }
     }
     return rows;
@@ -259,8 +261,10 @@ export function repRows(sets, exercise = 'pushups') {
     const rows = [];
     for (const side of SIDES) {
         for (const posture of exercise === 'pushups' ? ['kneel', 'full'] : [null]) {
-            const items = sets.filter(s => s.sides[side] && s.posture === posture).flatMap(s => s.sides[side].items);
-            if (!items.length) continue;
+            const all = sets.filter(s => s.sides[side] && s.posture === posture).flatMap(s => s.sides[side].items);
+            if (!all.length) continue;
+            // 正面數的那幾下（12/14 起）只數次數：沒判斷錯誤、AI 不判、沒有角度，下面只算看角度數的
+            const items = all.filter(it => !it.front);
             const errors = new Map();
             let clean = 0, aiGood = 0, aiN = 0;
             for (const it of items) {
@@ -276,7 +280,7 @@ export function repRows(sets, exercise = 'pushups') {
             const mins = items.map(it => it.min).filter(Number.isFinite).map(Math.round).sort((a, b) => a - b);
             const depth = { good: 0, close: 0, shallow: 0 };
             for (const it of items) if (Object.prototype.hasOwnProperty.call(depth, it.depth)) depth[it.depth]++;
-            rows.push({ side, posture, n: items.length, clean, errors, aiGood, aiN, depth, median: mins.length ? mins[mins.length >> 1] : null });
+            rows.push({ side, posture, n: items.length, front: all.length - items.length, clean, errors, aiGood, aiN, depth, median: mins.length ? mins[mins.length >> 1] : null });
         }
     }
     return rows;
@@ -304,12 +308,12 @@ export function reportLines({ sets, skipped, trials = [], exercise = 'pushups' }
         + sets.reduce((a, s) => a + s.truth, 0) + ' 下'
         + (skipped.length ? '；跳過 ' + skipped.length + ' 個（' + [...new Set(skipped.map(s => s.why))].join('、') + '）' : ''));
     lines.push('', '模型：' + SIDES.filter(s => s in models).map(s => s + ' ' + modelName(models[s])).join('、') + '（模型對照頁算的，每秒 30 格）。'
-        + '拍攝角度照每個模型自己判斷的（和網站一樣：側面、斜側面才數，正面會請人側身）。'
+        + '拍攝角度照每個模型自己判斷的（和網站一樣：' + (hipRule(exercise) ? '側面、斜側面看角度數，正面看屁股的高度、只數次數，12/14 起' : '側面、斜側面才數，正面會請人側身') + '）。'
         + (pushups ? '跪姿還是標準看膝蓋角度（中位數小於 ' + KNEELING_BELOW + '° 是跪姿）。' : ''), '');
 
     lines.push(head('數次數（每一組和標註比）'), '', '| 模型 | 拍攝角度 | 組數 | 剛好 | 差 1 下 | 差 2 下以上 | 標註的下數 | 網站數到 |', '|---|---|---|---|---|---|---|---|');
     for (const r of countRows(sets)) {
-        const view = r.view === null ? '全部' : r.view === 'front' ? '正面（網站請人側身，照設計不數）' : VIEW_NAMES[r.view];
+        const view = r.view === null ? '全部' : r.view === 'front' ? (hipRule(exercise) ? '正面（只數次數）' : '正面（網站請人側身，照設計不數）') : VIEW_NAMES[r.view];
         lines.push('| ' + r.side + ' ' + modelName(models[r.side]) + ' | ' + view + ' | ' + r.n + ' | ' + pct(r.exact, r.n)
             + ' | ' + r.off1 + ' | ' + r.off2 + ' | ' + r.truth + ' | ' + r.counted + ' |');
     }
@@ -326,9 +330,10 @@ export function reportLines({ sets, skipped, trials = [], exercise = 'pushups' }
 
     const rule = hipRule(exercise);
     if (rule) {
-        lines.push('', head('試算：正面也數（看屁股的高度；網站沒有改）'), '',
-            '網站用膝蓋的角度數，正面拍時量不準，所以照設計不數。這裡改看「屁股離腳踝多高」：站直時當作 1，低於 ' + rule.down + ' 算蹲下、回到 ' + rule.up
-            + ' 以上算一下。做法和門檻是用 ' + HIP_PICKED[0] + '～' + HIP_PICKED[HIP_PICKED.length - 1] + ' 選的，其他錄影選的時候沒看過。', '',
+        lines.push('', head('正面也數：網站（邊做邊數）和試算（整組算完）'), '',
+            '膝蓋的角度正面拍時量不準，12/14 起網站正面拍時改看「屁股離腳踝多高」：站直時當作 1，低於 ' + rule.down + ' 算蹲下、回到 ' + rule.up
+            + ' 以上算一下（只數次數）。網站邊做邊數（站直的高度看最近 20 秒），試算整組算完才數（站直的高度看整組）。'
+            + '門檻是用 ' + HIP_PICKED[0] + '～' + HIP_PICKED[HIP_PICKED.length - 1] + ' 選的，其他錄影選的時候沒看過。', '',
             '| 模型 | 怎麼數 | 組數 | 剛好 | 差 1 下 | 差 2 下以上 | 標註的下數 | 數到 |', '|---|---|---|---|---|---|---|---|');
         for (const r of hipRows(sets)) {
             lines.push('| ' + who(r.side) + ' | ' + r.how + ' | ' + r.n + ' | ' + pct(r.exact, r.n) + ' | ' + r.off1 + ' | ' + r.off2 + ' | ' + r.truth + ' | ' + r.counted + ' |');
@@ -338,9 +343,12 @@ export function reportLines({ sets, skipped, trials = [], exercise = 'pushups' }
     const reps = repRows(sets, exercise);
     // 一下都沒數到（例如每一組都是正面拍的）：不列空的表格
     const table = (top, line, rows) => (reps.length ? [top, line, ...rows] : ['網站一下都沒數到，沒有這一項。']);
-    lines.push('', head('每一下報的錯'), '', 'MM-Fit 沒有標動作做得對不對（受測者照平常的方式做），所以報的錯不一定是誤報' + (pushups ? '；跪姿是網站沒有設計的做法' : '') + '。', '',
-        ...table('| 模型 | 姿勢 | 數到的下數 | 沒報錯 | 報的錯 |', '|---|---|---|---|---|',
-            reps.map(r => '| ' + who(r.side) + ' | ' + postureCell(r.posture) + ' | ' + r.n + ' | ' + pct(r.clean, r.n) + ' | ' + errorText(r.errors) + ' |')));
+    // 深蹲、弓箭步（12/14 起正面也數）：正面數的那幾下另外一欄，不算進「沒報錯」
+    const fronts = Boolean(rule);
+    lines.push('', head('每一下報的錯'), '', 'MM-Fit 沒有標動作做得對不對（受測者照平常的方式做），所以報的錯不一定是誤報' + (pushups ? '；跪姿是網站沒有設計的做法' : '')
+        + (fronts ? '；正面數的那幾下只數次數、沒判斷錯誤，下面三段都不算' : '') + '。', '',
+        ...table('| 模型 | 姿勢 | ' + (fronts ? '看角度數的下數 | 正面數的' : '數到的下數') + ' | 沒報錯 | 報的錯 |', '|---|---|---|---|---|' + (fronts ? '---|' : ''),
+            reps.map(r => '| ' + who(r.side) + ' | ' + postureCell(r.posture) + ' | ' + r.n + (fronts ? ' | ' + r.front : '') + ' | ' + pct(r.clean, r.n) + ' | ' + errorText(r.errors) + ' |')));
     // 沒有腳跟、腳尖的模型（YOLO）判斷不了要看腳的錯（form.js 標 feet 的規則）：寫出來，不然「沒報錯」看起來像真的沒錯
     for (const side of SIDES.filter(s => s in models && reps.some(r => r.side === s))) {
         const blind = unjudgedRules(target.workout, hasFeet(models[side]));

@@ -128,26 +128,32 @@ test('Zenodo 深蹲：報告的每一段（拍攝角度、判對、深度、只�
         result('02_Err_GoodMorning', 'p04', [item(['lean'], 'good', 70)]),
         result('02_Err_GoodMorning', 'p04', [item(['lean', 'heel'], 'good', 72)]),
         result('02_Err_GoodMorning', 'p04', [item([], 'good', 70)]),
-        result('02_Err_GoodMorning', 'p04', [], null)
+        result('02_Err_GoodMorning', 'p04', [], null),
+        // 正面數的（12/14 起）：只算進「數到」，不比判對、深度
+        result('00_Standard', 'p05', [item([], null, null, { front: true })], 'front'),
+        result('02_Err_GoodMorning', 'p05', [item([], null, null, { front: true })], 'front')
     ];
     const views = viewRows(results);
-    assert.deepEqual(views.map(r => r.subject), ['p01', 'p02', 'p03', 'p04']);
+    assert.deepEqual(views.map(r => r.subject), ['p01', 'p02', 'p03', 'p04', 'p05']);
+    assert.deepEqual(views.find(r => r.subject === 'p05').counted, 2, '正面數的也算數到');
     assert.deepEqual(views.find(r => r.subject === 'p02'), { subject: 'p02', n: 2, views: { side: 0, oblique: 1, front: 1, none: 0 }, counted: 0 });
     assert.equal(views.find(r => r.subject === 'p04').views.none, 1);
 
     const rows = Object.fromEntries(classRows(results).map(r => [r.folder, r]));
-    // 標準：4 下裡剛好數到 1 下的 2 下（1 下沒數到、1 下多數），判對＝沒報錯的 1 下
-    assert.deepEqual([rows['00_Standard'].n, rows['00_Standard'].one, rows['00_Standard'].zero, rows['00_Standard'].many, rows['00_Standard'].right], [4, 2, 1, 1, 1]);
+    // 標準：5 下裡剛好數到 1 下的 3 下（1 下沒數到、1 下多數）；其中 1 下是正面數的，判對只比看角度數的 2 下：沒報錯的 1 下
+    assert.deepEqual([rows['00_Standard'].n, rows['00_Standard'].one, rows['00_Standard'].front, rows['00_Standard'].judged, rows['00_Standard'].zero, rows['00_Standard'].many, rows['00_Standard'].right, rows['00_Standard'].clean], [5, 3, 1, 2, 1, 1, 1, 1]);
     assert.equal(rows['00_Standard'].errors.get('heel'), 1);
-    assert.equal(rows['00_Standard'].people, 2);
+    assert.equal(rows['00_Standard'].people, 3);
     // 太淺：看深度，不算判對
     assert.equal(rows['01_Err_Shallow'].right, null);
     // 早安式：報了上身前傾才算判對（也報了別的錯照樣算；沒報錯的不算）
     assert.equal(rows['02_Err_GoodMorning'].right, 2);
-    assert.equal(rows['02_Err_GoodMorning'].clean, 1);
+    assert.equal(rows['02_Err_GoodMorning'].clean, 1, '正面數的那一下沒報錯，但沒判斷，不算');
+    assert.deepEqual([rows['02_Err_GoodMorning'].one, rows['02_Err_GoodMorning'].front, rows['02_Err_GoodMorning'].judged], [4, 1, 3]);
 
     const depth = Object.fromEntries(depthRows(results).map(r => [r.folder, r]));
     assert.deepEqual(depth['01_Err_Shallow'].count, { good: 1, close: 1, shallow: 0 });
+    assert.equal(depth['00_Standard'].n, 2, '深度只算看角度數的（正面數的沒有角度）');
     assert.deepEqual([depth['01_Err_Shallow'].low, depth['01_Err_Shallow'].high], [88, 96]);
     // 角度四捨五入，和網站運動中的提示一樣
     assert.equal(depthRows([result('00_Standard', 'p01', [item([], 'good', 47.5)])])[0].median, 48);
@@ -156,15 +162,15 @@ test('Zenodo 深蹲：報告的每一段（拍攝角度、判對、深度、只�
     assert.deepEqual(aiRows(results).map(r => r.folder), ['00_Standard', '02_Err_GoodMorning']);
 
     const text = reportLines({ results, skipped: [{ file: 'a', why: '檔名不對' }] }, { aspect: [16, 9], fps: 30 }).join('\n');
-    for (const s of ['受測者 4 位、10 下', '16:9', '每秒 30 格', '跳過 1 個（檔名不對）', '## 1. 拍攝角度', '## 2.', '## 3. 深度', '## 4. AI 模型',
-        '| 標準 | 做對 | 2 | 4 | 2 | 1 | 1 | 1 | 腳跟離地 1 | 1／2（50%） |', '| 早安式 | 上身前傾 |', '| 太淺 | 2 | 1 | 1 | 0 | 96°（88～96°） |']) {
+    for (const s of ['受測者 5 位、12 下', '16:9', '每秒 30 格', '跳過 1 個（檔名不對）', '## 1. 拍攝角度', '12/14 起改看屁股的高度、只數次數', '## 2.', '## 3. 深度', '## 4. AI 模型',
+        '| 標準 | 做對 | 3 | 5 | 3 | 1 | 1 | 1 | 1 | 腳跟離地 1 | 1／2（50%） |', '| 早安式 | 上身前傾 | 2 | 5 | 4 | 1 | 0 | 1 | 1 | 上身前傾 2、腳跟離地 1 | 2／3（66.7%） |', '| 太淺 | 2 | 1 | 1 | 0 | 96°（88～96°） |']) {
         assert.ok(text.includes(s), '報告裡要有：' + s);
     }
     // 一下都沒數到：AI 那一節寫沒有，不會壞掉
     assert.match(reportLines({ results: [result('00_Standard', 'p01', [], 'front')], skipped: [] }).join('\n'), /沒有數到的/);
 });
 
-test('Zenodo 深蹲：試算正面也數（12/9，看屁股的高度）：每個檔應該剛好 1 下；0 下、2 下以上、量不到分開數', () => {
+test('Zenodo 深蹲：正面也數（看屁股的高度）：網站、試算每個檔應該剛好 1 下；試算 0 下、2 下以上、量不到分開數', () => {
     const withHip = (r, hip) => ({ ...r, hip });
     const results = [
         withHip(result('00_Standard', 'p01', [item()]), 1),
@@ -180,7 +186,7 @@ test('Zenodo 深蹲：試算正面也數（12/9，看屁股的高度）：每個
     assert.deepEqual([rows['02_Err_GoodMorning'].one, rows['02_Err_GoodMorning'].none], [1, 1], '沒有算的（hip 不是整數）當作量不到');
     assert.equal(rows['01_Err_Shallow'], undefined, '沒有的種類不列');
     const text = reportLines({ results, skipped: [] }).join('\n');
-    for (const s of ['## 5. 試算：正面也數（看屁股的高度；網站沒有改）', '低於 0.75 算蹲下、回到 0.9 以上算一下。門檻是用 MM-Fit 選的',
+    for (const s of ['## 5. 正面也數：網站（邊做邊數）和試算（整組算完）', '低於 0.75 算蹲下、回到 0.9 以上算一下。網站 12/14 起', '門檻是用 MM-Fit 選的',
         '| 標準 | 5 | 1／5（20%） | 2／5（40%） | 1 | 1 | 1 |', '| 早安式 | 2 | 0／2（0%） | 1／2（50%） | 0 | 0 | 1 |']) {
         assert.ok(text.includes(s), '報告裡要有：' + s);
     }
@@ -199,7 +205,7 @@ test('Zenodo 深蹲：命令列（存報告、參數不對、資料夾裡讀不�
         const text = await readFile(out, 'utf8');
         assert.match(text, /受測者 1 位、1 下/);
         assert.match(text, /畫面寬高比假設 4:3/);
-        assert.match(text, /\| 標準 \| 做對 \| 1 \| 1 \| 1 \| 0 \| 0 \| 1 \| — \| 1／1（100%） \|/);
+        assert.match(text, /\| 標準 \| 做對 \| 1 \| 1 \| 1 \| 0 \| 0 \| 0 \| 1 \| — \| 1／1（100%） \|/);
         for (const args of [[], [dir, '--aspect', '16x9'], [dir, '--fps', '5'], [dir, '--fps', '30.5'], [dir, dir], [dir, '--out']]) {
             process.exitCode = 0;
             await main(args);

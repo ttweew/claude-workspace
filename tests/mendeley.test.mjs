@@ -113,8 +113,13 @@ test('Mendeley：找到人、拍攝角度、深蹲兩個模型和三支手機比
         video('s005', 'squat', 'good', 'diagonal', res([], { view: 'front', hip: 8, model: 'lite', seconds: 33.01 }))];
     const g = squatCountRows(gap);
     assert.deepEqual(g.tooLong, { side: 0, diagonal: 1 });
-    assert.deepEqual(g.vsFront.map(r => [r.how, r.n, r.same]), [['側面：網站（膝蓋的角度）', 1, 1]]);
-    assert.equal(sq.vsFront.find(r => r.side === 'B' && r.how.startsWith('斜側面')), undefined, '斜側面 B 量不到');
+    assert.deepEqual(g.vsFront.map(r => [r.how, r.n, r.same]), [['正面：網站（正面也數）', 1, 0], ['側面：網站（膝蓋的角度）', 1, 1]],
+        '正面：網站（12/14 起正面也數）和同一段的看屁股的高度比（這段網站一下都沒數到、看屁股的 8 下）；斜側面長度差太多不比');
+    assert.equal(g.vsFront[0].median, -8);
+    assert.equal(sq.vsFront.find(r => r.side === 'B' && r.how === '斜側面：看屁股的高度'), undefined, '斜側面 B 看屁股的高度量不到');
+    // 斜側面：網站（12/14 起正面的格子看屁股的高度）照樣比：這段網站沒數到，正面看屁股的 12 下
+    const siteB = sq.vsFront.find(r => r.side === 'B' && r.how === '斜側面：網站');
+    assert.deepEqual([siteB.n, siteB.same, siteB.fewer, siteB.median], [1, 0, 1, -12]);
 
     const pu = pushupCountRows(VIDEOS);
     assert.deepEqual(pu.agree, { n: 1, same: 0, off1: 1, off2: 0, fewer: 0, more: 0 });

@@ -1,9 +1,9 @@
-// 試算「正面也數」（12/9，網站沒有改）：看屁股離腳踝多高，數深蹲、弓箭步；tools/mmfit.mjs、tools/zenodo-squat.mjs 共用
-// 為什麼：網站用膝蓋的角度數，正面拍時大腿朝著鏡頭、畫面上的角度被壓扁，所以照設計不數（js/analysis/reps.js）；
-//   蹲下去時屁股會往下，這個從正面也看得清楚
+// 試算「正面也數」（12/9）：看屁股離腳踝多高，數深蹲、弓箭步；tools/mmfit.mjs、tools/zenodo-squat.mjs、tools/mendeley.mjs 共用
+// 為什麼：膝蓋的角度正面拍時量不準（大腿朝著鏡頭、畫面上的角度被壓扁）；蹲下去時屁股會往下，這個從正面也看得清楚
+// 12/14 起網站正面拍時也這樣數（js/analysis/front-count.js，邊做邊數）；這裡是整組算完才數的試算，報告拿來和網站比
 // 做法和門檻是先用 MM-Fit w00～w08 選好、記下來，才看其他資料（docs/mmfit.md「試算：正面也數」）：
 //   MM-Fit w09～w20、Zenodo 深蹲（17 人，docs/zenodo-squat.md）選的時候都沒看過
-// 捷徑：站直的高度用這一組（Zenodo 是這一下，前後補了站直）全部的格子算（第 95 百分位）；網站邊做邊數時要改成先站直量一次、或一路更新
+// 捷徑：站直的高度用這一組（Zenodo 是這一下，前後補了站直）全部的格子算（第 95 百分位）；網站（12/14）改成最近 20 秒一路更新
 // 捷徑：兩邊的屁股、腳踝都要看得清楚；斜著拍時常常一隻腳踝被另一隻腳擋住（Zenodo 有 25 個檔因此量不到），只看一邊還沒試
 import { MIN_VISIBILITY } from '../js/skeleton/landmarks.js';
 import { HIP_RULES } from '../js/analysis/front-count.js';

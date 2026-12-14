@@ -140,6 +140,8 @@ export async function analyzeFolder(base, { aspect = ASPECT, fps = 30 } = {}) {
 
 // 這一下：剛好數到一下才算（0 下是沒數到、2 下以上是多數了，都不拿來比）
 const only = r => (r.items.length === 1 ? r.items[0] : null);
+// 剛好數到 1 下、而且是看角度數的：正面數的那一下（12/14 起，看屁股的高度）沒有角度、沒判斷錯誤，判對、深度都不比
+const angledOnly = r => { const it = only(r); return it && !it.front ? it : null; };
 const hasError = (it, e) => (it.errors || []).includes(e);
 const clean = it => !(it.errors || []).length;
 // 判對：做對的沒報錯；做錯的報了那一種錯
@@ -160,12 +162,13 @@ export function viewRows(results) {
 export function classRows(results) {
     return [...CLASSES].map(([folder, info]) => {
         const list = results.filter(r => r.folder === folder);
-        const judged = list.map(only).filter(Boolean);
+        const judged = list.map(angledOnly).filter(Boolean);
         const errors = new Map();
         for (const it of judged) for (const e of it.errors || []) errors.set(e, (errors.get(e) || 0) + 1);
         return {
             folder, info, n: list.length, people: new Set(list.map(r => r.subject)).size,
-            one: judged.length, zero: list.filter(r => !r.items.length).length, many: list.filter(r => r.items.length > 1).length,
+            one: list.filter(only).length, front: list.filter(r => only(r) && only(r).front).length, judged: judged.length,
+            zero: list.filter(r => !r.items.length).length, many: list.filter(r => r.items.length > 1).length,
             clean: judged.filter(clean).length, errors,
             right: info.truth ? judged.filter(it => judgedRight(info, it)).length : null
         };
@@ -175,7 +178,7 @@ export function classRows(results) {
 // 3. 深度：每一種深蹲數到的，網站判成到位、再低一點、太淺幾下；最低膝蓋角度（四捨五入，和網站運動中的提示一樣）
 export function depthRows(results) {
     return [...CLASSES].map(([folder, info]) => {
-        const judged = results.filter(r => r.folder === folder).map(only).filter(Boolean);
+        const judged = results.filter(r => r.folder === folder).map(angledOnly).filter(Boolean);
         const count = { good: 0, close: 0, shallow: 0 };
         for (const it of judged) if (Object.prototype.hasOwnProperty.call(count, it.depth)) count[it.depth]++;
         const mins = judged.map(it => it.min).filter(Number.isFinite).map(Math.round).sort((a, b) => a - b);
@@ -199,7 +202,7 @@ export function aiRows(results) {
     }).filter(r => r.n);
 }
 
-// 5. 試算正面也數：每一種深蹲（一個檔是一下），網站現在剛好數到 1 下的、看屁股的高度剛好 1 下、0 下、2 下以上、量不到
+// 5. 正面也數：每一種深蹲（一個檔是一下），網站剛好數到 1 下的（12/14 起正面也數）、試算看屁股的高度剛好 1 下、0 下、2 下以上、量不到
 export function hipRows(results) {
     return [...CLASSES].map(([folder, info]) => {
         const list = results.filter(r => r.folder === folder);
@@ -223,18 +226,18 @@ export function reportLines({ results, skipped }, { aspect = ASPECT, fps = 30 } 
         + (skipped.length ? '；跳過 ' + skipped.length + ' 個（' + [...new Set(skipped.map(s => s.why))].join('、') + '）' : ''));
     lines.push('', '骨架是資料集作者用 MediaPipe 從影片算的（和網站同一種 AI），沒有附影片。', '');
 
-    lines.push('## 1. 拍攝角度（網站看成哪一種，js/analysis/view.js）', '', '正面拍時角度不準，網站照設計不計算（運動中會提示側身）。', '',
+    lines.push('## 1. 拍攝角度（網站看成哪一種，js/analysis/view.js）', '', '側面、斜側面看膝蓋的角度數；正面拍時角度不準，12/14 起改看屁股的高度、只數次數（沒有角度、不判斷錯誤）。', '',
         '| 受測者 | 下數 | ' + VIEW_NAMES.side + ' | ' + VIEW_NAMES.oblique + ' | ' + VIEW_NAMES.front + ' | 看不出來 | 網站數到 |', '|---|---|---|---|---|---|---|');
     for (const r of viewRows(results)) lines.push('| ' + r.subject + ' | ' + r.n + ' | ' + r.views.side + ' | ' + r.views.oblique + ' | ' + r.views.front + ' | ' + r.views.none + ' | ' + r.counted + ' |');
 
-    lines.push('', '## 2. 每一種深蹲：網站數到幾下、判成什麼', '', '剛好數到 1 下的才比。「判對」：做對的沒報錯、做錯的報了那一種錯。', '',
-        '| 資料集的標籤 | 對到網站的 | 人數 | 下數 | 數到 | 沒數到 | 多數 | 沒報錯 | 報的錯 | 判對 |', '|---|---|---|---|---|---|---|---|---|---|');
+    lines.push('', '## 2. 每一種深蹲：網站數到幾下、判成什麼', '', '剛好數到 1 下的才比。「判對」：做對的沒報錯、做錯的報了那一種錯；正面數的那一下只數次數，不比。', '',
+        '| 資料集的標籤 | 對到網站的 | 人數 | 下數 | 數到 | 沒數到 | 多數 | 正面數的 | 沒報錯 | 報的錯 | 判對（看角度數的） |', '|---|---|---|---|---|---|---|---|---|---|---|');
     for (const r of classRows(results)) {
-        lines.push('| ' + r.info.name + ' | ' + target(r.info) + ' | ' + r.people + ' | ' + r.n + ' | ' + r.one + ' | ' + r.zero + ' | ' + r.many + ' | ' + r.clean + ' | '
-            + errorText(r.errors) + ' | ' + (r.right === null ? '—' : frac(r.right, r.one)) + ' |');
+        lines.push('| ' + r.info.name + ' | ' + target(r.info) + ' | ' + r.people + ' | ' + r.n + ' | ' + r.one + ' | ' + r.zero + ' | ' + r.many + ' | ' + r.front + ' | ' + r.clean + ' | '
+            + errorText(r.errors) + ' | ' + (r.right === null ? '—' : frac(r.right, r.judged)) + ' |');
     }
 
-    lines.push('', '## 3. 深度（網站：膝蓋 90° 以下到位）', '', '| 資料集的標籤 | 數到 | 到位 | 再低一點 | 太淺 | 最低膝蓋角度（中位數，最小～最大） |', '|---|---|---|---|---|---|');
+    lines.push('', '## 3. 深度（網站：膝蓋 90° 以下到位；只有看角度數的）', '', '| 資料集的標籤 | 數到 | 到位 | 再低一點 | 太淺 | 最低膝蓋角度（中位數，最小～最大） |', '|---|---|---|---|---|---|');
     for (const r of depthRows(results)) {
         lines.push('| ' + r.info.name + ' | ' + r.n + ' | ' + r.count.good + ' | ' + r.count.close + ' | ' + r.count.shallow + ' | '
             + (r.median === null ? '—' : r.median + '°（' + r.low + '～' + r.high + '°）') + ' |');
@@ -245,10 +248,10 @@ export function reportLines({ results, skipped }, { aspect = ASPECT, fps = 30 } 
     if (!ai.length) lines.push('| （沒有數到的） | 0 | — | — |');
     for (const r of ai) lines.push('| ' + r.info.name + ' | ' + r.n + ' | ' + frac(r.ai, r.n) + ' | ' + frac(r.rule, r.n) + ' |');
 
-    lines.push('', '## 5. 試算：正面也數（看屁股的高度；網站沒有改）', '',
-        '網站用膝蓋的角度數，正面、斜前方拍時照設計不數。這裡改看「屁股離腳踝多高」（tools/hip-count.mjs）：站直時當作 1，低於 ' + HIP.down + ' 算蹲下、回到 '
-        + HIP.up + ' 以上算一下。門檻是用 MM-Fit 選的，選的時候沒看過這份資料。一個檔是一下，應該剛好數到 1 下。', '',
-        '| 資料集的標籤 | 下數 | 網站現在剛好 1 下 | 屁股的高度剛好 1 下 | 0 下 | 2 下以上 | 量不到（屁股、腳踝看不清楚） |', '|---|---|---|---|---|---|---|');
+    lines.push('', '## 5. 正面也數：網站（邊做邊數）和試算（整組算完）', '',
+        '看「屁股離腳踝多高」：站直時當作 1，低於 ' + HIP.down + ' 算蹲下、回到 ' + HIP.up + ' 以上算一下。網站 12/14 起正面拍時這樣數（邊做邊數，js/analysis/front-count.js），'
+        + '試算是整組算完才數（tools/hip-count.mjs）。門檻是用 MM-Fit 選的，選的時候沒看過這份資料。一個檔是一下，應該剛好數到 1 下。', '',
+        '| 資料集的標籤 | 下數 | 網站剛好 1 下 | 試算剛好 1 下 | 試算 0 下 | 試算 2 下以上 | 試算量不到（屁股、腳踝看不清楚） |', '|---|---|---|---|---|---|---|');
     for (const r of hipRows(results)) {
         lines.push('| ' + r.info.name + ' | ' + r.n + ' | ' + frac(r.site, r.n) + ' | ' + frac(r.one, r.n) + ' | ' + r.zero + ' | ' + r.many + ' | ' + r.none + ' |');
     }
