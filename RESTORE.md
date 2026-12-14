@@ -257,6 +257,14 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
     - `front_squat.py <MM-Fit 資料夾> A|B`、`front_lunge.py`：最早的版本（Python，`python3 -I`），試 4 組門檻；工具 `tools/hip-count.mjs` 的數字和它一模一樣。
     - `zenodo_hip.py <Zenodo 資料夾>`：Zenodo 深蹲每個檔數幾下（工具報告的第 5 段做一樣的事）。
     - 診斷（`node <檔> <網站資料夾> …`）：`lunge_misses.mjs`（看屁股的高度數錯的組）、`w18_why.mjs`、`w18_why2.mjs`（w18 MediaPipe 蹲到最低時腳踝的可信度掉下去：YOLO 量到最低的格子 MediaPipe 393 格裡 389 格量不到）、`w13_why2.mjs`（每一下的最低點：一邊腳蹲得比較淺，0.77～0.81 倍）、`synth_check.mjs`（火柴人的深蹲、弓箭步看屁股的高度數幾下）。
+- 12/14 正面也數放進網站（PR #174 計次、#175 打開）：
+  - `front_exp/DESIGN_front_count.md`：設計（邊做邊數、轉身不重複數、第 2 步要改的地方）。
+  - `front_exp/online_check.mjs <暫存區>`：網站的做法（FrontCounter 邊做邊數）和試算比（MM-Fit、Zenodo、Mendeley）；`variants.mjs`、`start_effect.mjs`、`debug_one.mjs`：平滑、開頭的影響、單一段。
+  - `front_exp/step2_cmp/run.sh`：打開前（主要資料夾）、打開後（工作資料夾）用 `tools/mmfit.mjs`、`zenodo-squat.mjs`（資料夾給到 `data/`）、`mendeley.mjs` 各跑一次。
+  - `front_exp/rule_cmp/`：正面數完的那一下要怎樣才算，四種條件（`FRONT_RULE=cur|any|0.3|0.5`，要用當時改過的 `reps.js`，見 #175）跑三份資料；`summ.py <資料夾> cur,any,0.3,0.5` 整理成 `summary.txt`；`final.sh` 確認最後的程式和 any 一模一樣。
+  - 診斷：`diag_alone.mjs <錄製檔>`（FrontCounter 自己數 vs 放進 RepCounter）、`diag_timeline.mjs <錄製檔>`（每 0.5 秒的拍攝角度和每一下是哪邊數的，w15 弓箭步左右腳輪流判成正面、斜側面）、`share_dist.mjs <暫存區> lunges`（正面數到的每一下，正面的格子佔幾成）、`zen_diag.mjs <Zenodo data> <網站資料夾> p01`（漏的段是不是一格都量不到）。
+  - `front_exp/mutate.py`、`mutate_b.py <工作資料夾>`、`mutate_c.py`：故意改壞，看測試抓不抓得到（20、30、10 個）。
+  - `run_174.sh`、`run_175.sh`：合併前的完整測試（npm → 瀏覽器 → reg2，一個接一個）。
 - 12/9 公開資料集 Mendeley 七種健身動作影片（https://data.mendeley.com/datasets/kgbb3yn47p/3，CC BY 4.0）：下載的地方有「確認你是真人」的檢查，程式不能下載，請組員用瀏覽器下載、放到自己的 Google 雲端硬碟（知道連結的任何人）。
   - `mendeley_run/fetch.sh <檔案 ID>`：從雲端硬碟下載 `Dataset Exercise-wise.zip`（斷了接著下載），對大小 3113452092 和 SHA-256（Mendeley 檔案清單寫的）。預設環境的允許清單要有 `drive.google.com`、`drive.usercontent.google.com`。下載完請組員把共用改回「限制」。檔案 ID 不要寫進 repo。
 - 12/10 Mendeley 的深蹲、伏地挺身 294 段 → 模型對照頁的錄製檔（報告的工具在 repo：`node tools/mendeley.mjs datasets/mendeley/rec`，見 docs/mendeley.md）：

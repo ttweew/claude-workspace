@@ -1,0 +1,72 @@
+===== cur
+  mmfit squats  A  正面（網 sets  64 exact 62／64（96.9%）     off1  2 off2+  0 truth 639 got 641
+  mmfit squats  B  正面（網 sets  64 exact 62／64（96.9%）     off1  2 off2+  0 truth 639 got 641
+  mmfit lunges  A  側面   sets   9 exact 8／9（88.9%）       off1  0 off2+  1 truth 94 got 92
+  mmfit lunges  A  斜側面  sets  10 exact 6／10（60%）        off1  2 off2+  2 truth 100 got 95
+  mmfit lunges  A  正面（網 sets  43 exact 27／43（62.8%）     off1  5 off2+ 11 truth 430 got 379
+  mmfit lunges  B  側面   sets   3 exact 3／3（100%）        off1  0 off2+  0 truth 34 got 34
+  mmfit lunges  B  斜側面  sets  14 exact 12／14（85.7%）     off1  2 off2+  0 truth 140 got 138
+  mmfit lunges  B  正面（網 sets  45 exact 38／45（84.4%）     off1  6 off2+  1 truth 450 got 443
+  zenodo 標準   reps 193 counted 158 missed 35 extra 0
+  zenodo 太淺   reps 23 counted 20 missed 3 extra 0
+  zenodo 早安式  reps 10 counted 10 missed 0 extra 0
+  mendeley A 側面  n  1 same  0 off1  1 less2+  0 more2+  0
+  mendeley A 斜側面 n 47 same 12 off1 15 less2+ 18 more2+  2
+  mendeley A 正面  n 50 same 24 off1 11 less2+ 15 more2+  0
+  mendeley B 側面  n 46 same  5 off1 20 less2+ 20 more2+  1
+  mendeley B 斜側面 n 50 same 15 off1 24 less2+ 11 more2+  0
+  mendeley B 正面  n 50 same 23 off1 13 less2+ 14 more2+  0
+===== any
+  mmfit squats  A  正面（網 sets  64 exact 62／64（96.9%）     off1  2 off2+  0 truth 639 got 641
+  mmfit squats  B  正面（網 sets  64 exact 62／64（96.9%）     off1  2 off2+  0 truth 639 got 641
+  mmfit lunges  A  側面   sets   9 exact 8／9（88.9%）       off1  0 off2+  1 truth 94 got 92
+  mmfit lunges  A  斜側面  sets  10 exact 9／10（90%）        off1  1 off2+  0 truth 100 got 101
+  mmfit lunges  A  正面（網 sets  43 exact 34／43（79.1%）     off1  2 off2+  7 truth 430 got 393
+  mmfit lunges  B  側面   sets   3 exact 3／3（100%）        off1  0 off2+  0 truth 34 got 34
+  mmfit lunges  B  斜側面  sets  14 exact 13／14（92.9%）     off1  1 off2+  0 truth 140 got 139
+  mmfit lunges  B  正面（網 sets  45 exact 39／45（86.7%）     off1  5 off2+  1 truth 450 got 446
+  zenodo 標準   reps 193 counted 166 missed 27 extra 0
+  zenodo 太淺   reps 23 counted 20 missed 3 extra 0
+  zenodo 早安式  reps 10 counted 10 missed 0 extra 0
+  mendeley A 側面  n  1 same  0 off1  1 less2+  0 more2+  0
+  mendeley A 斜側面 n 47 same 11 off1 20 less2+ 14 more2+  2
+  mendeley A 正面  n 50 same 28 off1 10 less2+ 12 more2+  0
+  mendeley B 側面  n 46 same  5 off1 21 less2+ 19 more2+  1
+  mendeley B 斜側面 n 50 same 16 off1 26 less2+  8 more2+  0
+  mendeley B 正面  n 50 same 24 off1 16 less2+  9 more2+  1
+===== 0.3
+  mmfit squats  A  正面（網 sets  64 exact 62／64（96.9%）     off1  2 off2+  0 truth 639 got 641
+  mmfit squats  B  正面（網 sets  64 exact 62／64（96.9%）     off1  2 off2+  0 truth 639 got 641
+  mmfit lunges  A  側面   sets   9 exact 8／9（88.9%）       off1  0 off2+  1 truth 94 got 92
+  mmfit lunges  A  斜側面  sets  10 exact 7／10（70%）        off1  2 off2+  1 truth 100 got 98
+  mmfit lunges  A  正面（網 sets  43 exact 30／43（69.8%）     off1  4 off2+  9 truth 430 got 385
+  mmfit lunges  B  側面   sets   3 exact 3／3（100%）        off1  0 off2+  0 truth 34 got 34
+  mmfit lunges  B  斜側面  sets  14 exact 13／14（92.9%）     off1  1 off2+  0 truth 140 got 139
+  mmfit lunges  B  正面（網 sets  45 exact 38／45（84.4%）     off1  6 off2+  1 truth 450 got 443
+  zenodo 標準   reps 193 counted 166 missed 27 extra 0
+  zenodo 太淺   reps 23 counted 20 missed 3 extra 0
+  zenodo 早安式  reps 10 counted 10 missed 0 extra 0
+  mendeley A 側面  n  1 same  0 off1  1 less2+  0 more2+  0
+  mendeley A 斜側面 n 47 same 11 off1 17 less2+ 17 more2+  2
+  mendeley A 正面  n 50 same 28 off1 10 less2+ 12 more2+  0
+  mendeley B 側面  n 46 same  5 off1 20 less2+ 20 more2+  1
+  mendeley B 斜側面 n 50 same 16 off1 26 less2+  8 more2+  0
+  mendeley B 正面  n 50 same 24 off1 16 less2+  9 more2+  1
+===== 0.5
+  mmfit squats  A  正面（網 sets  64 exact 62／64（96.9%）     off1  2 off2+  0 truth 639 got 641
+  mmfit squats  B  正面（網 sets  64 exact 62／64（96.9%）     off1  2 off2+  0 truth 639 got 641
+  mmfit lunges  A  側面   sets   9 exact 8／9（88.9%）       off1  0 off2+  1 truth 94 got 92
+  mmfit lunges  A  斜側面  sets  10 exact 6／10（60%）        off1  2 off2+  2 truth 100 got 96
+  mmfit lunges  A  正面（網 sets  43 exact 29／43（67.4%）     off1  4 off2+ 10 truth 430 got 383
+  mmfit lunges  B  側面   sets   3 exact 3／3（100%）        off1  0 off2+  0 truth 34 got 34
+  mmfit lunges  B  斜側面  sets  14 exact 12／14（85.7%）     off1  2 off2+  0 truth 140 got 138
+  mmfit lunges  B  正面（網 sets  45 exact 38／45（84.4%）     off1  6 off2+  1 truth 450 got 443
+  zenodo 標準   reps 193 counted 161 missed 32 extra 0
+  zenodo 太淺   reps 23 counted 20 missed 3 extra 0
+  zenodo 早安式  reps 10 counted 10 missed 0 extra 0
+  mendeley A 側面  n  1 same  0 off1  1 less2+  0 more2+  0
+  mendeley A 斜側面 n 47 same 11 off1 17 less2+ 18 more2+  1
+  mendeley A 正面  n 50 same 28 off1 10 less2+ 12 more2+  0
+  mendeley B 側面  n 46 same  5 off1 20 less2+ 20 more2+  1
+  mendeley B 斜側面 n 50 same 16 off1 26 less2+  8 more2+  0
+  mendeley B 正面  n 50 same 24 off1 16 less2+  9 more2+  1

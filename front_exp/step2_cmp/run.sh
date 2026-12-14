@@ -1,0 +1,9 @@
+#!/bin/bash
+# 正面也數第 2 步打開前（主要資料夾，第 1 步）、打開後（工作資料夾）用三份公開資料比次數
+for side in before after; do
+  if [ $side = before ]; then R=/home/user/claude-workspace; else R=/tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad/wt_front_b; fi
+  cd $R || exit 1
+  for ex in squats lunges; do nice -n 10 node tools/mmfit.mjs /tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad/datasets/mmfit/labels /tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad/datasets/mmfit/rec2 --exercise $ex --out /tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad/front_exp/step2_cmp/${side}_mmfit_$ex.md > /tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad/front_exp/step2_cmp/${side}_mmfit_$ex.log 2>&1; echo "$side mmfit $ex exit $? $(date -u +%H:%M)"; done
+  nice -n 10 node tools/zenodo-squat.mjs /tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad/datasets/zenodo_squat_18859797 --out /tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad/front_exp/step2_cmp/${side}_zenodo.md > /tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad/front_exp/step2_cmp/${side}_zenodo.log 2>&1; echo "$side zenodo exit $? $(date -u +%H:%M)"
+  nice -n 10 node tools/mendeley.mjs /tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad/datasets/mendeley/rec --out /tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad/front_exp/step2_cmp/${side}_mendeley.md > /tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad/front_exp/step2_cmp/${side}_mendeley.log 2>&1; echo "$side mendeley exit $? $(date -u +%H:%M)"
+done
