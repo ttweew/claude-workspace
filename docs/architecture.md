@@ -55,8 +55,8 @@ claude-workspace/
 │                       curve.mjs 學習曲線：多找幾個人、同一群人多做幾下，AI 模型各準多少（12/5）、
 │                       ec3d-mix.mjs EC3D 混進網站的 AI 會不會變好（12/5：四種訓練法、做出來的前傾）、
 │                       zenodo-squat.mjs 公開資料集 Zenodo 深蹲（17 位真人的 MediaPipe 骨架）算網站準不準（12/8，見 zenodo-squat.md）、
-│                       mmfit.mjs 公開資料集 MM-Fit 的伏地挺身、深蹲、弓箭步（模型對照頁算的錄製檔）數得準不準、伸直的門檻試算、正面也數的試算（12/9，見 mmfit.md）、
-│                       hip-count.mjs 正面也數的試算：看屁股離腳踝多高數深蹲、弓箭步（12/9，mmfit.mjs、zenodo-squat.mjs 共用）、
+│                       mmfit.mjs 公開資料集 MM-Fit 的伏地挺身、深蹲、弓箭步（模型對照頁算的錄製檔）數得準不準、伸直的門檻試算、正面也數的網站和試算（12/9，12/14 正面也數打開後更新，見 mmfit.md）、
+│                       hip-count.mjs 正面也數的試算（整組算完才數）：看屁股離腳踝多高數深蹲、弓箭步（12/9，mmfit.mjs、zenodo-squat.mjs、mendeley.mjs 共用；網站邊做邊數的是 js/analysis/front-count.js）、
 │                       alexgym.mjs 公開資料集 ALEX-GYM-1（45 人的深蹲、弓箭步，有教練評分）對網站的規則（12/9，見 alexgym.md）、
 │                       mendeley.mjs 公開資料集 Mendeley（三支手機同時拍的深蹲、伏地挺身，模型對照頁算的錄製檔）：拍攝角度、數次數、站直的門檻試算、做對做錯（12/10，見 mendeley.md）、
 │                       xlsx.mjs 讀 Excel 檔的第一個工作表（不裝套件，ALEX-GYM-1 的評分表用）

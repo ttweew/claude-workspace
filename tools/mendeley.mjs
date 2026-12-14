@@ -202,8 +202,10 @@ export function squatCountRows(videos) {
     for (const camera of ['side', 'diagonal']) tooLong[camera] = list.filter(s => s.cams[camera] && s.cams.front && !sameLength(s.cams[camera], s.cams.front)).length;
     const vsFront = [];
     for (const side of SIDES) {
-        for (const [how, camera, pick] of [['側面：網站（膝蓋的角度）', 'side', v => countOf(v, side)], ['側面：看屁股的高度', 'side', v => hipOf(v, side)],
-            ['斜側面：看屁股的高度', 'diagonal', v => hipOf(v, side)]]) {
+        // 正面、斜側面的網站（12/14 起正面也數：看屁股的高度邊做邊數，斜側面看角度、正面的格子看屁股的高度）
+        for (const [how, camera, pick] of [['正面：網站（正面也數）', 'front', v => countOf(v, side)],
+            ['側面：網站（膝蓋的角度）', 'side', v => countOf(v, side)], ['側面：看屁股的高度', 'side', v => hipOf(v, side)],
+            ['斜側面：網站', 'diagonal', v => countOf(v, side)], ['斜側面：看屁股的高度', 'diagonal', v => hipOf(v, side)]]) {
             const diffs = list.filter(s => sameLength(s.cams[camera], s.cams.front)).map(s => [pick(s.cams[camera]), hipOf(s.cams.front, side)])
                 .filter(([x, f]) => x !== null && f !== null).map(([x, f]) => x - f);
             if (diffs.length) vsFront.push({ side, how, ...tally(diffs), median: median(diffs) });
@@ -253,7 +255,8 @@ export function repRows(videos) {
     for (const side of SIDES) for (const exercise of Object.keys(EXERCISES)) for (const quality of QUALITIES) {
         const list = videos.filter(v => v.exercise === exercise && v.quality === quality && v.camera === 'side' && v.sides[side]);
         if (!list.length) continue;
-        const items = list.flatMap(v => v.sides[side].items);
+        // 正面數的那幾下（12/14 起，側面的影片偶爾有幾格判成正面）只數次數、沒判斷錯誤：報錯、AI、深度都不算
+        const items = list.flatMap(v => v.sides[side].items).filter(it => !it.front);
         const errors = new Map();
         let flagged = 0, aiGood = 0, aiN = 0;
         for (const it of items) {
@@ -299,7 +302,8 @@ export function reportLines({ videos, skipped, trials = [] }) {
         lines.push('| ' + who(r.side) + ' | ' + EXERCISES[r.exercise].name + ' | ' + CAMERA_NAMES[r.camera] + ' | ' + r.n + ' | ' + percent(r.median) + ' | ' + r.low + ' |');
     }
 
-    lines.push('', '## 2. 拍攝角度：資料集寫的手機 → 網站看成哪一種', '', '每一段取看得到人的格子裡最多的那種。網站只在側面、斜側面數次數，正面會請人側身。', '',
+    lines.push('', '## 2. 拍攝角度：資料集寫的手機 → 網站看成哪一種', '', '每一段取看得到人的格子裡最多的那種。網站在側面、斜側面看角度數次數；'
+        + '深蹲 12/14 起正面拍時看屁股的高度、只數次數，伏地挺身正面照舊不數、會請人側身。', '',
         '| 模型 | 資料集寫的 | 段數 | ' + VIEW_NAMES.side + ' | ' + VIEW_NAMES.oblique + ' | ' + VIEW_NAMES.front + ' | 看不出來 |', '|---|---|---|---|---|---|---|');
     for (const r of viewRows(videos)) {
         lines.push('| ' + who(r.side) + ' | ' + CAMERA_NAMES[r.camera] + ' | ' + r.n + ' | ' + r.count.side + ' | ' + r.count.oblique + ' | ' + r.count.front + ' | ' + r.count.none + ' |');
@@ -320,7 +324,7 @@ export function reportLines({ videos, skipped, trials = [] }) {
                 + ' | ' + r.off1 + ' | ' + r.fewer + ' | ' + r.more + ' | ' + signed(r.median) + ' | ' + r.counted + '／' + r.ref + ' |');
         }
     }
-    lines.push('', '和正面看屁股的高度比（同一個模型，減正面的）。三支手機各自開始、停止錄：和正面的長度差 ' + MAX_LENGTH_GAP_S + ' 秒以上的不比（側面 '
+    lines.push('', '和正面看屁股的高度比（同一個模型，減正面的；「正面：網站」是同一段影片，網站邊做邊數、看屁股的高度整組算完）。三支手機各自開始、停止錄：和正面的長度差 ' + MAX_LENGTH_GAP_S + ' 秒以上的不比（側面 '
         + sq.tooLong.side + ' 組、斜側面 ' + sq.tooLong.diagonal + ' 組），差 1 下是正常的。', '', '| 模型 | 怎麼數 | 段數 | 一樣 | 差 1 下 | 少 2 下以上 | 多 2 下以上 | 差幾下（中位數） |', '|---|---|---|---|---|---|---|---|');
     for (const r of sq.vsFront) {
         lines.push('| ' + who(r.side) + ' | ' + r.how + ' | ' + r.n + ' | ' + pct(r.same, r.n) + ' | ' + r.off1 + ' | ' + r.fewer + ' | ' + r.more + ' | ' + signed(r.median) + ' |');
