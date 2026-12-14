@@ -5,9 +5,11 @@
 //   深蹲、弓箭步太淺又太快（不到 0.8 秒）的也不算：通常是換姿勢（轉身、兩下之間很快的小蹲）
 //   每一下記錄最小的角度，判斷深度：≤ good 到位、≤ close 再低一點、更大是太淺
 //   只在側面、斜側面拍時計算：正面拍的角度誤差太大（見 view.js），會提示使用者側身
+//   有設 config.front 的動作（12/14 起，見 front-count.js）：正面拍時改看屁股的高度數，只數次數（rep.front，沒有角度、深度）
 // HoldTimer：趴好就算開始這一次（棒式），姿勢對（一直線）的時候才計時；姿勢跑掉時暫停，起身就結束這一次
 
 import { P, isVisible, clearerSide, poseSide } from '../skeleton/landmarks.js';
+import { FrontCounter } from './front-count.js';
 
 export const REP_DEFAULTS = {
     minRepMs: 500,    // 一下至少要這麼久（伏地挺身：10/20 實測受測者 B 故意屁股太高時一下只要 0.67 秒）
@@ -44,9 +46,11 @@ export function clearerAngle(pose, counter, joint) {
 //   shallowMs：太淺又不到這麼久的一下不算，可省略（見 SHALLOW_QUICK_MS）
 //   metric：這一格要看的角度（算不出來回傳 null）；aux：另外記錄最小值的角度（例如深蹲的髖部），可省略
 //   position：姿勢對不對（例如伏地挺身要趴下），不對時回傳提示文字，可省略
+//   front：正面也數的門檻（front-count.js 的 HIP_RULES），可省略；frontInfo：正面數的時候的說明（不是警告），可省略
 export class RepCounter {
     constructor(config) {
         this.config = { ...REP_DEFAULTS, ...config };
+        this.front = this.config.front ? new FrontCounter(this.config.front) : null;
         this.reset();
     }
 
@@ -59,6 +63,7 @@ export class RepCounter {
         this.frontSince = null;   // 從什麼時候開始判斷成正面拍
         this.offSince = null;     // 從什麼時候開始姿勢不對
         this.lastTop = null;      // 最近一格伸直的角度 { t, v }：每一下的曲線從這裡開始（算動作相似度用）
+        if (this.front) this.front.reset();
     }
 
     // pose：pipeline.process 的結果（沒有人時為 null）；timeMs：時間
@@ -66,6 +71,8 @@ export class RepCounter {
     update(pose, timeMs) {
         const c = this.config;
         const out = { reps: this.reps.length, state: this.state, value: null, prompt: null, promptKind: '', rep: null };
+        // 正面也數：每一格都量屁股的高度（側面拍時也一路量站直的高度，轉成正面時馬上能數）
+        const fr = this.front ? this.front.update(pose ? pose.landmarks : null, timeMs) : null;
         const value = pose ? c.metric(pose, this) : null;
         if (value === null) {
             // 暫時看不到（例如手擋住、偵測跳一下）先等等；太久就作廢這一下
@@ -110,9 +117,15 @@ export class RepCounter {
                 this.lastSeen = timeMs;
                 if (value >= c.up) this.lastTop = { t: timeMs, v: value };
             }
+            // 正面也數：屁股回到站直的高度、數到一下；側面蹲到底的那一下（角度那邊在數）不重複數
+            if (fr && fr.rep && !out.rep && !(this.current && this.current.reachedDown)) {
+                out.rep = this.finishFront(fr.rep);
+                out.reps = this.reps.length;
+            }
             if (front) {
-                out.prompt = c.frontPrompt;
-                out.promptKind = 'warn';
+                // 正面也數的動作：說明「只數次數」（不是要使用者調整）；不數的動作照舊提示側身
+                out.prompt = this.front ? c.frontInfo || c.frontPrompt : c.frontPrompt;
+                out.promptKind = this.front ? '' : 'warn';
             }
             out.state = this.state;
             return out;
@@ -191,6 +204,30 @@ export class RepCounter {
         };
         if (this.config.decorate) this.config.decorate(rep);
         this.reps.push(rep);
+        // 角度那邊數了這一下：正面也數那邊同一次蹲下去不要再數
+        if (this.front) this.front.clearLow();
+        return rep;
+    }
+
+    // 正面數到的一下（front-count.js 的 rep，時間是毫秒）：沒有角度、深度（正面量不準），進行中的角度那一下作廢
+    finishFront(r) {
+        const rep = {
+            n: this.reps.length + 1,
+            start: r.start / 1000,
+            bottom: r.bottom / 1000,
+            end: r.end / 1000,
+            min: null,
+            minAux: null,
+            depth: null,
+            oblique: false,
+            front: true,
+            minRatio: r.minRatio,   // 屁股最低時是站直的幾成
+            samples: []
+        };
+        if (this.config.decorate) this.config.decorate(rep);
+        this.reps.push(rep);
+        this.current = null;
+        this.state = 'stand';
         return rep;
     }
 
@@ -206,6 +243,7 @@ export class RepCounter {
         this.lastSeen = null;
         this.frontSince = null;
         this.offSince = null;
+        if (this.front) this.front.reset();
     }
 }
 
