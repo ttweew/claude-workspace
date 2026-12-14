@@ -130,8 +130,11 @@ test('全部 AI 功能一起用：320 寬的手機、斷網；AI 全自動、手
         figures: document.querySelectorAll('#poseCompareBox .demo-bones').length,
         coach: { source: document.getElementById('coachSource').textContent, status: document.getElementById('coachStatus').textContent, lines: document.querySelectorAll('#coachLines li').length }
     }));
-    const worst = read.score.match(/^AI 評分（每一下 0～100 分：AI 覺得做對的把握 × 和示範動作有多像）：平均 \d+ 分；最好第 \d 下 \d+ 分、最差第 (\d) 下 \d+ 分。$/);
-    assert.ok(worst, read.score);
+    // 7 下是同樣的火柴人：網站拿到的格子剛好每一下都一樣時，分數也一樣（「每一下都是 92 分」，12/14 本機跑到過），
+    //   這時最差的是最前面那一下（js/analysis/ai-judge.js 的 worstIndex），也就是第 1 下
+    const score = read.score.match(/^AI 評分（每一下 0～100 分：AI 覺得做對的把握 × 和示範動作有多像）：(?:平均 \d+ 分；最好第 \d 下 \d+ 分、最差第 (\d) 下 \d+ 分|每一下都是 \d+ 分)。$/);
+    assert.ok(score, read.score);
+    const worst = [score[0], score[1] || '1'];
     assert.match(read.explain, new RegExp('^AI 解釋（最差的第 ' + worst[1] + ' 下，判成'));
     assert.deepEqual(read.labels, ['你（第 ' + worst[1] + ' 下）', '標準動作']);
     assert.equal(read.figures, 2);

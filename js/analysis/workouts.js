@@ -48,6 +48,8 @@ export const PUSHUP_CONFIG = {
 };
 
 // 棒式：趴著，而且肩、髖、膝一直線（髖部角度 ≥ 160°）、腳伸直（膝蓋 ≥ 150°）
+// 捷徑：跪姿棒式不計時（要腳伸直）。12/14 跪姿只做到不誤報塌腰、這一次的提示寫「（跪姿）」（form.js 的 KneelState）；
+//   要計時的話，跪姿時不看膝蓋、只看肩、髖、膝一直線，計時器要拿得到 FormChecker 判斷的跪姿。教練最推薦初學先做跪姿棒式（docs/coach-notes.md）
 export const PLANK = { HIP: 160, KNEE: 150 };
 export const PLANK_CONFIG = {
     position: pose => (lying(pose) ? null : '棒式：趴下撐好、側面對著鏡頭就開始計時'),
@@ -82,13 +84,14 @@ export const WORKOUTS = {
         id: 'pushup', name: '伏地挺身', kind: 'reps', hud: ['ELBOW', 'HIP'], labels: ['ELBOW', 'HIP'],
         hint: '手肘彎到 ' + PUSHUP_CONFIG.good + '° 以下算到位',
         create: () => new RepCounter(PUSHUP_CONFIG),
-        toast: rep => '第 ' + rep.n + ' 下 · 手肘 ' + Math.round(rep.min) + '° ' + DEPTH[rep.depth]
+        // 跪姿（12/14）：提示寫出來，使用者知道網站看的是肩、髖、膝這條線
+        toast: rep => '第 ' + rep.n + ' 下 · 手肘 ' + Math.round(rep.min) + '° ' + DEPTH[rep.depth] + (rep.kneel ? '（跪姿）' : '')
     },
     plank: {
         id: 'plank', name: '棒式', kind: 'hold', hud: ['HIP', 'KNEE'], labels: ['HIP', 'KNEE'],
         hint: '肩、髖、膝一直線時計時',
         create: () => new HoldTimer(PLANK_CONFIG),
-        toast: hold => '第 ' + hold.n + ' 次 · 撐了 ' + formatSeconds(hold.seconds)
+        toast: hold => '第 ' + hold.n + ' 次 · 撐了 ' + formatSeconds(hold.seconds) + (hold.kneel ? '（跪姿）' : '')
     },
     lunge: {
         id: 'lunge', name: '弓箭步', kind: 'reps', hud: ['KNEE', 'HIP'], labels: ['KNEE', 'HIP'],

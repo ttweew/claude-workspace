@@ -83,7 +83,8 @@ export function serve(root = ROOT) {
 const encode = lm => lm.map(p => [+p.x.toFixed(4), +p.y.toFixed(4), 0, p.visibility]);
 
 // 排骨架：每一段是 { id（示範動畫的動作）, depth（0～1，或 i => depth）, frames（幾格）, move（i => 每個點怎麼移，可省略），
-//   yaw（身體轉向鏡頭多少，tests/helpers.mjs 的 demoLandmarks；1 就是正面，12/14 正面也數，可省略）}
+//   yaw（身體轉向鏡頭多少，tests/helpers.mjs 的 demoLandmarks；1 就是正面，12/14 正面也數，可省略）、
+//   edit（lm => 整個骨架怎麼改，例如跪姿要把腳踝移到膝蓋上面，12/14，可省略）}
 // 每秒 30 格
 export function script(parts) {
     const frames = [];
@@ -91,6 +92,7 @@ export function script(parts) {
         for (let i = 0; i < part.frames; i++) {
             const depth = typeof part.depth === 'function' ? part.depth(i) : part.depth;
             let lm = demoLandmarks(part.id, depth, { yaw: part.yaw || 0 });
+            if (part.edit) lm = part.edit(lm);
             if (part.move) lm = lm.map((p, k) => part.move(p, k, frames.length));
             frames.push(encode(lm));
         }
@@ -98,13 +100,13 @@ export function script(parts) {
     return frames;
 }
 
-// 一下：下去 half 格、底部停 hold 格、起來 half 格、站直 rest 格；yaw：面對鏡頭做（12/14）
-export function rep(id, { half = 30, hold = 0, rest = 30, move, yaw = 0 } = {}) {
+// 一下：下去 half 格、底部停 hold 格、起來 half 格、站直 rest 格；yaw：面對鏡頭做（12/14）；edit：整個骨架怎麼改（站直那段也改）
+export function rep(id, { half = 30, hold = 0, rest = 30, move, yaw = 0, edit } = {}) {
     return [
-        { id, depth: i => i / half, frames: half + 1, move, yaw },
-        { id, depth: 1, frames: hold, move, yaw },
-        { id, depth: i => 1 - i / half, frames: half + 1, move, yaw },
-        { id, depth: 0, frames: rest, yaw }
+        { id, depth: i => i / half, frames: half + 1, move, yaw, edit },
+        { id, depth: 1, frames: hold, move, yaw, edit },
+        { id, depth: i => 1 - i / half, frames: half + 1, move, yaw, edit },
+        { id, depth: 0, frames: rest, yaw, edit }
     ];
 }
 
