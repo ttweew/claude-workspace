@@ -31,15 +31,64 @@ export function torsoLean(pose, side, tilt = 0) {
 // 身體一直線的程度：髖部離「肩到腳踝的直線」多遠，以這條線的長度為 1
 // 正數：髖部在線的下面（腰塌下去）；負數：在線的上面（屁股翹起來）
 // 約 0.07 是身體彎 16°、0.09 是彎 20°
-export function hipSag(pose, side) {
-    if (!seen(pose, side + '_SHOULDER', side + '_HIP', side + '_ANKLE')) return null;
-    const s = pt(pose, side + '_SHOULDER'), h = pt(pose, side + '_HIP'), a = pt(pose, side + '_ANKLE');
+// end：直線的另一端，跪姿（kneeling）時是膝蓋：膝蓋著地，身體的直線是肩、髖、膝
+export function hipSag(pose, side, end = 'ANKLE') {
+    if (!seen(pose, side + '_SHOULDER', side + '_HIP', side + '_' + end)) return null;
+    const s = pt(pose, side + '_SHOULDER'), h = pt(pose, side + '_HIP'), a = pt(pose, side + '_' + end);
     const len = dist(s, a);
     if (len < 1) return null;
     // 線的法向量，取 y 往下（畫面的下面）的那個方向
     let nx = -(a.y - s.y) / len, ny = (a.x - s.x) / len;
     if (ny < 0) { nx = -nx; ny = -ny; }
     return ((h.x - s.x) * nx + (h.y - s.y) * ny) / len;
+}
+
+// 跪姿（12/14，MM-Fit w19 跪姿伏地挺身）：膝蓋著地時小腿翹起來或平貼地面，肩、髖、腳踝本來就不在一條線上，
+//   以前看肩到腳踝，MediaPipe 把跪姿的 27 下全部說成塌腰（docs/mmfit.md）。跪姿時身體的直線改看肩到膝蓋
+// 怎麼認得跪姿（MM-Fit 65 組伏地挺身 × 兩個模型，每一組趴著的格子；跪姿 3 組、標準 62 組，見 docs/mmfit.md）：
+//   這一格：看得到的膝蓋（髖、膝、腳踝的角度）都小於 below 度
+//     兩腳都要看：YOLO 趴著時常把膝蓋的點放到地板上（看截圖確認過），標準伏地挺身的膝蓋也量到 90～120°。
+//     只看一腳（130°）的話，YOLO 標準 60 組裡 10 組有兩成以上的時間被當成跪姿；兩腳都看、120°：剩 2 組
+//     120°：跪姿的膝蓋 71～81°（每一組的中位數），MediaPipe 標準 159～177°；
+//     130° 時 YOLO 標準有一組 63% 的時間被當成跪姿，110° 時 YOLO 跪姿只有 87～95% 的時間認得出來
+//   膝蓋彎著要持續才算跪姿：最近 ms 毫秒趴著的格子（至少 minFrames 格）share 以上看起來跪著；
+//     不夠（YOLO 的膝蓋跳來跳去、剛跪下去）就不確定，塌腰、屁股太高先不判斷
+//     1.5 秒、8 成：跪姿 3 組（兩個模型）96～100% 的時間認得出來；標準的 MediaPipe 59 組最多 10%（趴下、起身前後真的跪著）、YOLO 60 組最多 29%
+//     minFrames 5：慢的手機每秒約 5 格，1.5 秒有 7 格
+//   這一格膝蓋伸直就馬上看肩到腳踝（和以前一樣）：從跪姿把腳伸直變成棒式的那一下，塌腰要馬上判斷
+//     （EC3D 有一段跪著開始、伸直只撐了 0.3 秒就塌腰：等 1.5 秒的話這一下抓不到）
+//   maxBend：跪著時身體彎超過 50°（屁股快到膝蓋正上方）是手、膝著地準備或起身，不是在做，先不判斷
+//     MM-Fit w19 跪姿 3 組 × 兩個模型：做的時候（每一下的開始到結束）最多彎 27～45°（截圖看得出屁股抬高），
+//     開始前、做完起身時最多 49～78°。45° 和 50° 算出來的結果一樣，取 50° 讓做的時候多留一點
+export const KNEEL = { below: 120, ms: 1500, share: 0.8, minFrames: 5, maxBend: 50 };
+
+// 這一格看起來是不是跪著：看得到的膝蓋都彎到 KNEEL.below 以下；兩個膝蓋都看不到回傳 null
+export function kneelingNow(pose) {
+    const knees = [pose.angles.LEFT_KNEE, pose.angles.RIGHT_KNEE].filter(a => typeof a === 'number' && Number.isFinite(a));
+    if (!knees.length) return null;
+    return knees.every(a => a < KNEEL.below);
+}
+
+// 跪姿要持續（見上面的 KNEEL）：回傳 true（跪姿）、false（標準，或沒有趴著）、null（還不確定）
+export class KneelState {
+    constructor() {
+        this.reset();
+    }
+
+    reset() {
+        this.recent = [];   // 最近 1.5 秒趴著、看得到膝蓋的格子 { t, kneel }
+    }
+
+    // now：這一格看起來跪著嗎（measure 的 kneelNow：沒有趴著、看不到膝蓋是 null）
+    update(now, timeMs) {
+        if (now !== null && now !== undefined) this.recent.push({ t: timeMs, kneel: now });
+        while (this.recent.length && timeMs - this.recent[0].t > KNEEL.ms) this.recent.shift();
+        // 沒有趴著、看不到膝蓋、這一格膝蓋伸直：不是跪姿
+        if (!now) return false;
+        const n = this.recent.length;
+        const k = this.recent.filter(r => r.kneel).length;
+        return n >= KNEEL.minFrames && k >= KNEEL.share * n ? true : null;
+    }
 }
 
 // 腳跟離地（10/24 改）：腳跟的點比「這一下開始前站直時」往上移多少，以站直時的小腿長為 1
@@ -105,15 +154,22 @@ export function measure(pose, phoneTilt = 0) {
     const front = frontLeg(pose, facing);
     const knees = [pose.angles.LEFT_KNEE, pose.angles.RIGHT_KNEE].filter(a => a !== null && a !== undefined);
     const tilt = bodyTilt(pose.landmarks, pose.width, pose.height, side);
+    const lying = tilt !== null && tilt <= 45;
     return {
         side,
         lean: torsoLean(pose, side, phoneTilt),
+        // 身體一直線的程度：標準的看肩到腳踝（sag）、跪姿看肩到膝蓋（sagKnee）
+        //   跪不跪要看前面的格子：FormChecker 的 KneelState 決定之後，把 sag 換成要看的那一個（kneel 也由它填上）
+        //   站著的動作不看（深蹲蹲下去膝蓋也是彎的）
         sag: hipSag(pose, side),
+        sagKnee: lying ? hipSag(pose, side, 'KNEE') : null,
+        kneelNow: lying ? kneelingNow(pose) : null,
+        kneel: false,
         heel: null,
         kneePast: front ? kneePastToe(pose, front, facing) : null,
         front,
         knee: knees.length ? Math.min(...knees) : null,
-        lying: tilt !== null && tilt <= 45
+        lying
     };
 }
 
@@ -222,6 +278,8 @@ export class FormChecker {
         this.last = null;
         // 有腳跟離地這條規則的動作（深蹲）才記站直時腳跟的位置
         this.heel = this.rules.some(r => r.id === 'heel') ? new HeelBase() : null;
+        // 有塌腰這條規則的動作（伏地挺身、棒式）才看是不是跪姿
+        this.kneel = this.rules.some(r => r.id === 'sag') ? new KneelState() : null;
     }
 
     // pose：pipeline.process 的結果（沒有人時為 null）
@@ -235,6 +293,12 @@ export class FormChecker {
         }
         const m = measure(pose, this.tilt);
         if (this.heel) m.heel = this.heel.update(pose, m.side, timeMs);
+        if (this.kneel) {
+            m.kneel = this.kneel.update(m.kneelNow, timeMs);
+            // 跪姿看肩到膝蓋；還不確定是不是跪姿、跪著彎太多（準備、起身）時，塌腰、屁股太高先不判斷
+            if (m.kneel === null) m.sag = null;
+            else if (m.kneel) m.sag = has(m.sagKnee) && Math.abs(bendDegrees(m.sagKnee)) <= KNEEL.maxBend ? m.sagKnee : null;
+        }
         out.m = m;
         for (const rule of this.rules) {
             const st = this.states.get(rule.id);

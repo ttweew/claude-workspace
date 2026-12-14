@@ -345,7 +345,7 @@ export function reportLines({ sets, skipped, trials = [], exercise = 'pushups' }
     const table = (top, line, rows) => (reps.length ? [top, line, ...rows] : ['網站一下都沒數到，沒有這一項。']);
     // 深蹲、弓箭步（12/14 起正面也數）：正面數的那幾下另外一欄，不算進「沒報錯」
     const fronts = Boolean(rule);
-    lines.push('', head('每一下報的錯'), '', 'MM-Fit 沒有標動作做得對不對（受測者照平常的方式做），所以報的錯不一定是誤報' + (pushups ? '；跪姿是網站沒有設計的做法' : '')
+    lines.push('', head('每一下報的錯'), '', 'MM-Fit 沒有標動作做得對不對（受測者照平常的方式做），所以報的錯不一定是誤報' + (pushups ? '；跪姿 12/14 起看肩、髖、膝是不是一直線（膝蓋著地時肩、髖、腳踝本來就不在一條線上）' : '')
         + (fronts ? '；正面數的那幾下只數次數、沒判斷錯誤，下面三段都不算' : '') + '。', '',
         ...table('| 模型 | 姿勢 | ' + (fronts ? '看角度數的下數 | 正面數的' : '數到的下數') + ' | 沒報錯 | 報的錯 |', '|---|---|---|---|---|' + (fronts ? '---|' : ''),
             reps.map(r => '| ' + who(r.side) + ' | ' + postureCell(r.posture) + ' | ' + r.n + (fronts ? ' | ' + r.front : '') + ' | ' + pct(r.clean, r.n) + ' | ' + errorText(r.errors) + ' |')));

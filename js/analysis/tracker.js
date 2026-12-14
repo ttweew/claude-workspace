@@ -28,6 +28,8 @@ export class WorkoutTracker {
         this.prep = new Set();
         this.prepPeaks = new Map();
         this.timed = false;        // 這一次有沒有一直線（計時）過
+        // 跪姿（12/14）：做這一下的期間趴著的格子有幾格、其中幾格跪著（form.js 的 KneelState），做完記在這一下（rep.kneel）
+        this.posture = { all: 0, kneel: 0 };
         // 動作穩定度（10/30）：做這一下的期間每一格的重心（棒式：撐著時髖部彎幾度），做完算好就清掉
         this.stability = new StabilityMeter(this.workout.id);
         // AI 模型的資料（11/2，features.js）：做這一下的期間每條規則量到的數字，做完算出「持續 0.4 秒的最大值」（rep.features）
@@ -108,6 +110,11 @@ export class WorkoutTracker {
         const counted = !hold || this.counter.lastGood === timeMs;
         if (during && counted) this.stability.add(pose, timeMs);
         if (during) this.featureMeter.add(form.m, timeMs, counted);
+        // 跪姿（12/14，form.js 的 KneelState）：這一下有幾格是跪著做的（還不確定的格子算沒有跪）
+        if (during && form.m && form.m.lying) {
+            this.posture.all++;
+            if (form.m.kneel) this.posture.kneel++;
+        }
         const done = count.rep || count.hold || null;
         if (done) this.attach(done);
         else if (!during) this.clearErrors();
@@ -162,6 +169,7 @@ export class WorkoutTracker {
     }
 
     clearErrors() {
+        this.posture = { all: 0, kneel: 0 };
         this.errors.clear();
         this.peaks.clear();
         this.pending.clear();
@@ -183,6 +191,8 @@ export class WorkoutTracker {
         item.peaks = {};
         for (const id of item.errors) if (this.peaks.has(id)) item.peaks[id] = Math.round(this.peaks.get(id));
         Object.assign(item, this.stability.take(), this.featureMeter.take());
+        // 一半以上的格子跪著：這一下（這一次）是跪姿，提示寫出來（身體的直線看肩到膝蓋，見 form.js）
+        if (this.posture.all && this.posture.kneel * 2 >= this.posture.all) item.kneel = true;
         this.clearErrors();
         if (item.samples) {
             item.similarity = repSimilarity(this.workout.id, item.samples);

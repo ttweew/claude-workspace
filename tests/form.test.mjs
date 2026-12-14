@@ -3,8 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { P } from '../js/skeleton/landmarks.js';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
-import { FormChecker, measure, unjudgedRules, FORM_RULES } from '../js/analysis/form.js';
+import { FormChecker, measure, unjudgedRules, FORM_RULES, bendDegrees, KNEEL } from '../js/analysis/form.js';
 import { demoLandmarks } from './helpers.mjs';
+import { WorkoutTracker } from '../js/analysis/tracker.js';
+import { WORKOUTS } from '../js/analysis/workouts.js';
 
 const W = 640, H = 480;
 // 把幾個點移動（比例座標）
@@ -151,4 +153,131 @@ test('沒有腳跟、腳尖的模型（11/21 YOLO）：腳跟離地、前膝超�
     assert.deepEqual(run('lunge', (lm, d) => noFeet(knee(lm, d))).seen, [], 'YOLO：前膝超過腳尖不判斷');
     const leanForward = (lm, d) => move(lm, [...both('SHOULDER'), P.NOSE, ...both('EAR'), ...both('EYE'), ...both('ELBOW'), ...both('WRIST')], 0.09 * d, 0.02 * d);
     assert.deepEqual(run('lunge', (lm, d) => noFeet(leanForward(lm, d))).seen, ['lean'], 'YOLO：上身前傾照樣抓');
+});
+
+// 跪姿（12/14，MM-Fit w19）：膝蓋著地、小腿翹起來（膝蓋約 90°）；肩、髖、膝一直線
+const kneel = lm => {
+    let out = lm;
+    for (const s of ['LEFT', 'RIGHT']) {
+        const knee = lm[P[s + '_KNEE']];
+        // 腳踝、腳跟、腳尖移到膝蓋正上方（小腿往上翹）
+        for (const [name, up] of [['ANKLE', 0.15], ['HEEL', 0.16], ['FOOT_INDEX', 0.17]]) {
+            const i = P[s + '_' + name];
+            out = out.map((p, k) => (k === i ? { ...p, x: knee.x, y: knee.y - up } : p));
+        }
+    }
+    return out;
+};
+
+// 同一個姿勢餵 30 格（畫骨架的擋鬼點要連續看到幾格才算看得到）再量
+const steadyPose = lm => {
+    const pipeline = new PosePipeline();
+    let pose = null;
+    for (let i = 1; i <= 30; i++) pose = pipeline.process(lm, i * 33, W, H);
+    return pose;
+};
+const steady = lm => measure(steadyPose(lm));
+
+// 一連串的姿勢餵給 FormChecker（每格 ms 毫秒），回傳每一格量到的數字和顯示中的錯誤
+function check(id, poses, ms = 33) {
+    const pipeline = new PosePipeline(), checker = new FormChecker(id);
+    return poses.map((lm, i) => {
+        const out = checker.update(pipeline.process(lm, (i + 1) * ms, W, H), (i + 1) * ms);
+        return { m: out.m, errors: out.errors.map(e => e.id) };
+    });
+}
+const times = (n, lm) => Array(n).fill(lm);
+const shown = frames => [...new Set(frames.flatMap(f => f.errors))].sort();
+
+test('跪姿（每一格）：趴著、看得到的膝蓋都彎到 120° 以下；肩到腳踝、肩到膝蓋兩條直線都量', () => {
+    const m = steady(kneel(demoLandmarks('pushup', 0)));
+    assert.deepEqual([m.lying, m.kneelNow, m.kneel], [true, true, false], '跪不跪由 FormChecker 看前面的格子決定');
+    assert.ok(Math.abs(m.sagKnee) < 0.01, '肩、髖、膝一直線：' + m.sagKnee);
+    assert.ok(bendDegrees(m.sag) > 40, '看肩到腳踝會說塌腰（以前 MM-Fit 的誤報）：' + bendDegrees(m.sag));
+    assert.equal(steady(demoLandmarks('pushup', 0)).kneelNow, false, '標準的腳伸直');
+    // YOLO 趴著時常把一個膝蓋的點放到地板上（MM-Fit 看截圖確認過）：另一腳伸直就不算跪
+    const oneDown = steadyPose(move(demoLandmarks('pushup', 0), [P.LEFT_KNEE], 0, 0.12));
+    assert.ok(oneDown.angles.LEFT_KNEE < KNEEL.below && oneDown.angles.RIGHT_KNEE > 170);
+    assert.equal(measure(oneDown).kneelNow, false);
+    // 站著的動作膝蓋彎著不是跪姿（深蹲蹲下去）
+    const squat = steady(demoLandmarks('squat', 1));
+    assert.ok(squat.knee < KNEEL.below && !squat.lying);
+    assert.deepEqual([squat.kneelNow, squat.sagKnee, squat.kneel], [null, null, false]);
+});
+
+test('跪姿要持續（最近 1.5 秒 8 成的格子膝蓋彎著）才看肩到膝蓋；剛跪下去不判斷；腳一伸直馬上看回腳踝', () => {
+    const k = kneel(demoLandmarks('pushup', 0)), full = demoLandmarks('pushup', 0);
+    const f = check('pushup', [...times(60, k), ...times(40, full)]);
+    const kneeling = f.slice(0, 60).filter(x => x.m && x.m.kneelNow);
+    assert.ok(kneeling.length >= 20, '看得到膝蓋的格子：' + kneeling.length);
+    assert.deepEqual(kneeling.slice(0, KNEEL.minFrames - 1).map(x => [x.m.kneel, x.m.sag]), times(KNEEL.minFrames - 1, [null, null]), '前 4 格還不確定');
+    assert.ok(kneeling.slice(KNEEL.minFrames - 1).every(x => x.m.kneel === true && x.m.sag === x.m.sagKnee));
+    const straight = f.slice(60).filter(x => x.m && x.m.kneelNow === false);
+    assert.ok(straight.length >= 20 && straight.every(x => x.m.kneel === false), '膝蓋伸直的第一格就不是跪姿');
+    assert.ok(Math.abs(straight[straight.length - 1].m.sag) < 0.01, '標準的看肩到腳踝');
+    assert.deepEqual(shown(f), [], '跪著、伸直都不誤報');
+    // 先做標準的再改跪著做：只看最近 1.5 秒，不會被前面的格子拖住（加上骨架平滑，2 秒內換成跪姿）
+    const g = check('pushup', [...times(90, full), ...times(90, k)]);
+    const first = g.findIndex((x, i) => i >= 90 && x.m && x.m.kneel === true);
+    assert.ok(first > 90 && first < 90 + 60, '跪下去第 ' + (first - 90) + ' 格才認出來');
+    for (const id of ['pushup', 'plank']) assert.deepEqual(run(id, kneel).seen, [], id + '：跪姿不誤報塌腰');
+    // 跪姿時腰真的塌下去（髖往下 0.06）照樣抓得到
+    assert.ok(run('pushup', lm => move(kneel(lm), both('HIP'), 0, 0.06)).seen.includes('sag'), '跪姿塌腰');
+});
+
+test('膝蓋一下彎一下直（YOLO 把膝蓋放到地板上又拿回來）：彎著的格子不確定、不判斷，不會變成跪姿', () => {
+    const k = kneel(demoLandmarks('pushup', 0)), full = demoLandmarks('pushup', 0);
+    const poses = times(30, full);
+    for (let i = 0; i < 12; i++) poses.push(...times(8, i % 2 ? full : k));
+    const f = check('pushup', poses);
+    assert.ok(f.every(x => !x.m || x.m.kneel !== true), '不會變成跪姿');
+    assert.ok(f.some(x => x.m && x.m.kneelNow && x.m.kneel === null && x.m.sag === null), '彎著的格子不判斷');
+    assert.deepEqual(shown(f), []);
+});
+
+test('跪姿屁股太高（彎 30°）抓得到；彎超過 50°（手、膝著地準備、起身）不判斷', () => {
+    const base = kneel(demoLandmarks('pushup', 0));
+    const len = Math.hypot((base[P.LEFT_SHOULDER].x - base[P.LEFT_KNEE].x) * W, (base[P.LEFT_SHOULDER].y - base[P.LEFT_KNEE].y) * H);
+    // 髖往上移，讓肩、髖、膝彎 deg 度（hipSag 的 2·atan(2·偏離)，反過來算）
+    const hipUp = deg => move(base, both('HIP'), 0, -Math.tan(deg / 2 * Math.PI / 180) / 2 * len / H);
+    const f30 = check('pushup', times(60, hipUp(30)));
+    const m30 = f30[59].m;
+    assert.equal(m30.kneel, true);
+    assert.ok(Math.abs(bendDegrees(-m30.sag) - 30) < 3, '彎 ' + bendDegrees(-m30.sag));
+    assert.deepEqual(shown(f30), ['pike']);
+    const f60 = check('pushup', times(60, hipUp(60)));
+    const m60 = f60[59].m;
+    assert.deepEqual([m60.lying, m60.kneel, m60.sag], [true, true, null]);
+    assert.ok(Math.abs(bendDegrees(m60.sagKnee)) > KNEEL.maxBend);
+    assert.deepEqual(shown(f60), []);
+});
+
+test('慢的手機（每秒 5 格）也認得出跪姿', () => {
+    const f = check('pushup', times(45, kneel(demoLandmarks('pushup', 0))), 200);
+    assert.equal(f[44].m.kneel, true);
+    assert.deepEqual(shown(f), []);
+});
+
+test('跪姿：計次的每一下記上 kneel（一半以上的格子跪著），提示寫「（跪姿）」；標準的沒有', () => {
+    const pushups = edit => {
+        const pipeline = new PosePipeline(), tracker = new WorkoutTracker('pushup');
+        let t = 0;
+        const step = d => tracker.update(pipeline.process(edit(demoLandmarks('pushup', d)), t += 33, W, H), t);
+        for (let i = 0; i < 30; i++) step(0);
+        for (let k = 0; k < 2; k++) {
+            for (let i = 0; i <= 30; i++) step(i / 30);
+            for (let i = 30; i >= 0; i--) step(i / 30);
+            for (let i = 0; i < 20; i++) step(0);
+        }
+        return tracker.items;
+    };
+    const kneeling = pushups(kneel);
+    assert.equal(kneeling.length, 2);
+    assert.ok(kneeling.every(r => r.kneel === true && !r.errors.includes('sag')), JSON.stringify(kneeling.map(r => [r.kneel, r.errors])));
+    assert.match(WORKOUTS.pushup.toast(kneeling[0]), /（跪姿）$/);
+    const full = pushups(lm => lm);
+    assert.equal(full.length, 2);
+    assert.ok(full.every(r => r.kneel === undefined));
+    assert.ok(!WORKOUTS.pushup.toast(full[0]).includes('跪姿'));
+    assert.equal(WORKOUTS.plank.toast({ n: 1, seconds: 30.4, kneel: true }), '第 1 次 · 撐了 0:30（跪姿）');
 });
