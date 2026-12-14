@@ -132,7 +132,8 @@ claude-workspace/
 | | `calibrate.js` | 個人校正：側身站直不動約 2 秒，記下站直的膝蓋角度和手機傾斜，「站直」門檻和上身前傾的判斷依每個人調整 |
 | | `validate.js` | 驗證實驗 A：記下關節角度、和量角器比較的統計（平均誤差、標準差、±5° 以內的比例）、CSV；照片量角器量的也存在這裡（`source: 'photo'`）。11/22 準確度比賽：每一筆記下哪個模型算的（`model`）、照片量角器另一個模型算的（`other`）；分模型統計（`statsByModel`）、同一張照片兩個模型誰準（`duels`）；CSV 最後多四欄 |
 | | `protractor.js` | 照片量角器的計算（10/22）：三個點的角度（2D，和網站一樣）、AI 找到的三個點、存成驗證實驗 A 的一筆（來源寫「照片」；11/22 起寫上模型、另一個模型的角度） |
-| | `reps.js` | 計算次數（伸直 → 彎下去 → 伸直）、計時（姿勢對時計時），四個動作共用；棒式每一次記下最後一格趴著的時間（`lying`，重播看停止錄製時還在不在撐，11/1） |
+| | `reps.js` | 計算次數（伸直 → 彎下去 → 伸直）、計時（姿勢對時計時），四個動作共用；棒式每一次記下最後一格趴著的時間（`lying`，重播看停止錄製時還在不在撐，11/1）；設了 `front` 的動作正面拍時改看屁股的高度數（`front-count.js`，12/14 計次做好，還沒打開） |
+| | `front-count.js` | 正面也數（12/14）：看屁股離腳踝多高數深蹲、弓箭步。`HIP_RULES`（門檻，試算工具 `tools/hip-count.mjs` 同一份）、`hipHeight`、`FrontCounter`（站直的高度看最近 20 秒的第 95 百分位，邊做邊量） |
 | | `workouts.js` | 運動模式：自由、深蹲、伏地挺身、棒式、弓箭步各看哪些角度、門檻多少；使用者選的模式 |
 | | `squat.js` | 深蹲的門檻與次數（用 `reps.js`） |
 | `ui/` | `draw.js` | 在畫布上畫骨架；做錯的部位畫成粗紅線；重心的記號（黃黑相間的圓、往下到腳底的虛線，重播分析也用） |
@@ -249,6 +250,7 @@ npm test
 |---|---|
 | `tests/skeleton.test.mjs` | 平滑真的變穩、壞掉的數字不會擴散、亂七八糟的輸入不會當掉；3D 座標穩定化更接近真實位置，而且骨頭長度限制比只做平滑更準 |
 | `tests/analysis.test.mjs` | 角度計算、深蹲次數與深度、正面拍不計算、小幅晃動不誤算、入鏡提示（蹲低時腳被擋住不叫人往後退） |
+| `tests/front-count.test.mjs` | 正面也數（12/14，`js/analysis/front-count.js`、`RepCounter` 的 `front`），只用合成的點和示範動畫的火柴人：四個點要量得到（看可信度、在畫面裡，不看畫骨架的擋鬼點）；門檻和試算工具同一份；站直 → 蹲 → 站直算一下（時間、最低的比例）；兩個門檻中間、太快的不算；量得到的格子不夠、一開始就蹲著的不算；站直的高度跟著人往前、往後走更新；角度那邊數了以後要重新站直；火柴人正面蹲 3 下數 3 下；計次加上 front：正面只數次數（沒有角度、深度，提示是說明）、側面照舊、轉身的四種情況都不重複數、沒設 front 照舊不數 |
 | `tests/data.test.mjs` | CSV／JSON 格式、讀 JSON 和讀 CSV 結果相同、壞掉的檔案給中文錯誤、3D 檢查 |
 | `tests/platform.test.mjs` | 從瀏覽器識別字串判斷 iPhone、Android、LINE 內建瀏覽器 |
 | `tests/safety.test.mjs` | 外部來的資料（網址、錄製檔、這台裝置存的資料）被改過或損壞：`constructor` 這種內建名字不會被當成動作；壞掉的紀錄、記下的角度整理掉；量角器打錯字不算；CSV 不會被 Excel 當成公式；錄製中不能換動作 |
@@ -378,7 +380,7 @@ npm run test:browser
 | 用公開資料集（EC3D）算網站在真人身上準不準 | 照 [ec3d.md](ec3d.md)：`tools/ec3d-export.py`（作者的 pickle → JSON）、`node tools/ec3d.mjs datasets/ec3d/ec3d.json`（報告）；標籤怎麼對到網站的說法在 `tools/ec3d-convert.mjs` 的 `LABELS` |
 | 用 Zenodo 的深蹲資料（MediaPipe 的 CSV）算網站準不準 | 照 [zenodo-squat.md](zenodo-squat.md)：`node tools/zenodo-squat.mjs datasets/zenodo-squat`；資料夾怎麼對到網站的說法在 `tools/zenodo-squat.mjs` 的 `CLASSES`，畫面寬高比 `--aspect` |
 | 用影片＋標註（MM-Fit）算網站的伏地挺身、深蹲、弓箭步數得準不準、門檻改了會怎樣 | 照 [mmfit.md](mmfit.md)：剪出每一組 → 模型對照頁算兩個模型的錄製檔 → `node tools/mmfit.mjs 標註資料夾 錄製檔資料夾 [--exercise squats]`；要試的伸直門檻在 `tools/mmfit.mjs` 的 `UP_TRIALS` |
-| 試算正面也數（看屁股的高度） | `tools/hip-count.mjs` 的 `HIP_RULES`（門檻，12/9 用 MM-Fit w00～w08 選的）、`hipHeights`、`hipCount`；MM-Fit、Zenodo 的報告都會算一次。要放進網站時搬到 `js/analysis/`，站直的高度改成邊做邊量（見 [mmfit.md](mmfit.md)「下一步」） |
+| 試算正面也數（看屁股的高度） | 門檻在 `js/analysis/front-count.js` 的 `HIP_RULES`（12/9 用 MM-Fit w00～w08 選的，網站和試算同一份）；試算（整組算完才數）是 `tools/hip-count.mjs` 的 `hipHeights`、`hipCount`，MM-Fit、Zenodo 的報告都會算一次；網站邊做邊數是 `FrontCounter`，`RepCounter` 設了 `front` 才會用（12/14 還沒打開） |
 | 用有教練評分的骨架（ALEX-GYM-1）比網站的規則、試算門檻 | 照 [alexgym.md](alexgym.md)：`node tools/alexgym.mjs datasets/alexgym`；評分表的哪一欄對網站的哪條規則在 `tools/alexgym.mjs` 的 `EXERCISES`，腳跟門檻的試算在 `HEEL_TRIALS`、到位門檻在 `DEPTH_TRIALS`；別的 Excel 檔用 `tools/xlsx.mjs` 的 `readXlsx` |
 | 用三支手機同時拍的影片（Mendeley）比拍攝角度、試算深蹲站直的門檻 | 照 [mendeley.md](mendeley.md)：模型對照頁算兩個模型的錄製檔 → `node tools/mendeley.mjs datasets/mendeley/rec`；和正面比的長度差在 `MAX_LENGTH_GAP_S`、參考答案在 `REF_SIDE`、`REF_MIN_FOUND`，站直的門檻試算在 `STAND_TRIALS` |
 | 某個錯誤判斷要看腳跟、腳尖 | `js/analysis/form.js` 的規則加 `feet: true`：用沒有腳的模型（YOLO）時不判斷，鏡頭畫面、總結寫出來（`unjudgedRules`） |

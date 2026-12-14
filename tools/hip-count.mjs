@@ -6,11 +6,11 @@
 // 捷徑：站直的高度用這一組（Zenodo 是這一下，前後補了站直）全部的格子算（第 95 百分位）；網站邊做邊數時要改成先站直量一次、或一路更新
 // 捷徑：兩邊的屁股、腳踝都要看得清楚；斜著拍時常常一隻腳踝被另一隻腳擋住（Zenodo 有 25 個檔因此量不到），只看一邊還沒試
 import { MIN_VISIBILITY } from '../js/skeleton/landmarks.js';
+import { HIP_RULES } from '../js/analysis/front-count.js';
 
 // 門檻（站直的高度當作 1）：低於 down 算蹲下，回到 up 以上算一下；鍵是網站的動作代號
-//   12/9 在 MM-Fit w00～w08 各試了 4 組門檻：深蹲 27 組，兩個模型（MediaPipe lite、YOLO26n）都 26 組剛好；
-//   弓箭步 26 組，MediaPipe 25 組、YOLO 26 組剛好。弓箭步蹲得比較淺（後腳膝蓋往下，屁股降得少），門檻比較高
-export const HIP_RULES = { squat: { down: 0.75, up: 0.9 }, lunge: { down: 0.8, up: 0.92 } };
+//   12/14 起放在網站的 js/analysis/front-count.js（網站邊做邊數用同一份），這裡照舊匯出給試算的工具用
+export { HIP_RULES };
 const SMOOTH = 5;        // 前後 5 格平均（中間那格沒有就不算）：去掉偵測跳動
 const MIN_FRAMES = 30;   // 量得到的格子少於 1 秒（每秒 30 格）：不數
 
