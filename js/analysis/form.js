@@ -96,6 +96,12 @@ export class KneelState {
 // 腳尖的點蹲低時常被擋住、位置亂跳。手機不動時，深蹲的腳跟應該一直貼地，往上移就是離地
 // 每一下用開始前站直的那 1 秒（膝蓋 > 160°）的中位數當基準：人換了位置、手機被碰過，下一下就重新量
 export const HEEL_BASE = { standKnee: 160, ms: 1000, minFrames: 5 };
+// 腳跟往上移超過小腿長的 60%：人不可能這樣墊腳（墊腳尖時腳跟大約抬高 10 公分，約是小腿長的 4 分之 1），
+//   是點跳掉或追到別人，這一格不判斷（12/14，③ 減少腳跟離地的誤報）
+//   Mendeley 做對的深蹲，報腳跟離地的那幾下看截圖：一段追到後面另一個人（算出來 220%）、一段點跳掉（138%）
+//   試算：ALEX-GYM-1 教練評「腳掌沒貼地」的 49 下照樣抓到 38 下，評「貼地」的誤報 58 → 52 下（211 下）；
+//   Mendeley 做對的深蹲 15 → 11 下、做錯的 23 → 20 下。50% 時 ALEX 少抓 2 下，80% 時誤報少得比較少，取 60%
+export const HEEL_MAX = 0.6;
 const median = list => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
 export class HeelBase {
     constructor() {
@@ -127,7 +133,8 @@ export class HeelBase {
             this.base = { side, y: median(recent.map(s => s.y)), shank: median(recent.map(s => s.shank)) };
         }
         if (this.base.side !== side || !(this.base.shank >= 1)) return null;
-        return (this.base.y - heel.y) / this.base.shank;
+        const up = (this.base.y - heel.y) / this.base.shank;
+        return up > HEEL_MAX ? null : up;
     }
 }
 
