@@ -27,10 +27,12 @@ for (const yaw of [0, 8, 20, 28, 180, 200]) {
     const depthOk = reps.length === D.length && reps.every((r, i) => nearLine(D[i]) || r.depth === depthOf(D[i]));
     ok(reps.length === 5 && err < (yaw % 180 > 20 ? 12 : 5) && depthOk, `yaw ${yaw}°：${reps.length} 下（應為 5），最低膝蓋 ${fmt(reps)}，最大誤差 ${err.toFixed(1)}°`);
 }
-// 2. 正面拍：不算、要提醒
+// 2. 正面拍（12/14 起正面也數，js/analysis/front-count.js）：看屁股的高度只數次數（125° 那一下太淺、屁股沒降到門檻，不算），
+//    沒有角度、深度；提醒是說明（只數次數，側身才看得到姿勢），大部分的格子都有
 {
     const { reps, prompts, frames } = run({ yaw: 85, depths: D });
-    ok(reps.length === 0 && prompts > frames * 0.9, `正面拍：${reps.length} 下，提醒 ${prompts}/${frames} 格`);
+    ok(reps.length === 4 && reps.every(r => r.front === true && r.minKnee === null && r.depth === null) && prompts > frames * 0.9,
+        `正面拍：${reps.length} 下（應為 4，只數次數），提醒 ${prompts}/${frames} 格`);
 }
 // 3. 雜訊大（3 像素）
 {
