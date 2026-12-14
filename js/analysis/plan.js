@@ -9,6 +9,7 @@
 import { WORKOUTS } from './workouts.js';
 import { goalKind, goalText, validGoal } from './goal.js';
 import { errorRule, errorShort } from './form.js';
+import { judgedCount } from './session.js';
 
 // 順序：站著的（深蹲）→ 趴著的（伏地挺身、棒式連著做，不用起來又趴下）→ 站著的（弓箭步）
 export const PLAN_ORDER = ['squat', 'pushup', 'plank', 'lunge'];
@@ -80,9 +81,12 @@ export function suggestStep(workoutId, history = [], goals = {}) {
         return { workout: workoutId, goal, why: head + '、姿勢有跑掉，這次 ' + goal + ' 秒、撐穩一點', focus };
     }
     const done = last.count;
-    const bad = done - last.clean;
-    const good = last.clean / done >= GOOD && last.good / done >= GOOD;
-    const poor = last.clean / done < POOR;
+    // 正面也數（12/14）：正面數的那幾下沒判斷姿勢，比例只算側面數的；全部是正面數的不知道做得好不好，做一樣多
+    const judged = judgedCount(last);
+    if (!judged) return { workout: workoutId, goal: clamp(done, range), why: '上次 ' + done + ' 下都是正面數的、看不到姿勢；這次側身做，網站才能判斷', focus };
+    const bad = judged - last.clean;
+    const good = last.clean / judged >= GOOD && last.good / judged >= GOOD;
+    const poor = last.clean / judged < POOR;
     const more = Math.max(1, Math.round(done * 0.1));
     const goal = clamp(good ? done + more : poor ? Math.round(done * 0.8) : done, range);
     const head = '上次 ' + done + ' 下';

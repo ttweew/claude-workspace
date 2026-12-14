@@ -34,7 +34,7 @@ test('深蹲一列：日期、次數、到位分布、角度、每下秒數、�
     s.actual = 5;
     const row = historyRow(s);
     assert.equal(row.length, HISTORY_HEAD.length);
-    assert.deepEqual(row.slice(0, 12), ['2026/10/25', '09:05', '深蹲', 4, 2, 2, 1, 1, 85, 97, 2.5, 90]);
+    assert.deepEqual(row.slice(0, 13), ['2026/10/25', '09:05', '深蹲', 4, 2, 2, 1, 1, 0, 85, 97, 2.5, 90]);
     assert.equal(row[col('最久（秒）')], '');
     assert.equal(row[col('錯誤')], '上身前傾 2；腳跟離地 1');
     assert.equal(row[col('目標')], '5 下');
@@ -89,4 +89,15 @@ test('整份 CSV：Excel 打得開（BOM、\\r\\n）、一列一次運動、舊�
     assert.equal(historyCsv(null), '﻿' + HISTORY_HEAD.join(',') + '\r\n');
     assert.equal(historyFileName(new Date(2026, 9, 25, 9, 5)), 'workout_history_20261025_0905.csv');
     store.clear();
+});
+
+test('正面也數（12/14）：「正面數的」一欄；到位＋再低一點＋太淺＋正面數的＝次數；全部是正面數的角度空著', () => {
+    const front = { min: null, depth: null, errors: [], start: 9, end: 10.6, front: true };
+    const s = summarize('squat', [...reps([[85, 'good'], [120, 'shallow']]), front, front], START, START + 60000);
+    const row = historyRow(s);
+    assert.deepEqual([row[col('次數')], row[col('到位')], row[col('太淺')], row[col('正面數的')], row[col('最低角度')]], [4, 1, 1, 2, 85]);
+    const all = historyRow(summarize('lunge', [front, front], START, START + 60000));
+    assert.deepEqual([all[col('次數')], all[col('正面數的')], all[col('最低角度')], all[col('平均角度')], all[col('沒有錯誤的')]], [2, 2, '', '', 0]);
+    // 棒式沒有這一欄的數字
+    assert.equal(historyRow(summarize('plank', [{ seconds: 30, errors: [] }], START, START + 60000))[col('正面數的')], '');
 });

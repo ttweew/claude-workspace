@@ -19,6 +19,16 @@ import { P, MIN_VISIBILITY } from '../skeleton/landmarks.js';
 //   弓箭步 26 組，MediaPipe 25 組、YOLO 26 組剛好。弓箭步蹲得比較淺（後腳膝蓋往下，屁股降得少），門檻比較高
 export const HIP_RULES = { squat: { down: 0.75, up: 0.9 }, lunge: { down: 0.8, up: 0.92 } };
 
+// 正面數的時候畫面上的說明（不是警告：使用者不用改，只是告訴他正面看不到姿勢）
+export const FRONT_INFO = '正面只數次數，側身才看得到姿勢';
+// 記最近幾秒每一格是不是正面拍（js/analysis/reps.js 的 frontFrames）：一下最多約 8 秒，留 20 秒夠用（和 STAND_WINDOW_MS 一樣）
+export const VIEW_KEEP_MS = 20000;
+
+// 正面也數的動作（重播分析的說明、總結用）：有 HIP_RULES 的那幾個
+export const FRONT_WORKOUTS = Object.keys(HIP_RULES);
+// 正面數的那一下：提示、重播的表寫這個（和總結的「正面數的 N 下（只數次數）」同一個說法）
+export const FRONT_REP_TEXT = '正面（只數次數）';
+
 export const SMOOTH = 5;                // 最近幾格平均：去掉偵測跳動
 export const STAND_WINDOW_MS = 20000;   // 站直的高度看最近 20 秒：兩下之間都會站直，20 秒內一定有站直的格子
 export const MIN_SAMPLES = 15;          // 量得到的格子至少這麼多才開始數（每秒 30 格約 0.5 秒）

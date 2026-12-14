@@ -39,6 +39,9 @@ test('深蹲（示範動畫）：3 下都算到，蹲到 85° 是蹲到位、淺
     assert.deepEqual(counter.reps.map(r => r.depth), ['good', 'good', 'shallow']);
     assert.ok(Math.abs(counter.reps[0].min - 85) < 4, '最低 ' + counter.reps[0].min);
     assert.match(WORKOUTS.squat.toast(counter.reps[0]), /^第 1 下 · 8\d° 蹲到位$/);
+    // 正面數的那一下（12/14）：沒有角度，寫「正面（只數次數）」
+    assert.equal(WORKOUTS.squat.toast({ n: 4, min: null, depth: null, front: true }), '第 4 下 · 正面（只數次數）');
+    assert.equal(WORKOUTS.lunge.toast({ n: 2, min: null, depth: null, front: true }), '第 2 下 · 正面（只數次數）');
 });
 
 test('伏地挺身（示範動畫）：手肘 89° 到位；只下去一半是再低一點／太淺；下去不到 120° 不算', () => {
@@ -69,12 +72,16 @@ test('弓箭步（示範動畫）：兩腳都彎到約 90° 才到位；站起�
     assert.deepEqual(counter.reps.map(r => r.depth), ['good', 'good', 'shallow']);
 });
 
-test('正面拍：深蹲、伏地挺身、弓箭步都不算，提示側身', () => {
-    for (const id of ['squat', 'pushup', 'lunge']) {
+test('正面拍：深蹲、弓箭步只數次數（看屁股的高度，沒有角度、深度），說明側身才看得到姿勢；伏地挺身照舊不算、提示側身', () => {
+    for (const id of ['squat', 'lunge']) {
         const { counter, prompts } = run(id, [1, 1], { yaw: 1 });
-        assert.equal(counter.reps.length, 0, id);
-        assert.ok([...prompts].some(p => p.includes('側身')), id + ' ' + [...prompts]);
+        assert.equal(counter.reps.length, 2, id);
+        assert.ok(counter.reps.every(r => r.front === true && r.min === null && r.depth === null), id);
+        assert.deepEqual([...prompts], ['正面只數次數，側身才看得到姿勢'], id);
     }
+    const { counter, prompts } = run('pushup', [1, 1], { yaw: 1 });
+    assert.equal(counter.reps.length, 0);
+    assert.ok([...prompts].some(p => p.includes('側身')), [...prompts].join());
 });
 
 test('棒式：一直線時計時；屁股翹起來暫停；起身 3 秒結束這一次', () => {

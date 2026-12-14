@@ -150,6 +150,8 @@ export function repLine(mode, n, depth, errorWords, score = null) {
     const scored = Number.isInteger(score) && score >= 0 && score <= 100;
     const count = n + ' 下' + (scored ? '，' + score + ' 分' : '');
     if (error) return { kind: 'form', text: count + '，' + error };
+    // 正面數的那一下（12/14）：只數次數，不說「很好」（沒判斷姿勢）
+    if (depth === 'front') return { kind: 'count', text: count };
     if (depth === 'close') return { kind: 'count', text: count + '，再低一點' };
     if (depth === 'shallow') return { kind: 'count', text: count + '，太淺了' };
     return { kind: 'count', text: n % 5 === 0 && (!scored || score >= SCORE_PRAISE) ? count + '，很好' : count };

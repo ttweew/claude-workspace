@@ -9,7 +9,7 @@
 // HoldTimer：趴好就算開始這一次（棒式），姿勢對（一直線）的時候才計時；姿勢跑掉時暫停，起身就結束這一次
 
 import { P, isVisible, clearerSide, poseSide } from '../skeleton/landmarks.js';
-import { FrontCounter } from './front-count.js';
+import { FrontCounter, VIEW_KEEP_MS } from './front-count.js';
 
 export const REP_DEFAULTS = {
     minRepMs: 500,    // 一下至少要這麼久（伏地挺身：10/20 實測受測者 B 故意屁股太高時一下只要 0.67 秒）
@@ -63,16 +63,50 @@ export class RepCounter {
         this.frontSince = null;   // 從什麼時候開始判斷成正面拍
         this.offSince = null;     // 從什麼時候開始姿勢不對
         this.lastTop = null;      // 最近一格伸直的角度 { t, v }：每一下的曲線從這裡開始（算動作相似度用）
+        this.views = [];          // 正面也數：最近幾秒每一格是不是正面拍 { t, front }（看出拍攝角度的格子才記）
         if (this.front) this.front.reset();
     }
 
     // pose：pipeline.process 的結果（沒有人時為 null）；timeMs：時間
     // 回傳 { reps（次數）, state, value（現在的角度）, prompt（要提醒的話）, promptKind（'warn' 要使用者調整、'' 只是說明）, rep（這一格剛完成的一下） }
     update(pose, timeMs) {
-        const c = this.config;
-        const out = { reps: this.reps.length, state: this.state, value: null, prompt: null, promptKind: '', rep: null };
         // 正面也數：每一格都量屁股的高度（側面拍時也一路量站直的高度，轉成正面時馬上能數）
         const fr = this.front ? this.front.update(pose ? pose.landmarks : null, timeMs) : null;
+        if (this.front) this.noteView(pose, timeMs);
+        const out = this.angleUpdate(pose, timeMs);
+        // 正面也數：屁股回到站直的高度、數到一下。站起來的那一格是什麼角度都可以，只要這一下過程中有被判成正面的格子（frontFrames）：
+        //   12/14 MM-Fit 的弓箭步（MediaPipe）左右腳輪流做，一隻腳那一下判成斜側面、另一隻判成正面，正面那一下站起來的那一格
+        //   常常剛好跳成斜側面、或量不到膝蓋，以前只在正面的格子數，兩邊都不數（w15 一組 10 下只數到 7 下）
+        //   比過四種條件（MM-Fit、Zenodo、Mendeley，docs/devlog.md 12/14）：只在正面的格子數、正面的格子要佔 3 成、5 成、有就算；
+        //   有就算最好（MM-Fit 弓箭步 MediaPipe 正面 43 組數對 34 組，其他三種 27～30 組），側面拍的組三份資料都沒有多數；
+        //   正面的格子不到 3 成的那幾下（MM-Fit 弓箭步 14 下），12 下在數對的組裡
+        // 不重複數：角度那邊這一格剛數了、或蹲到底的那一下還在進行（等它數），正面這邊就不數；角度那邊數了的那一下 finish 會 clearLow
+        if (fr && fr.rep && !out.rep && !(this.current && this.current.reachedDown) && this.frontFrames(fr.rep) > 0) {
+            out.rep = this.finishFront(fr.rep);
+            out.reps = this.reps.length;
+            out.state = this.state;
+        }
+        return out;
+    }
+
+    // 正面也數：記下這一格是不是正面拍（看不出拍攝角度的格子不記），只留最近 VIEW_KEEP_MS
+    noteView(pose, timeMs) {
+        const view = pose && pose.view ? pose.view.view : null;
+        if (view) this.views.push({ t: timeMs, front: view === 'front' });
+        while (this.views.length && timeMs - this.views[0].t > VIEW_KEEP_MS) this.views.shift();
+    }
+
+    // 正面數到的那一下（start～end，毫秒）裡有幾格判成正面拍
+    frontFrames(rep) {
+        let n = 0;
+        for (const v of this.views) if (v.front && v.t >= rep.start && v.t <= rep.end) n++;
+        return n;
+    }
+
+    // 角度那邊（側面、斜側面拍）：伸直 → 彎下去 → 伸直算一下；正面拍時只等進行中的那一下、記站直
+    angleUpdate(pose, timeMs) {
+        const c = this.config;
+        const out = { reps: this.reps.length, state: this.state, value: null, prompt: null, promptKind: '', rep: null };
         const value = pose ? c.metric(pose, this) : null;
         if (value === null) {
             // 暫時看不到（例如手擋住、偵測跳一下）先等等；太久就作廢這一下
@@ -116,11 +150,6 @@ export class RepCounter {
                 this.state = 'stand';
                 this.lastSeen = timeMs;
                 if (value >= c.up) this.lastTop = { t: timeMs, v: value };
-            }
-            // 正面也數：屁股回到站直的高度、數到一下；側面蹲到底的那一下（角度那邊在數）不重複數
-            if (fr && fr.rep && !out.rep && !(this.current && this.current.reachedDown)) {
-                out.rep = this.finishFront(fr.rep);
-                out.reps = this.reps.length;
             }
             if (front) {
                 // 正面也數的動作：說明「只數次數」（不是要使用者調整）；不數的動作照舊提示側身
@@ -243,6 +272,7 @@ export class RepCounter {
         this.lastSeen = null;
         this.frontSince = null;
         this.offSince = null;
+        this.views = [];
         if (this.front) this.front.reset();
     }
 }

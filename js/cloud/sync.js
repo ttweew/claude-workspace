@@ -4,9 +4,13 @@
 
 import { WORKOUTS, WORKOUT_IDS } from '../analysis/workouts.js';
 import { FORM_RULES } from '../analysis/form.js';
-import { validSession } from '../analysis/session.js';
+import { validSession, frontCount } from '../analysis/session.js';
 
-export const SCHEMA = 1;   // 雲端資料的格式版本（欄位改了就加 1，舊的資料看得出來是哪一版）
+// 雲端資料的格式版本（欄位改了就加 1，舊的資料看得出來是哪一版）；雲端兩版都收（手機上舊版的網站還會送 1）
+//   2（12/14）：計次多了 front（正面也數的下數，有才送）；全部是正面數的沒有 best、average（沒有角度）
+// 只有用到 front 的那幾筆送 2，其他照舊送 1（格式和以前一模一樣）：雲端的安全規則要組員在 Firebase 主控台重新發布
+//   （docs/firebase-setup.md）才收第 2 版，發布之前沒有正面數的照常上傳，有的那幾筆上傳不了、留著下次再傳
+export const SCHEMA = 2;
 
 // 雲端收哪些動作（自由模式沒有總結）、哪些是計時的（棒式）、有哪些錯誤代號
 export const CLOUD_WORKOUTS = WORKOUT_IDS.filter(id => WORKOUTS[id].kind);
@@ -24,7 +28,7 @@ const isNum = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >=
 export function cloudSession(s) {
     if (!validSession(s) || !CLOUD_WORKOUTS.includes(s.workout)) return null;
     if (!isInt(s.date, 1600000000000, 4100000000000) || s.count > 100000) return null;
-    const out = { v: SCHEMA, workout: s.workout, date: s.date, count: s.count, clean: s.clean };
+    const out = { v: 1, workout: s.workout, date: s.date, count: s.count, clean: s.clean };
     if (isNum(s.minutes, 0, 100000)) out.minutes = s.minutes;
     // 錯誤次數：只收認得的錯誤代號（舊版的代號不收，其他照樣上傳）；每一種最多和次數一樣多
     const errors = {};
@@ -41,9 +45,14 @@ export function cloudSession(s) {
         if (Array.isArray(s.seconds) && s.seconds.length === s.count && s.seconds.every(v => isInt(v, 0, 86400))) out.seconds = s.seconds;
         return out;
     }
-    // 計次：到位／再低一點／太淺、最低和平均角度、每下幾秒、和示範動作的相似度
-    if (!isNum(s.best, 0, 180) || !isNum(s.average, 0, 180) || s.best > s.average || !isNum(s.tempo, 0, 3600)) return null;
-    Object.assign(out, { good: s.good, close: s.close, shallow: s.shallow, best: s.best, average: s.average, tempo: s.tempo });
+    // 計次：到位／再低一點／太淺（＋正面數的，12/14）、最低和平均角度、每下幾秒、和示範動作的相似度
+    // 全部是正面數的（validSession 已經檢查過 best、average 沒有）：不送角度
+    const front = frontCount(s), angled = front < s.count;
+    if (!isNum(s.tempo, 0, 3600)) return null;
+    if (angled && (!isNum(s.best, 0, 180) || !isNum(s.average, 0, 180) || s.best > s.average)) return null;
+    Object.assign(out, { good: s.good, close: s.close, shallow: s.shallow, tempo: s.tempo });
+    if (front) Object.assign(out, { v: SCHEMA, front });
+    if (angled) Object.assign(out, { best: s.best, average: s.average });
     out.similarity = isNum(s.similarity, 0, 100) ? s.similarity : null;
     return out;
 }

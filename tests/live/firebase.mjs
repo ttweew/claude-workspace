@@ -84,6 +84,9 @@ const T = Date.now() - 3600000;
 const rep = (min, depth, errors = []) => ({ min, depth, errors, start: 0, end: 2.4, similarity: 90 });
 const SQUAT = cloudSession(summarize('squat', [rep(85, 'good'), rep(100, 'close', ['lean']), rep(120, 'shallow', ['lean', 'heel'])], T, T + 120000));
 const PLANK = cloudSession(summarize('plank', [{ seconds: 32.4, errors: ['sag'] }, { seconds: 45.6, errors: [] }], T + 1000, T + 90000));
+// 正面也數（12/14，格式第 2 版）：深蹲側面 1 下、正面 2 下
+const frontRep = () => ({ min: null, depth: null, errors: [], start: 0, end: 1.6, front: true });
+const FRONT = cloudSession(summarize('squat', [rep(85, 'good'), frontRep(), frontRep()], T + 2000, T + 60000));
 const doc = (u, d) => `users/${u.uid}/sessions/${sessionId(d)}`;
 
 console.log('專案：' + CFG.projectId);
@@ -112,6 +115,9 @@ try {
           `讀回來和上傳的一樣，savedAt 是伺服器的時間（和這台電腦差 ${lag} 秒）`);
     r = await call('GET', `${FS}/users/${a.uid}/sessions`, { token: a.token });
     check(r.status === 200 && r.json?.documents?.length === 2, `列出自己的紀錄：${r.json?.documents?.length ?? r.status} 筆`);
+    // 格式第 2 版（12/14 正面也數）：沒過代表 Firebase 主控台的規則還是舊的，要重新發布 firestore.rules
+    r = await write(doc(a, FRONT), FRONT, a);
+    check(r.status === 200, '正面也數的紀錄（格式第 2 版）寫得進去' + (r.status === 200 ? '' : '：' + why(r) + '；Firebase 主控台的規則要重新發布（docs/firebase-setup.md 第 5 步）'));
 
     // 別人的、沒登入
     r = await write(doc(b, SQUAT), SQUAT, b);
@@ -142,7 +148,7 @@ try {
     check((await write(doc(a, SQUAT), { ...SQUAT, savedAt: 1 }, a, false)).status === 403, '被改過的擋下來：savedAt 自己填');
 
     // 刪掉自己的
-    for (const d of [SQUAT, PLANK]) check((await call('DELETE', `${FS}/${doc(a, d)}`, { token: a.token })).status === 200, '刪得掉自己的：' + sessionId(d));
+    for (const d of [SQUAT, PLANK, FRONT]) check((await call('DELETE', `${FS}/${doc(a, d)}`, { token: a.token })).status === 200, '刪得掉自己的：' + sessionId(d));
 } catch (err) {
     if (err.message !== 'stop') check(false, '出錯：' + err.message);
 } finally {

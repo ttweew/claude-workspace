@@ -324,7 +324,8 @@ function showResult() {
     const repRows = [];
     if (kind === 'reps') {
         // 照時間配對（12/5）：只有一個模型數到的那一下，另一邊寫「沒數到」
-        const min = (s, i) => (i === null ? '沒數到' : deg(s.mins[i] ?? null));
+        // 正面數的那一下（12/14）沒有角度：寫「正面」
+        const min = (s, i) => (i === null ? '沒數到' : s.fronts[i] ? '正面' : deg(s.mins[i] ?? null));
         cmp.pairs.forEach((p, k) => repRows.push([repLabel(k, p.t, ' 下'), min(cmp.a, p.a), min(cmp.b, p.b), signedDeg(p.diff)]));
     }
     $('repTable').hidden = !repRows.length;

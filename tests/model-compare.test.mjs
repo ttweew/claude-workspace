@@ -47,17 +47,18 @@ test('角度差：只比兩邊都有人、都算得出來的格子；平均差�
 test('一個模型的整理：找到人的比例、幾下、每一下最低角度、每種錯誤幾下（被改過的錯誤代號不算）', () => {
     const r = fake(4, () => 90, {
         present: i => (i < 3 ? 1 : 0),
-        reps: [{ min: 85.4, errors: ['lean'] }, { min: 92.6, errors: ['lean', 'heel'] }, { min: NaN, errors: [3, null] }, { min: 70 }]
+        reps: [{ min: 85.4, errors: ['lean'] }, { min: 92.6, errors: ['lean', 'heel'] }, { min: NaN, errors: [3, null] }, { min: 70 }, { min: null, errors: [], front: true }]
     });
     const s = resultSummary(r);
     assert.equal(s.frames, 4);
     assert.equal(s.seen, 75);
-    assert.equal(s.reps, 4);
-    assert.deepEqual(s.mins, [85, 93, null, 70]);
+    assert.equal(s.reps, 5);
+    assert.deepEqual(s.mins, [85, 93, null, 70, null]);
+    assert.deepEqual(s.fronts, [false, false, false, false, true], '正面數的那一下（12/14）');
     assert.deepEqual(s.errors, { lean: 2, heel: 1 });
     // 'constructor' 這種名字當錯誤代號：照樣只是一個名字（不會查到內建的東西）
     assert.deepEqual(resultSummary(fake(1, () => 0, { reps: [{ min: 1, errors: ['constructor', 'constructor'] }] })).errors, { constructor: 2 });
-    assert.deepEqual(resultSummary(null), { frames: 0, seen: 0, reps: 0, mins: [], seconds: [], errors: {} });
+    assert.deepEqual(resultSummary(null), { frames: 0, seen: 0, reps: 0, mins: [], seconds: [], fronts: [], errors: {} });
 });
 
 test('兩個模型並排：每一下照時間配對，B 中間漏數一下，後面不會對錯', () => {

@@ -139,7 +139,11 @@ test('正面拍的深蹲：「前後」是 AI 猜的深度不列數字；沒有 
     await page.waitForFunction(() => !document.getElementById('labBody').hidden);
     await seek(page, 291);
     await page.waitForFunction(() => document.getElementById('labClock').textContent === '9.70 秒');
-    // 正面拍時次數不算（要側面），軌跡是前後 1.5 秒
+    // 正面拍的深蹲 12/14 起也數次數（看屁股的高度）：軌跡是那一下；前後照樣不列數字（AI 猜的深度）
+    assert.match(await page.textContent('#labReadout'), /^第 3 下 髖部（兩邊中間）移動：上下 \d+、左右 \d+ 公分（前後是鏡頭前後的方向，AI 猜的深度不準，不列出）$/);
+    // 還沒開始做（第 15 格，0.5 秒）：不在任何一下裡，軌跡是前後 1.5 秒
+    await seek(page, 15);
+    await page.waitForFunction(() => document.getElementById('labClock').textContent === '0.50 秒');
     assert.match(await page.textContent('#labReadout'), /^這 3 秒 髖部（兩邊中間）移動：上下 \d+、左右 \d+ 公分（前後是鏡頭前後的方向，AI 猜的深度不準，不列出）$/);
 
     // 沒有 3D 座標（YOLO、舊的檔案）：卡片只寫說明

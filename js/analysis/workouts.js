@@ -10,6 +10,7 @@
 import { RepCounter, HoldTimer, REP_DEFAULTS, SHALLOW_QUICK_MS, bodyTilt, clearerAngle } from './reps.js';
 import { SquatCounter, SQUAT, DEPTH_TEXT as SQUAT_DEPTH } from './squat.js';
 import { poseSide } from '../skeleton/landmarks.js';
+import { HIP_RULES, FRONT_INFO, FRONT_REP_TEXT } from './front-count.js';
 
 // 趴著：身體和地面的夾角在這個以內（伏地挺身最高點約 25°，棒式約 10°；站著約 90°）
 const LYING = 45;
@@ -33,7 +34,10 @@ export const LUNGE_CONFIG = {
     up: 150, down: 130, good: 100, close: 115,
     shallowMs: SHALLOW_QUICK_MS,   // 太淺又不到 0.8 秒的一下不算：換姿勢、兩下之間很快的小蹲（10/20 實測，見 reps.js）
     metric: pose => lungeKnee(pose),
-    frontPrompt: '請側身對著鏡頭，正面拍膝蓋角度不準'
+    frontPrompt: '請側身對著鏡頭，正面拍膝蓋角度不準',
+    // 正面也數（12/14，front-count.js）：面對鏡頭時看屁股的高度數次數，不判斷深度和姿勢
+    front: HIP_RULES.lunge,
+    frontInfo: FRONT_INFO
 };
 
 export const PUSHUP_CONFIG = {
@@ -56,6 +60,8 @@ export const PLANK_CONFIG = {
 };
 
 const DEPTH = { good: '到位', close: '再低一點', shallow: '太淺' };
+// 正面數的那一下（12/14）沒有角度：「第 3 下 · 正面（只數次數）」
+const frontToast = (rep, angled) => (rep.front ? '第 ' + rep.n + ' 下 · ' + FRONT_REP_TEXT : angled(rep));
 
 // 每個模式：
 //   name：名稱；hud：大字儀表板每一側顯示的兩個關節；labels：骨架旁一直顯示角度的關節
@@ -70,7 +76,7 @@ export const WORKOUTS = {
         id: 'squat', name: '深蹲', kind: 'reps', hud: ['KNEE', 'HIP'], labels: ['KNEE', 'HIP'],
         hint: '膝蓋彎到 ' + SQUAT.GOOD + '° 以下算蹲到位',
         create: () => new SquatCounter(),
-        toast: rep => '第 ' + rep.n + ' 下 · ' + Math.round(rep.min) + '° ' + SQUAT_DEPTH[rep.depth]
+        toast: rep => frontToast(rep, r => '第 ' + r.n + ' 下 · ' + Math.round(r.min) + '° ' + SQUAT_DEPTH[r.depth])
     },
     pushup: {
         id: 'pushup', name: '伏地挺身', kind: 'reps', hud: ['ELBOW', 'HIP'], labels: ['ELBOW', 'HIP'],
@@ -88,7 +94,7 @@ export const WORKOUTS = {
         id: 'lunge', name: '弓箭步', kind: 'reps', hud: ['KNEE', 'HIP'], labels: ['KNEE', 'HIP'],
         hint: '前後腳膝蓋都彎到 ' + LUNGE_CONFIG.good + '° 以下算到位',
         create: () => new RepCounter(LUNGE_CONFIG),
-        toast: rep => '第 ' + rep.n + ' 下 · 膝蓋 ' + Math.round(rep.min) + '° ' + DEPTH[rep.depth]
+        toast: rep => frontToast(rep, r => '第 ' + r.n + ' 下 · 膝蓋 ' + Math.round(r.min) + '° ' + DEPTH[r.depth])
     }
 };
 export const WORKOUT_IDS = Object.keys(WORKOUTS);

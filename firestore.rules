@@ -45,8 +45,8 @@ service cloud.firestore {
 
   // 每一筆共同的欄位；savedAt 一定要用伺服器的時間（不能自己填）
   function validSession(d, sessionId) {
-    return d.keys().hasAll(['v', 'workout', 'date', 'count', 'clean', 'errors', 'best', 'savedAt'])
-      && d.v == 1
+    return d.keys().hasAll(['v', 'workout', 'date', 'count', 'clean', 'errors', 'savedAt'])
+      && d.v in [1, 2]
       && d.workout in ['squat', 'pushup', 'plank', 'lunge']
       && d.date is int && d.date >= 1600000000000 && d.date <= 4100000000000
       && sessionId == d.workout + '-' + string(d.date)
@@ -58,14 +58,24 @@ service cloud.firestore {
       && (d.workout == 'plank' ? validHold(d) : validReps(d));
   }
 
-  // 計次的動作（深蹲、伏地挺身、弓箭步）：到位＋再低一點＋太淺＝次數；角度 0～180°
+  // 計次的動作（深蹲、伏地挺身、弓箭步）：到位＋再低一點＋太淺（＋正面數的）＝次數；角度 0～180°
+  // 正面也數（12/14，格式第 2 版）：front 是正面數的下數（有才有，1～次數），沒有角度、深度、錯誤判斷：
+  //   沒有錯誤的下數不超過有判斷的下數；全部是正面數的沒有 best、average，有側面的就一定要有
+  //   有 front 的才是第 2 版，沒有的是第 1 版（js/cloud/sync.js 的 SCHEMA）
   function validReps(d) {
+    let front = d.get('front', 0);
     return d.keys().hasOnly(['v', 'workout', 'date', 'minutes', 'count', 'clean', 'errors', 'savedAt',
-                             'good', 'close', 'shallow', 'best', 'average', 'tempo', 'similarity'])
-      && d.keys().hasAll(['good', 'close', 'shallow', 'average', 'tempo'])
+                             'good', 'close', 'shallow', 'front', 'best', 'average', 'tempo', 'similarity'])
+      && d.keys().hasAll(['good', 'close', 'shallow', 'tempo'])
       && isCount(d.good, d.count) && isCount(d.close, d.count) && isCount(d.shallow, d.count)
-      && d.good + d.close + d.shallow == d.count
-      && inRange(d.best, 0, 180) && inRange(d.average, 0, 180) && d.best <= d.average
+      && ('front' in d) == (d.v == 2)
+      && (!('front' in d) || (isCount(d.front, d.count) && d.front >= 1))
+      && d.good + d.close + d.shallow + front == d.count
+      && d.clean <= d.count - front
+      && (front == d.count
+          ? !('best' in d) && !('average' in d)
+          : d.keys().hasAll(['best', 'average'])
+            && inRange(d.best, 0, 180) && inRange(d.average, 0, 180) && d.best <= d.average)
       && inRange(d.tempo, 0, 3600)
       && (!('similarity' in d) || d.similarity == null || inRange(d.similarity, 0, 100));
   }
@@ -76,7 +86,8 @@ service cloud.firestore {
   function validHold(d) {
     return d.keys().hasOnly(['v', 'workout', 'date', 'minutes', 'count', 'clean', 'errors', 'savedAt',
                              'seconds', 'best', 'total'])
-      && d.keys().hasAll(['total'])
+      && d.keys().hasAll(['best', 'total'])
+      && d.v == 1
       && inRange(d.best, 0, 86400) && inRange(d.total, 0, 864000) && d.best <= d.total
       && (!('seconds' in d) || (d.seconds is list && d.seconds.size() == d.count));
   }

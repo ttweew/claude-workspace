@@ -67,6 +67,10 @@ const rep = (min, depth, errors = [], start = 0, end = 2.4) => ({ min, depth, er
 const T = 1792300000000;
 const SQUAT = cloudSession(summarize('squat', [rep(85, 'good'), rep(100, 'close', ['lean']), rep(120, 'shallow', ['lean', 'heel'])], T, T + 120000));
 const PLANK = cloudSession(summarize('plank', [{ seconds: 32.4, errors: ['sag'] }, { seconds: 45.6, errors: [] }], T + 1000, T + 90000));
+// 正面也數（12/14，格式第 2 版）：有正面數的、全部是正面數的
+const frontRep = () => ({ min: null, depth: null, errors: [], start: 0, end: 1.6, front: true });
+const MIXED = cloudSession(summarize('squat', [rep(85, 'good'), frontRep(), frontRep()], T + 2000, T + 60000));
+const ALL_FRONT = cloudSession(summarize('lunge', [frontRep(), frontRep()], T + 3000, T + 60000));
 const idOf = d => sessionId(d);
 
 test('自己的紀錄：計次、計時都收，讀得到、重傳蓋掉自己、刪得掉', { skip }, async () => {
@@ -76,6 +80,29 @@ test('自己的紀錄：計次、計時都收，讀得到、重傳蓋掉自己�
     assert.equal(await read(`users/alice/sessions/${idOf(SQUAT)}`, 'alice'), 200);
     assert.equal(await read('users/alice/sessions', 'alice'), 200, '列出自己的全部紀錄');
     assert.equal(await remove(`users/alice/sessions/${idOf(PLANK)}`, 'alice'), 200);
+});
+
+test('正面也數（格式第 2 版）：有正面數的、全部是正面數的都收；舊版（第 1 版）也收；被改過的擋掉', { skip }, async () => {
+    assert.deepEqual([MIXED.v, MIXED.front, MIXED.best, ALL_FRONT.front, 'best' in ALL_FRONT], [2, 2, 85, 2, false]);
+    assert.equal(await write('alice', idOf(MIXED), MIXED), 200);
+    assert.equal(await write('alice', idOf(ALL_FRONT), ALL_FRONT), 200);
+    assert.equal(SQUAT.v, 1, '沒有正面數的：第 1 版');
+    assert.equal(await write('alice', idOf(SQUAT), SQUAT), 200);
+    assert.equal(await write('alice', idOf(SQUAT), { ...SQUAT, v: 2 }), 403, '第 2 版一定有正面數的');
+    assert.equal(await write('alice', idOf(MIXED), { ...MIXED, v: 1 }), 403, '第 1 版不能有正面數的');
+    assert.equal(await write('alice', idOf(PLANK), { ...PLANK, v: 2 }), 403, '棒式沒有第 2 版');
+    const bad = {
+        '正面數的比次數多': { ...MIXED, front: 4 },
+        '正面數的是 0': { ...MIXED, front: 0, good: 3 },
+        '正面數的有小數': { ...MIXED, front: 1.5 },
+        '加起來不等於次數': { ...MIXED, front: 1 },
+        '沒有錯誤的比有判斷的多': { ...MIXED, clean: 2 },
+        '有側面卻沒有角度': Object.fromEntries(Object.entries(MIXED).filter(([k]) => k !== 'best')),
+        '有側面卻沒有平均角度': Object.fromEntries(Object.entries(MIXED).filter(([k]) => k !== 'average'))
+    };
+    for (const [why, d] of Object.entries(bad)) assert.equal(await write('alice', idOf(MIXED), d), 403, why);
+    assert.equal(await write('alice', idOf(ALL_FRONT), { ...ALL_FRONT, best: 80, average: 90 }), 403, '全部是正面數的卻有角度');
+    assert.equal(await write('alice', idOf(ALL_FRONT), { ...ALL_FRONT, front: 1, good: 1 }), 403, '沒有角度卻有到位的');
 });
 
 test('別人的、沒登入：讀不到、寫不進、刪不掉', { skip }, async () => {
@@ -108,7 +135,7 @@ test('被改過的資料進不來（每一種都擋）', { skip }, async () => {
         '最低比平均高': { ...SQUAT, best: 110 },
         '相似度超過 100': { ...SQUAT, similarity: 101 },
         '相似度是文字': { ...SQUAT, similarity: '95' },
-        '格式版本不對': { ...SQUAT, v: 2 },
+        '格式版本不對': { ...SQUAT, v: 3 },
         '每下秒數是負的': { ...SQUAT, tempo: -1 },
         '計次的動作多了棒式的欄位': { ...SQUAT, seconds: [1, 2, 3] },
         '棒式多了計次的欄位': { ...PLANK, good: 2 },
@@ -137,6 +164,8 @@ test('網站算出來的每一筆總結，雲端都收（四個動作各 25 筆�
                 ? Array.from({ length: n }, () => ({ seconds: rnd() * 120, errors: errs() }))
                 : Array.from({ length: n }, () => {
                     const start = rnd() * 600;
+                    // 正面也數（12/14）：每 5 筆有 1 筆全部是正面數的，其他每一下 2 成是正面數的
+                    if (k % 5 === 0 || rnd() < 0.2) return { min: null, depth: null, errors: [], start, end: start + 0.5 + rnd() * 4, front: true, similarity: null };
                     return { min: 40 + rnd() * 130, depth: pick(['good', 'close', 'shallow']), errors: errs(), start, end: start + 0.5 + rnd() * 6,
                              similarity: rnd() < 0.2 ? null : Math.round(rnd() * 100) };
                 });

@@ -239,3 +239,17 @@ test('量不到腳（11/22，用 YOLO 時）：哪些錯判斷不了；那一句
     assert.ok(blind.every(x => x.ai.label === 'good' && x.ai.blind.join() === 'heel'), JSON.stringify(blind.map(x => x.ai)));
     assert.match(aiLine('squat', yolo, blind), /^AI 判斷（示範：模型是用合成資料訓練的，不是真人）：做對 5 下；和規則一樣 5 下；每一下都量不到腳跟、腳尖，沒判斷「腳跟離地」$/);
 });
+
+test('正面也數（12/14）：正面數的那一下 AI 不判（null）；那一句只算判了的，最後寫正面數的幾下沒判；全部正面就沒有這一句', () => {
+    const front = { n: 3, min: null, depth: null, errors: [], start: 6, end: 7.6, front: true };
+    assert.equal(judgeRep('squat', front), null);
+    const reps = [1, 2, 3, 4].map(n => ({ n }));
+    const j = (ai, rule) => ({ ai: { label: ai, confidence: 0.9 }, rule });
+    assert.equal(aiLine('squat', reps, [j('good', 'good'), j('heel', 'good'), null, null]),
+        'AI 判斷（示範：模型是用合成資料訓練的，不是真人）：做對 1 下、腳跟離地 1 下；和規則一樣 1 下、不一樣 1 下（第 2 下）；正面數的 2 下沒判斷');
+    assert.equal(aiLine('squat', reps.slice(0, 2), [null, null]), '');
+    // 評分、解釋跳過沒判的那幾下
+    assert.equal(scoreLine('squat', [{ n: 1, similarity: 90 }, { n: 2 }], [{ ai: { label: 'good', confidence: 1, good: 1 }, rule: 'good' }, null]),
+        'AI 評分（每一下 0～100 分：AI 覺得做對的把握 × 和示範動作有多像）：90 分');
+    assert.equal(scoreAverage('squat', [{ n: 1 }, { n: 2 }], [null, null]), null);
+});

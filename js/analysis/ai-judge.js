@@ -78,8 +78,9 @@ export function seenInTraining(subject, synthetic) {
 
 // 一下（tracker 的 item）：AI 模型和規則各判成什麼（做對，或哪一種錯）→ { ai: { label, confidence }, rule }；這個動作沒有模型時 null
 // 首頁運動中每一下的提示（11/7）用；特徵只算一次，兩邊看的是同一組數字
+// 正面數的那一下（12/14 正面也數）沒有角度、沒判斷姿勢：AI 也不判（回傳 null，和沒有模型一樣）
 export function judgeRep(workoutId, rep) {
-    if (!hasAiModel(workoutId)) return null;
+    if (!hasAiModel(workoutId) || (rep && rep.front)) return null;
     const features = itemFeatures(workoutId, rep);
     return { ai: aiJudgeFeatures(workoutId, features), rule: ruleJudge(workoutId, rep && rep.errors, features) };
 }
@@ -100,15 +101,20 @@ export const judgeCell = ai => judgeText(ai.label) + '（' + Math.round(ai.confi
 export function aiLine(workoutId, reps, judged) {
     if (!hasAiModel(workoutId) || !Array.isArray(judged) || !judged.length || !Array.isArray(reps) || reps.length !== judged.length) return '';
     const unit = WORKOUTS[workoutId].kind === 'hold' ? '次' : '下';
+    // 正面數的那幾下（12/14）AI 沒判（judgeRep 回傳 null）：只算判了的，最後寫正面數的幾下沒判
+    const done = judged.map((j, i) => (j && j.ai ? i : -1)).filter(i => i >= 0);
+    if (!done.length) return '';
+    const skipped = judged.length - done.length;
     // 各判成幾下：照模型的標記順序（做對在前面）
     const model = BY_WORKOUT.get(workoutId);
-    const counts = model.classes.map(label => [label, judged.filter(j => j.ai.label === label).length]).filter(([, n]) => n > 0)
+    const counts = model.classes.map(label => [label, done.filter(i => judged[i].ai.label === label).length]).filter(([, n]) => n > 0)
         .map(([label, n]) => judgeText(label) + ' ' + n + ' ' + unit).join('、');
-    const differ = judged.map((j, i) => (j.ai.label !== j.rule ? reps[i].n : null)).filter(n => n !== null);
+    const differ = done.filter(i => judged[i].ai.label !== judged[i].rule).map(i => reps[i].n);
     return 'AI 判斷（' + (AI_MODEL.synthetic ? '示範：模型是用合成資料訓練的，不是真人' : '模型用 ' + AI_MODEL.subjects.length + ' 位受測者的實測資料訓練')
-        + '）：' + counts + '；和規則一樣 ' + (judged.length - differ.length) + ' ' + unit
+        + '）：' + counts + '；和規則一樣 ' + (done.length - differ.length) + ' ' + unit
         + (differ.length ? '、不一樣 ' + differ.length + ' ' + unit + '（第 ' + differ.join('、') + ' ' + unit + '）' : '')
-        + blindNote(workoutId, reps, judged, unit);
+        + blindNote(workoutId, reps, judged, unit)
+        + (skipped ? '；正面數的 ' + skipped + ' ' + unit + '沒判斷' : '');
 }
 
 // 量不到腳的那幾下（aiJudgeFeatures 的 blind）：「；每一下都量不到腳跟、腳尖，沒判斷「腳跟離地」」，都量得到時 ''

@@ -82,14 +82,15 @@ export function serve(root = ROOT) {
 // 每一格骨架存成 [x, y, z, visibility]（小數 4 位），世界座標隨便給（假的，只要有）
 const encode = lm => lm.map(p => [+p.x.toFixed(4), +p.y.toFixed(4), 0, p.visibility]);
 
-// 排骨架：每一段是 { id（示範動畫的動作）, depth（0～1，或 i => depth）, frames（幾格）, move（i => 每個點怎麼移，可省略）}
+// 排骨架：每一段是 { id（示範動畫的動作）, depth（0～1，或 i => depth）, frames（幾格）, move（i => 每個點怎麼移，可省略），
+//   yaw（身體轉向鏡頭多少，tests/helpers.mjs 的 demoLandmarks；1 就是正面，12/14 正面也數，可省略）}
 // 每秒 30 格
 export function script(parts) {
     const frames = [];
     for (const part of parts) {
         for (let i = 0; i < part.frames; i++) {
             const depth = typeof part.depth === 'function' ? part.depth(i) : part.depth;
-            let lm = demoLandmarks(part.id, depth);
+            let lm = demoLandmarks(part.id, depth, { yaw: part.yaw || 0 });
             if (part.move) lm = lm.map((p, k) => part.move(p, k, frames.length));
             frames.push(encode(lm));
         }
@@ -97,13 +98,13 @@ export function script(parts) {
     return frames;
 }
 
-// 一下：下去 half 格、底部停 hold 格、起來 half 格、站直 rest 格
-export function rep(id, { half = 30, hold = 0, rest = 30, move } = {}) {
+// 一下：下去 half 格、底部停 hold 格、起來 half 格、站直 rest 格；yaw：面對鏡頭做（12/14）
+export function rep(id, { half = 30, hold = 0, rest = 30, move, yaw = 0 } = {}) {
     return [
-        { id, depth: i => i / half, frames: half + 1, move },
-        { id, depth: 1, frames: hold, move },
-        { id, depth: i => 1 - i / half, frames: half + 1, move },
-        { id, depth: 0, frames: rest }
+        { id, depth: i => i / half, frames: half + 1, move, yaw },
+        { id, depth: 1, frames: hold, move, yaw },
+        { id, depth: i => 1 - i / half, frames: half + 1, move, yaw },
+        { id, depth: 0, frames: rest, yaw }
     ];
 }
 
@@ -250,7 +251,7 @@ export async function seenFrames(page) {
 }
 
 // 假鏡頭（640×480）、假的講話（記下講了什麼，在 window.__said）；錄製前不倒數
-// 每一下的提示（#repToast，2.5 秒就收起來）：出現時記下 AI 判斷那一行（11/7）、和規則不一樣（藍色）、提示的左右邊，在 window.__toasts
+// 每一下的提示（#repToast，2.5 秒就收起來）：出現時記下第一行的字（12/14）、AI 判斷那一行（11/7）、和規則不一樣（藍色）、提示的左右邊，在 window.__toasts
 const INIT = `(() => {
   try { localStorage.setItem('recordCountdown', '0'); } catch (e) {}
   const seen = window.__fakeSeen = [];
@@ -274,7 +275,7 @@ const INIT = `(() => {
     new MutationObserver(() => {
       if (toast.hidden) return;
       const line = toast.querySelector('.ai-toast'), box = toast.getBoundingClientRect();
-      toasts.push({ ai: line ? line.textContent : null, differ: !!line && line.classList.contains('ai-differ'), left: box.left, right: box.right });
+      toasts.push({ text: toast.firstChild ? toast.firstChild.textContent : '', ai: line ? line.textContent : null, differ: !!line && line.classList.contains('ai-differ'), left: box.left, right: box.right });
     }).observe(toast, { childList: true });
   });
 })();`;

@@ -112,6 +112,9 @@ test('運動中只講短句：站位提示換成短的；網站上每一句站�
 test('一下做完講的那一句：次數＋最多一個提醒；只講錯誤；不講話', () => {
     assert.deepEqual(repLine('full', 3, 'good', []), { kind: 'count', text: '3 下' });
     assert.deepEqual(repLine('full', 3, 'close', []), { kind: 'count', text: '3 下，再低一點' });
+    // 正面數的那一下（12/14）：只說第幾下，第 5 下也不說「很好」（沒判斷姿勢）
+    assert.deepEqual(repLine('full', 5, 'front', []), { kind: 'count', text: '5 下' });
+    assert.equal(repLine('errors', 5, 'front', []), null);
     assert.deepEqual(repLine('full', 3, 'shallow', []), { kind: 'count', text: '3 下，太淺了' });
     assert.deepEqual(repLine('full', 3, 'close', ['胸口挺起來', '腳跟踩穩']), { kind: 'form', text: '3 下，胸口挺起來' });
     assert.deepEqual(repLine('full', 5, 'good', []), { kind: 'count', text: '5 下，很好' });

@@ -1396,7 +1396,8 @@ function showCount(tracked) {
     } else {
         text = String(result.reps);
         if (result.rep) {
-            finishRep(result.rep, result.rep.depth);
+            // 正面數的那一下（12/14）沒有深度：提示、語音都只說第幾下
+            finishRep(result.rep, result.rep.front ? 'front' : result.rep.depth);
             if (plan && plan.reached(workout.id, result.reps) && planReached()) return null;
         }
     }
@@ -1430,7 +1431,8 @@ function finishRep(rep, depth) {
     const similar = rep.similarity === null || rep.similarity === undefined ? '' : ' · 相似 ' + rep.similarity + '%';
     // 疲勞提醒（10/28，js/analysis/fatigue.js）：做到第 6 下以後越來越淺就提醒一次（畫面和講話）；
     // 這一下有錯誤時先講錯誤（比較要緊），等沒有錯誤的那一下再提醒
-    const tired = workout.kind === 'reps' && !shorts.length ? fatigueWatch.check(workout.id, tracker.items) : null;
+    // 正面數的那一下不提醒（沒有角度，看不出是不是越來越淺）
+    const tired = workout.kind === 'reps' && !shorts.length && !rep.front ? fatigueWatch.check(workout.id, tracker.items) : null;
     // 動作流暢度（10/29，js/analysis/fluency.js）：這一下中途卡住，提示寫出來（不講話：說話規則只講要緊的）
     const stall = rep.stalls > 0 ? ' · 卡了一下' : '';
     // AI 判斷（11/7，js/analysis/ai-judge.js）：提示的第二行寫 AI 模型判成什麼（「AI：做對（97%）」），和規則判的不一樣時藍色

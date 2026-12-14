@@ -1,9 +1,10 @@
 // 正面也數（js/analysis/front-count.js、RepCounter 的 front，12/14）：只用合成的點和示範動畫的火柴人
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FrontCounter, HIP_RULES, hipHeight, MIN_SAMPLES, STAND_WINDOW_MS } from '../js/analysis/front-count.js';
+import { FrontCounter, HIP_RULES, hipHeight, MIN_SAMPLES, STAND_WINDOW_MS, VIEW_KEEP_MS } from '../js/analysis/front-count.js';
 import { RepCounter } from '../js/analysis/reps.js';
 import { SQUAT_CONFIG } from '../js/analysis/squat.js';
+import { LUNGE_CONFIG, PUSHUP_CONFIG } from '../js/analysis/workouts.js';
 import { HIP_RULES as TOOL_RULES } from '../tools/hip-count.mjs';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
 import { parseRecording } from '../js/data/replay-core.js';
@@ -144,7 +145,7 @@ test('正面也數：示範動畫的火柴人正面拍（經過網站的骨架�
 });
 
 // RepCounter 加上 front：一格 = 膝蓋角度（側面量的）＋屁股的高度＋拍攝角度
-const FRONT_CONFIG = { ...SQUAT_CONFIG, front: HIP_RULES.squat, frontInfo: '正面只數次數，側身才看得到姿勢' };
+const FRONT_CONFIG = SQUAT_CONFIG;
 const pose = (knee, h, view) => ({
     angles: { LEFT_KNEE: knee, RIGHT_KNEE: knee, LEFT_HIP: knee, RIGHT_HIP: knee },
     landmarks: points(h), view: { view }, near: null
@@ -262,9 +263,90 @@ test('計次加上正面也數：斜側面時兩邊都在量，只算一下', ()
     assert.ok(c.reps.every(r => !r.front));
 });
 
-test('計次沒有設 front（網站現在的設定）：正面照舊不數、提示側身', () => {
-    assert.equal(SQUAT_CONFIG.front, undefined, '12/14 這一步還沒打開，畫面、語音、總結改好再打開');
-    const c = new RepCounter(SQUAT_CONFIG), s = { t: 0 };
+// 12/14 MM-Fit 弓箭步（MediaPipe）：正面那一下站起來的那一格常常跳成斜側面、或量不到膝蓋
+test('計次加上正面也數：正面蹲下去、站起來的最後幾格被判成斜側面，照樣算一下（看這一下裡正面拍的格子）', () => {
+    const c = new RepCounter(FRONT_CONFIG), s = { t: 0 };
+    run(c, s, STAND, STAND, 1000, 'front');
+    run(c, s, STAND, LOW, 700, 'front');
+    run(c, s, LOW, [175, 0.34], 600, 'front');     // 膝蓋已經伸直，屁股還沒回到站直的 9 成
+    run(c, s, [175, 0.34], STAND, 300, 'oblique'); // 回到站直的那幾格被判成斜側面
+    run(c, s, STAND, STAND, 300, 'oblique');
+    assert.equal(c.reps.length, 1);
+    assert.equal(c.reps[0].front, true);
+    // 接著斜側面蹲：角度那邊數（不會因為剛才的正面再多數）
+    squat(c, s, 'oblique');
+    assert.equal(c.reps.length, 2);
+    assert.equal(c.reps[1].front, undefined);
+});
+
+test('計次加上正面也數：站起來的那一格量不到膝蓋（角度那邊沒有數字）、看不出拍攝角度，也照樣算', () => {
+    for (const last of ['noKnee', 'noView']) {
+        const c = new RepCounter(FRONT_CONFIG), s = { t: 0 };
+        run(c, s, STAND, STAND, 1000, 'front');
+        run(c, s, STAND, LOW, 700, 'front');
+        run(c, s, LOW, [175, 0.34], 600, 'front');
+        const outs = [];
+        for (let k = 1; k <= 10; k++) {
+            s.t += 33;
+            const h = 0.34 + 0.06 * k / 10;
+            const p = last === 'noKnee'
+                ? { angles: {}, landmarks: points(h), view: { view: 'front' }, near: null }
+                : { ...pose(175, h, null) };
+            outs.push(c.update(p, s.t));
+        }
+        assert.equal(c.reps.length, 1, last);
+        assert.equal(outs.filter(o => o.rep).length, 1, last + '：回報一次');
+    }
+});
+
+test('計次加上正面也數：整下都是側面拍、角度那邊不算的（膝蓋沒彎到），正面這邊也不數', () => {
+    const c = new RepCounter(FRONT_CONFIG), s = { t: 0 };
+    run(c, s, STAND, STAND, 1000, 'side');
+    // 屁股降到站直的 6 成，膝蓋只彎到 150°（角度那邊還沒到「蹲下去」）
+    run(c, s, STAND, [150, 0.24], 700, 'side');
+    run(c, s, [150, 0.24], STAND, 700, 'side');
+    run(c, s, STAND, STAND, 300, 'side');
+    assert.equal(c.reps.length, 0, '側面拍照舊只用角度');
+});
+
+test('計次加上正面也數：斜側面那一下中間有幾格判成正面、角度那邊沒數（膝蓋量到 150°），正面這邊數（屁股真的蹲下去了）', () => {
+    const c = new RepCounter(FRONT_CONFIG), s = { t: 0 };
+    run(c, s, STAND, STAND, 1000, 'oblique');
+    run(c, s, STAND, [150, 0.24], 600, 'oblique');
+    run(c, s, [150, 0.24], [150, 0.24], 100, 'front');   // 只跳 3 格
+    run(c, s, [150, 0.24], STAND, 700, 'oblique');
+    run(c, s, STAND, STAND, 300, 'oblique');
+    assert.equal(c.reps.length, 1);
+    assert.equal(c.reps[0].front, true);
+    assert.equal(c.frontFrames({ start: c.reps[0].start * 1000, end: c.reps[0].end * 1000 }), 3);
+});
+
+test('計次加上正面也數：正面數到一下的那一格回報站直（角度那邊進行中的那一下作廢）', () => {
+    const c = new RepCounter(FRONT_CONFIG), s = { t: 0 };
+    run(c, s, STAND, STAND, 1000, 'oblique');
+    run(c, s, STAND, [150, 0.24], 600, 'oblique');
+    run(c, s, [150, 0.24], [150, 0.24], 100, 'front');
+    const outs = run(c, s, [150, 0.24], [150, 0.4], 700, 'oblique');   // 屁股回到站直，膝蓋量到的還是 150°
+    const hit = outs.find(o => o.rep);
+    assert.ok(hit && hit.rep.front, '正面這邊數到');
+    assert.equal(hit.state, 'stand', '數到的那一格：角度那邊進行中的那一下作廢、站直');
+});
+
+test('計次加上正面也數：記拍攝角度只留最近 20 秒；鏡頭中斷（interrupt）清掉', () => {
+    const c = new RepCounter(FRONT_CONFIG), s = { t: 0 };
+    run(c, s, STAND, STAND, 30000, 'front');
+    assert.ok(c.views.length > 0 && s.t - c.views[0].t <= VIEW_KEEP_MS);
+    assert.equal(c.frontFrames({ start: s.t - 990, end: s.t }), 31);
+    assert.equal(c.frontFrames({ start: s.t + 1, end: s.t + 1000 }), 0, '這段沒有格子');
+    c.interrupt();
+    assert.equal(c.views.length, 0);
+});
+
+test('深蹲、弓箭步打開了正面也數；沒有設 front 的計次正面照舊不數、提示側身', () => {
+    assert.equal(SQUAT_CONFIG.front, HIP_RULES.squat);
+    assert.equal(LUNGE_CONFIG.front, HIP_RULES.lunge);
+    assert.equal(PUSHUP_CONFIG.front, undefined, '伏地挺身趴著做，看不到屁股離腳踝多高');
+    const c = new RepCounter({ ...SQUAT_CONFIG, front: undefined }), s = { t: 0 };
     run(c, s, STAND, STAND, 1000, 'front');
     const outs = [];
     for (let i = 0; i < 2; i++) outs.push(...squat(c, s, 'front'));

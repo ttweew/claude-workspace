@@ -127,3 +127,8 @@ test('命令列工具：--synthetic 寫出 CSV，摘要印在錯誤輸出；--te
         e => e.code === 1 && /檢查：訓練資料是空的/.test(e.stderr));
     await assert.rejects(run(process.execPath, [tool]), e => /用法/.test(e.stderr));
 });
+
+test('正面也數（12/14）：正面數的那一下不放進 AI 模型的資料（沒有角度）；第幾下照原本的編號', () => {
+    const rows = datasetRows(info('squat', 'good'), [{ errors: [], min: 80 }, { errors: [], front: true }, { errors: [], min: 82 }]);
+    assert.deepEqual(rows.map(r => r.n), [1, 3]);
+});

@@ -14,6 +14,11 @@ export const PAUSE_REP = 10;
 export const errorName = errorShort;
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 
+// 有判斷姿勢的下數：正面也數（12/14，js/analysis/front-count.js）的那幾下只數次數，沒有角度、深度，也沒判斷錯誤
+//   「到位比例」「沒有錯誤的比例」都用這個當分母，不然正面做越多比例越低；舊的紀錄沒有 front，當作 0
+export const frontCount = s => (s && Number.isInteger(s.front) && s.front > 0 ? s.front : 0);
+export const judgedCount = s => s.count - frontCount(s);
+
 // workoutId：哪個動作；items：counter.reps（計次）或 counter.holds（棒式）；startMs、endMs：開始、結束的時間（Date.now()）
 // 沒有做任何一下（或撐不到一次）回傳 null
 export function summarize(workoutId, items, startMs, endMs) {
@@ -24,7 +29,8 @@ export function summarize(workoutId, items, startMs, endMs) {
     let clean = 0;
     for (const it of items) {
         const list = it.errors || [];
-        if (!list.length) clean++;
+        // 正面數的那幾下沒有判斷錯誤，不算「沒有錯誤」
+        if (!list.length && !it.front) clean++;
         for (const id of list) {
             errors[id] = (errors[id] || 0) + 1;
             const v = it.peaks ? it.peaks[id] : undefined;
@@ -39,12 +45,18 @@ export function summarize(workoutId, items, startMs, endMs) {
         s.best = Math.max(...s.seconds);
         s.total = s.seconds.reduce((a, b) => a + b, 0);
     } else {
-        s.good = items.filter(r => r.depth === 'good').length;
-        s.close = items.filter(r => r.depth === 'close').length;
-        s.shallow = items.filter(r => r.depth === 'shallow').length;
-        const mins = items.map(r => r.min);
-        s.best = Math.round(Math.min(...mins));
-        s.average = Math.round(mins.reduce((a, b) => a + b, 0) / mins.length);
+        // 正面也數的那幾下（12/14）另外記 front（有才記，舊的格式不變）；到位幾下、最低和平均的角度只算有角度的那幾下
+        // 全部都是正面數的：沒有最低、平均的角度（best、average 不記）
+        const angled = items.filter(r => !r.front);
+        if (angled.length < items.length) s.front = items.length - angled.length;
+        s.good = angled.filter(r => r.depth === 'good').length;
+        s.close = angled.filter(r => r.depth === 'close').length;
+        s.shallow = angled.filter(r => r.depth === 'shallow').length;
+        const mins = angled.map(r => r.min);
+        if (mins.length) {
+            s.best = Math.round(Math.min(...mins));
+            s.average = Math.round(mins.reduce((a, b) => a + b, 0) / mins.length);
+        }
         // 每一下花幾秒（從彎下去到站起來）；中途停住的不算，每一下都停住的話只好全部算
         // 比的是四捨五入到 0.1 秒的數字（和每一下的表格一樣：表格寫 10 秒的那一下不算停住）
         const durs = items.map(r => r.end - r.start);
@@ -69,13 +81,19 @@ export function compare(s, previous) {
     } else {
         const d = s.count - previous.count;
         out.push(d > 0 ? '比上次多 ' + d + ' ' + unit : d < 0 ? '比上次少 ' + -d + ' ' + unit : '次數和上次一樣');
-        const rate = x => Math.round(x.good / x.count * 100);
-        const r = rate(s), p = rate(previous);
-        out.push('到位比例 ' + r + '%' + (r > p ? '，比上次進步 ' + (r - p) + '%' : r < p ? '，比上次少 ' + (p - r) + '%' : '，和上次一樣'));
+        // 到位比例只算側面數的（正面數的沒有深度）；有一次全部是正面數的就不比
+        if (judgedCount(s) && judgedCount(previous)) {
+            const rate = x => Math.round(x.good / judgedCount(x) * 100);
+            const r = rate(s), p = rate(previous);
+            out.push('到位比例 ' + r + '%' + (r > p ? '，比上次進步 ' + (r - p) + '%' : r < p ? '，比上次少 ' + (p - r) + '%' : '，和上次一樣'));
+        }
     }
-    const cleanRate = x => Math.round(x.clean / x.count * 100);
-    const c = cleanRate(s), pc = cleanRate(previous);
-    if (c !== pc) out.push('沒有錯誤的比例 ' + c + '%（上次 ' + pc + '%）');
+    // 沒有錯誤的比例也只算有判斷姿勢的（棒式沒有正面數，judgedCount 就是 count）
+    if (judgedCount(s) && judgedCount(previous)) {
+        const cleanRate = x => Math.round(x.clean / judgedCount(x) * 100);
+        const c = cleanRate(s), pc = cleanRate(previous);
+        if (c !== pc) out.push('沒有錯誤的比例 ' + c + '%（上次 ' + pc + '%）');
+    }
     return out;
 }
 
@@ -113,10 +131,13 @@ export function describe(s) {
     if (w.kind === 'hold') {
         lines.push(w.name + ' ' + s.count + ' 次，最久 ' + formatSeconds(s.best) + '，總共 ' + formatSeconds(s.total));
     } else {
-        lines.push(w.name + ' ' + s.count + ' 下：到位 ' + s.good + '、再低一點 ' + s.close + '、太淺 ' + s.shallow);
+        // 正面也數（12/14）：正面數的那幾下只數次數，另外寫；全部都是正面數的就沒有深度、角度
+        const front = frontCount(s), judged = judgedCount(s);
+        lines.push(w.name + ' ' + s.count + ' 下：' + [judged ? '到位 ' + s.good + '、再低一點 ' + s.close + '、太淺 ' + s.shallow : '',
+            front ? '正面數的 ' + front + ' 下（只數次數）' : ''].filter(Boolean).join('；'));
         // 相似度是 0～100 的數字才寫（10/24 安全複查：存的紀錄被改過時，以前會寫出「相似 [object Object]%」）
         const sim = s.similarity;
-        lines.push('最低 ' + s.best + '°、平均 ' + s.average + '°，每下約 ' + s.tempo + ' 秒'
+        lines.push((isNum(s.best) && isNum(s.average) ? '最低 ' + s.best + '°、平均 ' + s.average + '°，' : '') + '每下約 ' + s.tempo + ' 秒'
             + (isNum(sim) && sim >= 0 && sim <= 100 ? '；和示範動作相似 ' + Math.round(sim) + '%' : ''));
     }
     // 計次準確率（10/20）：填了實際做幾下才有這一行
@@ -128,9 +149,12 @@ export function describe(s) {
     if (goal) lines.push(goal);
     // 只寫認得的錯誤（舊版的代號、被改過的名字不寫；雲端上傳也一樣不收，見 js/cloud/sync.js）
     const errs = Object.entries(s.errors).filter(([id]) => errorRule(s.workout, id)).sort((a, b) => b[1] - a[1]);
+    // 正面數的那幾下沒判斷錯誤：全部都是正面數的寫「正面看不到姿勢」，有側面的寫「側面數的每一下」
+    const front = frontCount(s);
     lines.push(errs.length
         ? '要注意：' + errs.map(([id, n]) => errorName(id) + ' ' + n + ' ' + (w.kind === 'hold' ? '次' : '下')).join('、')
-        : '每一' + (w.kind === 'hold' ? '次' : '下') + '都沒有偵測到錯誤');
+        : front && front === s.count ? '正面看不到姿勢，沒有判斷錯誤'
+            : (front ? '側面數的' : '') + '每一' + (w.kind === 'hold' ? '次' : '下') + '都沒有偵測到錯誤');
     // 說出原因（10/19）：每種錯誤最嚴重的時候量到多少、門檻多少，實測時看得出是門檻太嚴還是真的做錯
     // 舊的紀錄沒有 peaks、被改過的不是數字：那一種就不寫
     const peaks = s.peaks && typeof s.peaks === 'object' ? s.peaks : {};
@@ -193,7 +217,12 @@ export function validSession(s) {
     if (!isCount(s.count) || !s.count || !isCount(s.clean) || s.clean > s.count || !isNum(s.date)) return false;
     if (!s.errors || typeof s.errors !== 'object' || Array.isArray(s.errors) || !Object.values(s.errors).every(isCount)) return false;
     if (WORKOUTS[s.workout].kind === 'hold') return isNum(s.best) && isNum(s.total);
-    return [s.good, s.close, s.shallow].every(isCount) && s.good + s.close + s.shallow === s.count && [s.best, s.average, s.tempo].every(isNum);
+    // 正面也數（12/14）：front 有的話要是 1～count 的整數；到位＋再低一點＋太淺＋正面＝總下數；全部是正面數的沒有最低、平均的角度
+    if (s.front !== undefined && !(isCount(s.front) && s.front > 0 && s.front <= s.count)) return false;
+    const front = frontCount(s);
+    if (![s.good, s.close, s.shallow].every(isCount) || s.good + s.close + s.shallow + front !== s.count || !isNum(s.tempo)) return false;
+    if (s.clean > s.count - front) return false;
+    return front === s.count ? s.best === undefined && s.average === undefined : [s.best, s.average].every(isNum);
 }
 // 存一次，回傳上一次同一個動作的總結（沒有的話 null）
 export function saveSession(s) {

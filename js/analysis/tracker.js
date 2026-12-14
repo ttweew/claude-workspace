@@ -177,7 +177,8 @@ export class WorkoutTracker {
     attach(item) {
         // 棒式整次都沒一直線：趴著時看到的錯誤就是這一次的錯誤
         if (this.workout.kind === 'hold' && !this.timed) this.merge(this.prep, this.prepPeaks);
-        item.errors = [...this.errors].map(e => e.id);
+        // 正面數的那一下（12/14 正面也數）：正面看不到姿勢，不記錯誤（轉身前、半蹲時看到的紅字不算在這一下）
+        item.errors = item.front ? [] : [...this.errors].map(e => e.id);
         // 最嚴重的數字取整數（畫面、總結、錄製檔都一樣）；只留這一下有出現的錯誤
         item.peaks = {};
         for (const id of item.errors) if (this.peaks.has(id)) item.peaks[id] = Math.round(this.peaks.get(id));

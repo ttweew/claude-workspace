@@ -7,7 +7,7 @@ import { summarize } from '../js/analysis/session.js';
 import { WORKOUTS } from '../js/analysis/workouts.js';
 import { FORM_RULES } from '../js/analysis/form.js';
 import { sessionId, cloudSession, pendingSessions, loadSynced, saveSynced, hasSynced, forgetSynced,
-         CLOUD_WORKOUTS, HOLD_WORKOUTS, ERROR_IDS, SCHEMA } from '../js/cloud/sync.js';
+         CLOUD_WORKOUTS, HOLD_WORKOUTS, ERROR_IDS, SCHEMA, fromCloud } from '../js/cloud/sync.js';
 import { cloud, Cloud } from '../js/cloud/cloud.js';
 import { FIREBASE_CONFIG } from '../js/cloud/config.js';
 import { random } from './helpers.mjs';
@@ -29,7 +29,7 @@ test('上傳的內容：只有白名單的數字欄位，計次和計時各自�
     const s = cloudSession(squat());
     assert.deepEqual(Object.keys(s).sort(), ['average', 'best', 'clean', 'close', 'count', 'date', 'errors', 'good', 'minutes',
                                              'shallow', 'similarity', 'tempo', 'v', 'workout']);
-    assert.equal(s.v, SCHEMA);
+    assert.equal(s.v, 1, '沒有正面數的：第 1 版（和以前一模一樣，Firebase 的規則還沒重新發布也收）');
     assert.deepEqual([s.count, s.good, s.close, s.shallow, s.clean], [3, 1, 1, 1, 1]);
     assert.deepEqual(s.errors, { lean: 2, heel: 1 });
     assert.equal(s.similarity, 90, '有算出相似度的那幾下平均');
@@ -99,7 +99,8 @@ test('和雲端安全規則（firestore.rules）、網站的動作和錯誤代�
     assert.deepEqual(quoted(rules.match(/e\.keys\(\)\.hasOnly\(\[([^\]]+)\]\)/)[1]), [...ERROR_IDS].sort(), '規則認得的錯誤代號');
     assert.deepEqual(quoted(rules.match(/d\.workout in \[([^\]]+)\]/)[1]), [...CLOUD_WORKOUTS].sort(), '規則認得的動作');
     assert.match(rules, new RegExp(`d\\.workout == '${HOLD_WORKOUTS[0]}' \\? validHold`), '計時的動作');
-    assert.match(rules, new RegExp(`d\\.v == ${SCHEMA}\\b`), '格式版本');
+    const versions = rules.match(/d\.v in \[([^\]]+)\]/)[1].split(',').map(Number);
+    assert.deepEqual(versions, [1, SCHEMA], '格式版本：舊版（1）和現在的都收');
 });
 
 test('網站自己算出來的總結，一定可以上傳（四個動作各 200 筆隨機的）', () => {
@@ -113,6 +114,8 @@ test('網站自己算出來的總結，一定可以上傳（四個動作各 200 
                 ? Array.from({ length: n }, () => ({ seconds: rnd() * 300, errors: errs() }))
                 : Array.from({ length: n }, () => {
                     const start = rnd() * 900;
+                    // 正面也數（12/14）：每 10 筆有 1 筆全部是正面數的，其他每一下 2 成是正面數的
+                    if (k % 10 === 0 || rnd() < 0.2) return { min: null, depth: null, errors: [], start, end: start + 0.5 + rnd() * 4, front: true, similarity: null };
                     return { min: 30 + rnd() * 150, depth: ['good', 'close', 'shallow'][Math.floor(rnd() * 3)], errors: errs(), start,
                              end: start + 0.3 + rnd() * 8, similarity: rnd() < 0.2 ? null : Math.round(rnd() * 100) };
                 });
@@ -309,4 +312,23 @@ test('刪除雲端的紀錄：全部刪掉、同步關閉、已上傳清單清�
     assert.equal(await c2.deleteAll(), null);
     assert.match(c2.status.text, /雲端的紀錄還沒刪掉，請連上網路再按一次/);
     assert.equal(fb2.docs.size, 1);
+});
+
+test('正面也數（12/14）：有正面數的是第 2 版（多 front），全部是正面數的沒有角度；沒有的照舊第 1 版；讀回來一樣', () => {
+    const angled = { min: 85, depth: 'good', errors: [], start: 0, end: 2, similarity: 90 };
+    const front = { min: null, depth: null, errors: [], start: 3, end: 4.6, front: true };
+    const mixed = summarize('squat', [angled, front, front], T, T + 60000);
+    const up = cloudSession(mixed);
+    assert.deepEqual([up.v, up.front, up.best, up.average, up.good + up.close + up.shallow + up.front], [SCHEMA, 2, 85, 85, 3]);
+    assert.equal(SCHEMA, 2);
+    const all = cloudSession(summarize('lunge', [front, front], T, T + 60000));
+    assert.deepEqual([all.v, all.front, 'best' in all, 'average' in all, all.clean], [2, 2, false, false, 0]);
+    assert.equal(cloudSession(summarize('squat', [angled], T, T + 60000)).v, 1);
+    // 讀回來（成長曲線）：和這台裝置上的一樣
+    const back = fromCloud({ ...up, savedAt: 'x' });
+    assert.deepEqual([back.front, back.best, back.count], [2, 85, 3]);
+    // 被改過的：正面數的比次數多、加起來不對、全部正面卻有角度 → 不上傳、讀回來也不要
+    assert.equal(cloudSession({ ...mixed, front: 4 }), null);
+    assert.equal(fromCloud({ ...up, front: 1 }), null);
+    assert.equal(fromCloud({ ...all, best: 80, average: 90 }), null);
 });
