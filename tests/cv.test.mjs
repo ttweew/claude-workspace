@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crossValidate, foldTotals, cvLines } from '../tools/train.mjs';
@@ -84,4 +84,32 @@ test('命令列 --cv：交叉驗證，--out 存的是全部受測者訓練的模
     }
     await assert.rejects(run(process.execPath, [tool, '--synthetic', 'A', '--cv'], { maxBuffer: 1 << 24 }),
         e => e.code === 1 && /不訓練：受測者要 2 位以上/.test(e.stdout));
+});
+
+// 12/15：--real 讀公開資料的真人的資料表（tools/real-mix.mjs --rows 存的），接在後面訓練；模型檔的 real 記用了哪幾位，subjects 只有實測、合成的
+test('命令列 --real：公開資料的真人接在後面訓練，模型檔記幾位、檔頭寫出來；資料表不對就不訓練', async () => {
+    const run = promisify(execFile);
+    const tool = fileURLToPath(new URL('../tools/train.mjs', import.meta.url));
+    const dir = await mkdtemp(join(tmpdir(), 'cv-real-'));
+    try {
+        const row = (s, c, lean, heel) => ({ s, w: 'squat', c, f: 'subject_' + s.slice(1) + '_squat' + (c === 'good' ? '' : '+' + c), n: 1,
+            x: { min: 85, seconds: 2, similarity: 90, sway: 2, stalls: 0, lean, heel }, e: c === 'good' ? [] : [c] });
+        const table = { source: '測試', version: 1, rows: ['s001', 's002'].flatMap(s => [row(s, 'good', 30, 2), row(s, 'lean', 70, 2), row(s, 'heel', 30, 30)]) };
+        const real = join(dir, 'rows.json'), mod = join(dir, 'model.js');
+        await writeFile(real, JSON.stringify(table));
+        const { stdout } = await run(process.execPath, [tool, '--synthetic', 'A,B', '--real', real, '--cv', '--module', mod], { maxBuffer: 1 << 24 });
+        assert.match(stdout, /公開資料的真人：深蹲 2 位，共 6 列（含做出來的錯誤）/);
+        assert.match(stdout, /共 4 次/, '交叉驗證：A、B、s001、s002 各當一次測試');
+        const text = await readFile(mod, 'utf8');
+        assert.match(text, /\n\/\/ 深蹲 2 位另外用公開資料 Mendeley（CC BY 4.0）的真人做對的例子，和用他們的動作做出來的錯誤（docs\/real-mix.md）\n/);
+        const file = JSON.parse(text.slice(text.indexOf('export default ') + 15, text.lastIndexOf(';')));
+        assert.deepEqual(file.subjects, ['A', 'B']);
+        assert.deepEqual(file.real, { squat: { dataset: 'Mendeley', subjects: ['s001', 's002'] } });
+        // 資料表不對：不訓練
+        await writeFile(real, JSON.stringify({ ...table, rows: [{ ...table.rows[0], w: 'constructor' }] }));
+        await assert.rejects(run(process.execPath, [tool, '--synthetic', 'A,B', '--real', real, '--cv'], { maxBuffer: 1 << 24 }),
+            e => e.code === 1 && /不訓練：.*rows\.json 讀不到（第 1 筆的動作不認得）/.test(e.stdout));
+    } finally {
+        await rm(dir, { recursive: true, force: true });
+    }
 });

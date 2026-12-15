@@ -66,7 +66,7 @@ test('背景執行緒開不起來（改在主畫面算）：重播分析、實�
     const { rows } = await buildDataset(sets);
     const ai = rows.filter(r => aiJudgeFeatures(r.workout, r.features).label === r.condition).length;
     const lines = await page.$$eval('#aiDataSummary li', els => els.map(el => el.textContent));
-    assert.ok(lines.some(l => l.startsWith('AI 模型（示範：用合成資料訓練的）猜對 ' + ratioText(ai, 63) + ' 列')), lines.join('\n'));
+    assert.ok(lines.some(l => l.startsWith('AI 模型（示範：用合成資料訓練的；深蹲、伏地挺身另外用了公開資料的真人）猜對 ' + ratioText(ai, 63) + ' 列')), lines.join('\n'));
     assert.deepEqual(page.errors, []);
     await context.close();
 });
@@ -86,7 +86,7 @@ test('斷網：有網路時打開過重播分析，斷網後重新整理、讀�
     await context.setOffline(true);
     const offline = await replay(page, site.base);
     assert.deepEqual(offline.cells, expected);
-    assert.match(offline.line, /^AI 判斷（示範：模型是用合成資料訓練的，不是真人）：/);
+    assert.match(offline.line, /^AI 判斷（模型用火柴人和 23 位真人（公開資料）訓練）：/);
     await context.setOffline(false);
     assert.deepEqual(page.errors, []);
     await context.close();

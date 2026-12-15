@@ -10,8 +10,11 @@
 // --module js/analysis/ai-model.js（要加 --cv，11/4）：存成網站用的模型（JS 模組，重播分析、實測報表的「AI 判斷」）：
 //   node tools/train.mjs --synthetic A,B,C,D,E,F,G,H --cv --module js/analysis/ai-model.js
 //   真人的實測檔來了：node tools/train.mjs 實測檔資料夾 --cv --module js/analysis/ai-model.js
+// --real 資料表（12/15，④）：深蹲、伏地挺身另外加 Mendeley 公開資料（CC BY 4.0）做對的動作，和用他們的動作做出來的錯誤
+//   資料表是 tools/real-mix.mjs --rows 存的（每一下量到的數字，tools/data/mendeley-rows.json）；為什麼、比過的結果見 docs/real-mix.md。網站現在的模型：
+//   node tools/train.mjs --synthetic A,B,C,D,E,F,G,H --real tools/data/mendeley-rows.json --cv --module js/analysis/ai-model.js
 // 12/5 起資料夾裡也可以放模型對照頁「下載標好的錄製檔」（教練、示範影片一下一下標好答案的；tools/dataset.mjs 讀）
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { buildDataset, readSources, labelLines } from './dataset.mjs';
 import { splitBySubject, checkSplit, splitLine } from './split.mjs';
@@ -129,16 +132,29 @@ export function cvLines(folds) {
     return lines;
 }
 
+// 公開資料的真人（--real）：每個動作用了幾位 → { 動作: { dataset: 'Mendeley', subjects: [代號] } }（模型檔的 real，畫面上寫出來）
+export function realSources(realRows) {
+    const out = {};
+    for (const w of WORKOUT_ORDER) {
+        const subjects = [...new Set(realRows.filter(r => r.workout === w).map(r => r.subject))].sort();
+        if (subjects.length) out[w] = { dataset: 'Mendeley', subjects };
+    }
+    return out;
+}
+
 // 網站用的模型檔（JS 模組）：開頭寫怎麼產生的、交叉驗證的成績，內容是一行 JSON
 export function moduleText(file, command, cvSummary) {
+    const real = Object.entries(file.real || {});
     return '// AI 模型（自動產生，不要手改；js/analysis/ai-judge.js 用）：' + command + '\n'
         + (file.synthetic ? '// 用合成資料（示範動畫的火柴人，不是真人）訓練的示範模型：真人的實測檔來了要重新訓練（docs/architecture.md「AI 模型」）\n' : '')
+        + (real.length ? '// ' + real.map(([w, r]) => WORKOUTS[w].name + ' ' + r.subjects.length + ' 位').join('、')
+            + '另外用公開資料 Mendeley（CC BY 4.0）的真人做對的例子，和用他們的動作做出來的錯誤（docs/real-mix.md）\n' : '')
         + '// 受測者：' + file.subjects.join('、') + '；交叉驗證（每一位輪流當測試）：' + cvSummary + '\n'
         + 'export default ' + JSON.stringify(file) + ';\n';
 }
 
 async function main(args) {
-    let out = null, synthetic = null, testSubjects = null, cv = false, moduleOut = null, curve = false;
+    let out = null, synthetic = null, testSubjects = null, cv = false, moduleOut = null, curve = false, realFile = null;
     const paths = [];
     const codes = text => String(text || '').split(',').map(c => c.trim()).filter(Boolean);
     for (let i = 0; i < args.length; i++) {
@@ -148,9 +164,10 @@ async function main(args) {
         else if (args[i] === '--cv') cv = true;
         else if (args[i] === '--curve') curve = true;
         else if (args[i] === '--module') moduleOut = args[++i];
+        else if (args[i] === '--real') realFile = args[++i];
         else paths.push(args[i]);
     }
-    if ((!paths.length && !synthetic) || (!cv && !curve && (!testSubjects || !testSubjects.length)) || (moduleOut && !cv)) {
+    if ((!paths.length && !synthetic) || (!cv && !curve && (!testSubjects || !testSubjects.length)) || (moduleOut && !cv) || realFile === undefined) {
         console.error('用法：node tools/train.mjs 實測檔或資料夾… --test C（或 --cv、--curve）[--out models.json]，或 node tools/train.mjs --synthetic A,B,C,D --test D（或 --cv、--curve）；--module 要和 --cv 一起用');
         process.exitCode = 1;
         return;
@@ -162,6 +179,21 @@ async function main(args) {
     }
     const { rows, failed, labels } = await buildDataset(sources);
     for (const f of failed) console.log('沒有讀到 ' + f.name + '：' + f.why);
+    // 公開資料的真人（--real）：深蹲、伏地挺身做對的，和用他們的動作做出來的錯誤；受測者代號是資料集的（s001），和實測的代號分得開
+    // 接在後面（森林照列的順序抽樣：順序一樣，訓練出來的模型才一模一樣，tests/ai-judge.test.mjs 核對）
+    const real = [];
+    if (realFile) {
+        const { readRowsTable } = await import('./real-mix.mjs');
+        try {
+            real.push(...readRowsTable(await readFile(realFile, 'utf8')));
+        } catch (err) {
+            console.log('不訓練：' + realFile + ' 讀不到（' + err.message + '）');
+            process.exitCode = 1;
+            return;
+        }
+        rows.push(...real);
+        console.log('公開資料的真人：' + Object.entries(realSources(real)).map(([w, r]) => WORKOUTS[w].name + ' ' + r.subjects.length + ' 位').join('、') + '，共 ' + real.length + ' 列（含做出來的錯誤）');
+    }
     for (const line of labelLines(labels)) console.log(line);
     const synth = rows.filter(r => r.synthetic).length;
     if (curve) {
@@ -182,7 +214,9 @@ async function main(args) {
         }
         if (out || moduleOut) {
             const models = WORKOUT_ORDER.filter(w => rows.some(r => r.workout === w)).map(w => trainModel(w, rows));
-            const file = { version: 1, synthetic: synth > 0, subjects: [...new Set(rows.map(r => r.subject))].sort(), models };
+            // subjects：實測、合成的受測者（判斷「訓練時看過」用）；公開資料的真人另外記在 real（畫面上寫出來）
+            const file = { version: 1, synthetic: synth > 0, subjects: [...new Set(rows.filter(r => !real.includes(r)).map(r => r.subject))].sort(), models };
+            if (real.length) file.real = realSources(real);
             if (out) {
                 await writeFile(out, JSON.stringify(file));
                 console.log('模型（全部受測者訓練）存到 ' + out);

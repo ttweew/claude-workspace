@@ -328,7 +328,10 @@ function showDataset(li) {
         }
         const ai = aiPairs.filter(p => p.guess === p.truth).length;
         const rule = rulePairs.filter(p => p.guess === p.truth).length;
-        lines.push(li('AI 模型（' + (AI_MODEL.synthetic ? '示範：用合成資料訓練的' : '用 ' + AI_MODEL.subjects.length + ' 位受測者的實測資料訓練的')
+        // 12/15：深蹲、伏地挺身另外用了公開資料的真人（ai-judge.js 的 AI_MODEL.real），寫出是哪幾個動作
+        const withReal = Object.keys(AI_MODEL.real).filter(w => Object.prototype.hasOwnProperty.call(WORKOUTS, w)).map(w => WORKOUTS[w].name);
+        lines.push(li('AI 模型（' + (AI_MODEL.synthetic ? '示範：用合成資料訓練的' + (withReal.length ? '；' + withReal.join('、') + '另外用了公開資料的真人' : '')
+            : '用 ' + AI_MODEL.subjects.length + ' 位受測者的實測資料訓練的')
             + '）猜對 ' + ratioText(ai, judged.length) + ' 列，規則 ' + ratioText(rule, judged.length) + ' 列（猜每一下是做對，還是哪一種錯）'));
     }
     const line = (label, counts) => ({ label, counts, ...scores(counts) });
