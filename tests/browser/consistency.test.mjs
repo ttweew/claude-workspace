@@ -11,7 +11,7 @@ import { launch, serve, open, script, rep } from './harness.mjs';
 import { P } from '../../js/skeleton/landmarks.js';
 import { cloudSession, sessionId } from '../../js/cloud/sync.js';
 import { parseRecording, analyzeRecording } from '../../js/data/replay-core.js';
-import { aiJudge, judgeText } from '../../js/analysis/ai-judge.js';
+import { aiJudge, judgeText, modelSource } from '../../js/analysis/ai-judge.js';
 
 const stand = (id, frames) => ({ id, depth: 0, frames });
 // 整個人（腳不動）每秒前後晃一次（和 workout.test.mjs 一樣）
@@ -125,13 +125,15 @@ async function replayOf(page, recording, prefix) {
     return replay;
 }
 // 重播和首頁：總結每一行（重播沒有目標、沒有和上一次比）、每一下的圖、疲勞分析、流暢度、穩定度、AI 判斷那一句（11/7）
-function sameAnalysis(home, replay) {
+// workoutId：AI 判斷那一句的括號照動作寫（12/15：深蹲、伏地挺身另外用了公開資料的真人，ai-judge.js 的 modelSource）
+function sameAnalysis(home, replay, workoutId) {
     for (const line of replay.summary) assert.ok(home.lines.includes(line), '重播的「' + line + '」首頁也有：' + home.lines.join('｜'));
     assert.deepEqual(replay.charts, home.charts, '每一下的圖');
     assert.equal(replay.fatigue, home.fatigue, '疲勞分析');
     assert.equal(replay.fluency, home.fluency, '動作流暢度');
     assert.equal(replay.stability, home.stability, '動作穩定度');
-    assert.match(home.ai, /^AI 判斷（示範：模型是用合成資料訓練的，不是真人）：.+；和規則一樣 \d+ [下次]/);
+    assert.ok(home.ai.startsWith('AI 判斷（' + modelSource(workoutId) + '）：'), home.ai);
+    assert.match(home.ai, /）：.+；和規則一樣 \d+ [下次]/);
     assert.equal(replay.ai, home.ai, 'AI 判斷');
     // AI 動作評分（11/10）：平均、最好、最差的一下，兩邊一字不差
     assert.match(home.score, /^AI 評分（每一[下次] 0～100 分：AI 覺得做對的把握.*）：.+分。$/);
@@ -168,7 +170,7 @@ test('深蹲 8 下：手機上（總結、圖、CSV、成長曲線）、雲端�
     assert.equal(await growthToday(page, 'good'), Math.round(s.good / s.count * 100) + '%');
     assert.equal(await growthToday(page, 'similarity'), s.similarity + '%');
     const replay = await replayOf(page, recording, '深蹲');
-    sameAnalysis(home, replay);
+    sameAnalysis(home, replay, 'squat');
     // 每一下：第幾下、最低角度、深度（重播的表格寫「蹲到位」，首頁寫「到位」）
     const depthWord = t => t.replace(/^蹲到位/, '到位').replace(/（斜側面）$/, '');
     assert.deepEqual(replay.reps.map(r => [r[0], r[2], depthWord(r[3])]), home.reps.map(r => [r[0], r[1], r[2]]));
@@ -205,7 +207,7 @@ test('棒式：手機上（總結、圖、CSV、成長曲線）、雲端、重�
     assert.equal(await growthToday(page, 'best'), s.best + ' 秒');
     assert.equal(await growthToday(page, 'total'), s.total + ' 秒');
     const replay = await replayOf(page, recording, '棒式');
-    sameAnalysis(home, replay);
+    sameAnalysis(home, replay, 'plank');
     assert.ok(!/還在撐/.test(await page.textContent('#squatNote')), '撐完起身才停止：沒有說明');
     // 同一個檔案去掉開頭（像是撐到一半才按錄製）：重播的第 1 次少了沒錄到的秒數，說明裡寫出來
     const rec = JSON.parse(recording);

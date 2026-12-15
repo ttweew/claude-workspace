@@ -206,7 +206,8 @@ MediaPipe 另外推估一組以**公尺**為單位的 3D 座標，原點是**髖
 網站用的 AI 模型（Random Forest）：重播分析、實測報表的「AI 判斷」用它（`js/analysis/ai-judge.js`）。**自動產生，不要手改**：`tools/train.mjs --cv --module js/analysis/ai-model.js`（先做交叉驗證估準確率，再用全部受測者訓練、存檔；開頭三行註解寫產生的指令、受測者、交叉驗證的成績）。JS 模組（`export default {…}`），網站直接 import，發布時跟著加版本號。
 
 ```
-{ version: 1, synthetic: true（合成資料訓練的）, subjects: ['A', …]（訓練用的受測者代號）,
+{ version: 1, synthetic: true（合成資料訓練的）, subjects: ['A', …]（訓練用的受測者代號：實測、合成的）,
+  real: { squat: { dataset: 'Mendeley', subjects: ['s001', …] }, pushup: … }（12/15：另外用了公開資料的真人，資料集自己的代號；沒有就不寫）,
   models: [{ type: 'random-forest', version: 1, workout: 'squat',
              features: ['min', 'seconds', …]（特徵，順序照 features.js）, classes: ['good', 'lean', 'heel']（做對在第一個）,
              trees: [分岔 { f（第幾個特徵）, t（門檻：特徵 ≤ t 走 l，否則走 r）, l, r } 或葉子 { p: [每一種的比例] }] }] }
@@ -214,6 +215,8 @@ MediaPipe 另外推估一組以**公尺**為單位的 3D 座標，原點是**髖
 
 - 看不到的特徵（null）當成 −1000000，樹可以把「看不到」分開。
 - 現在的模型是合成資料（8 位火柴人受測者）訓練的示範：真人的實測檔來了，換成 `node tools/train.mjs 實測檔資料夾 --cv --module js/analysis/ai-model.js`，畫面上的「示範」字樣會跟著拿掉（看 `synthetic`）。
+- 12/15 起深蹲、伏地挺身另外用了 Mendeley 公開資料的真人（`--real tools/data/mendeley-rows.json`，`real` 記每個動作用了哪幾位；[real-mix.md](real-mix.md)）：畫面上那兩個動作寫「模型用火柴人和 23 位真人（公開資料）訓練」（`ai-judge.js` 的 `modelSource`）。
+- 真人的資料表（`tools/data/mendeley-rows.json`，`tools/real-mix.mjs --rows` 存的）：`{ source（出處、授權）, version: 1, rows: [{ s（資料集的代號 s001）, w（動作）, c（標記）, f（從哪一段來＋做出來的錯）, n（第幾下）, x（特徵）, e（規則報的錯）}] }`；只有每一下量到的數字，沒有骨架、影片。`readRowsTable` 讀的時候每一筆都比對清單、數字的樣子。
 - 訓練時用過的受測者（`subjects`）不算進實測報表的「AI 模型猜對幾列」，重播分析也會寫「訓練時看過，猜對的不能算數」。
 
 ## AI 自動辨識動作的模型（11/8，`js/analysis/activity-model.js`）

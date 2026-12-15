@@ -1,17 +1,24 @@
 // AI 判斷（11/4）：網站裡的 AI 模型（js/analysis/ai-model.js）和 js/analysis/ai-judge.js
-//   模型檔的格式、每個動作都有；網站裡的模型就是這套程式訓練出來的（改了特徵或合成資料要重新產生）；
+//   模型檔的格式、每個動作都有；網站裡的模型就是這套程式訓練出來的（改了特徵、合成資料、真人的資料表要重新產生）；
 //   訓練時沒看過的合成受測者猜得準；規則的判斷換成同一個說法；被改壞的不會當掉；量不到腳時寫出沒判斷（11/22）
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import MODELS from '../js/analysis/ai-model.js';
-import { hasAiModel, aiJudge, aiJudgeFeatures, blindErrors, ruleJudge, judgeText, AI_MODEL, seenInTraining, judgeRep, judgeReps, judgeCell, aiLine, repScore, scoreLine, scoreAverage, aiLimit, explainRep, explainLine } from '../js/analysis/ai-judge.js';
+import { hasAiModel, aiJudge, aiJudgeFeatures, blindErrors, ruleJudge, judgeText, AI_MODEL, seenInTraining, judgeRep, judgeReps, judgeCell, aiLine, repScore, scoreLine, scoreAverage, aiLimit, explainRep, explainLine, modelSource } from '../js/analysis/ai-judge.js';
 import { featureColumns, itemFeatures } from '../js/analysis/features.js';
 import { trainModel, modelClasses, predictModel } from '../js/analysis/forest.js';
 import { analyzeOne } from '../js/data/report-core.js';
 import { buildDataset } from '../tools/dataset.mjs';
 import { syntheticSet, syntheticSubject } from './synthetic-sets.mjs';
+import { readFile } from 'node:fs/promises';
+import { readRowsTable } from '../tools/real-mix.mjs';
 
-test('模型檔：四個動作各一個，特徵、標記照 features.js、form.js；寫明是合成資料訓練的', () => {
+// AI 判斷那一句的開頭（12/15：深蹲、伏地挺身另外用了 Mendeley 公開資料的真人，docs/real-mix.md；弓箭步、棒式只用火柴人）
+const DEMO = 'AI 判斷（示範：模型是用合成資料訓練的，不是真人）：';
+const SQUAT = 'AI 判斷（模型用火柴人和 23 位真人（公開資料）訓練）：';
+const PUSHUP = 'AI 判斷（模型用火柴人和 21 位真人（公開資料）訓練）：';
+
+test('模型檔：四個動作各一個，特徵、標記照 features.js、form.js；寫明是合成資料訓練的、深蹲和伏地挺身另外用了幾位真人', () => {
     assert.equal(MODELS.version, 1);
     assert.deepEqual(MODELS.models.map(m => m.workout), ['squat', 'lunge', 'pushup', 'plank']);
     for (const m of MODELS.models) {
@@ -24,12 +31,24 @@ test('模型檔：四個動作各一個，特徵、標記照 features.js、form.
     for (const id of ['free', 'constructor', '__proto__', '', null]) assert.equal(hasAiModel(id), false);
     assert.equal(AI_MODEL.synthetic, true);
     assert.deepEqual(AI_MODEL.subjects, ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
+    // 公開資料的真人（tools/train.mjs --real）：只記幾位，代號是資料集的（s001），和實測的代號分得開
+    assert.deepEqual(AI_MODEL.real, { squat: 23, pushup: 21 });
+    assert.ok(Object.values(MODELS.real).every(r => r.dataset === 'Mendeley' && r.subjects.every(s => /^s\d{3}$/.test(s))));
+    assert.deepEqual(['squat', 'pushup', 'lunge', 'plank'].map(modelSource), ['模型用火柴人和 23 位真人（公開資料）訓練', '模型用火柴人和 21 位真人（公開資料）訓練',
+        '示範：模型是用合成資料訓練的，不是真人', '示範：模型是用合成資料訓練的，不是真人']);
+    for (const id of ['free', 'constructor', '__proto__', '', null]) assert.equal(modelSource(id), '示範：模型是用合成資料訓練的，不是真人');
 });
 
 // 改了特徵、合成資料或訓練的程式卻沒重新產生 ai-model.js，網站上的 AI 判斷就和訓練時比的不一樣：這裡重新訓練一次比對
-test('網站裡的模型就是這套程式訓練出來的（不一樣就要重新產生：node tools/train.mjs --synthetic A,B,C,D,E,F,G,H --cv --module js/analysis/ai-model.js）', async () => {
+test('網站裡的模型就是這套程式訓練出來的（不一樣就要重新產生：node tools/train.mjs --synthetic A,B,C,D,E,F,G,H --real tools/data/mendeley-rows.json --cv --module js/analysis/ai-model.js）', async () => {
     const { rows } = await buildDataset(MODELS.subjects.flatMap(s => syntheticSubject(s)));
-    for (const m of MODELS.models) assert.equal(JSON.stringify(trainModel(m.workout, rows)), JSON.stringify(m), m.workout);
+    // 真人的資料表接在火柴人後面（和 tools/train.mjs 一樣的順序，森林照列的順序抽樣）
+    const real = readRowsTable(await readFile(new URL('../tools/data/mendeley-rows.json', import.meta.url), 'utf8'));
+    assert.deepEqual([...new Set(real.map(r => r.workout))].sort(), ['pushup', 'squat']);
+    const all = rows.concat(real);
+    for (const m of MODELS.models) assert.equal(JSON.stringify(trainModel(m.workout, all)), JSON.stringify(m), m.workout);
+    // 資料表的人數和模型檔寫的一樣
+    for (const [w, r] of Object.entries(MODELS.real)) assert.deepEqual(r.subjects, [...new Set(real.filter(x => x.workout === w).map(x => x.subject))].sort(), w);
 });
 
 test('訓練時沒看過的合成受測者（K）：AI 判斷猜得準；和直接用特徵猜的一樣', async () => {
@@ -102,12 +121,12 @@ test('AI 判斷那一句（11/7）：各判成幾下照模型的標記順序、�
     const reps = [1, 2, 3, 4, 5].map(n => ({ n }));
     const j = (ai, rule) => ({ ai: { label: ai, confidence: 0.9 }, rule });
     assert.equal(aiLine('squat', reps, [j('heel', 'heel'), j('good', 'good'), j('heel', 'good'), j('good', 'good'), j('lean', 'lean')]),
-        'AI 判斷（示範：模型是用合成資料訓練的，不是真人）：做對 2 下、上身前傾 1 下、腳跟離地 2 下；和規則一樣 4 下、不一樣 1 下（第 3 下）');
+        SQUAT + '做對 2 下、上身前傾 1 下、腳跟離地 2 下；和規則一樣 4 下、不一樣 1 下（第 3 下）');
     assert.equal(aiLine('plank', reps.slice(0, 2), [j('sag', 'sag'), j('sag', 'pike')]),
-        'AI 判斷（示範：模型是用合成資料訓練的，不是真人）：塌腰 2 次；和規則一樣 1 次、不一樣 1 次（第 2 次）');
+        DEMO + '塌腰 2 次；和規則一樣 1 次、不一樣 1 次（第 2 次）');
     // 第幾下用每一下自己的編號（重播只錄到後面幾下時，從錄到的那一下開始數）
     assert.equal(aiLine('pushup', [{ n: 7 }, { n: 8 }], [j('pike', 'good'), j('good', 'good')]),
-        'AI 判斷（示範：模型是用合成資料訓練的，不是真人）：做對 1 下、屁股太高 1 下；和規則一樣 1 下、不一樣 1 下（第 7 下）');
+        PUSHUP + '做對 1 下、屁股太高 1 下；和規則一樣 1 下、不一樣 1 下（第 7 下）');
     // 沒有判斷、對不上、不認得的動作：空字串（畫面上收起來）
     assert.equal(aiLine('squat', [], []), '');
     assert.equal(aiLine('squat', reps, null), '');
@@ -220,13 +239,12 @@ test('量不到腳（11/22，用 YOLO 時）：哪些錯判斷不了；那一句
     // 那一句：每一下都量不到（YOLO）、只有幾下（MediaPipe 腳出了畫面）、只有一下；都量得到時不寫
     const reps = [1, 2, 3].map(n => ({ n }));
     const j = (label, blind) => ({ ai: { label, confidence: 0.9, blind }, rule: 'good' });
-    const head = 'AI 判斷（示範：模型是用合成資料訓練的，不是真人）：';
     assert.equal(aiLine('squat', reps, [j('good', ['heel']), j('good', ['heel']), j('good', ['heel'])]),
-        head + '做對 3 下；和規則一樣 3 下；每一下都量不到腳跟、腳尖，沒判斷「腳跟離地」');
+        SQUAT + '做對 3 下；和規則一樣 3 下；每一下都量不到腳跟、腳尖，沒判斷「腳跟離地」');
     assert.equal(aiLine('lunge', reps, [j('good', []), j('lean', ['knee']), j('good', [])]),
-        head + '做對 2 下、上身前傾 1 下；和規則一樣 2 下、不一樣 1 下（第 2 下）；第 2 下量不到腳跟、腳尖，沒判斷「膝超過腳尖」');
-    assert.equal(aiLine('squat', reps.slice(0, 1), [j('good', ['heel'])]), head + '做對 1 下；和規則一樣 1 下；這一下量不到腳跟、腳尖，沒判斷「腳跟離地」');
-    assert.equal(aiLine('squat', reps.slice(0, 1), [j('good', [])]), head + '做對 1 下；和規則一樣 1 下');
+        DEMO + '做對 2 下、上身前傾 1 下；和規則一樣 2 下、不一樣 1 下（第 2 下）；第 2 下量不到腳跟、腳尖，沒判斷「膝超過腳尖」');
+    assert.equal(aiLine('squat', reps.slice(0, 1), [j('good', ['heel'])]), SQUAT + '做對 1 下；和規則一樣 1 下；這一下量不到腳跟、腳尖，沒判斷「腳跟離地」');
+    assert.equal(aiLine('squat', reps.slice(0, 1), [j('good', [])]), SQUAT + '做對 1 下；和規則一樣 1 下');
     // 合成受測者 K（訓練時沒看過）故意墊腳跟的深蹲：腳的數字在時照常判成腳跟離地、不寫；
     // 拿掉腳的數字（像 YOLO：規則也不判腳跟離地）→ AI 每一下都判成做對，那一句寫出每一下都沒判斷腳跟離地
     const r = await analyzeOne(syntheticSet('K', 'squat', 'heel', 1).text);
@@ -237,7 +255,7 @@ test('量不到腳（11/22，用 YOLO 時）：哪些錯判斷不了；那一句
     const yolo = r.items.map(it => ({ ...it, errors: (it.errors || []).filter(e => e !== 'heel'), features: { ...it.features, heel: null } }));
     const blind = judgeReps('squat', yolo);
     assert.ok(blind.every(x => x.ai.label === 'good' && x.ai.blind.join() === 'heel'), JSON.stringify(blind.map(x => x.ai)));
-    assert.match(aiLine('squat', yolo, blind), /^AI 判斷（示範：模型是用合成資料訓練的，不是真人）：做對 5 下；和規則一樣 5 下；每一下都量不到腳跟、腳尖，沒判斷「腳跟離地」$/);
+    assert.match(aiLine('squat', yolo, blind), /^AI 判斷（模型用火柴人和 23 位真人（公開資料）訓練）：做對 5 下；和規則一樣 5 下；每一下都量不到腳跟、腳尖，沒判斷「腳跟離地」$/);
 });
 
 test('正面也數（12/14）：正面數的那一下 AI 不判（null）；那一句只算判了的，最後寫正面數的幾下沒判；全部正面就沒有這一句', () => {
@@ -246,7 +264,7 @@ test('正面也數（12/14）：正面數的那一下 AI 不判（null）；那�
     const reps = [1, 2, 3, 4].map(n => ({ n }));
     const j = (ai, rule) => ({ ai: { label: ai, confidence: 0.9 }, rule });
     assert.equal(aiLine('squat', reps, [j('good', 'good'), j('heel', 'good'), null, null]),
-        'AI 判斷（示範：模型是用合成資料訓練的，不是真人）：做對 1 下、腳跟離地 1 下；和規則一樣 1 下、不一樣 1 下（第 2 下）；正面數的 2 下沒判斷');
+        SQUAT + '做對 1 下、腳跟離地 1 下；和規則一樣 1 下、不一樣 1 下（第 2 下）；正面數的 2 下沒判斷');
     assert.equal(aiLine('squat', reps.slice(0, 2), [null, null]), '');
     // 評分、解釋跳過沒判的那幾下
     assert.equal(scoreLine('squat', [{ n: 1, similarity: 90 }, { n: 2 }], [{ ai: { label: 'good', confidence: 1, good: 1 }, rule: 'good' }, null]),

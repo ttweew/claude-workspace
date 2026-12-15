@@ -13,11 +13,33 @@ const valid = m => !!m && m.type === 'random-forest' && m.version === 1 && Array
     && Array.isArray(m.features) && Array.isArray(m.classes) && m.classes[0] === 'good' && isWorkout(m.workout);
 const BY_WORKOUT = new Map((MODELS && Array.isArray(MODELS.models) ? MODELS.models : []).filter(valid).map(m => [m.workout, m]));
 
-// 模型的來歷（畫面上寫出來）：synthetic（用合成資料訓練的）、subjects（訓練用的受測者代號）
+// 模型的來歷（畫面上寫出來）：synthetic（用合成資料訓練的）、subjects（訓練用的受測者代號）、
+// real（12/15，④）：另外用了公開資料的真人的動作 → { 動作: 幾位 }（模型檔的 real，tools/train.mjs --real；docs/real-mix.md）
+//   模型檔是我們自己產生的，照樣先比對動作的清單、數字的樣子再用
+const realOf = raw => {
+    const out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    for (const w of Object.keys(raw)) {
+        const r = raw[w];
+        if (isWorkout(w) && r && Array.isArray(r.subjects) && r.subjects.length) out[w] = r.subjects.length;
+    }
+    return out;
+};
 export const AI_MODEL = {
     synthetic: !!MODELS && MODELS.synthetic === true,
-    subjects: MODELS && Array.isArray(MODELS.subjects) ? MODELS.subjects.filter(s => typeof s === 'string') : []
+    subjects: MODELS && Array.isArray(MODELS.subjects) ? MODELS.subjects.filter(s => typeof s === 'string') : [],
+    real: realOf(MODELS && MODELS.real)
 };
+
+// 這個動作的模型怎麼訓練的（畫面上 AI 判斷那一句的括號）
+//   有公開資料的真人：「模型用火柴人和 23 位真人（公開資料）訓練」；只有火柴人：「示範：模型是用合成資料訓練的，不是真人」；
+//   實測的真人：「模型用 3 位受測者的實測資料訓練」
+//   捷徑：實測檔和公開資料的真人一起訓練時，這句只寫得出其中一種（12/15 還沒有實測檔）；組員的實測檔來了、重新訓練時要改
+export function modelSource(workoutId) {
+    const real = isWorkout(workoutId) && Object.prototype.hasOwnProperty.call(AI_MODEL.real, workoutId) ? AI_MODEL.real[workoutId] : 0;
+    if (AI_MODEL.synthetic && real) return '模型用火柴人和 ' + real + ' 位真人（公開資料）訓練';
+    return AI_MODEL.synthetic ? '示範：模型是用合成資料訓練的，不是真人' : '模型用 ' + AI_MODEL.subjects.length + ' 位受測者的實測資料訓練';
+}
 
 export function hasAiModel(workoutId) {
     return isWorkout(workoutId) && BY_WORKOUT.has(workoutId);
@@ -110,8 +132,7 @@ export function aiLine(workoutId, reps, judged) {
     const counts = model.classes.map(label => [label, done.filter(i => judged[i].ai.label === label).length]).filter(([, n]) => n > 0)
         .map(([label, n]) => judgeText(label) + ' ' + n + ' ' + unit).join('、');
     const differ = done.filter(i => judged[i].ai.label !== judged[i].rule).map(i => reps[i].n);
-    return 'AI 判斷（' + (AI_MODEL.synthetic ? '示範：模型是用合成資料訓練的，不是真人' : '模型用 ' + AI_MODEL.subjects.length + ' 位受測者的實測資料訓練')
-        + '）：' + counts + '；和規則一樣 ' + (done.length - differ.length) + ' ' + unit
+    return 'AI 判斷（' + modelSource(workoutId) + '）：' + counts + '；和規則一樣 ' + (done.length - differ.length) + ' ' + unit
         + (differ.length ? '、不一樣 ' + differ.length + ' ' + unit + '（第 ' + differ.join('、') + ' ' + unit + '）' : '')
         + blindNote(workoutId, reps, judged, unit)
         + (skipped ? '；正面數的 ' + skipped + ' ' + unit + '沒判斷' : '');

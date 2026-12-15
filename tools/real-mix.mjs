@@ -4,6 +4,8 @@
 //   Mendeley 只標了做對、做錯，做錯的多半是蹲太淺、沒寫是哪一種錯，所以拿做對的錄製檔改出每一種錯（MADE），每一種錯都有真人的樣子
 // 用法（在專案資料夾）：
 //   node tools/real-mix.mjs datasets/mendeley/rec [--alex datasets/alexgym] [--zenodo datasets/zenodo-squat] [--ec3d datasets/ec3d/ec3d.json] [--out 報告.md]
+//   node tools/real-mix.mjs datasets/mendeley/rec --rows tools/data/mendeley-rows.json   （12/15 第 2 步）存訓練用的資料表（每一下量到的數字），
+//     tools/train.mjs --real 讀它訓練網站的 AI；只存數字，不存骨架、影片（CC BY 4.0 改作要註明出處：檔案裡寫了）
 //   錄製檔：模型對照頁算的 subject_XXX_<squat|push_up>_good_side_A.json（模型 A，MediaPipe lite；tools/mendeley.mjs 的檔名）
 //   --alex、--zenodo、--ec3d：另外三份公開資料，只拿來測（不拿來訓練；ALEX-GYM-1、EC3D 沒寫授權條款），沒給就不比
 //   約 5 分鐘（每一段要用網站的算法算 3 次：原本的、兩種做出來的錯）
@@ -15,7 +17,8 @@ import { pathToFileURL } from 'node:url';
 import { parseRecording, analyzeRecording, needsFrameSize } from '../js/data/replay-core.js';
 import { datasetRows } from '../js/data/dataset.js';
 import { trainModel, predictModel } from '../js/analysis/forest.js';
-import { errorShort } from '../js/analysis/form.js';
+import { errorShort, errorRule } from '../js/analysis/form.js';
+import { featureColumns } from '../js/analysis/features.js';
 import { rulePrediction, score, addScores, ratio } from './evaluate.mjs';
 import { buildDataset } from './dataset.mjs';
 import { parseName, EXERCISES } from './mendeley.mjs';
@@ -159,6 +162,50 @@ export async function realRows(dir) {
     return { rows, skipped };
 }
 
+// ---------- 存成資料表（12/15 第 2 步：tools/train.mjs --real 讀） ----------
+// 每一下一筆：s 受測者（資料集的代號）、w 動作、c 標記、f 從哪一段來（檔名的前面＋做出來的錯）、n 第幾下、x 特徵、e 規則報的錯
+export const ROWS_SOURCE = 'Mendeley Data「A Multi-View Raw Video Dataset of Seven Fitness Exercises with Good/Bad Form Labels」'
+    + 'https://data.mendeley.com/datasets/kgbb3yn47p/3（CC BY 4.0）；做對的錄製檔用網站的算法量的數字，錯誤是用他們的動作做出來的（tools/real-mix.mjs、docs/real-mix.md）';
+export function rowsTable(rows) {
+    return {
+        source: ROWS_SOURCE, version: 1,
+        rows: rows.map(r => ({ s: r.subject, w: r.workout, c: r.condition, f: r.file.replace(/_good_side_A\.json/, ''), n: r.n, x: r.features, e: r.ruleErrors }))
+    };
+}
+
+// 資料表 → 資料表的列（js/data/dataset.js 的格式）；外面來的檔案可能被改過，每一筆都比對清單、數字的樣子，不對就整份不用（丟出原因）
+const SUBJECT = /^s\d{3}$/, FROM = /^subject_\d{3}_(squat|push_up)(\+(lean|heel|sag|pike))?$/;
+const isNum = v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e6;
+export function readRowsTable(text) {
+    let data;
+    try {
+        data = JSON.parse(text);
+    } catch {
+        throw new Error('不是 JSON');
+    }
+    if (!data || typeof data !== 'object' || data.version !== 1 || !Array.isArray(data.rows) || !data.rows.length || data.rows.length > 100000) {
+        throw new Error('不是 tools/real-mix.mjs --rows 存的資料表');
+    }
+    return data.rows.map((r, i) => {
+        const bad = why => new Error('第 ' + (i + 1) + ' 筆' + why);
+        if (!r || typeof r !== 'object') throw bad('不是一筆資料');
+        const w = r.w;
+        if (!REAL_WORKOUTS.includes(w)) throw bad('的動作不認得');
+        if (!(r.c === 'good' || MADE[w].some(m => m.condition === r.c))) throw bad('的標記不認得');
+        if (typeof r.s !== 'string' || !SUBJECT.test(r.s) || typeof r.f !== 'string' || !FROM.test(r.f)) throw bad('的代號、來源不對');
+        if (!Number.isInteger(r.n) || r.n < 1 || r.n > 10000) throw bad('的第幾下不對');
+        if (!r.x || typeof r.x !== 'object' || Array.isArray(r.x)) throw bad('沒有特徵');
+        const features = {};
+        for (const { key } of featureColumns(w)) {
+            const v = Object.prototype.hasOwnProperty.call(r.x, key) ? r.x[key] : null;
+            if (v !== null && !isNum(v)) throw bad('的「' + key + '」不是數字');
+            features[key] = v;
+        }
+        if (!Array.isArray(r.e) || !r.e.every(id => typeof id === 'string' && errorRule(w, id))) throw bad('的規則報的錯不認得');
+        return { file: r.f, subject: r.s, workout: w, condition: r.c, conditionName: '', n: r.n, features, ruleErrors: [...r.e], synthetic: false };
+    });
+}
+
 // ---------- 訓練法、比 ----------
 const of = (rows, w) => rows.filter(r => r.workout === w);
 export const VARIANTS = [
@@ -289,7 +336,7 @@ async function ec3dRows(file) {
 }
 
 export async function main(args) {
-    const opts = { out: null, alex: null, zenodo: null, ec3d: null };
+    const opts = { out: null, alex: null, zenodo: null, ec3d: null, rows: null };
     const paths = [];
     for (let i = 0; i < args.length; i++) {
         const key = args[i].startsWith('--') ? args[i].slice(2) : null;
@@ -298,7 +345,7 @@ export async function main(args) {
         else paths.push(args[i]);
     }
     if (opts.bad || paths.length !== 1 || Object.values(opts).some(v => v === undefined)) {
-        console.error('用法：node tools/real-mix.mjs Mendeley 錄製檔資料夾 [--alex 資料夾] [--zenodo 資料夾] [--ec3d ec3d.json] [--out 報告.md]');
+        console.error('用法：node tools/real-mix.mjs Mendeley 錄製檔資料夾 [--alex 資料夾] [--zenodo 資料夾] [--ec3d ec3d.json] [--out 報告.md]，或 --rows 資料表.json（存訓練用的資料表）');
         process.exitCode = 1;
         return;
     }
@@ -306,6 +353,11 @@ export async function main(args) {
     if (!real.length) {
         console.error('資料夾裡沒有可以用的錄製檔（subject_XXX_squat_good_side_A.json 這種，模型對照頁算的）');
         process.exitCode = 1;
+        return;
+    }
+    if (opts.rows) {
+        await writeFile(opts.rows, JSON.stringify(rowsTable(real)) + '\n');
+        console.log('資料表存到 ' + opts.rows + '（' + real.length + ' 筆）');
         return;
     }
     const externals = {

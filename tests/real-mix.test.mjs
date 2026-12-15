@@ -9,7 +9,7 @@ import { parseRecording, analyzeRecording } from '../js/data/replay-core.js';
 import { bendDegrees } from '../js/analysis/form.js';
 import { syntheticSet } from './synthetic-sets.mjs';
 import {
-    leanRecording, facingOf, squatAmount, MADE, realRows, VARIANTS, compareReal, reportLines, addPerClass, main
+    leanRecording, facingOf, squatAmount, MADE, realRows, VARIANTS, compareReal, reportLines, addPerClass, main, rowsTable, readRowsTable, ROWS_SOURCE
 } from '../tools/real-mix.mjs';
 
 const recordingOf = (workout, subject = 'A') => parseRecording(syntheticSet(subject, workout, 'good').text);
@@ -156,4 +156,45 @@ test('命令列：參數不對、資料夾裡沒有能用的錄製檔，結束�
         process.exitCode = 0;
         await rm(dir, { recursive: true, force: true });
     }
+});
+
+test('資料表（12/15 第 2 步，tools/train.mjs --real 讀）：存了再讀回來一模一樣；每一筆都比對清單、數字的樣子，不對就整份不用', () => {
+    const rows = [
+        { file: 'subject_001_squat_good_side_A.json', subject: 's001', workout: 'squat', condition: 'good', conditionName: '', n: 1,
+            features: { min: 85, seconds: 2.1, similarity: 93, sway: 2.4, stalls: 0, lean: 31.2, heel: null }, ruleErrors: [], synthetic: false },
+        { file: 'subject_001_squat_good_side_A.json+heel', subject: 's001', workout: 'squat', condition: 'heel', conditionName: '', n: 1,
+            features: { min: 85, seconds: 2.1, similarity: 93, sway: 2.4, stalls: 0, lean: 31.2, heel: 29.5 }, ruleErrors: ['heel'], synthetic: false },
+        { file: 'subject_002_push_up_good_side_A.json+pike', subject: 's002', workout: 'pushup', condition: 'pike', conditionName: '', n: 3,
+            features: { min: 80, seconds: 1.5, similarity: 88, stalls: 1, sag: -27, pike: 27 }, ruleErrors: ['pike'], synthetic: false }
+    ];
+    const table = rowsTable(rows);
+    assert.equal(table.source, ROWS_SOURCE);
+    assert.match(ROWS_SOURCE, /CC BY 4\.0/);
+    assert.deepEqual(table.rows.map(r => r.f), ['subject_001_squat', 'subject_001_squat+heel', 'subject_002_push_up+pike']);
+    const back = readRowsTable(JSON.stringify(table));
+    assert.deepEqual(back.map(r => ({ ...r, file: '' })), rows.map(r => ({ ...r, file: '' })));
+    const bad = (edit, why) => {
+        const t = JSON.parse(JSON.stringify(table));
+        edit(t);
+        assert.throws(() => readRowsTable(JSON.stringify(t)), e => e.message.includes(why), why);
+    };
+    assert.throws(() => readRowsTable('not json'), /不是 JSON/);
+    bad(t => { t.version = 2; }, '不是 tools/real-mix.mjs --rows 存的資料表');
+    bad(t => { t.rows = []; }, '不是 tools/real-mix.mjs --rows 存的資料表');
+    bad(t => { t.rows[0].w = 'constructor'; }, '第 1 筆的動作不認得');
+    bad(t => { t.rows[0].w = 'lunge'; }, '第 1 筆的動作不認得');
+    bad(t => { t.rows[1].c = 'knee'; }, '第 2 筆的標記不認得');
+    bad(t => { t.rows[1].c = '__proto__'; }, '第 2 筆的標記不認得');
+    bad(t => { t.rows[0].s = 'Alice'; }, '第 1 筆的代號、來源不對');
+    bad(t => { t.rows[0].f = '../secret'; }, '第 1 筆的代號、來源不對');
+    bad(t => { t.rows[2].n = 0; }, '第 3 筆的第幾下不對');
+    bad(t => { t.rows[2].x = null; }, '第 3 筆沒有特徵');
+    bad(t => { t.rows[2].x.sag = 'NaN'; }, '第 3 筆的「sag」不是數字');
+    bad(t => { t.rows[2].x.sag = 1e9; }, '第 3 筆的「sag」不是數字');
+    bad(t => { t.rows[2].e = ['constructor']; }, '第 3 筆的規則報的錯不認得');
+    bad(t => { t.rows[2].e = ['heel']; }, '第 3 筆的規則報的錯不認得');
+    // 多出來的特徵不讀，少的當作量不到
+    const t = JSON.parse(JSON.stringify(table));
+    t.rows[0].x = { lean: 31.2, extra: 5 };
+    assert.deepEqual(readRowsTable(JSON.stringify(t))[0].features, { min: null, seconds: null, similarity: null, sway: null, stalls: null, lean: 31.2, heel: null });
 });
