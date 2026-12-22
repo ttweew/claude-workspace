@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { FrontCounter, HIP_RULES, hipHeight, MIN_SAMPLES, STAND_WINDOW_MS, VIEW_KEEP_MS } from '../js/analysis/front-count.js';
 import { RepCounter } from '../js/analysis/reps.js';
 import { SQUAT_CONFIG } from '../js/analysis/squat.js';
-import { LUNGE_CONFIG, PUSHUP_CONFIG } from '../js/analysis/workouts.js';
+import { LUNGE_CONFIG, WORKOUTS } from '../js/analysis/workouts.js';
 import { HIP_RULES as TOOL_RULES } from '../tools/hip-count.mjs';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
 import { parseRecording } from '../js/data/replay-core.js';
@@ -202,7 +202,7 @@ test('計次加上正面也數：正面蹲 3 下數 3 下（沒有角度、深�
         assert.ok(r.start < r.bottom && r.bottom < r.end);
     }
     const last = outs[outs.length - 1];
-    assert.equal(last.prompt, '正面只數次數，側身才看得到姿勢');
+    assert.equal(last.prompt, '這個方向只數次數，側身才看得到姿勢');
     assert.equal(last.promptKind, '');
     assert.equal(outs.filter(o => o.rep).length, 3, '每一下只回報一次');
 });
@@ -368,7 +368,7 @@ test('計次加上正面也數：記拍攝角度只留最近 20 秒；鏡頭中�
 test('深蹲、弓箭步打開了正面也數；沒有設 front 的計次正面照舊不數、提示側身', () => {
     assert.equal(SQUAT_CONFIG.front, HIP_RULES.squat);
     assert.equal(LUNGE_CONFIG.front, HIP_RULES.lunge);
-    assert.equal(PUSHUP_CONFIG.front, undefined, '伏地挺身趴著做，看不到屁股離腳踝多高');
+    assert.ok(!(WORKOUTS.pushup.create().front instanceof FrontCounter), '伏地挺身趴著做，不看屁股離腳踝多高（看肩膀，tests/press-count.test.mjs）');
     const c = new RepCounter({ ...SQUAT_CONFIG, front: undefined }), s = { t: 0 };
     run(c, s, STAND, STAND, 1000, 'front');
     const outs = [];

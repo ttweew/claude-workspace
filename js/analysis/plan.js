@@ -81,9 +81,9 @@ export function suggestStep(workoutId, history = [], goals = {}) {
         return { workout: workoutId, goal, why: head + '、姿勢有跑掉，這次 ' + goal + ' 秒、撐穩一點', focus };
     }
     const done = last.count;
-    // 正面也數（12/14）：正面數的那幾下沒判斷姿勢，比例只算側面數的；全部是正面數的不知道做得好不好，做一樣多
+    // 只數次數的那幾下（12/14 正面也數）沒判斷姿勢，比例只算有判斷的；全部都是就不知道做得好不好，做一樣多
     const judged = judgedCount(last);
-    if (!judged) return { workout: workoutId, goal: clamp(done, range), why: '上次 ' + done + ' 下都是正面數的、看不到姿勢；這次側身做，網站才能判斷', focus };
+    if (!judged) return { workout: workoutId, goal: clamp(done, range), why: '上次 ' + done + ' 下都只數次數、看不到姿勢；這次側身做，網站才能判斷', focus };
     const bad = judged - last.clean;
     const good = last.clean / judged >= GOOD && last.good / judged >= GOOD;
     const poor = last.clean / judged < POOR;

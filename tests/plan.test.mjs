@@ -240,5 +240,5 @@ test('正面也數（12/14）：比例只算側面數的；全部是正面數的
     const all = { workout: 'lunge', date: 1, minutes: 1, count: 8, clean: 0, errors: {}, good: 0, close: 0, shallow: 0, front: 8, tempo: 2 };
     assert.equal(validSession(all), true);
     const same = suggestStep('lunge', [all]);
-    assert.deepEqual([same.goal, same.why], [8, '上次 8 下都是正面數的、看不到姿勢；這次側身做，網站才能判斷']);
+    assert.deepEqual([same.goal, same.why], [8, '上次 8 下都只數次數、看不到姿勢；這次側身做，網站才能判斷']);
 });

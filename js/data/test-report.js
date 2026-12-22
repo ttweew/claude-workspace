@@ -181,7 +181,7 @@ export function errorText(counts) {
 // 網站算的：「9 下」或「撐了 30 秒」（秒數無條件捨去，和畫面、總結一樣）
 export function countedText(r) {
     return r.kind === 'hold' ? (r.counted ? '撐了 ' + Math.floor(r.seconds) + ' 秒' : '沒有開始計時')
-        : r.counted + ' 下' + (frontOf(r) ? '（正面數的 ' + frontOf(r) + ' 下沒判斷錯誤）' : '');
+        : r.counted + ' 下' + (frontOf(r) ? '（只數次數的 ' + frontOf(r) + ' 下沒判斷錯誤）' : '');
 }
 
 // 這一組的結果（一句話）
@@ -205,8 +205,8 @@ export function reportCsv(rows) {
         if (/[",\r\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
         return s;
     };
-    // 正面數的（12/14）：只數次數、沒判斷錯誤的下數（棒式空著）
-    const head = ['受測者', '動作', '這組', '應做', '單位', '網站算', '正面數的', '次數對', '抓到', '誤報', '另外的錯誤', '錯誤明細', '重錄（不算）', '模型', '檔名', '開始錄'];
+    // 只數次數的（12/14）：沒判斷錯誤的下數（棒式空著）
+    const head = ['受測者', '動作', '這組', '應做', '單位', '網站算', '只數次數的', '次數對', '抓到', '誤報', '另外的錯誤', '錯誤明細', '重錄（不算）', '模型', '檔名', '開始錄'];
     const body = rows.map(r => [
         r.subject, isWorkout(r.workout) ? WORKOUTS[r.workout].name : r.workout, r.conditionName, r.expected, r.unit,
         r.kind === 'hold' ? Math.floor(r.seconds) : r.counted, r.kind === 'hold' ? '' : frontOf(r), r.kind === 'hold' ? '' : (r.countOk ? '對' : '不對'),

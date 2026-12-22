@@ -93,12 +93,12 @@ function points(f, items = []) {
         });
     }
     if (f.kind === 'reps') {
-        // 正面數的佔一半以上：最要緊的是側身，網站才看得到姿勢
+        // 只數次數的佔一半以上：最要緊的是側身，網站才看得到姿勢
         if (f.front && f.front / f.count >= COACH.FRONT_SHARE) {
             out.push({
                 title: '側身對著手機',
-                why: '有 ' + f.front + ' 下是正面數的，只算得出次數。側身才看得到' + (DEPTH_CUE[f.workout] ? '有沒有到位、' : '') + '有沒有做錯。',
-                line: '有 ' + f.front + ' 下是正面數的，看不到姿勢：側身對著手機，才能判斷' + (DEPTH_CUE[f.workout] ? '有沒有到位、' : '') + '有沒有錯誤。'
+                why: '有 ' + f.front + ' 下只數得出次數。側身、手腳都拍到，才看得到' + (DEPTH_CUE[f.workout] ? '有沒有到位、' : '') + '有沒有做錯。',
+                line: '有 ' + f.front + ' 下看不到姿勢：側身對著手機、手腳都拍到，才能判斷' + (DEPTH_CUE[f.workout] ? '有沒有到位、' : '') + '有沒有錯誤。'
             });
         }
         // 2. 到位的不到六成
@@ -143,11 +143,11 @@ export function topFix(f, items = []) {
 // 做得好的地方（計次的動作）
 function goodPoints(f) {
     const good = [];
-    // 正面數的那幾下（12/14）沒判斷姿勢：只看側面數的，說「側面數的」
+    // 只數次數的那幾下（12/14）沒判斷姿勢：只看有判斷的，說「看得到姿勢的」
     const judged = Math.max(0, (f.count || 0) - (f.front || 0));
-    const side = f.front ? '側面數的' : '';
+    const side = f.front ? '看得到姿勢的' : '';
     if (judged && f.good === judged) good.push(side + '每一下都到位');
-    if (judged && f.clean === judged) good.push(side ? '側面數的都沒有偵測到錯誤' : '沒有偵測到錯誤');
+    if (judged && f.clean === judged) good.push(side ? side + '都沒有偵測到錯誤' : '沒有偵測到錯誤');
     if (f.rhythm === 'steady') good.push('節奏穩');
     if (isNum(f.similarity) && f.similarity >= 90) good.push('和示範動作很像（相似 ' + f.similarity + '%）');
     return good;

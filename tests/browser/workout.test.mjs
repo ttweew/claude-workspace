@@ -110,7 +110,7 @@ test('伏地挺身 3 下：沒有穩定度；320 寬的手機：總結、表格�
         assert.match(t.ai, /^AI：(做對|塌腰|屁股太高)（\d+%） · \d+ 分$/);
         assert.ok(t.left >= 0 && t.right <= 320, '提示在畫面裡：' + t.left + '～' + t.right);
     }
-    assert.match(s.ai, /^AI 判斷（模型用火柴人和 22 位真人（公開資料）訓練）：.+；和規則一樣 \d 下/);
+    assert.match(s.ai, /^AI 判斷（模型用火柴人和 23 位真人（公開資料）訓練）：.+；和規則一樣 \d 下/);
     assert.deepEqual(page.errors, []);
     await context.close();
 });

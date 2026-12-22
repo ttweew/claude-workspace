@@ -405,7 +405,8 @@ async function copyAddress() {
     if (await copyText(location.href, startBtn, statusText)) setStatus('已複製網址，打開 Chrome 或 Safari 貼上');
 }
 // 趴著做的動作趴好了沒（站著的動作一直是 true）
-const isPosed = pose => !pose || !lyingWorkout() || tracker.counter.config.position(pose) === null;
+// 伏地挺身斜前面拍時身體看起來不是躺平的，手撐在地上（counter.posed，js/analysis/pushup.js）也算
+const isPosed = pose => !pose || !lyingWorkout() || tracker.counter.posed === true || tracker.counter.config.position(pose) === null;
 
 // 每一格：hint 是入鏡提示、pose 是這一格的骨架（沒有人是 null）、count 是計次結果（已經開始做了就不用再教）
 // 手機斜了時回傳要說的話，上方的大字、語音跟著講同一句；其他時候回傳 null

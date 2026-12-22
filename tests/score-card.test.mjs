@@ -90,7 +90,7 @@ test('全部是正面數的：沒有分數、沒有到位；一部分是正面�
     const s = sum([1, 2, 3].map(n => ({ n, front: true, min: null, depth: null, errors: [], start: n * 3, end: n * 3 + 2 })));
     assert.deepEqual(tiles(s, null), [{ value: '2 秒', label: '每一下' }]);
     const mixed = sum([...TEN.slice(0, 2), { n: 3, front: true, min: null, depth: null, errors: [], start: 9, end: 11 }]);
-    assert.deepEqual(tiles(mixed, 90).map(t => t.label), ['AI 評分', '蹲到位', '正面數的']);
+    assert.deepEqual(tiles(mixed, 90).map(t => t.label), ['AI 評分', '蹲到位', '只數次數']);
 });
 
 test('和以前比：第一次、進步、目前最好、一樣多但分數高、退步；別的動作不拿來比', () => {

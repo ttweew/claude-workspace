@@ -188,14 +188,14 @@ function mixed(angled, fronts) {
     return coachFacts(s, repSeries('squat', items));
 }
 
-test('正面也數：比例只算側面數的；正面數的佔一半以上先提醒側身；稱讚寫「側面數的」', () => {
+test('正面也數：比例只算側面數的；正面數的佔一半以上先提醒側身；稱讚寫「看得到姿勢的」', () => {
     // 側面 2 下都到位、沒錯誤，正面 4 下：不說「到位 2／6 下」，先說側身
     const f = mixed([[85], [85]], 4);
     assert.deepEqual([f.count, f.front, f.good, f.clean], [6, 4, 2, 2]);
     const lines = fixedAdvice(f);
-    assert.equal(lines[0], '有 4 下是正面數的，看不到姿勢：側身對著手機，才能判斷有沒有到位、有沒有錯誤。');
+    assert.equal(lines[0], '有 4 下看不到姿勢：側身對著手機、手腳都拍到，才能判斷有沒有到位、有沒有錯誤。');
     assert.ok(!lines.some(l => l.startsWith('到位 ')), lines.join('｜'));
-    assert.match(lines[1], /^做得好：側面數的每一下都到位、側面數的都沒有偵測到錯誤/);
+    assert.match(lines[1], /^做得好：看得到姿勢的每一下都到位、看得到姿勢的都沒有偵測到錯誤/);
     // 正面數的不到一半：不提醒側身；錯誤的比例也只算側面數的（3 下裡 1 下 = 三成以上，要說）
     const few = mixed([[85, ['lean']], [85], [85]], 1);
     const advice = fixedAdvice(few);
@@ -207,10 +207,10 @@ test('正面也數：全部是正面數的沒有角度（給 AI 教練的不送�
     const f = mixed([], 3);
     assert.deepEqual([f.count, f.front, f.good, f.clean, f.lowest, f.average], [3, 3, 0, 0, null, null]);
     const lines = fixedAdvice(f);
-    assert.deepEqual(lines, ['有 3 下是正面數的，看不到姿勢：側身對著手機，才能判斷有沒有到位、有沒有錯誤。', '下次可以多做 2 下，或每一下放慢一點。']);
+    assert.deepEqual(lines, ['有 3 下看不到姿勢：側身對著手機、手腳都拍到，才能判斷有沒有到位、有沒有錯誤。', '下次可以多做 2 下，或每一下放慢一點。']);
     const prompt = coachPrompt(f);
     assert.ok(!prompt.includes('最低角度') && !prompt.includes('null'), prompt);
-    assert.ok(prompt.includes('"正面數的（只數次數，看不到姿勢）":3'), prompt);
+    assert.ok(prompt.includes('"只數次數的（看不到姿勢）":3'), prompt);
     // 有側面數的：照常送角度
     assert.ok(coachPrompt(mixed([[85]], 1)).includes('"最低角度":85'));
 });

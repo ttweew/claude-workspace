@@ -50,8 +50,13 @@ export function clearerAngle(pose, counter, joint) {
 export class RepCounter {
     constructor(config) {
         this.config = { ...REP_DEFAULTS, ...config };
-        this.front = this.config.front ? new FrontCounter(this.config.front) : null;
+        this.front = this.createFront();
         this.reset();
+    }
+
+    // 不看角度的那一種數法：深蹲、弓箭步看屁股的高度；伏地挺身看肩膀（pushup.js 換掉這個）；沒有的動作是 null
+    createFront() {
+        return this.config.front ? new FrontCounter(this.config.front) : null;
     }
 
     reset() {
@@ -186,7 +191,7 @@ export class RepCounter {
         this.offSince = null;
         const aux = c.aux ? c.aux(pose, this) : null;
 
-        if (value >= c.up) {
+        if (this.straight(value)) {
             if (this.current && this.current.reachedDown && this.counts(this.current, timeMs)) {
                 this.current.samples.push({ t: timeMs, v: value });
                 out.rep = this.finish(timeMs);
@@ -213,6 +218,11 @@ export class RepCounter {
         out.reps = this.reps.length;
         out.state = this.state;
         return out;
+    }
+
+    // 這個角度算不算伸直（伏地挺身多看肩膀，見 pushup.js）
+    straight(value) {
+        return value >= this.config.up;
     }
 
     // 這一下夠不夠久、可以算：不到 minRepMs 的不算（通常是偵測跳動）；

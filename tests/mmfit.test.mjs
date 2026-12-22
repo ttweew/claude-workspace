@@ -5,11 +5,12 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-    EXERCISES, KNEELING_BELOW, UP_TRIALS, TARGETS, isTarget, parseLabels, kneeMedian, postureOf, mainView, unseenShare, analyzeFile, withUp, collect, sideModels,
-    countRows, trialRows, repRows, reportLines, main, HIP_PICKED, hipRows
+    EXERCISES, KNEELING_BELOW, UP_TRIALS, TARGETS, isTarget, parseLabels, kneeMedian, postureOf, mainView, unseenShare, analyzeFile, elbowOnly, collect, sideModels,
+    countRows, pickedRows, trialRows, repRows, reportLines, main, HIP_PICKED, hipRows
 } from '../tools/mmfit.mjs';
 import { ANGLE_KEYS, VIEW_CODES } from '../js/data/replay-core.js';
-import { PUSHUP_CONFIG } from '../js/analysis/workouts.js';
+import { WORKOUTS, PUSHUP_CONFIG } from '../js/analysis/workouts.js';
+import { PushupCounter } from '../js/analysis/pushup.js';
 import { syntheticSet } from './synthetic-sets.mjs';
 
 test('MM-Fit 標註：每一行「開始,結束,下數,動作」，數字和動作都比對過；被改過的整份不讀', () => {
@@ -82,16 +83,18 @@ async function folders(labels, recs) {
     return dir;
 }
 
-test('MM-Fit：試算伸直的門檻，算完一定改回網站的數字（出錯也一樣）；門檻要在往下的門檻和 180° 之間', async () => {
-    const before = PUSHUP_CONFIG.up;
-    assert.ok(UP_TRIALS.includes(before), '有網站現在的門檻');
-    assert.equal(await withUp(135, () => PUSHUP_CONFIG.up), 135);
-    assert.equal(PUSHUP_CONFIG.up, before);
-    await assert.rejects(withUp(150, async () => { throw new Error('算到一半壞掉'); }), /算到一半壞掉/);
-    assert.equal(PUSHUP_CONFIG.up, before);
-    for (const bad of [PUSHUP_CONFIG.down, 181, NaN, '140']) await assert.rejects(withUp(bad, () => 0), /伸直的門檻/, String(bad));
+test('MM-Fit：對照用的「以前只看手肘」，算完一定換回網站現在的數法（出錯也一樣）；門檻要在往下的門檻和 180° 之間', async () => {
+    const before = WORKOUTS.pushup.create;
+    assert.ok(UP_TRIALS.includes(PUSHUP_CONFIG.up), '有網站現在的門檻');
+    const old = await elbowOnly(135, () => WORKOUTS.pushup.create());
+    assert.deepEqual([old.config.up, old.front], [135, null], '只看手肘、不看肩膀');
+    assert.equal(WORKOUTS.pushup.create, before);
+    await assert.rejects(elbowOnly(150, async () => { throw new Error('算到一半壞掉'); }), /算到一半壞掉/);
+    assert.equal(WORKOUTS.pushup.create, before);
+    assert.equal(PUSHUP_CONFIG.up, 140, '網站的設定不動');
+    for (const bad of [PUSHUP_CONFIG.down, 181, NaN, '140']) await assert.rejects(elbowOnly(bad, () => 0), /伸直的門檻/, String(bad));
     // 合成的火柴人伸直到 180°：門檻放低也還是 10 下
-    for (const up of UP_TRIALS) assert.equal((await withUp(up, () => analyzeFile(syntheticSet('P', 'pushup', 'good').text))).items.length, 10, up + '°');
+    for (const up of UP_TRIALS) assert.equal((await elbowOnly(up, () => analyzeFile(syntheticSet('P', 'pushup', 'good').text))).items.length, 10, up + '°');
 });
 
 test('MM-Fit：每一組伏地挺身對到模型 A、B 的錄製檔；對不到、檔名不對、壞掉的跳過、寫原因', async () => {
@@ -170,13 +173,22 @@ test('MM-Fit：報告的每一段（照拍攝角度數次數剛好／差 1／差
 
     const text = reportLines({ sets, skipped: [{ file: 'x', why: '檔名不對' }], trials }).join('\n');
     for (const s of ['伏地挺身 4 組（1 段錄影；跪姿 1 組、標準 3 組）、標註共 38 下', '跳過 1 個（檔名不對）', 'A MediaPipe lite、B YOLO26n',
-        '| A MediaPipe lite | 全部 | 4 | 2／4（50%） | 1 | 1 | 38 | 27 |', '| A MediaPipe lite | 正面（網站請人側身，照設計不數） | 1 | 0／1（0%） | 0 | 1 | 10 | 0 |',
-        '| 150° | A MediaPipe lite | 3 | 2／3（66.7%） | 1 | 0 | 28 | 27 |', '| 140°（現在） | B YOLO26n | 3 | 3／3（100%） | 0 | 0 | 30 | 30 |',
-        '| A MediaPipe lite | 跪姿 | 10 | 0／10（0%） | 塌腰 10 |', '| B YOLO26n | 標準 | 3 | 12 | 0 | 100° |',
+        '| A MediaPipe lite | 全部 | 4 | 2／4（50%） | 1 | 1 | 38 | 27 |', '| A MediaPipe lite | 正面（只數次數） | 1 | 0／1（0%） | 0 | 1 | 10 | 0 |',
+        '| 150° | A MediaPipe lite | 3 | 2／3（66.7%） | 1 | 0 | 28 | 27 |', '| 140°（現在的門檻） | B YOLO26n | 3 | 3／3（100%） | 0 | 0 | 30 | 30 |',
+        '| A MediaPipe lite | 跪姿 | 10 | 0 | 0／10（0%） | 塌腰 10 |', '| B YOLO26n | 標準 | 3 | 12 | 0 | 100° |',
         '| w01 | 1000 | 跪姿 | 10 | 10（塌腰 10） | 側面 | 25% | 9 | 側面 | 0% |', '| w01 | 800 | 標準 | 8 | 7 | 側面 | 25% | — | — | — |']) {
         assert.ok(text.includes(s), '報告裡要有：' + s);
     }
-    assert.ok(!reportLines({ sets, skipped: [] }).join('\n').includes('## 2. 伸直的門檻'), '沒有試算就不列那一段');
+    assert.ok(!reportLines({ sets, skipped: [] }).join('\n').includes('對照：以前只看手肘'), '沒有對照就不列那一段');
+    // 選門檻用的錄影、沒看過的錄影分開列（只有一種時不列）
+    assert.deepEqual(pickedRows(sets), []);
+    assert.ok(!text.includes('選門檻時沒看過的'));
+    const later = sets.map(s => ({ ...s, session: 'w12' })), both = pickedRows([...sets, ...later]);
+    assert.deepEqual(both.map(r => [r.side, r.which, r.n, r.exact, r.counted]), [['A', '選門檻用的 w00～w08', 4, 2, 27], ['A', '選門檻時沒看過的', 4, 2, 27],
+        ['B', '選門檻用的 w00～w08', 3, 0, 24], ['B', '選門檻時沒看過的', 3, 0, 24]]);
+    const split = reportLines({ sets: [...sets, ...later], skipped: [], trials }).join('\n');
+    assert.ok(split.includes('## 2. 選門檻用的錄影、沒看過的錄影') && split.includes('## 3. 對照：以前只看手肘（側面、斜側面的組）'));
+    assert.ok(split.includes('| A MediaPipe lite | 選門檻時沒看過的 | 4 | 2／4（50%） | 1 | 1 | 38 | 27 |'));
     assert.ok(!text.includes('沒有腳跟、腳尖的點'), '伏地挺身沒有要看腳的錯，YOLO 也不用寫');
 });
 
@@ -194,12 +206,12 @@ test('MM-Fit 報告（12/9）：段落照順序編號；一下都沒數到不列
     // 正面數的那幾下（12/14 起）另外一欄，不算進沒報錯、AI、深度
     const mixed = reportLines({ sets: [one(10, null, [[...many(8, ['knee']), { errors: [], front: true, min: null, depth: null }, { errors: [], front: true, min: null, depth: null }], 'front'], null)], skipped: [], exercise: 'lunges' }).join('\n');
     assert.ok(mixed.includes('| A MediaPipe lite | 全部 | 8 | 2 | 0／8（0%） | 膝超過腳尖 8 |'), mixed);
-    assert.ok(mixed.includes('正面數的那幾下只數次數、沒判斷錯誤，下面三段都不算'));
+    assert.ok(mixed.includes('只數次數的那幾下（正面拍，或看不到膝蓋）沒判斷錯誤，下面三段都不算'));
     const push = reportLines({ sets: [one(10, 'full', [many(10), 'side'], null)], skipped: [] }).join('\n');
-    assert.ok(push.includes('| 模型 | 姿勢 | 數到的下數 | 沒報錯 | 報的錯 |'), '伏地挺身沒有正面數的那一欄');
+    assert.ok(push.includes('| 模型 | 姿勢 | 看角度數的下數 | 只數次數的 | 沒報錯 | 報的錯 |'), '伏地挺身 12/22 起也有只數次數的');
     assert.deepEqual(numbers(push), ['1.', '2.', '3.', '4.', '5.'], '伏地挺身沒有試算時五段，沒有正面的試算');
     assert.ok(!push.includes('正面也數'));
-    assert.ok(push.includes('側面、斜側面才數，正面會請人側身'), '伏地挺身正面照舊不數');
+    assert.ok(push.includes('正面、看不到手肘時看肩膀離手多高、只數次數，12/22 起'));
 
     // 深蹲：每一組都是正面拍的，網站一下都沒數到（例如屁股、腳踝量不到；看屁股的高度試算也量不到：hip 是 null）
     const front = reportLines({ sets: [one(10, null, [[], 'front'], [[], 'front'])], skipped: [], exercise: 'squats' }).join('\n');
@@ -235,23 +247,26 @@ function capElbows(text, maxDeg) {
     return JSON.stringify(rec);
 }
 
-test('MM-Fit：伸直時手肘只到 142° 的人，網站數得到（12/22 門檻 150° → 140°）；只到 137° 的，試算門檻放到 135° 以下才數得到（每個門檻真的重算）', async () => {
+test('MM-Fit：伸直時手肘只到 142°、137° 的人，網站都數得到（12/22 也看肩膀）；對照的「只看手肘」要門檻夠低才數得到（每個門檻真的重算）', async () => {
     // MM-Fit 側面拍的真人很多就是這樣：以前（150°）一下都不數
     const real = capElbows(syntheticSet('P', 'pushup', 'good').text, 142);
     assert.equal((await analyzeFile(real)).items.length, 10, '142° 算伸直');
-    assert.equal((await withUp(150, () => analyzeFile(real))).items.length, 0, '以前的門檻一下都不算');
+    assert.equal((await elbowOnly(150, () => analyzeFile(real))).items.length, 0, '以前的門檻一下都不算');
     const stiff = capElbows(syntheticSet('P', 'pushup', 'good').text, 137);
     const dir = await folders({ 'w04_labels.csv': '100,700,10,pushups\n' }, { 'w04_pushups_100_A.json': stiff });
     const log = console.log;
     console.log = () => {};
     try {
-        assert.equal((await analyzeFile(stiff)).items.length, 0, '現在要 140° 才算伸直');
+        const now = await analyzeFile(stiff);
+        assert.equal(now.items.length, 10, '手肘沒到 140°，看肩膀回到上面');
+        assert.ok(now.items.every(it => !it.front && it.depth === 'good'), '側面拍，照樣有深度');
+        assert.equal((await elbowOnly(140, () => analyzeFile(stiff))).items.length, 0, '只看手肘的話一下都不算');
         const out = join(dir, 'report.md');
         await main([join(dir, 'labels'), join(dir, 'rec'), '--out', out]);
         const text = await readFile(out, 'utf8');
         for (const [up, got] of [[150, '0／1（0%） | 1 | 0 | 10 | 0'], [145, '0／1（0%） | 1 | 0 | 10 | 0'], [140, '0／1（0%） | 1 | 0 | 10 | 0'],
             [135, '1／1（100%） | 0 | 0 | 10 | 10'], [130, '1／1（100%） | 0 | 0 | 10 | 10']]) {
-            assert.ok(text.includes('| ' + up + '°' + (up === 140 ? '（現在）' : '') + ' | A MediaPipe（檔案沒寫模型） | 1 | ' + got + ' |'), up + '°');
+            assert.ok(text.includes('| ' + up + '°' + (up === 140 ? '（現在的門檻）' : '') + ' | A MediaPipe（檔案沒寫模型） | 1 | ' + got + ' |'), up + '°');
         }
         assert.equal(PUSHUP_CONFIG.up, 140);
     } finally {
@@ -273,8 +288,8 @@ test('MM-Fit：命令列（存報告、參數不對、對不到任何一組）',
         const text = await readFile(out, 'utf8');
         assert.match(text, /伏地挺身 1 組/);
         assert.match(text, /\| w03 \| 100 \| 標準 \| 10 \| 10 \| 側面 \| 0% \|/);
-        for (const up of UP_TRIALS) assert.match(text, new RegExp('\\| ' + up + '°(（現在）)? \\| A MediaPipe（檔案沒寫模型） \\| 1 \\| 1／1（100%） \\|'), up + '°');
-        assert.equal(PUSHUP_CONFIG.up, 140, '算完門檻改回來');
+        for (const up of UP_TRIALS) assert.match(text, new RegExp('\\| ' + up + '°(（現在的門檻）)? \\| A MediaPipe（檔案沒寫模型） \\| 1 \\| 1／1（100%） \\|'), up + '°');
+        assert.ok(WORKOUTS.pushup.create() instanceof PushupCounter, '算完換回網站現在的數法');
         for (const args of [[], [join(dir, 'labels')], [join(dir, 'labels'), join(dir, 'rec'), '--out'], [join(dir, 'labels'), join(dir, 'nope')]]) {
             process.exitCode = 0;
             await main(args);
@@ -326,7 +341,7 @@ test('MM-Fit 的深蹲、弓箭步（12/9 第二輪）：照動作找錄製檔�
         await assert.rejects(collect(join(dir, 'labels'), join(dir, 'rec'), 'constructor'), /動作要是/);
 
         const text = reportLines({ sets, skipped: [], exercise: 'lunges' }).join('\n');
-        for (const s of ['# MM-Fit 真人的弓箭步：網站數得準不準、會不會報錯', '弓箭步 1 組（1 段錄影）、標註共 10 下', '| A MediaPipe（檔案沒寫模型） | 全部 | 10 | 0 | 10／10（100%） |', '| 模型 | 姿勢 | 看角度數的下數 | 正面數的 | 沒報錯 | 報的錯 |',
+        for (const s of ['# MM-Fit 真人的弓箭步：網站數得準不準、會不會報錯', '弓箭步 1 組（1 段錄影）、標註共 10 下', '| A MediaPipe（檔案沒寫模型） | 全部 | 10 | 0 | 10／10（100%） |', '| 模型 | 姿勢 | 看角度數的下數 | 只數次數的 | 沒報錯 | 報的錯 |',
             '## 5. 深度（兩腳裡彎得比較少的膝蓋最低的角度；網站：100° 以下到位）', '| w05 | 100 | — | 10 | 10 | 側面 | 0% |']) {
             assert.ok(text.includes(s), '報告裡要有：' + s);
         }

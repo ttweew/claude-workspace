@@ -32,22 +32,22 @@ test('正面也數：總結另外記正面數的下數；到位、最低和平�
     assert.ok(validSession(s));
     assert.deepEqual([frontCount(s), judgedCount(s)], [2, 2]);
     const lines = describe(s);
-    assert.equal(lines[0], '深蹲 4 下：到位 1、再低一點 0、太淺 1；正面數的 2 下（只數次數）');
+    assert.equal(lines[0], '深蹲 4 下：到位 1、再低一點 0、太淺 1；只數次數的 2 下');
     assert.match(lines[1], /^最低 80°、平均 100°，每下約 2\.1 秒/);
     // 沒有正面數的：格式和以前一樣（沒有 front 這一欄）
     assert.equal('front' in summarize('squat', [rep(80, 'good')], 0, 1000), false);
 });
 
-test('正面也數：全部是正面數的沒有最低、平均的角度，寫「正面看不到姿勢」', () => {
+test('正面也數：全部是正面數的沒有最低、平均的角度，寫「看不到姿勢」', () => {
     const s = summarize('lunge', [frontRep(), frontRep()], 0, 30000);
     assert.deepEqual([s.count, s.front, s.good, s.close, s.shallow, s.clean, 'best' in s, 'average' in s], [2, 2, 0, 0, 0, 0, false, false]);
     assert.ok(validSession(s));
     const lines = describe(s);
-    assert.equal(lines[0], '弓箭步 2 下：正面數的 2 下（只數次數）');
+    assert.equal(lines[0], '弓箭步 2 下：只數次數的 2 下');
     assert.match(lines[1], /^每下約 1\.6 秒/);
-    assert.ok(lines.includes('正面看不到姿勢，沒有判斷錯誤'));
+    assert.ok(lines.includes('看不到姿勢，沒有判斷錯誤'));
     const mixed = describe(summarize('squat', [rep(80, 'good'), frontRep()], 0, 1000));
-    assert.ok(mixed.includes('側面數的每一下都沒有偵測到錯誤'));
+    assert.ok(mixed.includes('看得到姿勢的每一下都沒有偵測到錯誤'));
 });
 
 test('正面也數：和上次比，到位比例、沒有錯誤的比例只算側面數的；有一次全部是正面數的就不比', () => {

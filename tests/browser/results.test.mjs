@@ -47,7 +47,8 @@ test('長條照比例、圓點和 90° 的虛線在對的位置（手機最窄 3
         await page.goto(site.base + 'results.html');
         const m = await page.evaluate(measure);
         const at = width + ' 寬：';
-        assert.equal(m.bars.length, 8 + 7 + 4 + 16, at + '每一條都有');
+        // 數次數 9 條、做對的沒被說做錯 7 條、做錯的抓得到 4 條、「改了什麼」以前和現在 16 條
+        assert.equal(m.bars.length, 9 + 7 + 4 + 16, at + '每一條都有');
         for (const b of m.bars) {
             assert.ok(b.want === 0 ? b.got === 0 : Math.abs(b.got - b.want) < 1, at + JSON.stringify(b));
             assert.ok(b.width >= 90, at + '長條夠長，看得出高低：' + JSON.stringify(b));

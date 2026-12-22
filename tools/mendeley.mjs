@@ -3,6 +3,7 @@
 // 資料：Mendeley Data「A Multi-View Raw Video Dataset of Seven Fitness Exercises with Good/Bad Form Labels」
 //   https://data.mendeley.com/datasets/kgbb3yn47p/3（CC BY 4.0）。26 人在健身房用手機拍，每個人每種動作做對（good）、做錯（bad）各一段，
 //   每一段有正面、側面、斜側面三支手機（同一次動作，各自開始、停止錄：多半只差 1～2 秒，少數差很多，例如 s021 做對的深蹲側面 12 秒、正面 30 秒）。
+//   伏地挺身有幾位三支手機不是同一次動作（12/22 看曲線：s001 做錯的，正面每一下 2.2 秒、側面 1.3 秒），三支手機的下數不能直接比。
 //   只標了做對或做錯，沒寫哪一種錯、做了幾下；臉作者打了馬賽克
 // 原始影片、錄製檔不放進 repo（.gitignore 的 datasets/）；怎麼做、結果、限制見 docs/mendeley.md
 // 用法（在專案資料夾）：
@@ -239,14 +240,15 @@ export function standRows(videos, trials = []) {
     return rows;
 }
 
-// 4. 伏地挺身數次數：網站照設計只數側面、斜側面；兩個模型在同一段側面影片數的一不一樣，正面、斜側面的段數到幾下
+// 4. 伏地挺身數次數（12/22 起哪個方向都數，js/analysis/press-count.js）：兩個模型在同一段側面影片數的一不一樣，每支手機的段數到幾下、其中幾下只數次數
 export function pushupCountRows(videos) {
     const list = videos.filter(v => v.exercise === 'push_up');
     const diffs = list.filter(v => v.camera === 'side').map(v => [countOf(v, 'A'), countOf(v, 'B')]).filter(([a, b]) => a !== null && b !== null).map(([a, b]) => b - a);
     const cams = [];
     for (const side of SIDES) for (const camera of CAMERAS) {
-        const counts = list.filter(v => v.camera === camera && v.sides[side]).map(v => v.sides[side].items.length);
-        if (counts.length) cams.push({ side, camera, n: counts.length, zero: counts.filter(c => c === 0).length, median: median(counts) });
+        const items = list.filter(v => v.camera === camera && v.sides[side]).map(v => v.sides[side].items), counts = items.map(x => x.length);
+        if (counts.length) cams.push({ side, camera, n: counts.length, zero: counts.filter(c => c === 0).length, median: median(counts),
+            total: counts.reduce((a, b) => a + b, 0), front: items.flat().filter(it => it.front).length });
     }
     return { agree: diffs.length ? tally(diffs) : null, cams };
 }
@@ -257,7 +259,7 @@ export function repRows(videos) {
     for (const side of SIDES) for (const exercise of Object.keys(EXERCISES)) for (const quality of QUALITIES) {
         const list = videos.filter(v => v.exercise === exercise && v.quality === quality && v.camera === 'side' && v.sides[side]);
         if (!list.length) continue;
-        // 正面數的那幾下（12/14 起，側面的影片偶爾有幾格判成正面）只數次數、沒判斷錯誤：報錯、AI、深度都不算
+        // 只數次數的那幾下（12/14 起側面的影片偶爾有幾格判成正面；12/22 起伏地挺身看不到手肘時）沒判斷錯誤：報錯、AI、深度都不算
         const items = list.flatMap(v => v.sides[side].items).filter(it => !it.front);
         const errors = new Map();
         let flagged = 0, aiGood = 0, aiN = 0;
@@ -305,7 +307,7 @@ export function reportLines({ videos, skipped, trials = [] }) {
     }
 
     lines.push('', '## 2. 拍攝角度：資料集寫的手機 → 網站看成哪一種', '', '每一段取看得到人的格子裡最多的那種。網站在側面、斜側面看角度數次數；'
-        + '深蹲 12/14 起正面拍時看屁股的高度、只數次數，伏地挺身正面照舊不數、會請人側身。', '',
+        + '深蹲 12/14 起正面拍時看屁股的高度、只數次數；伏地挺身 12/22 起不管哪個方向都看肩膀離手的高度，看不到手肘時只數次數。', '',
         '| 模型 | 資料集寫的 | 段數 | ' + VIEW_NAMES.side + ' | ' + VIEW_NAMES.oblique + ' | ' + VIEW_NAMES.front + ' | 看不出來 |', '|---|---|---|---|---|---|---|');
     for (const r of viewRows(videos)) {
         lines.push('| ' + who(r.side) + ' | ' + CAMERA_NAMES[r.camera] + ' | ' + r.n + ' | ' + r.count.side + ' | ' + r.count.oblique + ' | ' + r.count.front + ' | ' + r.count.none + ' |');
@@ -333,8 +335,8 @@ export function reportLines({ videos, skipped, trials = [] }) {
     }
 
     const pu = pushupCountRows(videos);
-    lines.push('', '## 4. 伏地挺身數次數（資料集沒有標做了幾下）', '', '| 模型 | 手機 | 段數 | 網站數到 0 下的段數 | 數到的下數（中位數） |', '|---|---|---|---|---|');
-    for (const r of pu.cams) lines.push('| ' + who(r.side) + ' | ' + CAMERA_NAMES[r.camera] + ' | ' + r.n + ' | ' + r.zero + ' | ' + (r.median === null ? '—' : r.median) + ' |');
+    lines.push('', '## 4. 伏地挺身數次數（資料集沒有標做了幾下）', '', '| 模型 | 手機 | 段數 | 網站數到 0 下的段數 | 數到的下數（中位數） | 共數到 | 其中只數次數的 |', '|---|---|---|---|---|---|---|');
+    for (const r of pu.cams) lines.push('| ' + who(r.side) + ' | ' + CAMERA_NAMES[r.camera] + ' | ' + r.n + ' | ' + r.zero + ' | ' + (r.median === null ? '—' : r.median) + ' | ' + r.total + ' | ' + r.front + ' |');
     if (pu.agree) lines.push('', '側面的同一段，兩個模型數到的：' + r2(pu.agree) + '。');
 
     const reps = repRows(videos);

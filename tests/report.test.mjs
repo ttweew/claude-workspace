@@ -249,7 +249,7 @@ test('正面也數（12/14）：正面數的那幾下記下數；不算漏掉、
     // 做對的 10 下：2 下正面數的；誤報 1 下 → 沒事 7 下
     const good = setResult(info('squat', 'good'), [...reps('', 'heel', '', '', '', '', '', ''), f(), f()], 'reps', 1, 'a.json', 'lite');
     assert.deepEqual([good.counted, good.countOk, good.front, good.falseAlarms], [10, true, 2, 1]);
-    assert.equal(countedText(good), '10 下（正面數的 2 下沒判斷錯誤）');
+    assert.equal(countedText(good), '10 下（只數次數的 2 下沒判斷錯誤）');
     // 故意前傾 5 下：1 下正面數的；抓到 3 下 → 漏掉 1 下（不是 2 下）
     const lean = setResult(info('squat', 'lean'), [...reps('lean', 'lean', '', 'lean'), f()], 'reps', 2, 'b.json', 'lite');
     assert.deepEqual([lean.counted, lean.front, lean.caught], [5, 1, 3]);
@@ -261,6 +261,6 @@ test('正面也數（12/14）：正面數的那幾下記下數；不算漏掉、
     // 舊的報表資料沒有 front：和以前一樣
     const old = { ...lean, front: undefined };
     assert.deepEqual(ruleTables([old])[0].lines[0].counts, { tp: 3, fn: 2, fp: 0, tn: 0 });
-    // 下載的 CSV：「正面數的」一欄
+    // 下載的 CSV：「只數次數的」一欄
     assert.ok(reportCsv([good]).split('\r\n')[1].startsWith('A,深蹲,做對,10,下,10,2,對,'), reportCsv([good]));
 });

@@ -28,7 +28,7 @@ export function coachPrompt(f) {
         Object.assign(data, { 到位: f.good, 再低一點: f.close, 太淺: f.shallow, 平均每下幾秒: f.tempo });
         // 全部是正面數的（12/14）沒有角度：不送 null，免得 Gemini 編角度
         if (f.lowest !== null && f.lowest !== undefined) Object.assign(data, { 最低角度: f.lowest, 平均最低角度: f.average });
-        if (f.front) data['正面數的（只數次數，看不到姿勢）'] = f.front;
+        if (f.front) data['只數次數的（看不到姿勢）'] = f.front;
         if (f.similarity !== null) data['和示範動作相似（0～100）'] = f.similarity;
     }
     if (f.errors.length) data.錯誤 = Object.fromEntries(f.errors.map(e => [e.name, e.count]));

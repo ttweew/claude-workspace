@@ -127,10 +127,10 @@ function showAi(id, reps, judged) {
     explainBox.hidden = explainMore.hidden = !explain;
     explainBox.textContent = explain ? explain + '。' : '';
     const each = explain && WORKOUTS[id].kind === 'hold' ? '次' : '下';
-    // 正面數的那幾下（12/14）AI 沒判（judged[k] 是 null）：寫「正面（只數次數），AI 沒判斷」
+    // 只數次數的、身體沒拍清楚的那幾下 AI 沒判（judged[k] 是 null）：寫「只數次數，AI 沒判斷」「看不清楚姿勢，AI 沒判斷」
     explainList.replaceChildren(...(explain ? reps.map((r, k) => {
         const li = document.createElement('li');
-        li.textContent = '第 ' + r.n + ' ' + each + ' ' + (judged[k] ? judgeText(judged[k].ai.label) + '：' + (explainRep(id, r, judged[k].ai) || '—') : FRONT_REP_TEXT + '，AI 沒判斷');
+        li.textContent = '第 ' + r.n + ' ' + each + ' ' + (judged[k] ? judgeText(judged[k].ai.label) + '：' + (explainRep(id, r, judged[k].ai) || '—') : (r.front ? FRONT_REP_TEXT : '看不清楚姿勢') + '，AI 沒判斷');
         return li;
     }) : []));
     // 你這一下 vs 標準動作（11/12）：分數最差的那一下最低點那一格的骨架（和首頁的運動總結同一下）
@@ -449,7 +449,7 @@ function showSquats() {
         return;
     }
     const s = summarize(id, reps, 0, 0);
-    // 正面也數的動作（12/14，深蹲、弓箭步）：正面拍也數得到次數
+    // 正面也數的動作（12/14 深蹲、弓箭步，12/22 伏地挺身）：正面拍也數得到次數
     const frontOk = FRONT_WORKOUTS.includes(id);
     squatSummary.textContent = s ? describe(s).join('。') : '沒有偵測到完整的' + w.name + '（' + (frontOk ? '側面拍最好，正面拍只數次數' : '要側面拍')
         + '；每一下都要伸直再彎下去' + (id === 'pushup' || id === 'plank' ? '，而且要趴著' : '') + '）';
@@ -464,7 +464,7 @@ function showSquats() {
     squatNote.textContent = (lateStart ? '錄製開始時已經在撐了：第 1 次只算錄到的秒數。' : '')
         + (earlyStop ? '停止錄製時還在撐：最後一次只算到停止錄製。' : '')
         + (lateStart || earlyStop ? '先按錄製、撐完起身再停止錄製，重播和首頁的總結才會一樣。' : '')
-        + w.hint + '。' + (frontOk ? '側面、斜側面拍時量角度、判斷姿勢；正面拍時只數次數（看屁股的高度），沒有角度、不判斷錯誤' : '只在側面、斜側面拍時計算')
+        + w.hint + '。' + (frontOk ? '側面、斜側面拍時量角度、判斷姿勢；正面拍時只數次數（看' + (id === 'pushup' ? '肩膀離手' : '屁股') + '的高度），沒有角度、不判斷錯誤' : '只在側面、斜側面拍時計算')
         + '；斜側面角度誤差約 10°，僅供參考。曲線圖上的虛線是每一下最低（棒式是開始）的時間點。';
     // 每一下的圖表：和首頁的運動總結同一套數字和畫法；下面的表格比較詳細，圖表就不再附表格
     const series = s ? repSeries(id, reps) : null;
