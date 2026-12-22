@@ -4,8 +4,11 @@
 //   例如標準動作 2.4 秒一下、使用者 4 秒一下，DTW 會把「蹲到最低」對到「蹲到最低」再比角度差，不會因為比較慢就扣分
 // 分數：對齊後平均每一點差幾度，差 0° 是 100 分，每差 1° 扣 2.5 分（平均差 4° 約 90 分、12° 約 70 分、40° 以上 0 分）
 // 對齊時最多偏移一下的 20%（Sakoe-Chiba 限制）：底部停久一點、上下快慢不同都對得起來，但蹲得淺不能靠「拉長對齊」混過去
-//   實測（合成曲線）：標準深蹲約 97 分、底部停 2 秒約 96 分、最低 100° 約 89 分、110° 約 82 分、125° 約 69 分
+//   實測（合成曲線，12/22 起）：標準深蹲約 99 分、底部停 2 秒約 97 分、最低 100° 約 86 分、110° 約 77 分、125° 約 59 分
 // 標準曲線取自示範動畫（js/ui/demo.js）的標準姿勢，和使用者看到的示範一樣
+// 只比同一段（12/22）：每一下的曲線從「站直／伸直的門檻」開始、回到門檻就結束（reps.js），標準曲線也剪成一樣的頭尾再比
+//   門檻放寬後（深蹲 150°、伏地挺身 140°），沒剪的話標準曲線多出頭尾 168°→150° 那一段，同一下平白少 3～4 分；
+//   剪了以後真人的同一下和以前差不多（中位數 +1 分），做到位的高一點、太淺的低一點，分得更開
 // 這是可以講得出原理的「智慧分析」：不用訓練資料，結果可以解釋（哪裡差、差幾度）
 
 import { POSES, angleAt } from '../ui/demo.js';
@@ -63,28 +66,49 @@ export function score(meanDiff) {
 
 // ---------- 標準曲線（示範動畫的一下：往下 → 停一下 → 往上） ----------
 const ease = t => t * t * (3 - 2 * t);
-function standardRep(angleOf) {
+// 整條標準曲線（還沒取樣）；per：每 0.1 秒幾點（要剪頭尾的用 10：剪的地方差不到 1°；弓箭步照以前用 1，分數一點都不變）
+function standardCurve(angleOf, per) {
     const out = [];
-    const DOWN = 13, HOLD = 4, UP = 13;   // 和示範動畫的節奏比例相同（往下 1.3 秒、停 0.4 秒、往上 1.3 秒）
+    const DOWN = 13 * per, HOLD = 4 * per, UP = 13 * per;   // 和示範動畫的節奏相同（往下 1.3 秒、停 0.4 秒、往上 1.3 秒）
     for (let i = 0; i <= DOWN; i++) out.push(angleOf(ease(i / DOWN)));
     for (let i = 0; i < HOLD; i++) out.push(angleOf(1));
     for (let i = UP; i >= 0; i--) out.push(angleOf(ease(i / UP)));
-    return resample(out.map((v, i) => ({ t: i, v })));
+    return out;
 }
 const knee = pose => { const [, hip, k, ankle] = pose.lines[0]; return angleAt(hip, k, ankle); };
-export const TEMPLATES = {
-    squat: standardRep(d => knee(POSES.squat(d))),
-    pushup: standardRep(d => { const [sh, el, hand] = POSES.pushup(d).lines[1]; return angleAt(sh, el, hand); }),
-    lunge: standardRep(d => {
+const CURVES = {
+    squat: standardCurve(d => knee(POSES.squat(d)), 10),
+    pushup: standardCurve(d => { const [sh, el, hand] = POSES.pushup(d).lines[1]; return angleAt(sh, el, hand); }, 10),
+    lunge: standardCurve(d => {
         const p = POSES.lunge(d);
         const [, hip, kF, f] = p.lines[0], [h2, kB, b] = p.lines[1];
         return Math.max(angleAt(hip, kF, f), angleAt(h2, kB, b));
-    })
+    }, 1)
 };
+
+// 剪頭尾的動作：12/22 改了門檻的這兩個。弓箭步的門檻沒改，分數照以前的算法
+//   試過弓箭步也剪：火柴人的分數變成接近 100，只用火柴人訓練的弓箭步 AI 就學成「分數沒那麼高就是做錯」，
+//   MM-Fit 真人的弓箭步 208 下，說做對的從 181 下變成 8 下。有真人的弓箭步可以訓練時再一起改
+const CLIPPED = ['squat', 'pushup'];
+
+// 標準曲線剪頭尾：開頭從 from 度以下開始、結尾到 to 度為止，再取樣成 40 點
+//   剪掉的只有比「使用者這一下的頭尾」還直的部分；使用者的頭尾一定在門檻以上（reps.js），所以蹲得淺、沒伸直不會因為剪了而加分
+export function templateFor(workoutId, from = Infinity, to = Infinity) {
+    const curve = Object.prototype.hasOwnProperty.call(CURVES, workoutId) ? CURVES[workoutId] : null;
+    if (!curve) return null;
+    const bottom = curve.indexOf(Math.min(...curve));
+    let a = 0, b = curve.length - 1;
+    if (CLIPPED.includes(workoutId)) {
+        while (a < bottom && curve[a] > from) a++;
+        while (b > bottom && curve[b] > to) b--;
+    }
+    return resample(curve.slice(a, b + 1).map((v, i) => ({ t: i, v })));
+}
+export const TEMPLATES = Object.fromEntries(Object.keys(CURVES).map(id => [id, templateFor(id)]));
 
 // 一下的相似度（0～100），沒有標準曲線（例如棒式）或點太少時回傳 null
 export function repSimilarity(workoutId, samples) {
-    const template = TEMPLATES[workoutId];
-    if (!template || !samples || samples.length < 5) return null;
-    return score(dtw(resample(samples), template));
+    if (!samples || samples.length < 5) return null;
+    const template = templateFor(workoutId, samples[0].v, samples[samples.length - 1].v);
+    return template ? score(dtw(resample(samples), template)) : null;
 }

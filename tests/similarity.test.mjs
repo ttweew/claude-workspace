@@ -1,7 +1,7 @@
 // 動作相似度（js/analysis/similarity.js）：DTW 對齊、分數、標準曲線
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dtw, resample, score, repSimilarity, TEMPLATES } from '../js/analysis/similarity.js';
+import { dtw, resample, score, repSimilarity, templateFor, TEMPLATES } from '../js/analysis/similarity.js';
 
 const curve = (min, seconds, top = 168) => {
     const out = [];
@@ -40,6 +40,34 @@ test('每一下的相似度：標準的深蹲 ≥ 90、慢慢蹲也 ≥ 90、只
     assert.ok(half < 75 && half < good - 15, 'half ' + half);
     assert.equal(repSimilarity('plank', curve(86, 2.4)), null);
     assert.equal(repSimilarity('squat', curve(86, 0.1)), null, '點太少');
+});
+
+test('只比同一段（12/22）：計次的一下從門檻開始、到門檻結束，標準曲線也剪成一樣的頭尾；剪了不會讓蹲得淺的加分', () => {
+    const cut = (samples, up) => {
+        const a = samples.findIndex(s => s.v < up), b = samples.length - [...samples].reverse().findIndex(s => s.v < up);
+        return samples.slice(Math.max(0, a - 1), b + 1);
+    };
+    const both = min => [repSimilarity('squat', curve(min, 2.4)), repSimilarity('squat', cut(curve(min, 2.4), 150))];
+    const [whole, part] = both(86);
+    assert.ok(Math.abs(whole - part) <= 3, '標準的：整條 ' + whole + '、從 150° 開始 ' + part);
+    // 蹲得淺的：剪掉的是本來就對得上的頭尾，不會加分；越淺越低
+    const scores = [100, 115, 130].map(min => {
+        const [w, q] = both(min);
+        assert.ok(q <= w + 1, '最低 ' + min + '°：整條 ' + w + '、從 150° 開始 ' + q);
+        return q;
+    });
+    assert.ok(part > scores[0] && scores[0] > scores[1] && scores[1] > scores[2], [part, ...scores].join('、'));
+    // 沒有剪的話，同一下頭尾各少 18°，會少好幾分
+    const s = resample(cut(curve(86, 2.4), 150));
+    assert.ok(score(dtw(s, templateFor('squat', 150, 150))) >= score(dtw(s, TEMPLATES.squat)) + 3);
+    // 頭尾剪在使用者的角度；最低點一樣
+    const t = templateFor('squat', 150, 155);
+    assert.ok(t[0] <= 150 && t[0] > 148 && t[39] <= 155 && t[39] > 153, t[0] + '、' + t[39]);
+    assert.ok(Math.abs(Math.min(...t) - 85) < 1);
+    // 弓箭步不剪（門檻沒改；剪了的話，只用火柴人訓練的弓箭步 AI 會把真人的幾乎都說成做錯）
+    assert.deepEqual(templateFor('lunge', 140, 140), TEMPLATES.lunge);
+    // 沒有標準曲線的動作（包括 constructor 這種名字）
+    for (const id of ['plank', 'constructor', '__proto__', null]) assert.equal(templateFor(id), null, String(id));
 });
 
 test('從骨架算起（和鏡頭畫面同一套流程）：示範動畫的標準深蹲、伏地挺身、弓箭步 ≥ 90 分，只做一半的明顯比較低', async () => {

@@ -159,9 +159,11 @@ export const MAX_LENGTH_GAP_S = 3;
 //   B 找到人要有這個比例以上才拿來當參考（找不到人的格子，屁股的高度也是斷的）
 export const REF_SIDE = 'B';
 export const REF_MIN_FOUND = 0.8;
-// 試算「站直」的門檻（js/analysis/squat.js 的 SQUAT_CONFIG.up，網站 160°）：12/10 看到很多人連續蹲、站起來膝蓋只到 148～156°
-//   （s010 做對：側面 16 下，網站只數到 4 下，見 docs/mendeley.md）
-export const STAND_TRIALS = [150];
+// 試算別的「站直」門檻（js/analysis/squat.js 的 SQUAT_CONFIG.up）：12/10 看到很多人連續蹲、站起來膝蓋只到 148～156°
+//   （s010 做對：側面 16 下，那時要 160° 才算站直，只數到 4 下，見 docs/mendeley.md）
+//   12/22 網站改成 150°，留著以前的 160° 一起列出來比
+export const OLD_STAND = 160;
+export const STAND_TRIALS = [OLD_STAND];
 export async function withStand(up, fn) {
     if (!Number.isFinite(up) || up <= SQUAT_CONFIG.down || up > 180) throw new Error('站直的門檻要在 ' + SQUAT_CONFIG.down + '° 和 180° 之間');
     const before = SQUAT_CONFIG.up;
@@ -317,7 +319,7 @@ export function reportLines({ videos, skipped, trials = [] }) {
     const stand = standRows(videos, trials);
     if (stand.length) {
         lines.push('', '同一段側面影片：網站數的（膝蓋的角度）減 ' + who(REF_SIDE) + ' 看屁股的高度（' + REF_SIDE + ' 找到人 ' + Math.round(REF_MIN_FOUND * 100) + '% 以上、量得到的段）。'
-            + '網站現在膝蓋 ' + SQUAT_CONFIG.up + '° 以上才算站直、這一下做完' + (trials.length ? '；' + trials.map(x => x.up + '°').join('、') + ' 是試算，網站沒有改' : '') + '。', '',
+            + '網站現在膝蓋 ' + SQUAT_CONFIG.up + '° 以上才算站直、這一下做完' + (trials.length ? '；' + trials.map(x => x.up + '°' + (x.up === OLD_STAND ? '（12/22 以前的門檻）' : '')).join('、') + ' 是試算' : '') + '。', '',
             '| 站直 | 模型 | 資料集 | 段數 | 一樣 | 差 1 下 | 少 2 下以上 | 多 2 下以上 | 差幾下（中位數） | 數到的下數／看屁股的 |', '|---|---|---|---|---|---|---|---|---|---|');
         for (const r of stand) {
             lines.push('| ' + r.up + '°' + (r.up === SQUAT_CONFIG.up ? '（網站）' : '') + ' | ' + who(r.side) + ' | ' + QUALITY_NAMES[r.quality] + ' | ' + r.n + ' | ' + pct(r.same, r.n)

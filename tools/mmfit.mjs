@@ -128,6 +128,7 @@ export async function analyzeFile(text, exercise = 'pushups') {
 // 試算「伸直」的門檻（js/analysis/workouts.js 的 PUSHUP_CONFIG.up）換成別的數字：暫時改掉、算完一定改回來
 // 網站每次開始計次才照設定建立計次器（tracker.js），所以算的期間改掉就會用新的數字；只用在這個工具，不改網站
 // 12/9 MM-Fit 側面拍的組，很多人伸直時畫面上的手肘只有 135～148°，沒到 150° 就一下都不算（見 docs/mmfit.md）
+//   12/22 網站從 150° 改成 140°；其他的留著一起列出來比
 export const UP_TRIALS = [150, 145, 140, 135, 130];
 export async function withUp(up, fn) {
     if (!Number.isFinite(up) || up <= PUSHUP_CONFIG.down || up > 180) throw new Error('伸直的門檻要在 ' + PUSHUP_CONFIG.down + '° 和 180° 之間');
@@ -320,7 +321,7 @@ export function reportLines({ sets, skipped, trials = [], exercise = 'pushups' }
 
     if (trials.length) {
         lines.push('', head('伸直的門檻改成幾度會怎樣（側面、斜側面的組）'), '',
-            '網站現在手肘 ' + PUSHUP_CONFIG.up + '° 以上才算伸直、這一下做完。只是試算，網站沒有改。', '',
+            '網站現在手肘 ' + PUSHUP_CONFIG.up + '° 以上才算伸直、這一下做完。其他的是試算。', '',
             '| 伸直的門檻 | 模型 | 組數 | 剛好 | 少算的組 | 多算的組 | 標註的下數 | 網站數到 |', '|---|---|---|---|---|---|---|---|');
         for (const r of trialRows(trials)) {
             lines.push('| ' + r.up + '°' + (r.up === PUSHUP_CONFIG.up ? '（現在）' : '') + ' | ' + r.side + ' ' + modelName(models[r.side]) + ' | ' + r.n + ' | ' + pct(r.exact, r.n)

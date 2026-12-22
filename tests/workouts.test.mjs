@@ -44,6 +44,29 @@ test('深蹲（示範動畫）：3 下都算到，蹲到 85° 是蹲到位、淺
     assert.equal(WORKOUTS.lunge.toast({ n: 2, min: null, depth: null, front: true }), '第 2 下 · 正面（只數次數）');
 });
 
+test('深蹲：連續做、站起來膝蓋只到約 153° 就蹲下一下，每一下都算（12/22 站直 160° → 150°）；站著膝蓋微彎、上下晃不算', () => {
+    const pipeline = new PosePipeline(), counter = WORKOUTS.squat.create();
+    let t = 0;
+    const step = depth => counter.update(pipeline.process(demoLandmarks('squat', depth), t += 33, W, H), t);
+    const go = (from, to, n) => { for (let i = 1; i <= n; i++) step(from + (to - from) * i / n); };
+    for (let i = 0; i < 30; i++) step(0);
+    // 深度 0.18 時膝蓋約 153°。Mendeley 的 s010 就是這樣：側面蹲 16 下，以前只數到 4 下
+    let from = 0;
+    for (let k = 0; k < 6; k++) {
+        go(from, 1, 30);
+        go(1, 1, 6);
+        go(1, 0.18, 30);
+        from = 0.18;
+    }
+    assert.equal(counter.reps.length, 6);
+    // 休息：站著膝蓋微彎，每秒上下晃一次（膝蓋約 153° ↔ 141°，到不了 135°），晃 20 秒
+    for (let k = 0; k < 20; k++) {
+        go(0.18, 0.32, 15);
+        go(0.32, 0.18, 15);
+    }
+    assert.equal(counter.reps.length, 6, '微彎晃動不算');
+});
+
 test('伏地挺身（示範動畫）：手肘 89° 到位；只下去一半是再低一點／太淺；下去不到 120° 不算', () => {
     const { counter } = run('pushup', [1, 0.75, 0.5, 0.3, 1]);
     assert.equal(counter.reps.length, 4, counter.reps.map(r => Math.round(r.min)).join(','));

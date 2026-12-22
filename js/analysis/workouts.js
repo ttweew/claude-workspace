@@ -40,8 +40,11 @@ export const LUNGE_CONFIG = {
     frontInfo: FRONT_INFO
 };
 
+// 伸直 12/22 從 150° 放寬到 140°：真人撐起來時，側面拍的手肘在畫面上常常只有 135～148°
+//   MM-Fit 側面、斜側面拍的組，MediaPipe 數到 184 → 280 下（標註 419 下）、YOLO 275 → 354 下（459 下），一組都沒有多數；
+//   135° 再多一點點，但是離「有彎下去」的 120° 太近，手肘抖一下就容易多算
 export const PUSHUP_CONFIG = {
-    up: 150, down: 120, good: 95, close: 110,
+    up: 140, down: 120, good: 95, close: 110,
     metric: (pose, counter) => clearerAngle(pose, counter, 'ELBOW'),
     position: pose => (lying(pose) ? null : '伏地挺身：趴下撐好、側面對著鏡頭就開始計算'),
     frontPrompt: '請側身對著鏡頭，正面拍手肘角度不準'

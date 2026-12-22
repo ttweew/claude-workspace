@@ -58,7 +58,7 @@ test('深蹲 6 下：總結、流暢度、穩定度（後 3 下晃得多）、�
     assert.equal(expected.length, 6);
     sway.forEach((v, i) => assert.ok(Math.abs(v - expected[i]) <= 0.1, '第 ' + (i + 1) + ' 下：瀏覽器 ' + sway + '，node ' + expected));
     assert.ok(Math.max(...sway.slice(0, 3)) <= 2.5 && Math.min(...sway.slice(3)) >= 5, '前 3 下沒晃、後 3 下晃得多：' + sway);
-    const m = s.stability.match(/^動作穩定度：重心前後晃動平均 ([\d.]+)%（小腿長 100%；示範動畫 2\.3%），最多的是第 \d 下（[\d.]+%）；前段（第 1～2 下）([\d.]+)% → 後段（第 5～6 下）([\d.]+)%$/);
+    const m = s.stability.match(/^動作穩定度：重心前後晃動平均 ([\d.]+)%（小腿長 100%；示範動畫 1\.6%），最多的是第 \d 下（[\d.]+%）；前段（第 1～2 下）([\d.]+)% → 後段（第 5～6 下）([\d.]+)%$/);
     assert.ok(m, s.stability);
     assert.equal(+m[1], Math.round(sway.reduce((a, b) => a + b, 0) / 6 * 10) / 10, '平均就是表格的平均');
     assert.equal(+m[3], Math.round((sway[4] + sway[5]) / 2 * 10) / 10, '後段是第 5、6 下的平均');
@@ -109,7 +109,7 @@ test('伏地挺身 3 下：沒有穩定度；320 寬的手機：總結、表格�
         assert.match(t.ai, /^AI：(做對|塌腰|屁股太高)（\d+%） · \d+ 分$/);
         assert.ok(t.left >= 0 && t.right <= 320, '提示在畫面裡：' + t.left + '～' + t.right);
     }
-    assert.match(s.ai, /^AI 判斷（模型用火柴人和 21 位真人（公開資料）訓練）：.+；和規則一樣 \d 下/);
+    assert.match(s.ai, /^AI 判斷（模型用火柴人和 22 位真人（公開資料）訓練）：.+；和規則一樣 \d 下/);
     assert.deepEqual(page.errors, []);
     await context.close();
 });
