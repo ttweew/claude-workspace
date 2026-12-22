@@ -29,7 +29,7 @@ export const SQUAT_CONFIG = {
     // 髖部角度也記下最小值（身體前傾多少），重播分析的表格會列出來
     aux: (pose, counter) => pose.angles[counter.side + '_HIP'] ?? null,
     frontPrompt: '請側身對著鏡頭，正面拍膝蓋角度不準',
-    // 正面也數（12/14，front-count.js）：面對鏡頭時看屁股的高度數次數，不判斷深度和姿勢
+    // 正面也數（12/14，front-count.js）：面對鏡頭時看屁股往下多少數次數，不判斷深度和姿勢
     front: HIP_RULES.squat,
     frontInfo: FRONT_INFO,
     // 舊的欄位名稱（重播分析、錄製檔的分析都用這兩個）

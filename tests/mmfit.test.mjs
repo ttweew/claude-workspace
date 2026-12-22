@@ -199,7 +199,7 @@ test('MM-Fit 報告（12/9）：段落照順序編號；一下都沒數到不列
     const lunge = reportLines({ sets, skipped: [], exercise: 'lunges' }).join('\n');
     assert.deepEqual(numbers(lunge), ['1.', '2.', '3.', '4.', '5.', '6.'], '第 2 段是正面的試算（不是伸直的門檻）');
     assert.ok(lunge.includes('## 2. 正面也數：網站（邊做邊數）和試算（整組算完）'));
-    assert.ok(lunge.includes('側面、斜側面看角度數，正面看屁股的高度、只數次數，12/14 起'));
+    assert.ok(lunge.includes('側面、斜側面看角度數，正面看屁股、只數次數，12/14 起'));
     assert.ok(lunge.includes('\nB YOLO26n 沒有腳跟、腳尖的點，判斷不了「膝超過腳尖」：上面的「沒報錯」和下面 AI 說的「做對」都沒有看這一項。\n'));
     assert.ok(!lunge.includes('A MediaPipe lite 沒有腳跟'), 'MediaPipe 有腳跟、腳尖');
     assert.ok(lunge.includes('| A MediaPipe lite | 全部 | 10 | 0 | 0／10（0%） | 膝超過腳尖 10 |'));
@@ -402,7 +402,7 @@ test('MM-Fit 正面也數的報告：網站（邊做邊數）、試算看屁股�
     assert.equal(hipRows(sets.slice(0, 2)).length, 4, '只有選門檻用的段：不分開列');
 
     const text = reportLines({ sets, skipped: [], exercise: 'squats' }).join('\n');
-    for (const s of ['## 2. 正面也數：網站（邊做邊數）和試算（整組算完）', '低於 0.75 算蹲下、回到 0.9 以上算一下（只數次數）', '門檻是用 w00～w08 選的',
+    for (const s of ['## 2. 正面也數：網站（邊做邊數）和試算（整組算完）', '12/22 起看屁股往下多少', '低於 0.75 算蹲下、回到 0.9 以上算一下', '門檻是用 w00～w08 選的',
         '| A MediaPipe lite | 試算：選門檻時沒看過的 | 2 | 1／2（50%） | 1 | 0 | 18 | 19 |', '| B YOLO26n | 網站（正面也數，邊做邊數） | 3 | 0／3（0%） | 1 | 2 | 30 | 9 |']) {
         assert.ok(text.includes(s), '報告裡要有：' + s);
     }

@@ -1,20 +1,22 @@
-// 正面也數（js/analysis/front-count.js、RepCounter 的 front，12/14）：只用合成的點和示範動畫的火柴人
+// 正面也數（js/analysis/front-count.js、RepCounter 的 front，12/14；12/22 改看屁股自己往下多少）：
+// 只用合成的點、合成的人（針孔鏡頭）和示範動畫的火柴人
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FrontCounter, HIP_RULES, hipHeight, MIN_SAMPLES, STAND_WINDOW_MS, VIEW_KEEP_MS } from '../js/analysis/front-count.js';
+import { FrontCounter, HIP_RULES, hipPoints, VIEW_KEEP_MS } from '../js/analysis/front-count.js';
 import { RepCounter } from '../js/analysis/reps.js';
 import { SQUAT_CONFIG } from '../js/analysis/squat.js';
 import { LUNGE_CONFIG, WORKOUTS } from '../js/analysis/workouts.js';
-import { HIP_RULES as TOOL_RULES } from '../tools/hip-count.mjs';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
 import { parseRecording } from '../js/data/replay-core.js';
 import { makeDemoRecording } from './helpers.mjs';
 
-// 33 點：屁股在 y = 0.4，腳踝在 0.4 + h（h 是屁股離腳踝多高，畫面高度的比例）；其他點放在中間
-function points(h, { vis = 0.9, ankleY } = {}) {
+// 33 點：腳踝在 y = 0.85，屁股在上面 h（h 是腿長，畫面高度的比例，站直是 0.4），肩膀在屁股上面 0.25、寬 0.2；其他點放在中間
+function points(h, { vis = 0.9, ankleVis = vis } = {}) {
     const lm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: vis }));
-    for (const i of [23, 24]) lm[i] = { x: i === 23 ? 0.45 : 0.55, y: 0.4, z: 0, visibility: vis };
-    for (const i of [27, 28]) lm[i] = { x: i === 27 ? 0.45 : 0.55, y: ankleY ?? 0.4 + h, z: 0, visibility: vis };
+    const put = (pair, dx, y, v = vis) => pair.forEach((i, k) => { lm[i] = { x: 0.5 + (k ? dx : -dx), y, z: 0, visibility: v }; });
+    put([11, 12], 0.1, 0.85 - h - 0.25);
+    put([23, 24], 0.05, 0.85 - h);
+    put([27, 28], 0.05, 0.85, ankleVis);
     return lm;
 }
 
@@ -30,35 +32,49 @@ function feed(counter, state, from, to, ms, opts) {
     return reps;
 }
 
-test('正面也數：屁股離腳踝多高＝兩邊腳踝的 y 平均 − 兩邊屁股的 y 平均；四個點都要量得到、在畫面裡', () => {
-    assert.ok(Math.abs(hipHeight(points(0.4)) - 0.4) < 1e-9);
+const near = (a, b, d = 1e-9) => assert.ok(Math.abs(a - b) < d, a + ' 應該是 ' + b);
+
+test('正面也數：一格量四個數字：屁股的位置、軀幹長、肩膀多寬、腿長（看得到的腳踝平均）', () => {
+    const p = hipPoints(points(0.4));
+    near(p.hip, 0.45);
+    near(p.torso, 0.25);
+    near(p.wide, 0.2);
+    near(p.leg, 0.4);
+    // 一隻腳踝比較高（往後踩）：兩隻平均；一隻看不清楚：用看得到的那隻；在畫面外（鏡頭太近時模型腦補的腳）也不用
     const one = points(0.4);
-    one[27].y = 0.9;   // 兩邊腳踝取平均：(0.9 + 0.8) / 2 − 0.4
-    assert.ok(Math.abs(hipHeight(one) - 0.45) < 1e-9);
-    // 深蹲（12/22）：看比較低的那隻，踩在地上的
-    assert.ok(Math.abs(hipHeight(one, 'low') - 0.5) < 1e-9);
-    assert.equal(hipHeight(points(0.4, { vis: 0.6 })), null, '可信度不到 0.65');
-    assert.equal(hipHeight(points(0.7)), null, '腳踝在畫面外（y = 1.1）：鏡頭太近時模型腦補的腳');
+    one[27].y = 0.75;
+    near(hipPoints(one).leg, 0.35);
+    one[28].visibility = 0.5;
+    near(hipPoints(one).leg, 0.3);
+    one[28] = { x: 0.5, y: 1.05, z: 0, visibility: 0.9 };
+    near(hipPoints(one).leg, 0.3);
+    assert.equal(hipPoints(points(0.4, { ankleVis: 0.6 })).leg, null, '兩隻腳踝都看不清楚：屁股照樣量');
+    // 看可信度，不看畫骨架的 visible（擋鬼點要連續 0.75 以上才畫）
     const hidden = points(0.4);
-    hidden[28] = { ...hidden[28], visible: false, visibility: 0.72 };
-    assert.ok(hipHeight(hidden) !== null, '看可信度，不看畫骨架的 visible（擋鬼點要連續 0.75 以上才畫）');
-    const missing = points(0.4);
-    missing[24] = undefined;
-    assert.equal(hipHeight(missing), null);
-    assert.equal(hipHeight(null), null);
-    assert.equal(hipHeight(points(0.4).map(p => ({ ...p, y: NaN }))), null);
+    hidden[24] = { ...hidden[24], visible: false, visibility: 0.72 };
+    assert.ok(hipPoints(hidden) !== null);
+    // 屁股、肩膀有一個看不清楚、沒有這個點、不是數字、跑到畫面外：這一格不量
+    for (const bad of [{ visibility: 0.6 }, null, { y: NaN }, { x: Infinity }]) for (const i of [11, 24]) {
+        const lm = points(0.4);
+        lm[i] = bad && { ...lm[i], ...bad };
+        assert.equal(hipPoints(lm), null, i + ' ' + JSON.stringify(bad));
+    }
+    const low = points(0.4);
+    low[23].y = 1.2;
+    assert.equal(hipPoints(low), null);
+    for (const none of [null, undefined, 'x', []]) assert.equal(hipPoints(none), null);
 });
 
-test('正面也數：門檻和試算工具同一份（tools/hip-count.mjs 從網站匯入）', () => {
-    assert.equal(TOOL_RULES, HIP_RULES);
-    assert.deepEqual(HIP_RULES, { squat: { down: 0.75, up: 0.9, foot: 'low' }, lunge: { down: 0.8, up: 0.92, foot: 'mean' } });
+test('正面也數：屁股要往下腿長的多少（和 12/9 選的一樣），深度計的圈在同一個地方滿', () => {
+    assert.deepEqual(Object.fromEntries(Object.entries(HIP_RULES).map(([k, r]) => [k, [r.drop, r.down]])), { squat: [0.25, 0.75], lunge: [0.2, 0.8] });
+    for (const r of Object.values(HIP_RULES)) assert.ok(r.up > r.down && r.up < 1);
 });
 
 // 12/22 MM-Fit 休息的片段：一位先生面對鏡頭踢腿、把腳往後拉，29 分鐘被算了 14 下深蹲
 test('正面也數的深蹲：站著把一隻腳抬起來（踢腿、把腳往後拉）、原地踏步都不算；抬完腳再蹲照樣算', () => {
     const c = new FrontCounter(HIP_RULES.squat), s = { t: 0 };
     feed(c, s, 0.4, 0.4, 1000);
-    // 一隻腳踝抬到膝蓋的高度（屁股到地的一半多一點）：兩腳平均的高度是站直的 72%，以前會被當成蹲下去
+    // 一隻腳踝抬到膝蓋的高度（屁股到地的一半多一點）：兩腳平均的高度是站直的 72%，12/22 以前會被當成蹲下去
     const kick = (foot, ms = 800) => {
         const reps = [], n = Math.round(ms / 33);
         for (let k = 0; k <= n; k++) {
@@ -104,36 +120,114 @@ test('正面也數：兩個門檻中間不算；太快的不算；量不到的�
     assert.equal(reps.length, 1);
 });
 
-test('正面也數：量得到的格子不到 MIN_SAMPLES 不數；一開始就蹲著的那一下不算', () => {
+test('正面也數：看得到腳踝快半秒才開始量；一開始就蹲著的那一下不算；腳踝一直看不到就不數', () => {
     const c = new FrontCounter(HIP_RULES.squat), s = { t: 0 };
-    let ratio = null;
-    for (let k = 0; k < MIN_SAMPLES - 1; k++) ratio = c.update(points(0.4), s.t += 33).ratio;
-    assert.equal(ratio, null);
-    assert.ok(c.update(points(0.4), s.t += 33).ratio !== null, '第 MIN_SAMPLES 格開始量比例');
+    let first = null;
+    while (first === null) first = c.update(points(0.4), s.t += 33).ratio;
+    assert.ok(s.t >= 450 && s.t <= 550, '從 ' + s.t + ' 毫秒開始量');
     const late = new FrontCounter(HIP_RULES.squat), s2 = { t: 0 };
-    // 一開始就蹲著（站直的高度還不知道）、站起來：不算；接著正常蹲一下：算
-    const reps = [...feed(late, s2, 0.22, 0.22, 400), ...feed(late, s2, 0.22, 0.4, 600), ...feed(late, s2, 0.4, 0.4, 600)];
+    // 一開始就蹲著、站起來：不算；接著正常蹲一下：算
+    const reps = [...feed(late, s2, 0.22, 0.22, 700), ...feed(late, s2, 0.22, 0.4, 600), ...feed(late, s2, 0.4, 0.4, 600)];
     assert.equal(reps.length, 0);
     reps.push(...feed(late, s2, 0.4, 0.24, 600), ...feed(late, s2, 0.24, 0.4, 600), ...feed(late, s2, 0.4, 0.4, 300));
     assert.equal(reps.length, 1);
+    const blind = new FrontCounter(HIP_RULES.squat), s3 = { t: 0 }, no = { ankleVis: 0.3 };
+    assert.deepEqual([...feed(blind, s3, 0.4, 0.4, 1000, no), ...feed(blind, s3, 0.4, 0.24, 600, no), ...feed(blind, s3, 0.24, 0.4, 600, no)], []);
 });
 
-test('正面也數：站直的高度看最近 20 秒（人往前走、變大了以後照樣數）', () => {
+// 12/22 MM-Fit 弓箭步（w03、w18）：做到最低時後腳被前腳擋住、或前腳踩出畫面，以前那幾格量不到，常漏數
+test('正面也數的弓箭步：做到最低時兩隻腳踝都看不到，照樣算', () => {
+    const c = new FrontCounter(HIP_RULES.lunge), s = { t: 0 }, no = { ankleVis: 0.2 }, reps = [];
+    feed(c, s, 0.4, 0.4, 1000);
+    for (let i = 0; i < 3; i++) reps.push(...feed(c, s, 0.4, 0.34, 300), ...feed(c, s, 0.34, 0.22, 400, no), ...feed(c, s, 0.22, 0.34, 400, no), ...feed(c, s, 0.34, 0.4, 300), ...feed(c, s, 0.4, 0.4, 300));
+    assert.equal(reps.length, 3);
+});
+
+test('正面也數：坐下來 20 秒再站起來不是一下，之後照樣數', () => {
     const c = new FrontCounter(HIP_RULES.squat), s = { t: 0 };
-    feed(c, s, 0.3, 0.3, 3000);
-    // 往前走：高度 0.3 → 0.45，站著超過 20 秒
-    feed(c, s, 0.3, 0.45, 1000);
-    feed(c, s, 0.45, 0.45, STAND_WINDOW_MS + 500);
-    assert.ok(Math.abs(c.standHeight() - 0.45) < 1e-6, '站直的高度更新成 0.45：' + c.standHeight());
-    // 蹲到 0.28：用舊的高度（0.3）是 0.93，不算；用新的高度是 0.62，算
-    const reps = [...feed(c, s, 0.45, 0.28, 600), ...feed(c, s, 0.28, 0.45, 600), ...feed(c, s, 0.45, 0.45, 300)];
-    assert.equal(reps.length, 1);
-    // 往後退：高度 0.45 → 0.3，站著超過 20 秒；站直的高度要跟著變小，不然站起來永遠不到「站直」
-    feed(c, s, 0.45, 0.3, 1000);
-    feed(c, s, 0.3, 0.3, STAND_WINDOW_MS + 500);
-    assert.ok(Math.abs(c.standHeight() - 0.3) < 1e-6, '站直的高度更新成 0.3：' + c.standHeight());
-    const back = [...feed(c, s, 0.3, 0.18, 600), ...feed(c, s, 0.18, 0.3, 600), ...feed(c, s, 0.3, 0.3, 300)];
-    assert.equal(back.length, 1);
+    feed(c, s, 0.4, 0.4, 1000);
+    assert.deepEqual([...feed(c, s, 0.4, 0.2, 1200), ...feed(c, s, 0.2, 0.2, 20000), ...feed(c, s, 0.2, 0.4, 1200), ...feed(c, s, 0.4, 0.4, 1000)], []);
+    assert.equal([...feed(c, s, 0.4, 0.24, 600), ...feed(c, s, 0.24, 0.4, 600)].length, 1);
+    // 組間坐著休息一分鐘，中間動一動（上下 4%，是坐著時腿長的四分之一）：記得站直的樣子，不會當成蹲
+    const rest = [...feed(c, s, 0.4, 0.16, 1200), ...feed(c, s, 0.16, 0.16, 30000)];
+    for (let i = 0; i < 5; i++) rest.push(...feed(c, s, 0.16, 0.115, 700), ...feed(c, s, 0.115, 0.16, 700), ...feed(c, s, 0.16, 0.16, 4000));
+    rest.push(...feed(c, s, 0.16, 0.4, 1200), ...feed(c, s, 0.4, 0.4, 1000));
+    assert.deepEqual(rest, []);
+    assert.equal([...feed(c, s, 0.4, 0.24, 600), ...feed(c, s, 0.24, 0.4, 600)].length, 1);
+});
+
+test('正面也數：3 秒以上沒看到人（可能手機移動過、換了人）重新開始；短短看不到照樣數', () => {
+    const c = new FrontCounter(HIP_RULES.squat), s = { t: 0 };
+    feed(c, s, 0.4, 0.4, 1000);
+    for (let k = 0; k < 100; k++) c.update(null, s.t += 33);
+    assert.equal(c.update(points(0.2), s.t += 33).ratio, null, '重新量站直的樣子');
+    // 換了一個遠一點的人（腿長一半）：用新的比例數
+    feed(c, s, 0.2, 0.2, 1000);
+    assert.equal([...feed(c, s, 0.2, 0.12, 600), ...feed(c, s, 0.12, 0.2, 600)].length, 1);
+});
+
+// ---------- 合成的人走來走去：站在 d 公尺外，手機鏡頭在 h 公尺高、往上仰 deg 度（針孔鏡頭，畫面直拿） ----------
+// 12/22 才發現：以前站直的高度記最近 20 秒，按了「開始」從手機旁邊走到定位再做，前面 20 秒一下都數不到
+const PHONES = { 地上: [0.2, 12], 椅子上: [0.5, 5], 桌上: [1, 0], 櫃子上: [1.5, -12] };
+function person({ d, dip = 0, lean = 0, kick = 0, step = 0 }, [h, deg]) {
+    const a = deg * Math.PI / 180, hip = 0.92 - dip, chest = [hip + 0.5 * Math.cos(lean), d - 0.5 * Math.sin(lean)];
+    const body = { 11: [-0.18, ...chest], 12: [0.18, ...chest], 23: [-0.1, hip, d], 24: [0.1, hip, d], 27: [-0.12, 0.08 + kick, d - step], 28: [0.12, 0.08 + step * 0.1, d + step] };
+    const lm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.9 }));
+    for (const [i, [x, y, z]] of Object.entries(body)) {
+        const up = y - h, deep = z * Math.cos(a) + up * Math.sin(a), q = 0.5 - 0.9 * (up * Math.cos(a) - z * Math.sin(a)) / deep;
+        lm[i] = { x: 0.5 + 1.2 * x / deep, y: q, visibility: q > 1.02 || q < -0.02 ? 0.2 : 0.95 };
+    }
+    return lm;
+}
+const half = u => (1 - Math.cos(Math.PI * u)) / 2, hump = u => (1 - Math.cos(2 * Math.PI * u)) / 2;
+const stand = (d, sec) => [sec, () => ({ d })];
+const walk = (a, b, sec) => [sec, u => ({ d: a + (b - a) * u, step: 0.15 * Math.sin(u * 12) })];
+const rep = (d, sec = 1.6, lean = 0.6) => [sec, u => ({ d, dip: 0.42 * hump(u), lean: lean * hump(u) })];
+const lunge = (d, side) => [2, u => ({ d: d - 0.3 * hump(u), dip: 0.3 * hump(u), step: side * 0.4 * hump(u) })];
+const times = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat();
+// script：一段一段 [幾秒, u（0～1）→ 姿勢]；加上偵測的小晃動（固定的亂數，每次一樣）
+function act(workout, phone, script, fps = 30) {
+    let seed = 11, t = 0, n = 0;
+    const shake = () => ((seed = seed * 16807 % 2147483647) / 2147483647 - 0.5) * 0.006;
+    const c = new FrontCounter(HIP_RULES[workout]);
+    for (const [sec, f] of script) for (let k = 1; k <= Math.round(sec * fps); k++) {
+        const lm = person(f(k / Math.round(sec * fps)), phone);
+        for (const q of lm) { q.x += shake(); q.y += shake(); }
+        if (c.update(lm, t += 1000 / fps).rep) n++;
+    }
+    return n;
+}
+function everywhere(name, workout, want, script, miss = 0) {
+    for (const [where, phone] of Object.entries(PHONES)) for (const fps of [30, 15]) {
+        const n = act(workout, phone, script, fps);
+        assert.ok(n <= want && n >= want - miss, `${name}（手機在${where}、每秒 ${fps} 格）：數到 ${n}，應該是 ${want}`);
+    }
+}
+
+test('正面也數：按了開始從手機旁邊走到定位再做，第一下就數得到（手機放四種高度）', () => {
+    const go = [stand(1.2, 1), walk(1.2, 3, 2.5)];
+    everywhere('停一下再蹲', 'squat', 5, [...go, stand(3, 0.6), ...times(5, () => [rep(3), stand(3, 0.3)])]);
+    // 走到定位沒停就連續蹲：前一兩下才知道人換了位置，最多少一下
+    everywhere('走到就連續蹲', 'squat', 8, [...go, ...times(8, () => [rep(3)]), stand(3, 1)], 1);
+    everywhere('停一下再做弓箭步', 'lunge', 6, [...go, stand(3, 0.6), ...times(6, i => [lunge(3, i % 2 ? 1 : -1), stand(3, 0.3)])]);
+    everywhere('從遠的地方走近再蹲', 'squat', 5, [stand(5, 1), walk(5, 3, 2.5), stand(3, 0.6), ...times(5, () => [rep(3), stand(3, 0.3)])]);
+});
+
+test('正面也數：走來走去、踢腿、只蹲一點點都不算', () => {
+    const pace = [stand(3, 1), ...times(3, () => [walk(3, 1.5, 2), walk(1.5, 3, 2)]), stand(3, 1)];
+    const kicks = [stand(3, 1), ...times(6, () => [[1, u => ({ d: 3, kick: 0.45 * hump(u) })], stand(3, 0.3)])];
+    for (const w of ['squat', 'lunge']) {
+        everywhere('走來走去', w, 0, pace);
+        everywhere('踢腿', w, 0, kicks);
+    }
+    everywhere('蹲 12 公分', 'squat', 0, [stand(3, 1), ...times(5, () => [[1.5, u => ({ d: 3, dip: 0.12 * hump(u) })], stand(3, 0.3)])]);
+});
+
+test('正面也數：蹲到底停 4 秒、上身很前傾，不會被當成站在比較遠的地方；每一下往前移一點也照樣數', () => {
+    const hold = lean => [[1, u => ({ d: 3, dip: 0.42 * half(u), lean: lean * half(u) })], [4, () => ({ d: 3, dip: 0.42, lean })],
+        [1, u => ({ d: 3, dip: 0.42 * (1 - half(u)), lean: lean * (1 - half(u)) })], stand(3, 1)];
+    everywhere('停 4 秒', 'squat', 3, [stand(3, 1), ...times(3, () => hold(0.9))]);
+    everywhere('往前移', 'squat', 8, [stand(3.4, 1), ...times(8, i => [[1.5, u => ({ d: 3.4 - 0.12 * (i + u), dip: 0.42 * hump(u), lean: 0.6 * hump(u) })]]), stand(2.44, 1)]);
 });
 
 test('正面也數：clearLow（角度那邊已經數了這一下）以後要重新站直才數下一下', () => {
@@ -383,11 +477,11 @@ test('計次加上正面也數：重來（reset）、鏡頭中斷（interrupt）
     run(c, s, STAND, LOW, 700, 'front');
     c.interrupt();
     assert.equal(c.front.low, null);
-    assert.equal(c.front.history.length, 0);
+    assert.equal(c.front.track.length, 0);
     run(c, s, LOW, STAND, 700, 'front');
     assert.equal(c.reps.length, 0, '中斷前蹲下去的那一下不算');
     c.reset();
-    assert.equal(c.front.history.length, 0);
+    assert.equal(c.front.track.length, 0);
 });
 
 test('計次加上正面也數：正面數到一下（finishFront）時，角度那邊進行中的那一下直接作廢、狀態是站直', () => {

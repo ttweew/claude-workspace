@@ -24,7 +24,7 @@ const quiet = x => (x < QUIET ? 0 : x);
 // 回傳 { fill（0～1）, tone（'' 白、'close' 黃、'good' 綠、'front' 藍）, word }；null：暫時看不到，維持上一格的樣子
 export function repGauge(out, config, words, done = false) {
     const idle = done ? DONE : { fill: 0, tone: '', word: words.down };
-    // 正面拍（只數次數）：圈跟著屁股的高度，藍色（和成績單「正面數的」同一個顏色），不寫到不到位
+    // 正面拍（只數次數）：圈跟著屁股往下多少，藍色（和成績單「正面數的」同一個顏色），不寫到不到位
     if (out.hip && out.low === null) {
         if (out.hip.ratio === null) return null;
         const { down, up } = config.front || HIP_RULES.squat;

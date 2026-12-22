@@ -162,7 +162,7 @@ test('Zenodo 深蹲：報告的每一段（拍攝角度、判對、深度、只�
     assert.deepEqual(aiRows(results).map(r => r.folder), ['00_Standard', '02_Err_GoodMorning']);
 
     const text = reportLines({ results, skipped: [{ file: 'a', why: '檔名不對' }] }, { aspect: [16, 9], fps: 30 }).join('\n');
-    for (const s of ['受測者 5 位、12 下', '16:9', '每秒 30 格', '跳過 1 個（檔名不對）', '## 1. 拍攝角度', '12/14 起改看屁股的高度、只數次數', '## 2.', '## 3. 深度', '## 4. 網站現在的 AI 模型',
+    for (const s of ['受測者 5 位、12 下', '16:9', '每秒 30 格', '跳過 1 個（檔名不對）', '## 1. 拍攝角度', '12/14 起改看屁股、只數次數', '## 2.', '## 3. 深度', '## 4. 網站現在的 AI 模型',
         '| 標準 | 做對 | 3 | 5 | 3 | 1 | 1 | 1 | 1 | 腳跟離地 1 | 1／2（50%） |', '| 早安式 | 上身前傾 | 2 | 5 | 4 | 1 | 0 | 1 | 1 | 上身前傾 2、腳跟離地 1 | 2／3（66.7%） |', '| 太淺 | 2 | 1 | 1 | 0 | 96°（88～96°） |']) {
         assert.ok(text.includes(s), '報告裡要有：' + s);
     }
@@ -186,7 +186,7 @@ test('Zenodo 深蹲：正面也數（看屁股的高度）：網站、試算每�
     assert.deepEqual([rows['02_Err_GoodMorning'].one, rows['02_Err_GoodMorning'].none], [1, 1], '沒有算的（hip 不是整數）當作量不到');
     assert.equal(rows['01_Err_Shallow'], undefined, '沒有的種類不列');
     const text = reportLines({ results, skipped: [] }).join('\n');
-    for (const s of ['## 5. 正面也數：網站（邊做邊數）和試算（整組算完）', '低於 0.75 算蹲下、回到 0.9 以上算一下。網站 12/14 起', '門檻是用 MM-Fit 選的',
+    for (const s of ['## 5. 正面也數：網站（邊做邊數）和試算（整組算完）', '網站：正面拍時看屁股往下多少', '低於 0.75 算蹲下、回到 0.9 以上算一下', '門檻是用 MM-Fit 選的',
         '| 標準 | 5 | 1／5（20%） | 2／5（40%） | 1 | 1 | 1 |', '| 早安式 | 2 | 0／2（0%） | 1／2（50%） | 0 | 0 | 1 |']) {
         assert.ok(text.includes(s), '報告裡要有：' + s);
     }
