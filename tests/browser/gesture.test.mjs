@@ -2,7 +2,7 @@
 // 舉著的時候畫面上倒數；首頁的開關關掉就不理手勢。做動作時不會誤觸：其他瀏覽器測試（深蹲、伏地挺身、棒式，手勢開著）照常
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, serve, open, script } from './harness.mjs';
+import { launch, serve, open, script, settings } from './harness.mjs';
 import { demoLandmarks } from '../helpers.mjs';
 import { P } from '../../js/skeleton/landmarks.js';
 
@@ -62,7 +62,7 @@ test('首頁的「手勢控制錄影」關掉：舉手不會開始錄影（會�
     await page.goto(site.base + 'index.html?workout=free');
     await page.waitForFunction(() => /已就緒|失敗/.test(document.getElementById('poseStatus').textContent), null, { timeout: 60000 });
     assert.equal(await page.isChecked('#gestureToggle'), true, '預設打開');
-    await page.click('#gestureToggle');
+    await settings(page, () => page.click('#gestureToggle'));
     assert.equal(await page.evaluate(() => localStorage.getItem('gestureControl')), '0');
     await page.reload();
     await page.waitForFunction(() => /已就緒|失敗/.test(document.getElementById('poseStatus').textContent), null, { timeout: 60000 });

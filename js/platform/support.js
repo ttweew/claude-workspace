@@ -67,6 +67,9 @@ export function describeDevice(ua = navigator.userAgent) {
     return { os, osVersion, osMajor: osVersion ? parseInt(osVersion, 10) : null, browser, inApp };
 }
 
+// 手機、平板（錄很久時記憶體不夠、有方向感測器）
+export const isPhone = () => ['iOS', 'iPadOS', 'Android'].includes(describeDevice().os);
+
 // 整體檢查：回傳每一項的結果，以及結論（level：'ok' 可以用、'warn' 可以用但有限制、'no' 不能用）
 export function checkSupport() {
     const device = describeDevice();

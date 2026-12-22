@@ -1,0 +1,950 @@
+/* 首頁和「設定」（第二輪打磨 3，12/22）。以前在 css/style.css，只有 index.html 用，拿出來重寫
+   手機由上往下：標題 → 上次的成績 → 四個動作 → 課表 → 更多玩法 → 我的紀錄 → 手機怎麼擺；設定收成另外一層
+   電腦：四個動作排一排、三種玩法排一排、紀錄和擺法左右各一半
+   顏色、字級、圓角、動畫時間照 docs/design-plan.md「第二輪」的標準 */
+
+.home main section {
+    padding: 0;
+    border-top: 0;
+}
+.home h2 {
+    margin: 0 0 12px;
+    font-size: 22px;
+}
+.home main {
+    display: grid;
+    gap: 32px;
+}
+.home main > * {
+    min-width: 0;
+}
+
+/* ---------- 標題、上次的成績 ---------- */
+.home .hero {
+    display: grid;
+    gap: 6px;
+    padding-bottom: 28px;
+}
+.home .intro {
+    max-width: none;
+    font-size: 16px;
+    text-wrap: balance;
+}
+.hero-art {
+    display: none;   /* 手機不放：四個動作的按鈕上就有火柴人 */
+}
+.home .last-card {
+    min-height: 80px;   /* 和 .has-last 先留的高度一樣 */
+    margin: 14px 0 0;
+}
+.last-text {
+    flex: 1;
+    min-width: 0;
+}
+.last-week {
+    display: grid;
+    flex: none;
+    justify-items: end;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 12px;
+}
+.last-week svg {
+    display: block;
+    width: 76px;
+    height: 10px;
+}
+.last-week circle {
+    fill: none;
+    stroke: #6A6F76;
+    stroke-width: 1.4;
+}
+.last-week circle.on {
+    fill: var(--accent);
+    stroke: var(--accent);
+}
+@media (max-width: 359px) {
+    .last-week { display: none; }
+}
+
+/* ---------- 四個動作 ---------- */
+.workout-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+.workout-btn {
+    position: relative;
+    display: grid;
+    align-content: end;
+    min-width: 0;
+    padding: 10px 14px 12px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.wb-art {
+    display: block;
+    width: 100%;
+    height: 88px;
+    margin-bottom: 6px;
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.wb-art .floor {
+    stroke: #4A4F56;
+    stroke-width: 3;
+}
+.wb-art .arc {
+    stroke: var(--accent);   /* 要彎到的那個角度：綠色＝到位 */
+    stroke-width: 5;
+}
+.wb-art circle {
+    stroke-width: 5;
+}
+.wb-name {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+.wb-sub {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.4;
+}
+/* 上次選的動作：白框（2 像素）、右上角白底打勾（不只靠顏色：有勾、框線變粗） */
+.workout-btn.current {
+    border-color: var(--chalk);
+    box-shadow: inset 0 0 0 1px var(--chalk);
+}
+.workout-btn.current::after {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--chalk);
+    color: var(--chalk-ink);
+    content: "✓" / "";   /* 螢幕閱讀器不唸這個勾（念 aria-current） */
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 22px;
+    text-align: center;
+}
+/* 用上次選的 AI 直接開始：「開始深蹲 · MediaPipe lite」 */
+.quick-line {
+    display: flex;
+    margin: 10px 0 0;
+}
+.quick-start {
+    flex: 1 1 100%;
+    min-height: 52px;
+    padding: 8px 14px;
+    border: 1px solid var(--chalk);
+    border-radius: 12px;
+    background: var(--chalk);
+    color: var(--chalk-ink);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.35;
+    text-align: center;
+    cursor: pointer;
+}
+@media (hover: hover) {
+    .workout-btn:hover { border-color: rgba(255, 255, 255, 0.28); background: #2B2E33; }
+    .workout-btn.current:hover { border-color: #FFFFFF; }
+    .quick-start:hover, .plan-start:hover, #settingsDone:hover { border-color: #FFFFFF; background: #FFFFFF; }
+}
+.workout-btn:disabled, .free-start:disabled, .quick-start:disabled, .start-go:disabled, .plan-start:disabled, .play-card:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+/* 有紀錄、選過動作的人：主程式還沒跑之前先把位置留好（js/ui/first-paint.js 在 <html> 記的），填進內容時下面不會往下跳 */
+.has-last .last-card[hidden] {
+    display: flex !important;
+    visibility: hidden;
+}
+.has-pick .quick-line[hidden] {
+    display: flex !important;
+    visibility: hidden;
+}
+.has-pick .quick-line:empty {
+    min-height: 52px;
+}
+
+/* AI 的狀態、開鏡頭失敗的原因：先留一行的高度，載入完不會往上跳；進度條是最上面一條細線 */
+.start-status {
+    position: relative;
+    min-height: 36px;
+    padding-top: 14px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+}
+.start-status p {
+    margin: 0;
+}
+/* 「AI 準備中…」和「第一次約 18 MB，之後很快」排在同一行 */
+#modelStatus, #modelHint {
+    display: inline;
+}
+#modelHint {
+    margin-left: 0.4em;
+}
+/* 載不起來（12/22）：黃色的字＋一顆可以按的按鈕 */
+#modelStatus.failed {
+    display: block;
+    color: var(--attn);
+}
+.retry-btn {
+    min-height: 44px;
+    margin-top: 8px;
+    padding: 0 16px;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+#status {
+    color: var(--text);
+}
+#status.idle {
+    display: none;   /* 「尚未開啟鏡頭」「鏡頭已關閉」不用特別說 */
+}
+#modelProgress {
+    position: absolute;
+    top: 8px;
+    right: 0;
+    left: 0;
+    height: 2px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--surface-2);
+}
+#modelProgress .fill {
+    position: relative;
+    width: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--text);
+    transition: width var(--t-enter) var(--ease);
+}
+/* 條內的亮光一直流動：進度暫時沒變，也看得出還在跑 */
+#modelProgress .fill::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
+    animation: shimmer 1.4s linear infinite;
+    content: "";
+}
+@keyframes shimmer {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+}
+#modelProgress.done .fill { background: var(--accent); }
+#modelProgress.done .fill::after { animation: none; }
+#modelProgress.hide {
+    opacity: 0;
+    transition: opacity var(--t-enter) ease 0.6s;
+}
+
+/* ---------- 智慧課表 ---------- */
+.plan-box {
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+}
+.plan-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+.plan-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.4;
+}
+.plan-title small {
+    display: block;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+}
+.plan-start {
+    flex: none;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--chalk);
+    border-radius: 12px;
+    background: var(--chalk);
+    color: var(--chalk-ink);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.plan-line {
+    margin: 10px 0 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+.plan-line:empty {
+    min-height: 3em;
+}
+.plan-more {
+    color: var(--muted);
+    font-size: 14px;
+}
+.plan-more > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin-bottom: -12px;
+    list-style: none;
+    cursor: pointer;
+}
+.plan-more > summary::-webkit-details-marker {
+    display: none;
+}
+.plan-more > summary::after {
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform var(--t-fast) var(--ease);
+    content: "";
+}
+.plan-more[open] > summary::after {
+    transform: translateY(2px) rotate(-135deg);
+}
+.plan-more[open] > summary {
+    margin-bottom: 0;
+}
+.plan-steps {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.plan-steps label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    color: var(--text);
+    font-size: 16px;
+}
+.plan-steps input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    accent-color: var(--chalk);
+}
+.plan-why {
+    display: block;
+    margin: 0 0 0 28px;
+    line-height: 1.5;
+}
+.plan-note, .plan-hint {
+    margin: 8px 0 0;
+    font-size: 14px;
+    line-height: 1.6;
+}
+.plan-hint {
+    color: var(--attn);
+}
+
+/* ---------- 更多玩法 ---------- */
+.play-list {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.play-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+.play-art {
+    flex: none;
+    width: 96px;
+    height: 72px;
+    border-radius: 8px;
+    background: var(--bg);
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.play-art .ghost { stroke: #6ED7FF; opacity: 0.65; }       /* 和影子跟練的影子同一個顏色 */
+.play-art .grid { stroke: #4A4F56; stroke-width: 1.5; }
+.play-art .left { stroke: #F0A04B; }                       /* 3D 的左右、對戰的兩位：橘、藍，和那兩頁一樣 */
+.play-art .right { stroke: var(--info); }
+.play-text strong {
+    display: block;
+    font-size: 18px;
+    line-height: 1.4;
+}
+.play-text small {
+    display: block;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+/* 自由模式、示範模式：給要看骨架、要用影片示範的人，不搶前面三張 */
+.free-line {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 6px 0 0;
+}
+.free-line + .free-line {
+    margin-top: 0;
+}
+.free-start {
+    flex: 1 1 100%;
+    min-height: 44px;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: var(--muted-2);
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    text-decoration: underline;
+    text-decoration-color: rgba(255, 255, 255, 0.28);
+    text-underline-offset: 4px;
+    cursor: pointer;
+}
+@media (hover: hover) {
+    .play-card:hover { border-color: rgba(255, 255, 255, 0.28); }
+    .free-start:hover { color: var(--text); text-decoration-color: currentColor; }
+}
+
+/* ---------- 我的紀錄：成長曲線、運動紀錄、錄製檔，點開才展開 ---------- */
+.records:not(:has(details:not([hidden]))) {
+    display: none;   /* 三列都還沒有東西：第一次來的人不會看到一個空的標題 */
+}
+.history.row-card {
+    margin-top: 10px;
+    padding: 0 16px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+}
+.records h2 + .row-card {
+    margin-top: 0;
+}
+.history.row-card[open] {
+    padding-bottom: 14px;
+}
+.row-card > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 56px;
+    padding: 6px 0;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.4;
+    list-style: none;
+    cursor: pointer;
+}
+.row-card > summary::-webkit-details-marker {
+    display: none;
+}
+.row-card > summary::after {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin: 0 4px 0 auto;
+    border: solid var(--muted);
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+    transition: transform var(--t-fast) var(--ease);
+    content: "";
+}
+.row-card[open] > summary::after {
+    transform: rotate(45deg);
+}
+.row-card > summary small {
+    display: block;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 400;
+}
+
+/* ---------- 手機怎麼擺 ---------- */
+.place-card {
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+}
+.place-art {
+    display: block;
+    width: 100%;
+    max-width: 420px;
+    height: auto;
+    margin: 0 auto;
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.place-art .floor { stroke: #4A4F56; stroke-width: 2; }
+.place-art .stand { stroke: #8B9099; stroke-width: 2; }
+.place-art .view { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 5; }
+.place-art .body { stroke-width: 4; }
+.place-art text {
+    fill: var(--text);
+    stroke: none;
+    font-size: 14px;
+    font-weight: 600;
+    text-anchor: middle;
+}
+.home .steps {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-top: 14px;
+}
+.home .steps li {
+    padding: 0 0 0 42px;
+    border: 0;
+    background: none;
+}
+.home .steps li::before {
+    top: 2px;
+    left: 0;
+    width: 28px;
+    height: 28px;
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 14px;
+}
+
+.home footer {
+    margin-top: 40px;
+}
+
+/* ---------- 電腦、平板橫拿 ---------- */
+@media (min-width: 600px) {
+    .workout-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .wb-art { height: 112px; }
+    .quick-start { flex: 0 1 340px; }
+}
+@media (min-width: 860px) {
+    .home .hero {
+        grid-template-columns: minmax(0, 1fr) 380px;
+        align-items: center;
+        gap: 6px 40px;
+    }
+    .home .hero > * { grid-column: 1; }
+    .home h1 { align-self: end; }
+    .home .intro { align-self: start; font-size: 18px; }
+    /* 右邊：有紀錄的人看到上次的成績，第一次來的人看到蹲下去的示意圖 */
+    .home .hero > .last-card, .home .hero > .hero-art {
+        grid-row: 1 / span 2;
+        grid-column: 2;
+        margin: 0;
+    }
+    .hero-art {
+        display: block;
+        justify-self: end;
+        width: 200px;
+        height: auto;
+    }
+    .hero-art .art-status { display: none; }   /* 縮小後「已偵測到全身」的字看不清楚 */
+    .has-last .hero-art, .hero:has(.last-card:not([hidden])) .hero-art { display: none; }
+    .home main { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 24px; }
+    .pick, .plan-box, .more { grid-column: 1 / -1; }
+    .home main:not(:has(.records details:not([hidden]))) .place { grid-column: 1 / -1; }
+    .play-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .play-card { flex-direction: column; align-items: stretch; }
+    .play-art { width: 100%; height: 120px; }
+    .free-line { display: inline-flex; margin-right: 24px; }
+    .plan-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 24px; padding: 20px; }
+    .plan-box > * { grid-column: 1 / -1; }
+    .home main:not(:has(.records details:not([hidden]))) .place-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 32px; }
+}
+
+/* ---------- 設定：蓋在首頁上面的一層（js/ui/settings-screen.js） ----------
+   手機：整個畫面；電腦：右邊一塊，旁邊暗下來看得到首頁 */
+.settings-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    overflow: hidden;
+    background: rgba(0, 0, 0, 0.5);
+    animation: fade-in var(--t-move) ease;
+}
+.st-sheet {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    animation: sheet-up var(--t-enter) var(--ease);
+}
+@keyframes sheet-side {
+    from { transform: translateX(48px); opacity: 0; }
+}
+.st-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left));
+}
+.st-bar h2 {
+    margin: 0;
+    font-size: 28px;
+    line-height: 1.25;
+}
+#settingsTitle:focus {
+    outline: none;   /* 打開時焦點放在標題（螢幕閱讀器從這裡念），不是按鈕，不畫框 */
+}
+#settingsDone {
+    min-width: 76px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--chalk);
+    border-radius: 12px;
+    background: var(--chalk);
+    color: var(--chalk-ink);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+.st-body {
+    flex: 1;
+    min-height: 0;
+    padding: 4px max(20px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.st-group {
+    display: grid;
+    gap: 10px;
+    margin-top: 24px;
+}
+.st-group:first-child {
+    margin-top: 8px;
+}
+.st-group h3 {
+    margin: 0;
+    color: var(--muted-2);
+    font-size: 14px;
+    font-weight: 600;
+}
+@media (min-width: 720px) {
+    .st-sheet {
+        width: 480px;
+        margin-left: auto;
+        border-left: 1px solid var(--line);
+        animation-name: sheet-side;
+    }
+}
+
+/* 每一項：一張卡片，左邊標題（粗體）＋說明、右邊開關 */
+.set-card {
+    min-width: 0;
+    margin: 0;
+    padding: 12px 16px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+}
+.switch-pick {
+    display: flex;
+    flex-direction: row-reverse;   /* DOM 裡開關在前面，鍵盤的順序不變 */
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    min-height: 44px;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.4;
+    cursor: pointer;
+}
+.switch-pick small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted-2);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+}
+/* 開關：整顆是膠囊形，圓點在裡面滑（以前圓角 12 像素，看起來像方的） */
+.switch-pick input {
+    position: relative;
+    flex: none;
+    width: 52px;
+    height: 32px;
+    margin: 0;
+    border-radius: 999px;
+    background: #4A4F56;
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+    transition: background-color var(--t-fast) ease;
+}
+.switch-pick input::before {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    transition: transform var(--t-fast) var(--ease);
+    content: "";
+}
+.switch-pick input:checked {
+    background: var(--accent);
+}
+.switch-pick input:checked::before {
+    transform: translateX(20px);
+}
+.switch-pick input:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+.switch-pick input:focus-visible {
+    outline: 3px solid var(--info);
+    outline-offset: 2px;
+}
+.switch-more {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+.switch-more a {
+    color: var(--info);
+}
+/* 目標：四列，名稱在左、選單在右 */
+.goal-pick, .voice-pick {
+    min-width: 0;
+}
+.goal-pick legend, .voice-pick legend {
+    float: left;   /* legend 預設壓在外框線上；這樣是卡片裡的一般內容 */
+    width: 100%;
+    margin: 0 0 8px;
+    padding: 0;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+.goal-pick legend small, .voice-pick legend small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted-2);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+}
+.goal-rows {
+    clear: both;
+    display: grid;
+}
+.goal-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+    font-size: 16px;
+}
+.goal-row label {
+    flex: 1 0 4.4em;
+}
+.goal-row select, .goal-custom input, .test-pick .fps-pick input {
+    min-height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface-2);
+    color: #FFFFFF;
+    font: inherit;
+    font-size: 16px;   /* iPhone 點選時才不會自動放大畫面 */
+}
+.goal-row select {
+    flex: 0 1 9.5em;
+    min-width: 7.5em;   /* 「自己填…」看得到；小手機放不下時，自己填的框換到下一行 */
+    padding: 0 10px;
+}
+.goal-custom {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+}
+.goal-custom input {
+    width: 4.2em;
+    padding: 0 8px;
+    text-align: center;
+}
+.goal-custom input[aria-invalid] {
+    border-color: var(--danger);
+}
+.goal-note {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--attn);
+    font-size: 14px;
+}
+.goal-note:empty {
+    display: none;
+}
+/* 語音三選一：一整條分三格，選到的那格填滿（以前三顆分開的膠囊，看不出是同一組） */
+.voice-modes {
+    clear: both;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: var(--bg);
+}
+.voice-modes label {
+    position: relative;
+    cursor: pointer;
+}
+.voice-modes input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+}
+.voice-modes span {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    border-radius: 8px;
+    color: var(--muted-2);
+    font-size: 16px;
+    white-space: nowrap;
+    transition: background-color var(--t-fast) ease, color var(--t-fast) ease;
+}
+.voice-modes input:checked + span {
+    background: var(--chalk);
+    color: var(--chalk-ink);
+    font-weight: 700;
+}
+.voice-modes input:focus-visible + span {
+    outline: 3px solid var(--info);
+    outline-offset: 2px;
+}
+.voice-modes input:disabled + span {
+    opacity: 0.5;
+    cursor: default;
+}
+@media (max-width: 359px) {
+    .voice-modes span { font-size: 14px; }
+}
+.voice-pick .switch-pick {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+}
+/* 進階設定：收著的一張卡片，標題寫目前改了什麼 */
+.advanced > summary {
+    display: block;
+    min-height: 44px;
+    margin: -12px -16px;
+    padding: 12px 16px;
+    list-style: none;
+    cursor: pointer;
+}
+.advanced[open] > summary {
+    margin-bottom: -6px;
+}
+.advanced > summary::-webkit-details-marker {
+    display: none;
+}
+.advanced > summary::before {
+    display: inline-block;
+    width: 1em;
+    transition: transform var(--t-fast) var(--ease);
+    content: "▸" / "";
+}
+.advanced[open] > summary::before {
+    transform: rotate(90deg);
+}
+.adv-name {
+    font-weight: 700;
+}
+.adv-note {
+    color: var(--muted-2);
+    font-size: 14px;
+}
+.fps-hint, .test-hint {
+    margin: 8px 0 0;
+    font-size: 14px;
+    line-height: 1.5;
+}
+.fps-hint {
+    color: var(--attn);
+}
+.test-hint {
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+/* 實測模式開著：卡片變黃 */
+.test-pick.on {
+    border-color: var(--attn);
+    background: rgba(255, 200, 87, 0.08);
+}
+.test-pick .fps-pick input {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    max-width: 240px;
+    padding: 0 10px;
+    text-transform: uppercase;
+}
+
+/* 系統設定「減少動態效果」：直接出現、直接換 */
+@media (prefers-reduced-motion: reduce) {
+    .settings-screen, .st-sheet, #modelProgress .fill::after { animation: none; }
+    #modelProgress .fill, #modelProgress.hide, .plan-more > summary::after, .switch-pick input, .switch-pick input::before, .row-card > summary::after, .advanced > summary::before, .voice-modes span { transition: none; }
+}

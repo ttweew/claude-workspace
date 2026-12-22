@@ -61,10 +61,10 @@ a, button, select, summary, label, input {
 }
 /* 按下去縮 3%、放開彈回來：不看文字也知道有按到。用 scale 不用 transform：有些按鈕的 transform 拿來置中，兩個會打架
    iPhone 的 Safari 要有人聽 touchstart 才會有「按下去」的樣子（js/ui/touch.js） */
-button, .nav-links a, .nav-brand, .toc a, .exercises .start-workout {
+button, .nav-links a, .nav-brand, .toc a, .play-card {
     transition: scale var(--t-press) var(--ease), background-color var(--t-fast) ease, border-color var(--t-fast) ease, color var(--t-fast) ease;
 }
-button:active:not(:disabled), .nav-links a:active, .nav-brand:active, .toc a:active {
+button:active:not(:disabled), .nav-links a:active, .nav-brand:active, .toc a:active, .play-card:active {
     scale: 0.97;
 }
 /* 換行：標題每一行差不多長；內文最後一行不留一兩個字（瀏覽器不支援就照原本的換） */
@@ -120,6 +120,109 @@ p, li, dd, dt, small, td, th, figcaption, summary, label {
     }
 }
 
+/* 蓋在上面的一層怎麼進來（設定、分享成績共用）：後面暗下來是淡入，那一塊從下面浮上來一點點 */
+@keyframes fade-in {
+    from { opacity: 0; }
+}
+@keyframes sheet-up {
+    from { opacity: 0; transform: translateY(32px); }
+}
+
+/* 小視窗（<dialog>：分享成績、出狀況時的說明）。手機直拿：從下面浮上來、貼著底，大拇指按得到；其他：畫面中間 */
+.sheet {
+    width: min(420px, calc(100% - 32px));
+    max-width: none;
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    padding: 0;
+    border: 0;
+    border-radius: 24px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    color: var(--text);
+    overscroll-behavior: contain;
+}
+.sheet::backdrop {
+    background: rgba(0, 0, 0, 0.64);
+}
+.sheet[open] {
+    animation: sheet-up var(--t-move) var(--ease);
+}
+.sheet[open]::backdrop {
+    animation: fade-in var(--t-move) var(--ease);
+}
+@media (max-width: 600px) and (orientation: portrait) {
+    .sheet {
+        width: 100%;
+        margin: auto 0 0;
+        border-radius: 24px 24px 0 0;
+    }
+}
+.sheet-main, .sheet-other {
+    min-height: 48px;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.sheet-main {
+    border-color: var(--chalk);
+    background: var(--chalk);
+    color: var(--chalk-ink);
+    font-weight: 700;
+}
+/* 出狀況時的說明（第二輪打磨 6，js/ui/notice.js）：發生什麼事、怎麼辦、一顆可以按的按鈕 */
+.notice {
+    padding: 28px 24px max(24px, env(safe-area-inset-bottom));
+}
+.notice h2 {
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.35;
+}
+.notice p {
+    margin: 8px 0 0;
+    color: var(--muted-2);
+}
+.notice ol {
+    display: grid;
+    gap: 12px;
+    margin: 20px 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+}
+.notice li {
+    display: flex;
+    gap: 12px;
+    counter-increment: step;
+}
+.notice li::before {
+    content: counter(step);
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--surface-2);
+    font-size: 14px;
+    font-weight: 700;
+}
+.notice-buttons {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 8px;
+    margin-top: 24px;
+}
+.notice-buttons > :only-child, .notice-buttons > [hidden] + * {
+    grid-column: 1 / -1;
+}
+
 /* 首頁內容寬度：手機滿版、電腦最寬 1040px 置中
    env(safe-area-inset-*)：手機橫拿時，避開 iPhone 瀏海與圓角 */
 .page {
@@ -128,37 +231,6 @@ p, li, dd, dt, small, td, th, figcaption, summary, label {
     padding: max(40px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
 }
 
-/* ---------- 首頁：主視覺 ---------- */
-.hero {
-    display: grid;
-    gap: 18px;
-    align-content: start;
-    padding-bottom: 36px;
-}
-/* 示意圖：手機上省略，寬螢幕放在右側 */
-.hero-art {
-    display: none;
-}
-@media (min-width: 860px) {
-    .hero {
-        grid-template-columns: minmax(0, 1fr) 360px;
-        column-gap: 48px;
-    }
-    .hero > :not(.hero-art) {
-        grid-column: 1;
-    }
-    .hero-art {
-        display: block;
-        grid-column: 2;
-        grid-row: 1 / span 4;
-        align-self: start;
-        position: sticky;
-        top: 96px;
-        margin-top: 24px;
-        width: 100%;
-        height: auto;
-    }
-}
 .art-bg {
     fill: var(--surface);
     stroke: var(--line);
@@ -250,118 +322,6 @@ h1 .accent {
     font-size: clamp(16px, 2.2vw, 18px);
 }
 
-/* 開啟鏡頭與 AI 載入狀態 */
-.start-card {
-    max-width: 440px;
-    padding: 20px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--surface);
-}
-/* 今天要做什麼運動？（js/ui/start-pick.js）：四個大按鈕 2×2，按了轉場到選 AI 的畫面（11/24，下面的 .model-screen）
-   上次選的動作：白框、右上角打勾，下面一行「開始深蹲 · MediaPipe lite」（.quick-start）直接開始；自由模式是最下面一行小字（.free-start）
-   白底的大按鈕只給轉場畫面裡的「開始深蹲」（最重要的一個動作），首頁上的都是框線，不會搶 */
-.pick-title {
-    margin: 0 0 12px;
-    color: var(--text);
-    font-size: 18px;
-}
-.workout-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-}
-/* 四個按鈕、課表那一行是程式放進來的：還沒放之前先留好位置，下面的東西才不會往下跳（12/22 量到手機首頁跳 0.25、電腦 0.05） */
-.workout-grid:empty {
-    min-height: 162px;   /* 兩排 76 像素＋中間 10 */
-}
-.plan-line:empty {
-    min-height: 3em;
-}
-.workout-btn {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 2px;
-    min-width: 0;
-    min-height: 76px;
-    padding: 12px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 12px;
-    background: var(--surface-2);
-    color: var(--text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-}
-@media (hover: hover) {
-    .workout-btn:hover {
-        border-color: rgba(255, 255, 255, 0.28);
-        background: #2B2E33;
-    }
-}
-.wb-name {
-    font-size: 18px;
-    font-weight: 700;
-    line-height: 1.3;
-}
-.wb-sub {
-    color: var(--muted);
-    font-size: 14px;
-    line-height: 1.4;
-}
-/* 選了的動作：白框（2 像素）、右上角白底打勾（不只靠顏色：有勾、框線變粗） */
-.workout-btn.current {
-    border-color: var(--chalk);
-    box-shadow: inset 0 0 0 1px var(--chalk);
-}
-@media (hover: hover) {
-    .workout-btn.current:hover {
-        border-color: #FFFFFF;
-    }
-}
-.wb-tag {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    background: var(--chalk);
-    color: var(--chalk-ink);
-    font-size: 14px;
-    font-weight: 700;
-    line-height: 22px;
-    text-align: center;
-}
-/* 選過動作之後回到首頁（做完一組、網址 ?workout=）：「開始深蹲 · MediaPipe lite」用上次選的 AI 直接開始；字粗一點、框線亮一點，比「只看骨架」顯眼 */
-.quick-line {
-    display: flex;
-    margin: 10px 0 0;
-}
-.quick-start {
-    flex: 1 1 100%;
-    min-height: 48px;
-    padding: 8px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.4);
-    border-radius: 12px;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    font-size: 16px;
-    font-weight: 700;
-    line-height: 1.35;
-    text-align: center;
-    cursor: pointer;
-}
-@media (hover: hover) {
-    .quick-start:hover {
-        border-color: var(--chalk);
-        background: rgba(255, 255, 255, 0.04);
-    }
-}
 /* 選 AI 的轉場畫面裡（11/24，js/ui/model-pick.js）：「用哪一個 AI 看你做深蹲？」兩張卡片（單選） */
 .model-pick {
     display: grid;
@@ -485,31 +445,7 @@ h1 .accent {
         background: #FFFFFF;
     }
 }
-.free-line {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 10px 0 0;
-}
-/* 自由模式：和四個動作同一排下面的次要按鈕（10/21 整理：以前是一行底線連結，看起來和其他東西不是一組） */
-.free-start {
-    flex: 1 1 100%;
-    min-height: 44px;
-    padding: 8px 14px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    font-size: 16px;
-    text-align: center;
-    cursor: pointer;
-}
-@media (hover: hover) {
-    .free-start:hover {
-        border-color: rgba(255, 255, 255, 0.25);
-    }
-}
+
 .workout-btn:disabled, .free-start:disabled, .quick-start:disabled, .start-go:disabled {
     opacity: 0.5;
     cursor: default;
@@ -639,106 +575,7 @@ h1 .accent {
 .ms-step:nth-child(2) { --ms-delay: 0.17s; }
 .ms-step:nth-child(3) { --ms-delay: 0.22s; }
 .ms-step:nth-child(4) { --ms-delay: 0.27s; }
-/* 智慧課表（11/14，js/ui/plan-card.js）：四個大按鈕下面一張卡片：左邊名稱＋說明、右邊「開始課表」，下面一行這次排的；
-   「怎麼排的」點開才看到每一項的理由和勾選（平常只占三行，四個大按鈕還是第一眼看到的） */
-.plan-box {
-    margin: 10px 0 0;
-    padding: 12px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 12px;
-    background: var(--surface-2);
-}
-.plan-head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-.plan-title {
-    flex: 1 1 auto;
-    min-width: 0;
-    margin: 0;
-    color: var(--text);
-    font-size: 16px;
-    line-height: 1.4;
-}
-.plan-title small {
-    display: block;
-    color: var(--muted);
-    font-size: 14px;
-    font-weight: 400;
-    line-height: 1.5;
-}
-.plan-start {
-    flex: none;
-    min-height: 44px;
-    padding: 0 16px;
-    border: 1px solid var(--chalk);
-    border-radius: 12px;
-    background: var(--chalk);
-    color: var(--chalk-ink);
-    font: inherit;
-    font-size: 16px;
-    font-weight: 700;
-    cursor: pointer;
-}
-.plan-start:disabled {
-    opacity: 0.5;
-    cursor: default;
-}
-.plan-line {
-    margin: 8px 0 0;
-    color: var(--text);
-    font-size: 16px;
-    font-weight: 700;
-    line-height: 1.5;
-}
-.plan-more {
-    margin-top: 6px;
-    color: var(--muted);
-    font-size: 14px;
-}
-.plan-more > summary {
-    min-height: 44px;
-    padding: 4px 0;
-    cursor: pointer;
-}
-.plan-steps {
-    display: grid;
-    gap: 4px;
-    margin: 6px 0 0;
-    padding: 0;
-    list-style: none;
-}
-.plan-steps label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    color: var(--text);
-    font-size: 16px;
-}
-.plan-steps input {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    accent-color: var(--accent);
-}
-.plan-why {
-    display: block;
-    margin: 2px 0 0 28px;
-    color: var(--muted);
-    font-size: 14px;
-    line-height: 1.5;
-}
-.plan-note, .plan-hint {
-    margin: 8px 0 0;
-    color: var(--muted);
-    font-size: 14px;
-    line-height: 1.6;
-}
-.plan-hint {
-    color: var(--attn);
-}
+
 /* 分享這次的結果（11/14）：總結最下面一顆次要按鈕，結果（已複製…）寫在旁邊 */
 .share-row {
     display: flex;
@@ -774,170 +611,7 @@ button:focus-visible, select:focus-visible {
     outline: 3px solid var(--info);
     outline-offset: 2px;
 }
-/* 首頁的設定（10/21 整理）：每一項一張卡片，排法一樣：左邊標題（粗體）＋說明（亮一點的灰），右邊開關 */
-.quick-settings {
-    display: grid;
-    gap: 10px;
-    margin-top: 14px;
-}
-.set-card {
-    min-width: 0;
-    margin: 0;
-    padding: 12px 14px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--surface-2);
-}
-/* 開關放右邊（DOM 裡開關在前面，鍵盤的順序不變）；左邊的字太長時換行，開關不會被擠小 */
-.switch-pick {
-    display: flex;
-    flex-direction: row-reverse;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    color: var(--text);
-    font-size: 16px;
-    font-weight: 700;
-    line-height: 1.4;
-    cursor: pointer;
-}
-.switch-pick small {
-    display: block;
-    margin-top: 2px;
-    color: var(--muted-2);
-    font-size: 14px;
-    font-weight: 400;
-}
-.switch-pick input {
-    appearance: none;
-    -webkit-appearance: none;
-    position: relative;
-    flex: none;
-    width: 46px;
-    height: 28px;
-    margin: 0;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--surface-2);
-    cursor: pointer;
-    transition: background-color var(--t-fast) ease;
-}
-.switch-pick input::before {
-    content: "";
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: var(--muted);
-    transition: transform var(--t-fast) var(--ease);
-}
-.switch-pick input:checked {
-    border-color: var(--accent);
-    background: var(--accent);
-}
-.switch-pick input:checked::before {
-    transform: translateX(18px);
-    background: var(--accent-ink);
-}
-.switch-pick input:disabled {
-    opacity: 0.5;
-    cursor: default;
-}
-.switch-pick input:focus-visible {
-    outline: 3px solid var(--info);
-    outline-offset: 2px;
-}
-/* 語音提示三選一（10/20）：完整、只講錯誤、不講話。圓點藏起來（還是可以用鍵盤的方向鍵選），選到的那個填滿顏色 */
-/* 外框、留白用 .set-card 的（10/21：以前是沒有外框的 fieldset） */
-.voice-pick, .goal-pick {
-    min-width: 0;
-}
-/* legend 預設會壓在外框線上；float 讓它變成卡片裡的一般內容（和其他卡片的標題一樣） */
-.voice-pick legend, .goal-pick legend {
-    float: left;
-    width: 100%;
-    padding: 0;
-    margin-bottom: 8px;
-    color: var(--text);
-    font-size: 16px;
-    font-weight: 700;
-    line-height: 1.4;
-}
-.voice-pick legend small, .goal-pick legend small {
-    display: block;
-    margin-top: 2px;
-    color: var(--muted-2);
-    font-size: 14px;
-    font-weight: 400;
-}
-.voice-modes {
-    clear: both;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-.voice-modes label {
-    position: relative;
-    cursor: pointer;
-}
-.voice-modes input {
-    position: absolute;
-    opacity: 0;
-    width: 1px;
-    height: 1px;
-    margin: 0;
-}
-/* 左右留白 12px；360 寬以下縮成 8px、字 14px（見下面）：320 寬的手機上三個選項才排得進同一行（卡片裡只剩約 210px） */
-.voice-modes span {
-    display: inline-block;
-    min-height: 44px;
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: 24px;
-    background: var(--bg);
-    color: var(--text);
-    font-size: 16px;
-    line-height: 22px;
-}
-/* 小手機：自由模式的按鈕字也小一點，320 寬才不會斷成兩行 */
-@media (max-width: 360px) {
-    .voice-modes span {
-        padding: 10px 8px;
-        font-size: 14px;
-    }
-    .free-start {
-        padding: 8px 10px;
-        font-size: 14px;
-    }
-    .quick-start {
-        padding: 8px 10px;
-        font-size: 16px;
-    }
-}
-.voice-modes input:checked + span {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-weight: 700;
-}
-.voice-modes input:focus-visible + span {
-    outline: 3px solid var(--info);
-    outline-offset: 2px;
-}
-.voice-modes input:disabled + span {
-    opacity: 0.5;
-    cursor: default;
-}
-/* 開關下面的說明連結、狀態：和左邊的標題對齊（10/21 開關移到右邊） */
-.switch-more {
-    margin: 4px 0 0;
-    font-size: 14px;
-}
-.switch-more a {
-    color: var(--info);
-}
+
 /* 自己一行的連結：上下留白撐到手指點得準的高度（44 像素） */
 .switch-more a, .report-link a, .back-link a {
     display: inline-block;
@@ -981,48 +655,7 @@ button:focus-visible, select:focus-visible {
     color: var(--chalk-ink);
     font-weight: 700;
 }
-/* 進階設定：收起來的一張卡片，點開才看到每秒格數、AI 模型
-   10/21 使用者回饋：以前是灰色小字，在黑底上看不到 → 整列可以點、「進階設定」黃色粗體、前面有 ▸（打開時轉向下） */
-.advanced {
-    color: var(--text);
-    font-size: 16px;
-    border-color: rgba(255, 200, 87, 0.45);
-}
-/* 不用 flex：標題和說明是同一行的文字（螢幕閱讀器、innerText 讀起來和以前一樣是一句），太長自己換行 */
-.advanced > summary {
-    display: block;
-    min-height: 44px;
-    margin: -12px -14px;
-    padding: 12px 14px;
-    list-style: none;
-    cursor: pointer;
-}
-.advanced[open] > summary {
-    margin-bottom: -6px;
-}
-.advanced > summary::-webkit-details-marker, .row-card > summary::-webkit-details-marker {
-    display: none;
-}
-.advanced > summary::before, .row-card > summary::before {
-    content: "▸";
-    display: inline-block;
-    width: 1em;
-    transition: transform var(--t-fast) var(--ease);
-}
-.advanced[open] > summary::before, .row-card[open] > summary::before {
-    transform: rotate(90deg);
-}
-.adv-name {
-    color: var(--attn);
-    font-weight: 700;
-}
-.adv-note {
-    color: var(--muted-2);
-    font-size: 14px;
-}
-.advanced > summary::before {
-    color: var(--attn);
-}
+
 .check-pick {
     display: flex;
     align-items: center;
@@ -1064,161 +697,10 @@ button:focus-visible, select:focus-visible {
     font: inherit;
     font-size: 16px;
 }
-.fps-hint {
-    margin: 8px 0 0;
-    color: #FFC857;
-    font-size: 14px;
-    line-height: 1.5;
-}
-.fps-hint[hidden] {
-    display: none;
-}
-/* 目標（10/25，js/ui/goal-pick.js）：每個動作一列：名稱、選單（不設目標、常用的數字、自己填）、自己填的框
-   框和選單的字 16px：iPhone 點選時才不會自動放大畫面；360 寬以下放不下時，自己填的框換到選單下面 */
-.goal-rows {
-    clear: both;
-    display: grid;
-    gap: 8px;
-}
-.goal-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 10px;
-    color: var(--text);
-    font-size: 16px;
-}
-.goal-row label {
-    flex: 0 0 4.4em;
-    font-weight: 700;
-}
-.goal-row select {
-    flex: 1 1 7.5em;
-    width: 0;
-    min-width: 7.5em;   /* 「自己填…」看得到；小手機放不下時，自己填的框換到下一行 */
-    max-width: 180px;
-    min-height: 44px;
-    padding: 0 10px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: #24272B;
-    color: #FFFFFF;
-    font: inherit;
-    font-size: 16px;
-}
-.goal-custom {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-left: auto;
-}
-.goal-custom[hidden] {
-    display: none;
-}
-.goal-custom input {
-    width: 4.2em;
-    min-height: 44px;
-    padding: 0 8px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: #24272B;
-    color: #FFFFFF;
-    font: inherit;
-    font-size: 16px;
-    text-align: center;
-}
-.goal-custom input[aria-invalid] {
-    border-color: var(--danger);
-}
-.goal-note {
-    flex-basis: 100%;
-    margin: 0;
-    color: #FFC857;
-    font-size: 14px;
-}
-.goal-note:empty {
-    display: none;
-}
-/* 實測模式（js/data/test-mode.js）：開關；打開後才出現受測者代號、下載的選項（#testMore），卡片變黃 */
-.test-pick.on {
-    border-color: var(--attn);
-    background: rgba(255, 200, 87, 0.08);
-}
-.test-pick .fps-pick input {
-    flex: 1 1 0;
-    width: 0;
-    min-width: 0;
-    max-width: 240px;
-    min-height: 44px;
-    padding: 0 10px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: #24272B;
-    color: #FFFFFF;
-    font: inherit;
-    font-size: 16px;
-    text-transform: uppercase;
-}
-.test-hint {
-    margin: 8px 0 0;
-    color: var(--muted);
-    font-size: 14px;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-}
-#status, #modelStatus {
-    margin: 12px 0 0;
-    color: var(--muted);
-    font-size: 16px;
-}
-#status {
-    color: var(--text);
-}
-/* AI 載入進度條：條內的亮光持續流動，就算進度暫時沒變，也看得出網頁還在運作 */
-#modelProgress {
-    position: relative;
-    width: 100%;
-    height: 8px;
-    margin-top: 10px;
-    overflow: hidden;
-    border-radius: 999px;
-    background: var(--surface-2);
-}
-#modelProgress .fill {
-    position: relative;
-    width: 0;
-    height: 100%;
-    overflow: hidden;
-    border-radius: inherit;
-    background: var(--accent);
-    transition: width var(--t-enter) ease;
-}
-#modelProgress .fill::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
-    animation: shimmer 1.4s linear infinite;
-}
+
 @keyframes shimmer {
     from { transform: translateX(-100%); }
     to { transform: translateX(100%); }
-}
-/* 載入完成：進度條補滿後淡出 */
-#modelProgress.done .fill {
-    background: var(--accent);
-}
-#modelProgress.done .fill::after {
-    animation: none;
-}
-#modelProgress.hide {
-    opacity: 0;
-    transition: opacity var(--t-enter) ease 0.6s;
-}
-#modelHint {
-    margin: 8px 0 0;
-    color: var(--muted);
-    font-size: 14px;
 }
 
 /* ---------- 首頁：介紹區塊 ---------- */
@@ -1230,60 +712,7 @@ h2 {
     margin: 0 0 16px;
     font-size: 22px;
 }
-.features {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 14px;
-}
-.feature {
-    padding: 18px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--surface);
-}
-.feature svg {
-    width: 36px;
-    height: 36px;
-    padding: 6px;
-    border-radius: 12px;
-    background: var(--surface-2);
-    fill: none;
-    stroke: var(--text);
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-.feature h3 {
-    margin: 12px 0 6px;
-    font-size: 16px;
-}
-.feature p {
-    margin: 0;
-    color: var(--muted);
-    font-size: 14px;
-}
-/* 手機：功能介紹排成 2×2 小格，不用滑那麼久才看到下面的內容 */
-@media (max-width: 560px) {
-    .features {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
-    }
-    .feature {
-        padding: 14px;
-    }
-    .feature svg {
-        width: 32px;
-        height: 32px;
-    }
-    .feature h3 {
-        margin: 10px 0 4px;
-        font-size: 16px;
-    }
-    .feature p {
-        font-size: 14px;
-        line-height: 1.5;
-    }
-}
+
 /* 驗證實驗 A 的比對表 */
 .val-tool {
     margin: 12px 0;
@@ -1461,6 +890,8 @@ h2 {
     .rep-bar:hover .rep-mark { stroke: var(--text); stroke-width: 1.5; }
 }
 .rep-table summary {
+    min-height: 44px;
+    padding: 10px 0;
     cursor: pointer;
     color: var(--muted-2);
     font-size: 14px;
@@ -1619,39 +1050,7 @@ h2 {
 .history summary {
     cursor: pointer;
 }
-/* 運動紀錄、錄製檔（10/21 整理）：收起來是一整列可以點的卡片，前面有 ▸ */
-.history.row-card {
-    padding: 0 14px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--surface-2);
-}
-.history.row-card[open] {
-    padding-bottom: 12px;
-}
-.row-card > summary {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    min-height: 44px;
-    margin: 0 -14px;
-    padding: 6px 14px;
-    color: var(--text);
-    font-size: 16px;
-    font-weight: 700;
-    list-style: none;
-}
-.row-card > summary::before {
-    flex: none;
-    align-self: flex-start;
-    color: var(--muted-2);
-}
-.row-card > summary small {
-    display: block;
-    color: var(--muted-2);
-    font-size: 14px;
-    font-weight: 400;
-}
+
 /* 成長曲線（11/1，js/ui/growth-chart.js）：兩個選單同一列（窄的手機上各一列）、一條線（資訊藍，和「每一下花幾秒」同色）、
    直徑 9 的點外面一圈底色（線穿過去時點看得清楚）；格線只有最上面一條細線 */
 .growth-pick {
@@ -1752,6 +1151,7 @@ h2 {
     display: flex;
     align-items: center;
     gap: 6px;
+    min-height: 44px;
     color: var(--text);
     cursor: pointer;
 }
@@ -1836,69 +1236,7 @@ h2 {
 .lib-status:empty {
     display: none;
 }
-/* 支援的運動：每個動作一張卡片（示範動畫＋重點＋開始按鈕）；電腦一排 4 張，手機 2×2 */
-.exercises {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 14px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-.exercises > li {
-    display: flex;
-    flex-direction: column;
-    padding: 12px 14px 14px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--surface);
-}
-.exercises h3 {
-    order: 1;   /* 動畫在上、名稱和重點在下（HTML 裡名稱在前，沒有動畫時也看得到） */
-    margin: 8px 0 4px;
-    font-size: 16px;
-}
-.exercises .demo-art {
-    order: 0;
-}
-.exercises .demo-cues {
-    order: 2;
-}
-/* 「開始深蹲」：卡片最下面；目前選的動作卡片加上綠框 */
-.exercises .start-workout {
-    order: 3;
-    margin-top: auto;
-    min-height: 44px;
-    padding: 6px 10px;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 12px;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    font-size: 16px;
-    font-weight: 600;
-    cursor: pointer;
-}
-@media (hover: hover) {
-    .exercises .start-workout:hover {
-        background: rgba(255, 255, 255, 0.06);
-    }
-}
-.exercises > li.selected {
-    border-color: rgba(61, 201, 138, 0.6);
-}
-@media (max-width: 560px) {
-    .exercises {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
-    }
-    .exercises > li {
-        padding: 10px 10px 12px;
-    }
-    .exercises h3 {
-        font-size: 16px;
-    }
-}
+
 /* 示範動畫（js/ui/demo.js）：側面火柴人、地面、角度弧線和數字 */
 .demo-art[hidden] {
     display: none;
@@ -2105,29 +1443,50 @@ a {
         right: 10px;
     }
 }
-/* 手機：名稱只留圖示，連結改成「圖示在上、字在下」的分頁樣式，三個都排得下
-   字隨螢幕寬度放大：320 寬約 14px、390 寬以上 16px（原本 12px） */
-@media (max-width: 560px) {
-    /* 名稱藏起來時連結就沒有字了：三頁的 <a class="nav-brand"> 都有 aria-label，螢幕閱讀器才唸得出來（10/20 axe-core 找到） */
-    .nav-name {
-        display: none;
+/* 手機直拿：導覽列搬到畫面最下面，一排四個分頁按鈕（12/22 第二輪打磨 3）。單手拿手機時拇指按得到，也是手機 App 的習慣；
+   上面的空間還給內容。字照老師 10/12 的回饋放大：320 寬 14px、390 寬以上 16px
+   頁面最下面留同樣高的空白（.page），最後一行才不會被蓋住 */
+@media (max-width: 600px) and (orientation: portrait) {
+    .site-nav {
+        position: fixed;
+        top: auto;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        padding: 4px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+        border-top: 1px solid var(--line);
+        border-bottom: 0;
+        background: rgba(27, 29, 32, 0.94);
+    }
+    .nav-brand {
+        display: none;   /* 「首頁」就在旁邊，不用再一顆圖示 */
+    }
+    .nav-links {
+        display: grid;
+        flex: 1;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0;
     }
     .nav-links a {
         flex-direction: column;
         justify-content: center;
-        gap: 3px;
-        min-height: 58px;
-        padding: 2px 10px;
-        font-size: clamp(14px, 4.2vw, 16px);
+        gap: 2px;
+        min-height: 56px;
+        padding: 0;
+        font-size: clamp(14px, 4.1vw, 16px);
     }
     .nav-links svg {
-        width: 22px;
-        height: 22px;
+        width: 24px;
+        height: 24px;
     }
     .nav-links a[aria-current="page"]::after {
-        left: 10px;
-        right: 10px;
-        bottom: 0;
+        top: 0;
+        right: 25%;
+        bottom: auto;
+        left: 25%;
+    }
+    .site-nav + .page {
+        padding-bottom: calc(max(4px, env(safe-area-inset-bottom)) + 88px);
     }
 }
 
@@ -2379,13 +1738,15 @@ code {
     user-select: none;
 }
 /* contain：完整顯示整個畫面、不裁切，才看得到全身
-   骨架畫布與影像用相同設定，兩者會完全重疊 */
+   骨架畫布與影像用相同設定，兩者會完全重疊
+   --view-bottom：手機直拿時下面留給次數和角度的高度（12/22，見下面「深度計」）。影像只放在它上面，腳才不會被蓋住；
+     骨架、標籤、點畫面的位置照 <video> 真的在哪裡算（js/pages/main.js 的 viewRect） */
 #video, #overlay {
     position: absolute;
     top: 0;
     left: 0;
     width: 100%;
-    height: 100%;
+    height: calc(100% - var(--view-bottom, 0px));
     object-fit: contain;
 }
 #overlay {
@@ -2461,7 +1822,7 @@ code {
     padding-left: 8px;
 }
 
-/* 疊在畫面上方的控制列：半透明毛玻璃，只放按鈕，手機上也維持一行
+/* 疊在畫面上方的控制列：只有按鈕自己有半透明的底，中間是空的（12/22；以前是一整條深色，手機橫拿時剛好蓋住頭）
    env(safe-area-inset-*)：避開 iPhone 瀏海與圓角 */
 #toolbar {
     position: absolute;
@@ -2472,19 +1833,23 @@ code {
     align-items: center;
     gap: 6px;
     padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
-    border-bottom: 1px solid var(--line);
-    background: rgba(19, 20, 22, 0.78);
     font-size: 14px;
+    pointer-events: none;
+}
+#toolbar > *, .tool-menu > * {
+    pointer-events: auto;
 }
 #toolbar button, #toolbar select {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    min-height: 36px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 0 12px;
     border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 12px;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--glass);
     color: #FFFFFF;
     font: inherit;
     white-space: nowrap;
@@ -2492,7 +1857,7 @@ code {
 }
 @media (hover: hover) {
     #toolbar button:hover, #toolbar select:hover {
-        background: rgba(255, 255, 255, 0.16);
+        background: rgba(48, 51, 56, 0.86);
     }
 }
 /* 關閉鏡頭：最常用的按鈕，用實心強調 */
@@ -2532,59 +1897,108 @@ code {
     stroke-linecap: round;
     stroke-linejoin: round;
 }
-/* 功能按鈕靠右，和「結束」分開，不會誤按（有鏡頭選單時，選單在中間佔剩下的寬度） */
+/* 寬的畫面：「更多」裡的那幾顆直接排在工具列（外面那一層當作不存在），「更多」不出現
+   功能按鈕靠右，和「結束」分開，不會誤按（有鏡頭選單時，選單在中間佔剩下的寬度） */
+.tool-menu {
+    display: contents;
+}
+#toolbar #moreBtn {
+    display: none;
+}
+#toolbar #moreBtn svg circle {
+    fill: currentColor;
+    stroke: none;
+}
 #labelBtn {
     margin-left: auto;
 }
 /* 開啟中的功能（顯示編號、數據）：綠色外框 */
 #toolbar .tool[aria-pressed="true"] {
     border-color: rgba(61, 201, 138, 0.7);
-    background: rgba(61, 201, 138, 0.16);
+    background: rgba(22, 74, 52, 0.9);
 }
 /* 音量關掉時，按鈕顏色變淡 */
 #toolbar #soundBtn.muted {
     color: var(--muted);
 }
-/* 窄螢幕：功能按鈕只留文字（圖示佔空間），一行才放得下；「結束」保留 ✕
-   音量按鈕反過來：留喇叭圖示和「中」一個字，拿掉「音量」兩個字 */
-@media (max-width: 480px) {
-    #toolbar .tool svg {
+/* 窄的畫面（手機直拿、小手機橫拿）：工具列只留結束、錄影、音量、更多，每顆 44×44；編號、數據、全螢幕、選鏡頭在「更多」裡
+   （12/22 第二輪打磨 2。以前一行擠六顆，字縮到兩個、320 寬連「結束」的 ✕ 都放不下） */
+@media (max-width: 600px) {
+    #toolbar #moreBtn {
+        display: inline-flex;
+        padding: 0;
+    }
+    #stopBtn {
+        margin-right: auto;
+    }
+    #toolbar .tool-menu {
+        position: absolute;
+        top: 100%;
+        right: max(8px, env(safe-area-inset-right));
         display: none;
+        width: min(248px, calc(100% - 16px));
+        gap: 4px;
+        margin-top: 4px;
+        padding: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 16px;
+        background: #1B1D20;
+        box-shadow: var(--shadow);
+        z-index: 3;   /* 蓋過狀態列、「示範」按鈕 */
     }
-    #toolbar #soundBtn svg {
-        display: block;
+    #toolbar.menu-open .tool-menu {
+        display: grid;
+        animation: menu-in var(--t-move) var(--ease);
+        transform-origin: top right;
     }
+    #toolbar .tool-menu button, #toolbar .tool-menu select {
+        width: 100%;
+        max-width: none;
+        min-height: 48px;
+        justify-content: flex-start;
+        gap: 12px;
+        border-color: transparent;
+        background: transparent;
+        font-size: 16px;
+    }
+    #toolbar .tool-menu select {
+        border-color: rgba(255, 255, 255, 0.18);
+    }
+    #toolbar .tool-menu .tool[aria-pressed="true"] {
+        background: rgba(61, 201, 138, 0.16);
+    }
+    /* 音量留喇叭圖示和「中」一個字；錄影只留圖示（字留給螢幕閱讀器） */
     .sound-word {
         display: none;
     }
-}
-/* 手機：開關按鈕只留名詞（編號、數據、全螢幕），拿掉「顯示、隱藏、離開」；開啟中看綠色外框
-   最擠的時候（數據面板打開、錄製中、全螢幕）一行才放得下 */
-@media (max-width: 600px) {
-    .btn-verb {
-        display: none;
-    }
-}
-/* 手機：按鈕縮小左右留白，一行才放得下（多了音量按鈕後 320 寬要縮；10/20 多了「錄影」，480 寬以下都要縮） */
-@media (max-width: 480px) {
-    #toolbar {
-        gap: 4px;
-    }
-    #toolbar button, #toolbar select {
-        padding: 0 6px;
-    }
     #toolbar #soundBtn {
         gap: 3px;
+        padding: 0 8px;
+    }
+    #toolbar #recModeBtn {
+        padding: 0;
+    }
+    #recModeBtn .btn-text {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    /* 錄製中：數據面板收在「更多」裡，看不到「數據 ●」，紅點改放在「更多」上 */
+    #toolbar.recording #moreBtn::after {
+        position: absolute;
+        width: 8px;
+        height: 8px;
+        margin: -24px 0 0 24px;
+        border-radius: 50%;
+        background: var(--danger);
+        content: "";
     }
 }
-/* 手機、平板（用手指操作）：按鈕加高到 40px，比較好按 */
-@media (pointer: coarse) {
-    #toolbar button, #toolbar select {
-        min-height: 40px;
-    }
-    .panel-head button {
-        min-height: 36px;
-    }
+@keyframes menu-in {
+    from { opacity: 0; scale: 0.96; }
 }
 
 /* 狀態小標籤：浮在控制列下方，不佔整條寬度，也不會擋住腳的位置 */
@@ -2621,10 +2035,17 @@ code {
 #poseStatus[data-kind="error"] {
     background: rgba(180, 35, 30, 0.92);
 }
-/* 運算方式與 FPS：點一下可展開或收合詳細資訊 */
+/* 運算方式與 FPS：點一下可展開或收合詳細資訊
+   看起來和旁邊的標籤一樣高（不擋畫面），按得到的範圍上下各多 6 像素（44 高）；右上角的「示範」也是 */
 #perfBtn {
+    position: relative;
     font: inherit;
     cursor: pointer;
+}
+#perfBtn::after, #demoBtn::after {
+    position: absolute;
+    inset: -6px 0;
+    content: "";
 }
 /* 動作示範：右上角的按鈕（和狀態標籤同一列）、按下去出現的小視窗 */
 #demoBtn {
@@ -2679,8 +2100,8 @@ code {
     font-size: 16px;
 }
 #demoClose {
-    min-width: 36px;
-    min-height: 36px;
+    min-width: 44px;
+    min-height: 44px;
     border: none;
     border-radius: 12px;
     background: transparent;
@@ -2696,10 +2117,10 @@ code {
     margin-bottom: 8px;
 }
 .demo-tabs button {
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 2px;
     border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 8px;
+    border-radius: 12px;
     background: rgba(255, 255, 255, 0.08);
     color: #FFFFFF;
     font: inherit;
@@ -2741,7 +2162,7 @@ code {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 36px;
+    min-height: 44px;
     font-weight: 700;
     color: #6ED7FF;
     cursor: pointer;
@@ -2758,10 +2179,10 @@ code {
     font-size: 14px;
 }
 .shadow-tempo select {
-    min-height: 36px;
+    min-height: 44px;
     max-width: 100%;
     border: 1px solid rgba(255, 255, 255, 0.24);
-    border-radius: 8px;
+    border-radius: 12px;
     background: rgba(255, 255, 255, 0.08);
     color: #FFFFFF;
     font: inherit;
@@ -2783,10 +2204,10 @@ code {
 /* 點開運算標籤時出現的每秒格數、AI 模型選單 */
 #fpsLive, #modelLive {
     max-width: 100%;
-    min-height: 30px;
+    min-height: 44px;
     font: inherit;
     font-size: 16px;
-    padding: 0 8px;
+    padding: 0 12px;
 }
 #fpsLive option, #modelLive option {
     color: #25282C;
@@ -2854,8 +2275,8 @@ code {
     gap: 8px;
 }
 .advice-actions button {
-    min-height: 32px;
-    padding: 4px 14px;
+    min-height: 44px;
+    padding: 0 16px;
     border: 1px solid rgba(255, 255, 255, 0.25);
     border-radius: 999px;
     background: transparent;
@@ -3023,9 +2444,11 @@ code {
     display: none;
 }
 .rec-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: 76px auto 76px;   /* 兩邊一樣寬，紅色大圓鈕永遠在正中間 */
     align-items: center;
-    gap: 22px;
+    justify-items: center;
+    gap: 14px;
 }
 .rec-main {
     position: relative;
@@ -3065,8 +2488,11 @@ code {
     font-size: 28px;
     line-height: 1;
 }
-.rec-pause, .rec-gallery, .rec-timer {
+.rec-pause, .rec-gallery {
     width: 54px;
+}
+.rec-timer {
+    width: 76px;
 }
 .rec-pause {
     position: relative;
@@ -3132,10 +2558,10 @@ code {
 }
 .rec-timer select {
     width: 100%;
-    min-height: 30px;
-    padding: 0 2px;
+    min-height: 44px;
+    padding: 0 4px;
     border: 1px solid rgba(255, 255, 255, 0.5);
-    border-radius: 8px;
+    border-radius: 12px;
     background: #24272B;
     color: #FFFFFF;
     font: inherit;
@@ -3168,32 +2594,12 @@ code {
 /* 直拿：錄影控制列在下方，下面的大字儀表板往上移，不被擋住 */
 @media (orientation: portrait) {
     #stage.rec-open .hud-side, #stage.rec-open #hudRepsBox {
-        bottom: calc(max(14px, env(safe-area-inset-bottom)) + 132px);
+        bottom: calc(max(14px, env(safe-area-inset-bottom)) + 114px);
     }
 }
 /* 橫拿：速度建議也放在下方中間，錄影時先不跳 */
 @media (orientation: landscape) {
     #stage.rec-open :is(#advice, #activity) {
-        display: none;
-    }
-}
-/* 手機：工具列多了「錄影」，「錄影」和「全螢幕」只留圖示（字留給螢幕閱讀器），一行才放得下（320～480 寬都量過） */
-@media (max-width: 480px) {
-    #toolbar #recModeBtn svg, #toolbar #fullscreenBtn svg {
-        display: block;
-    }
-    #recModeBtn .btn-text, #fullscreenBtn .btn-text {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-    }
-}
-/* 320 寬（最窄的手機）：有鏡頭選單、錄製中又打開數據面板時最擠，「結束」拿掉 ✕ 圖示只留字 */
-@media (max-width: 340px) {
-    #toolbar #stopBtn svg {
         display: none;
     }
 }
@@ -3234,7 +2640,7 @@ code {
     font-size: 18px;
 }
 .library-head button {
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 14px;
     border: 1px solid var(--line);
     border-radius: 12px;
@@ -3406,36 +2812,12 @@ code {
 .hud-side + .hud-side {
     right: max(10px, env(safe-area-inset-right));
 }
-/* 側面拍時，離鏡頭遠、被身體擋住的那一側數字比較不可靠：變淡，但不藏起來（深蹲次數不分左右，不跟著變淡） */
+/* 側面拍時，離鏡頭遠、被身體擋住的那一側數字比較不可靠：變淡，但不藏起來（次數不分左右，不跟著變淡） */
 .hud-side .metric {
     transition: opacity var(--t-move);
 }
 .hud-side.dim .metric:not(#hudRepsBox) {
     opacity: 0.4;
-}
-/* 深蹲次數（實驗中）：直拿時放在下方中間、左右兩組之間；橫拿時排在畫面右邊那一組的最下面 */
-#hudRepsBox {
-    position: fixed;
-    left: 50%;
-    bottom: max(14px, env(safe-area-inset-bottom));
-    transform: translateX(-50%);
-}
-@media (orientation: landscape) {
-    .hud-side {
-        top: 50%;
-        bottom: auto;
-        transform: translateY(-50%);
-    }
-    .hud-side:first-child {
-        left: max(14px, env(safe-area-inset-left));
-    }
-    .hud-side + .hud-side {
-        right: max(14px, env(safe-area-inset-right));
-    }
-    #hudRepsBox {
-        position: static;
-        transform: none;
-    }
 }
 .metric {
     display: flex;
@@ -3466,10 +2848,364 @@ code {
     font-variant-numeric: tabular-nums;
 }
 
-/* 深蹲實驗功能（?lab=squat）：每完成一下，短暫顯示這一下的深度 */
-#hudRepsBox[hidden], #repToast[hidden] {
+/* 橫拿：左右兩組放在影像兩側的黑邊，上下置中（自由模式；選了動作時見下面「深度計」） */
+@media (orientation: landscape) {
+    .hud-side {
+        top: 50%;
+        bottom: auto;
+        transform: translateY(-50%);
+    }
+    .hud-side:first-child {
+        left: max(14px, env(safe-area-inset-left));
+    }
+    .hud-side + .hud-side {
+        right: max(14px, env(safe-area-inset-right));
+    }
+}
+
+/* ---------- 深度計（第二輪打磨 2，12/22；js/ui/gauge.js）：次數放在圈裡，圈跟著你往下蹲填滿 ----------
+   以前手機上次數是五格裡最小的一格（40 像素），站在 2～3 公尺外最想看的反而最小；現在放在正中間、大約兩倍大
+   --ring：圈的直徑；圈裡的字都照圈的大小算（1em＝直徑的十分之一） */
+#stage {
+    --vh: 100vh;
+}
+@supports (height: 100dvh) {
+    #stage { --vh: 100dvh; }
+}
+/* 直拿：左組 24%、圈 42.5%、右組 24%，中間剛好各留一點縫；螢幕矮的時候（手機瀏覽器有網址列）圈跟著變小
+   影像放在它們上面（--view-bottom）：以前次數只有一小格，放大以後會蓋到腳 */
+@media (orientation: portrait) {
+    #stage {
+        --ring: min(42.5vw, calc(var(--vh) * 0.24), 340px);
+        --view-bottom: calc(var(--ring) + max(14px, env(safe-area-inset-bottom)) + 8px);
+    }
+    /* 錄影控制列打開：再往上讓一格，圈小一點 */
+    #stage.rec-open {
+        --ring: min(34vw, calc(var(--vh) * 0.18), 240px);
+        --view-bottom: calc(var(--ring) + max(14px, env(safe-area-inset-bottom)) + 122px);
+    }
+    /* 數據面板打開（最多佔 45%，大字儀表板收起來）：影像放在面板上面，一邊看數字一邊看得到人 */
+    #stage:has(#dataPanel:not([hidden]):not(.collapsed)) {
+        --view-bottom: 46%;
+    }
+}
+#hud #hudRepsBox {
+    position: relative;
+    flex: none;
+    justify-content: center;
+    width: var(--ring);
+    min-width: 0;
+    height: var(--ring);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(19, 20, 22, 0.82);
+    font-size: calc(var(--ring) / 10);
+}
+.gauge-ring {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke-width: 8.5;
+    transform: rotate(-90deg);   /* 從正上方開始填 */
+}
+.gauge-track {
+    stroke: rgba(255, 255, 255, 0.16);
+}
+/* 圈的長度是比例（整圈＝1）；AI 每秒只算 10～60 格，用 0.12 秒的直線接起來，不會一格一格跳
+   填 0 的時候整條藏起來：圓頭的線長度是 0 也會畫出一個點 */
+.gauge-fill {
+    opacity: min(1, calc(var(--fill, 0) * 100));
+    stroke: var(--text);
+    stroke-dasharray: var(--fill, 0) 1;
+    stroke-linecap: round;
+    transition: stroke-dasharray var(--t-press) linear;   /* 顏色不過渡：到位的那一刻馬上變綠 */
+}
+.gauge-flash {
+    opacity: 0;
+    stroke: var(--accent);
+}
+.gauge-flash[data-depth="close"] { stroke: var(--attn); }
+.gauge-flash[data-depth="shallow"] { stroke: var(--danger); }
+.gauge-flash[data-depth="front"] { stroke: var(--info); }
+#hudRepsBox[data-tone="close"] .gauge-fill { stroke: var(--attn); }
+#hudRepsBox[data-tone="good"] .gauge-fill { stroke: var(--accent); }
+#hudRepsBox[data-tone="front"] .gauge-fill { stroke: var(--info); }
+#hud #hudRepsBox .metric-label {
+    position: relative;
+    color: var(--muted-2);
+    font-size: max(12px, 0.95em);
+    font-weight: 700;
+}
+#hud #hudRepsBox .metric-value {
+    position: relative;
+    font-size: 4.5em;
+    line-height: 0.96;
+}
+#hud #hudRepsBox[data-len="3"] .metric-value { font-size: 3.4em; line-height: 1.2; }
+#hud #hudRepsBox[data-len="4"] .metric-value { font-size: 3em; line-height: 1.35; }
+#hud #hudRepsBox[data-len="5"] .metric-value { font-size: 2.4em; line-height: 1.6; }
+.gauge-word {
+    position: relative;
+    min-height: 1.25em;
+    color: #FFFFFF;
+    font-size: max(13px, 1.12em);
+    font-weight: 800;
+    line-height: 1.25;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+#hudRepsBox[data-tone="close"] .gauge-word { color: var(--attn); }
+#hudRepsBox[data-tone="good"] .gauge-word { color: var(--accent); }
+#hudRepsBox[data-tone="front"] .gauge-word { color: var(--info); }
+/* 直拿：左組、圈、右組排成一排，三個一樣高 */
+@media (orientation: portrait) {
+    #hud.lab .hud-side {
+        width: 24vw;
+        height: var(--ring);
+    }
+    #hud.lab .metric:not(#hudRepsBox) {
+        flex: 1;
+        justify-content: center;
+        min-width: 0;
+        padding: 0;
+        font-size: min(clamp(18px, 5.5vmin, 34px), 3.6vw);   /* 24% 的寬度放「180°」，左右還留一點邊 */
+    }
+    #hud #hudRepsBox {
+        position: fixed;
+        bottom: max(14px, env(safe-area-inset-bottom));
+        left: 50%;
+        transform: translateX(-50%);
+    }
+}
+/* 橫拿：左右兩組從狀態列下面開始排，圈在右邊那一組的最下面；字和圈照螢幕高度分，三個剛好排滿，不會蓋到工具列、「示範」按鈕 */
+@media (orientation: landscape) {
+    #hud {
+        --m: min(clamp(18px, 5.5vmin, 34px), max(13px, calc((var(--vh) - 130px) / 19)));   /* 角度那兩格的字 */
+        --ring: clamp(100px, calc(var(--vh) - 162px - 9.2 * var(--m)), 260px);
+    }
+    #hud.lab .hud-side {
+        top: calc(max(8px, env(safe-area-inset-top)) + 104px);
+        transform: none;
+    }
+    #hud.lab .metric:not(#hudRepsBox) {
+        font-size: var(--m);
+    }
+    #hud.lab #hudRepsBox {
+        align-self: center;
+    }
+}
+/* 手機橫拿（矮）：角度那兩格改成名稱、數字排同一行，高度留給圈 */
+@media (orientation: landscape) and (max-height: 560px) {
+    #hud {
+        --m: clamp(13px, calc((var(--vh) - 120px) / 18), 18px);
+        --ring: clamp(92px, calc(var(--vh) - 138px - 6 * var(--m)), 200px);
+    }
+    #hud.lab .hud-side {
+        gap: 8px;
+    }
+    #hud.lab .metric:not(#hudRepsBox) {
+        flex-direction: row;
+        gap: 0.4em;
+        justify-content: space-between;
+        min-width: 9em;
+        padding: 0.2em 0.7em;
+    }
+}
+
+/* ---------- 教人擺手機、站好（第二輪打磨 4，12/22；js/ui/place-guide.js） ----------
+   開鏡頭後還沒站好時才出現；直拿時一句大字和幾步檢查放在大字儀表板的位置（影像不用再縮），橫拿時放在左邊，不擋中間的人
+   這時候大字儀表板、上方的大字、動作錯誤先藏起來：站在 2～3 公尺外一次只看得進一件事（說的話和上方的大字、語音同一句）
+   AI 自動辨識、智慧課表的卡片（#activity）留著：「第 2／2 項：伏地挺身，3 秒後開始數」這時候正要看 */
+#placeGuide {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transition: opacity var(--t-move) var(--ease), display var(--t-move) allow-discrete;
+}
+#placeGuide[hidden] {
+    opacity: 0;
+}
+@starting-style {
+    #placeGuide:not([hidden]) { opacity: 0; }
+}
+#stage.placing :is(#hud, #labels, #banner, #formTip) {
+    visibility: hidden;
+}
+#stage.placing #poseStatus {
     display: none;
 }
+.pg-shape {
+    position: absolute;
+}
+.pg-shape.flip {
+    transform: scaleX(-1);
+}
+.pg-edge { fill: rgba(0, 0, 0, 0.5); }
+.pg-line { fill: var(--chalk); }
+#placeGuide.good .pg-line { fill: var(--accent); }
+.pg-panel {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    gap: 8px;
+    height: var(--view-bottom);
+    padding: 6px max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+.pg-say {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: center;
+    margin: 0;
+    color: #FFFFFF;
+    font-size: clamp(22px, min(8vw, calc(var(--vh) * 0.043)), 52px);
+    font-weight: 800;
+    line-height: 1.25;
+    text-align: center;
+}
+#placeGuide.good .pg-say { color: var(--accent); }
+.pg-say span { display: inline-block; }
+.pg-row {
+    display: flex;
+    flex: none;
+    gap: 8px;
+}
+.pg-steps {
+    display: flex;
+    flex: 3;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+/* 一步一格：還沒輪到是灰的、現在這一步是粉筆白（和主要按鈕同一個意思：看這裡）、好了變綠打勾 */
+.pg-steps li, .pg-ask {
+    display: flex;
+    flex: 1;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 48px;
+    padding: 6px 4px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    color: var(--muted-2);
+    font-size: clamp(14px, 3.9vw, 22px);
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.pg-steps li[data-state="now"] {
+    background: var(--chalk);
+    color: var(--chalk-ink);
+}
+.pg-steps li[data-state="done"] {
+    background: #16402E;
+    color: #7FE3B4;
+}
+.pg-ask {
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    pointer-events: auto;
+    cursor: pointer;
+}
+.pg-mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.35em;
+    height: 1.35em;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    font-size: 0.85em;
+}
+.pg-mark b {
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+.pg-mark svg {
+    display: none;
+    width: 82%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.pg-steps li[data-state="done"] .pg-mark b { display: none; }
+.pg-steps li[data-state="done"] .pg-mark svg { display: block; }
+/* 打勾像用筆畫出來：從左邊畫到右邊 */
+.pg-steps li[data-state="done"] .pg-mark path {
+    stroke-dasharray: 1;
+    animation: pg-tick var(--t-move) var(--ease);
+}
+@keyframes pg-tick {
+    from { stroke-dashoffset: 1; }
+}
+@media (orientation: portrait) {
+    /* 錄影控制列打開：和大字儀表板一樣往上讓一格 */
+    #stage.rec-open .pg-panel {
+        bottom: 114px;
+        height: calc(var(--view-bottom) - 114px);
+    }
+    /* 窄的手機三格放不下「數字＋名稱」一行：疊成兩行 */
+    .pg-steps li, .pg-ask {
+        flex-direction: column;
+        gap: 4px;
+        padding: 8px 2px;
+    }
+}
+@media (orientation: landscape) {
+    .pg-panel {
+        right: auto;
+        bottom: max(14px, env(safe-area-inset-bottom));
+        left: max(14px, env(safe-area-inset-left));
+        justify-content: flex-end;
+        gap: 12px;
+        width: min(30vw, 420px);
+        height: auto;
+        padding: 14px;
+        border-radius: var(--radius);
+        background: var(--glass);
+    }
+    /* 課表、AI 自動辨識的卡片平常放在下方中間：往右讓開 */
+    #stage.placing:not(:has(#dataPanel:not([hidden]))) .advice-card {
+        left: calc(max(14px, env(safe-area-inset-left)) + min(30vw, 420px) + 12px);
+    }
+    /* 錄影控制列在正中間（寬 280）：讓開 */
+    #stage.rec-open .pg-panel {
+        max-width: calc(50vw - 160px);
+    }
+    .pg-say {
+        min-height: 2.5em;   /* 一行、兩行都一樣高：換一句話時下面的格子不會跳 */
+        font-size: clamp(20px, 5.4vmin, 44px);
+    }
+    .pg-row, .pg-steps {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .pg-steps li, .pg-ask {
+        flex: none;
+        justify-content: flex-start;
+        min-height: 44px;
+        padding: 6px 14px;
+        font-size: clamp(15px, 2.9vmin, 24px);
+    }
+}
+
+/* 每完成一下，短暫顯示這一下的深度 */
 /* 放在入鏡提示橫幅的位置：完成一下時站位一定沒問題，橫幅是收起來的，不會擋到身體 */
 #repToast {
     position: absolute;
@@ -3494,12 +3230,50 @@ code {
     color: var(--accent);
 }
 /* 做到目標（10/25）：上面的「目標 10」變綠 */
-#hudRepsBox.goal-done .metric-label {
+#hud #hudRepsBox.goal-done .metric-label {
     color: var(--accent);
 }
 #repToast.good { color: var(--accent); }
 #repToast.close { color: #FFC857; }
 #repToast.shallow { color: var(--danger); }
+/* 一眼先看到「第幾下、到不到位」；做錯了什麼排第二行；AI 判斷、相似度是最小的一行（12/22；字和以前一樣，只是分行）
+   行和行中間的「 · 」畫面上不用，留給螢幕閱讀器；相似度排在 AI 判斷後面同一行時才看得到 */
+#repToast:not([hidden]) {
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 0.25em;
+}
+#repToast > * {
+    grid-column: 1 / -1;
+}
+#repToast .t-err {
+    font-size: 0.82em;
+}
+#repToast .t-more {
+    order: 1;
+    color: var(--muted-2);
+    font-size: 0.6em;
+    font-weight: 700;
+}
+#repToast .shadow-toast {
+    order: 2;
+}
+/* AI 判斷和相似度都有時排成一行：左半靠右、右半靠左，合起來剛好在正中間 */
+#repToast:has(.t-more) .ai-toast {
+    grid-column: 1;
+    justify-self: end;
+}
+#repToast:has(.ai-toast) .t-more {
+    grid-column: 2;
+    justify-self: start;
+}
+#repToast .t-err .t-dot, #repToast:not(:has(.ai-toast)) .t-dot {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
 /* AI 判斷（11/7）：提示的第二行，字小一點、白字（上面一行的顏色是規則判的深度）；和規則判的不一樣時藍色（和重播分析的表格一樣） */
 #repToast .ai-toast {
     display: block;
@@ -3515,29 +3289,6 @@ code {
     font-size: 0.6em;
     font-weight: 700;
 }
-/* 多了次數（或棒式秒數），直式手機下方要排三格（左組、次數、右組）：字跟著螢幕寬度縮小（360 寬的手機數字約 40 像素高，站遠仍看得到）
-   棒式的「0:23」比次數寬，數字再小一點，三格才不會擠在一起 */
-@media (orientation: portrait) {
-    #hud.lab .metric {
-        min-width: 3.4em;
-        padding: 0.3em 0.55em 0.25em;
-        font-size: min(clamp(18px, 5.5vmin, 34px), 4.3vw);
-    }
-    #hudRepsBox.time .metric-value {
-        font-size: 1.9em;
-    }
-}
-/* 橫拿：右邊那組多一格次數變成三格，放在右上角按鈕下面開始排，字跟著螢幕高度縮小，才不會蓋到工具列和「選擇動作」按鈕 */
-@media (orientation: landscape) {
-    #hud.lab .hud-side {
-        top: calc(max(8px, env(safe-area-inset-top)) + 104px);
-        transform: none;
-    }
-    #hud.lab .metric {
-        font-size: min(clamp(18px, 5.5vmin, 34px), max(13px, calc((100vh - 130px) / 15)));
-    }
-}
-
 /* ---------- 數據面板 ---------- */
 /* 貼在畫面下方，最多佔 45% 高度，內容多時可以捲動 */
 #dataPanel {
@@ -3583,10 +3334,10 @@ code {
     border-bottom: 1px solid var(--line);
 }
 .panel-head button {
-    min-height: 32px;
+    min-height: 44px;
     padding: 0 10px;
     border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 8px;
+    border-radius: 12px;
     background: rgba(255, 255, 255, 0.1);
     color: #FFFFFF;
     font: inherit;
@@ -3615,10 +3366,10 @@ code {
     display: none;
 }
 .panel-head select {
-    min-height: 32px;
-    padding: 0 6px;
+    min-height: 44px;
+    padding: 0 8px;
     border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 8px;
+    border-radius: 12px;
     background: #24272B;
     color: #FFFFFF;
     font: inherit;
@@ -3706,11 +3457,11 @@ code {
     display: inline-flex;
     margin: 6px 0 2px;
     border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 8px;
+    border-radius: 12px;
     overflow: hidden;
 }
 .panel-mode button {
-    min-height: 32px;
+    min-height: 44px;
     padding: 0 12px;
     border: 0;
     background: transparent;
@@ -3729,11 +3480,6 @@ code {
 .panel-mode button:focus-visible {
     outline: 3px solid var(--info);
     outline-offset: -3px;
-}
-@media (pointer: coarse) {
-    .panel-mode button {
-        min-height: 36px;
-    }
 }
 /* 收合表格的按鈕靠右 */
 .panel-head .panel-toggle {
@@ -3784,12 +3530,7 @@ code {
 
 /* 系統設定「減少動態效果」的使用者：關掉進度條的流動亮光與動畫 */
 @media (prefers-reduced-motion: reduce) {
-    #modelProgress .fill::after {
-        animation: none;
-    }
-    #modelProgress .fill, #modelProgress.hide, .workout-btn, .switch-pick input, .switch-pick input::before {
-        transition: none;
-    }
+
     /* 選 AI 的轉場畫面：不展開、不浮上來，直接出現（js/ui/model-screen.js 也直接加 open） */
     .model-screen, .model-screen .ms-step, .model-screen.open .ms-step {
         transition: none;
@@ -3975,4 +3716,48 @@ code {
     margin: 4px 0 0;
     color: var(--muted);
     font-size: 14px;
+}
+
+/* ---------- 找不到這一頁（404.html，12/22） ---------- */
+.lost {
+    display: grid;
+    min-height: 70vh;
+    place-content: center;
+    text-align: center;
+}
+.lost-art {
+    width: 132px;
+    margin: 0 auto 12px;
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 5.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.lost-art .floor { stroke: var(--line); stroke-width: 3; }
+.lost-art .ask { stroke: var(--attn); stroke-width: 5; }
+.lost h1 { margin: 0 0 8px; }
+.lost-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin: 24px 0 0;
+}
+.lost-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 20px;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 12px;
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+}
+.lost-links .lost-home {
+    border-color: var(--chalk);
+    background: var(--chalk);
+    color: var(--chalk-ink);
+    font-weight: 700;
 }

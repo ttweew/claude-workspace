@@ -1,0 +1,90 @@
+// 一下都沒數到時，說出為什麼、下次怎麼做（第二輪打磨 6，12/22）
+//   以前按「結束」直接回首頁，什麼都沒說：不知道是沒拍到、蹲不夠低，還是網站壞了
+//   運動中每一格記下看到什麼（SetWatch），結束時照「先看不看得到人 → 有沒有全身 → 方向 → 動作」的順序找第一個卡住的地方（whyEmpty）
+//   只在這台裝置的畫面上寫，不存、不上傳
+import { WORKOUTS } from './workouts.js';
+
+const MIN_MS = 8000;      // 開鏡頭不到這麼久就結束：按錯、改變主意，不多說
+const STEP_MS = 300;      // 兩格之間最多算這麼久（切到別的 App、AI 卡住的時間不算）
+const LITTLE = 0.3;       // 不到這麼多比例的時間算「大部分時間沒有」
+
+export class SetWatch {
+    constructor() {
+        this.reset();
+    }
+    reset() {
+        this.last = null;
+        // 各有多少毫秒：total 有在看、seen 有人、body 全身入鏡、posed 趴好（站著的動作一直算）、angled 側面或斜側面
+        this.ms = { total: 0, seen: 0, body: 0, posed: 0, angled: 0 };
+        this.hints = new Map();     // 站位提示各出現多久
+        this.low = null;            // 側面看到的角度：最彎、最直
+        this.high = null;
+    }
+    // person：這一格有沒有人；hint：入鏡提示（framing.js）；view：拍攝方向；posed：趴好了沒；value：計次看的那個角度（沒有是 null）
+    add({ person, hint = null, view = null, posed = true, value = null }, now) {
+        const dt = this.last === null ? 0 : Math.max(0, Math.min(STEP_MS, now - this.last));
+        this.last = now;
+        this.ms.total += dt;
+        if (!person) return;
+        this.ms.seen += dt;
+        if (hint && hint.kind === 'warn') this.hints.set(hint.text, (this.hints.get(hint.text) || 0) + dt);
+        if (!hint || hint.kind !== 'ok') return;
+        this.ms.body += dt;
+        if (!posed) return;
+        this.ms.posed += dt;
+        if (view !== 'side' && view !== 'oblique') return;
+        this.ms.angled += dt;
+        if (typeof value === 'number' && Number.isFinite(value)) {
+            this.low = this.low === null ? value : Math.min(this.low, value);
+            this.high = this.high === null ? value : Math.max(this.high, value);
+        }
+    }
+    get topHint() {
+        return [...this.hints].reduce((best, x) => (!best || x[1] > best[1] ? x : best), null)?.[0] ?? '';
+    }
+}
+
+const DOWN = { squat: '蹲', lunge: '蹲', pushup: '彎手肘' };
+
+// watch：SetWatch；config：這個動作計次的門檻（{ up, down }，棒式沒有）；hintText(提示)：短一點的寫法（語音用的那一句）
+// 回傳 { id, title, text, steps }；太短、自由模式回傳 null
+export function whyEmpty(watch, workoutId, config = {}, hintText = t => t) {
+    const w = WORKOUTS[workoutId], { total, seen, body, posed, angled } = watch.ms;
+    if (!w || !w.kind || total < MIN_MS) return null;
+    const lying = workoutId === 'pushup' || workoutId === 'plank', hold = w.kind === 'hold';
+    if (seen < total * LITTLE) return {
+        id: 'nobody', title: '沒有看到人', text: '大部分時間畫面裡找不到人。',
+        steps: ['整個人站進畫面，離手機 2～3 公尺', '房間亮一點，不要背對窗戶']
+    };
+    if (body < seen * LITTLE) return {
+        id: 'cut', title: '沒有拍到全身', text: watch.topHint ? '最常出現的提示是「' + hintText(watch.topHint) + '」。' : '頭到腳都要在畫面裡才數得到。',
+        steps: ['往後退，到頭和腳都在畫面裡', '手機立直，放在腰的高度']
+    };
+    if (lying && posed < body * LITTLE) return {
+        id: 'stand', title: '沒有看到你趴下', text: '趴下撐好之後才開始' + (hold ? '計時' : '數') + '。',
+        steps: ['側面對著鏡頭趴下，手撐好', '手機放低一點，整個身體都要拍到']
+    };
+    // 深蹲、弓箭步面對鏡頭也會數（config.front），但看的是屁股的高度，要蹲得明顯才數得到
+    if (angled < posed * LITTLE) return {
+        id: 'front', title: config.front ? '面對鏡頭比較難數到' : '要側面對著鏡頭',
+        text: config.front ? '面對鏡頭要蹲得更低才看得出來，側身比較準。' : '面對鏡頭時看不出' + (hold ? '身體有沒有一直線' : '彎了多少') + '。',
+        steps: ['轉 90 度，讓鏡頭看到你的側面', '一整組都維持同一個方向']
+    };
+    if (hold) return {
+        id: 'bent', title: '身體沒有一直線', text: '肩膀、髖部、腳踝排成一直線才計時。',
+        steps: ['屁股不要翹高，也不要塌下去', '腿伸直，用腳尖撐著']
+    };
+    // 有往下、但沒到門檻；一直站著沒動（最低還在伸直的範圍）是最下面那一種
+    if (watch.low !== null && watch.low > config.down && watch.low < config.up) return {
+        id: 'shallow', title: '還不夠低，沒有算進去', text: '最低到 ' + Math.round(watch.low) + '°，彎到 ' + config.down + '° 以下、再伸直才算一下。',
+        steps: [DOWN[workoutId] + '低一點，圈會跟著填滿、變綠', '不用快，每一下約 2 秒']
+    };
+    if (watch.high !== null && watch.high < config.up) return {
+        id: 'bent-top', title: '沒有完全伸直，沒有算進去', text: '最直到 ' + Math.round(watch.high) + '°，回到 ' + config.up + '° 以上才算一下。',
+        steps: [workoutId === 'pushup' ? '撐起來時手伸直' : '起來時膝蓋打直', '伸直之後再開始下一下']
+    };
+    return {
+        id: 'none', title: '沒有看到完整的一下', text: '有看到你站好，但沒有看到「下去再起來」。',
+        steps: ['先' + (lying ? '撐直' : '站直') + '，往下，再回到' + (lying ? '撐直' : '站直') + '，算一下', '每一下約 2 秒，太快的不算']
+    };
+}

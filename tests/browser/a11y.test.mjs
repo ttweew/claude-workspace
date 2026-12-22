@@ -2,7 +2,7 @@
 // axe-core 要另外裝（npm install --no-save axe-core），或用 AXE_CORE 指定 axe.min.js 的位置（harness.mjs 的 violations）
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, serve, open, script, rep, workout, violations } from './harness.mjs';
+import { launch, serve, open, script, rep, workout, violations, openRow } from './harness.mjs';
 
 const PAGES = ['index.html', 'replay.html', 'help.html', 'report.html', 'protractor.html', 'results.html', 'compare.html', 'battle.html'];
 const SIZES = [{ width: 320, height: 640, mobile: true }, { width: 1280, height: 900 }];
@@ -41,6 +41,7 @@ for (const size of SIZES) {
     test('運動完的總結 ' + size.width + ' 寬：axe-core 0 個問題', async () => {
         const { context, page } = await open(browser, SQUAT, size);
         await workout(page, site.base, 'squat', () => document.getElementById('hudReps').textContent === '6');
+        await openRow(page, 'rowReps');
         await page.click('#repChart details.rep-table summary');
         assert.deepEqual(await violations(page, '#summary'), []);
         assert.deepEqual(page.errors, []);

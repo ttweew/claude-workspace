@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <!-- 內容安全政策（CSP，11/17 大翻查）：只准從下面這些地方載入程式和連線，萬一哪裡被塞進奇怪的 HTML，裡面的程式也不會執行
+         改了這裡要一起改每一頁（9 頁一模一樣；12/22 多了找不到這一頁）；要加新的外部網址、改 nomodule 那段文字，見 tests/csp.test.mjs
+         11/17 加 reCAPTCHA（App Check：AI 教練問 Gemini 前先拿通行證）：程式、背景的小框在 www.google.com/recaptcha/，換通行證在 content-firebaseappcheck.googleapis.com -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://apis.google.com https://www.google.com/recaptcha/ 'sha256-iQEbWtFX42m3EIMX/PbE/O4/U22oWzjxnHeW3ZJKxSw=' 'sha256-hUz9vlIPhn29/M8dszu4kkysvLVNd1zHZc/JBEmGQ8U=' 'sha256-yT2XKdpb+SAGm4vquUYsabTlZ0gk85cZyn+VPZeaVEU='; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com https://www.gstatic.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://firebasevertexai.googleapis.com https://www.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/ http://127.0.0.1:* http://localhost:*; worker-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src https://ai-sport-analysis-bf82e.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <!-- 網址打錯時 GitHub Pages 給的這一頁（12/22；以前是 GitHub 的英文頁）。打錯的網址可能有好幾層（/claude-workspace/a/b），
+         所以這一頁的連結、樣式都寫從網站根目錄開始的完整路徑 -->
+    <meta name="robots" content="noindex">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="找不到這一頁：網址可能打錯了，或這一頁搬走了">
+    <!-- 分享網址時的預覽（12/22，LINE、Facebook…）：標題、一句話、圖（icons/og.png，用 tools/og-image.html 截的）；圖的網址要寫完整 -->
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="zh_TW">
+    <meta property="og:title" content="找不到這一頁 · AI 智慧運動分析系統">
+    <meta property="og:description" content="找不到這一頁：網址可能打錯了，或這一頁搬走了">
+    <meta property="og:url" content="https://ttweew.github.io/claude-workspace/404.html">
+    <meta property="og:image" content="https://ttweew.github.io/claude-workspace/icons/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="側身深蹲的骨架，膝蓋 85 度">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="theme-color" content="#131416">
+    <!-- 加到手機主畫面（10/29）：manifest.webmanifest 寫名稱、圖示、從主畫面打開時沒有網址列；iPhone 的 Safari 看 apple- 開頭的設定 -->
+    <link rel="manifest" href="/claude-workspace/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/claude-workspace/icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="AI 運動分析">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <title>找不到這一頁 · AI 智慧運動分析系統</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23131416'/%3E%3Cg stroke='%23EDEBE6' stroke-width='2.6' stroke-linecap='round' fill='none'%3E%3Ccircle cx='16' cy='7.5' r='2.6'/%3E%3Cpath d='M16 11v8M9 14l7-2 7 2M16 19l-5 7M16 19l5 7'/%3E%3C/g%3E%3C/svg%3E">
+    <!-- 換頁時新的一頁淡入（12/22）：這一行要直接寫在每一頁裡。放在 css/style.css 時瀏覽器太早判斷「這一頁沒有開」，一次都不會淡入（量過） -->
+    <style>@view-transition { navigation: auto; }</style>
+    <link rel="stylesheet" href="/claude-workspace/css/style.css">
+</head>
+<body>
+    <a class="skip-link" href="#content">跳到主要內容</a>
+    <nav class="site-nav" aria-label="網站導覽">
+        <a class="nav-brand" href="/claude-workspace/" aria-label="AI 運動分析（首頁）">
+            <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+                <rect width="32" height="32" rx="9"/>
+                <g><circle cx="16" cy="7.5" r="2.6"/><path d="M16 11v8M9 14l7-2 7 2M16 19l-5 7M16 19l5 7"/></g>
+            </svg>
+            <span class="nav-name">AI 運動分析</span>
+        </a>
+        <div class="nav-links">
+            <a href="/claude-workspace/">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg>首頁
+            </a>
+            <a href="/claude-workspace/replay.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 15l4-5 3 3 5-7"/></svg>重播分析
+            </a>
+            <a href="/claude-workspace/help.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg>使用說明
+            </a>
+            <a href="/claude-workspace/#settings">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>設定
+            </a>
+        </div>
+    </nav>
+
+    <div class="page lost">
+        <main id="content" tabindex="-1">
+            <!-- 迷路的火柴人：站著、頭上一個問號（和示範動畫同一種畫法） -->
+            <svg class="lost-art" viewBox="0 0 120 150" aria-hidden="true"><path class="floor" d="M14 142H106"/><path d="M60 62V100L52 140H42M60 100L68 140H78M60 68L46 84L56 96M60 68L74 84L84 74"/><circle cx="60" cy="46" r="9.5"/><path class="ask" d="M88 22a8 8 0 1 1 11 7.4c-2.2 1-3 2.3-3 4.6M96 40v.1"/></svg>
+            <h1>找不到這一頁</h1>
+            <p class="prose">網址可能打錯了，或這一頁搬走了。</p>
+            <p class="lost-links"><a class="lost-home" href="/claude-workspace/">回首頁</a><a href="/claude-workspace/help.html">使用說明</a><a href="/claude-workspace/replay.html">重播分析</a></p>
+        </main>
+    </div>
+    <script type="module" src="/claude-workspace/js/ui/touch.js"></script>
+</body>
+</html>

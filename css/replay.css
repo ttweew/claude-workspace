@@ -521,3 +521,8 @@
     display: grid;
     gap: 4px;
 }
+
+/* 首頁「3D 動作實驗室」直接連到這張卡（12/22）：上面留導覽列的高度，標題才不會被蓋住 */
+#labCard {
+    scroll-margin-top: 88px;
+}

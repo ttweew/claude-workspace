@@ -21,8 +21,8 @@ function policy(html) {
     return { text: all[0][1], at: all[0].index, map };
 }
 
-test('八頁都有、內容一模一樣，放在任何程式和樣式之前', () => {
-    assert.equal(PAGES.length, 8);
+test('九頁都有、內容一模一樣，放在任何程式和樣式之前', () => {
+    assert.equal(PAGES.length, 9);
     const texts = new Set();
     for (const f of PAGES) {
         const html = read(f);

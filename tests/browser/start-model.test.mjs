@@ -6,7 +6,7 @@
 //   系統設定「減少動態效果」時直接出現；自由模式（「只看骨架」）照樣按了直接開；320 寬、axe-core
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, serve, open, script, rep, violations } from './harness.mjs';
+import { launch, serve, open, script, rep, violations, settings, closeCard } from './harness.mjs';
 
 const stand = (id, frames) => ({ id, depth: 0, frames });
 const SQUAT = script([stand('squat', 60), ...[1, 2, 3].flatMap(() => rep('squat', { hold: 10, rest: 40 })), stand('squat', 60)]);
@@ -105,7 +105,7 @@ test('按深蹲：按鈕放大成選 AI 的畫面（不開鏡頭）；選 YOLO �
     s = await screen(page);
     assert.deepEqual(s.cards.map(c => c.checked), [false, true]);
     assert.equal(s.status, 'AI 模型已就緒（YOLO26n 模型）');
-    // 鏡頭打不開（沒有允許使用相機）：畫面留著，最下面寫原因；改好再按一次「開始深蹲」就開
+    // 鏡頭打不開（沒有允許使用相機）：畫面留著，最下面寫原因；跳出說明的小視窗（12/22），改好按「再試一次」就開
     await page.evaluate(() => {
         window.__realCamera = navigator.mediaDevices.getUserMedia;
         navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('denied', 'NotAllowedError'); };
@@ -114,8 +114,9 @@ test('按深蹲：按鈕放大成選 AI 的畫面（不開鏡頭）；選 YOLO �
     await page.waitForFunction(() => document.getElementById('msStatus').textContent.includes('相機權限被拒絕'), null, { timeout: 5000 });
     assert.equal((await screen(page)).hidden, false);
     assert.equal(await page.evaluate(() => document.getElementById('stage').hidden), true);
+    assert.equal(await page.evaluate(() => document.getElementById('notice').open), true);
     await page.evaluate(() => { navigator.mediaDevices.getUserMedia = window.__realCamera; });
-    await page.tap('#msGo');
+    await page.tap('#noticeMain');
     await page.waitForFunction(() => !document.getElementById('stage').hidden, null, { timeout: 10000 });
     // 鏡頭畫面蓋上來：轉場畫面已經收掉、焦點在「結束」；用 YOLO 數，畫面寫不判斷的錯誤
     assert.equal((await screen(page)).hidden, true);
@@ -124,6 +125,7 @@ test('按深蹲：按鈕放大成選 AI 的畫面（不開鏡頭）；選 YOLO �
     await page.waitForFunction(() => document.getElementById('hudReps').textContent === '3', null, { timeout: 120000 });
     // 結束回到首頁：「開始深蹲 · YOLO26n」直接用上次選的 AI 開始
     await page.tap('#stopBtn');
+    await closeCard(page);
     assert.deepEqual(await home(page), { quick: true, start: '開始深蹲 · YOLO26n', current: ['squat'] });
     assert.equal(await page.evaluate(() => document.querySelector('.page').inert), false);
     assert.deepEqual(page.errors, []);
@@ -138,8 +140,10 @@ test('網址指定的動作不自動跳出；進階設定選的大小跟著寫�
     assert.deepEqual(await home(page), { quick: true, start: '開始伏地挺身 · MediaPipe lite', current: ['pushup'] });
     assert.equal((await screen(page)).hidden, true);
     // 進階設定選 full → 首頁的字跟著換
-    await page.click('#advancedTitle');
-    await page.selectOption('#modelSelect', 'full');
+    await settings(page, async () => {
+        await page.click('#advancedTitle');
+        await page.selectOption('#modelSelect', 'full');
+    });
     await switched(page, 'full');
     assert.equal((await home(page)).start, '開始伏地挺身 · MediaPipe full');
     // 按伏地挺身：卡片寫 MediaPipe full；伏地挺身用 YOLO 每一種錯誤都判斷
@@ -173,7 +177,7 @@ test('網址指定的動作不自動跳出；進階設定選的大小跟著寫�
     await closed(page);
     assert.equal((await screen(page)).focus, 'lunge');
     assert.deepEqual(await home(page), { quick: true, start: '開始弓箭步 · MediaPipe full', current: ['lunge'] });
-    assert.deepEqual(await violations(page, '.start-card'), []);
+    assert.deepEqual(await violations(page, '.home'), []);
     // 系統設定「減少動態效果」：按了直接出現（不展開、不浮上來），Esc 直接收起
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.click('#workoutGrid [data-workout="squat"]');

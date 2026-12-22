@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { launch, serve, open, script, rep, workout } from './harness.mjs';
+import { launch, serve, open, script, rep, workout, closeCard } from './harness.mjs';
 import { summarize, describe } from '../../js/analysis/session.js';
 import { mergeRecords, growthSeries, growthLine, dayLabel, dayKey } from '../../js/analysis/growth.js';
 import { cloudSession, fromCloud } from '../../js/cloud/sync.js';
@@ -139,6 +139,7 @@ test('運動完：成長曲線多一個點（今天）', async () => {
     const { context, page } = await open(browser, frames);
     await context.addInitScript(list => { try { localStorage.setItem('workoutHistory', JSON.stringify(list)); localStorage.setItem('cloudAsked', '1'); } catch (e) {} }, LOCAL);
     await workout(page, site.base, 'squat', () => document.getElementById('hudReps').textContent === '5');
+    await closeCard(page);
     await openGrowth(page);
     const r = await read(page);
     assert.deepEqual(r.rows[0], [dayLabel(dayKey(Date.now())), '5 下', '1']);

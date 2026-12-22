@@ -1,0 +1,838 @@
+/* 成績單（第二輪打磨 1，12/22；js/ui/result-screen.js、score-card.js、rep-pick.js）、首頁「上次的成績」
+   顏色、字級、圓角、動畫時間都用 css/style.css 最上面的那幾種（docs/design-plan.md 第二輪的標準） */
+
+/* ---------- 那一層 ---------- */
+/* 蓋住首頁和導覽列、在鏡頭畫面下面（和選 AI 的畫面同一層）：按「再做一組」鏡頭畫面直接蓋上來 */
+.result-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    overflow-y: auto;
+    overscroll-behavior: contain;   /* 捲到底時後面的首頁不會跟著捲 */
+    background: var(--bg);
+}
+.rs-bar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+    background: var(--bg);
+}
+.rs-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+}
+.rs-bar svg, .rs-news svg, .rs-goal svg, .last-card .chev {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.rs-bar .share-row {
+    display: grid;
+    justify-items: end;
+    gap: 4px;
+    margin: 0;
+}
+.rs-bar .share-row button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+@media (hover: hover) {
+    .rs-icon:hover, .rs-bar .share-row button:hover { background: var(--surface-2); }
+}
+
+/* ---------- 內容 ---------- */
+.result-screen .summary {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 0 max(20px, env(safe-area-inset-right)) 24px max(20px, env(safe-area-inset-left));
+    border: 0;
+    border-radius: 0;
+    background: none;
+}
+.rs-head {
+    text-align: center;
+}
+.result-screen .rs-head h2 {
+    margin: 0;
+    color: var(--text);
+    font-size: 28px;
+    line-height: 1.25;
+}
+#rsName:focus {
+    outline: none;   /* 打開時焦點放在標題（螢幕閱讀器從這裡念），不是可以按的東西，不畫框 */
+}
+.rs-head p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+}
+/* AI 全自動、智慧課表：這次做了哪些 */
+.rs-list {
+    margin: 12px 0 0;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--muted-2);
+    font-size: 14px;
+}
+/* 圓環：一格一下 */
+.rs-ring {
+    position: relative;
+    width: min(240px, 66vw);
+    margin: 20px auto 0;
+}
+.ring, .ring-mini {
+    display: block;
+    width: 100%;
+    height: auto;
+    fill: none;
+}
+.seg {
+    stroke-width: 16;
+}
+.ring-mini {
+    flex: none;
+    width: 52px;
+    height: 52px;
+}
+.ring-mini .seg {
+    stroke-width: 6;
+}
+.seg.good { stroke: var(--accent); }
+.seg.close { stroke: var(--attn); }
+.seg.shallow { stroke: var(--danger); }
+.seg.front { stroke: var(--info); }
+.seg.none { stroke: var(--surface-2); }
+/* 棒式設了目標：亮的是撐到目標的幾分之幾（整圈長度當作 1） */
+.seg.arc {
+    stroke-dasharray: var(--fill) 1;
+    stroke-linecap: butt;
+}
+.rs-big {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 2px;
+}
+.rs-count {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+}
+#rsCount {
+    font-size: clamp(64px, 23vw, 92px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+}
+/* 棒式「0:26」、三位數：字縮小才放得進圓環 */
+.rs-big.wide #rsCount {
+    font-size: clamp(48px, 17vw, 68px);
+}
+.rs-unit {
+    color: var(--muted);
+    font-size: 22px;
+}
+.rs-goal {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: var(--muted-2);
+    font-size: 16px;
+    font-weight: 600;
+}
+.rs-goal svg {
+    display: none;
+    stroke-width: 3;
+}
+.rs-goal.done {
+    color: var(--accent);
+}
+.rs-goal.done svg {
+    display: block;
+}
+.result-screen .rs-legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 16px;
+    margin: 14px 0 0;
+    padding: 0;
+    color: var(--muted-2);
+    font-size: 14px;
+    list-style: none;
+}
+.rs-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.rs-legend i, .rp-key i {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+}
+.rs-legend .good { background: var(--accent); }
+.rs-legend .close { background: var(--attn); }
+.rs-legend .shallow { background: var(--danger); }
+.rs-legend .front { background: var(--info); }
+/* 三格數字 */
+.rs-tiles {
+    display: grid;
+    grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+    margin: 20px 0 0;
+    padding: 16px 0;
+    border-radius: 16px;
+    background: var(--surface);
+    text-align: center;
+}
+.rs-tiles div {
+    display: flex;
+    flex-direction: column-reverse;   /* 畫面上數字在上面；程式裡名稱在前面，螢幕閱讀器念「AI 評分，85」 */
+}
+.rs-tiles div + div {
+    border-left: 1px solid var(--line);
+}
+.rs-tiles dt {
+    color: var(--muted);
+    font-size: 14px;
+}
+.rs-tiles dd {
+    margin: 0;
+    font-size: clamp(22px, 7vw, 28px);
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.rs-news {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 14px 0 0;
+    font-size: 16px;
+    font-weight: 600;
+}
+.rs-news svg {
+    display: none;
+    flex: none;
+    color: var(--accent);
+    stroke-width: 2.4;
+}
+.rs-news.up svg {
+    display: block;
+}
+.rs-news.first, .rs-news.same, .rs-news.down {
+    color: var(--muted-2);
+    font-weight: 400;
+}
+/* 下次先改這一件事：整張成績單唯一一塊白底，眼睛自然停在這裡 */
+.rs-fix {
+    margin: 20px 0 0;
+    padding: 18px 20px 20px;
+    border-radius: 16px;
+    background: var(--chalk);
+    color: var(--chalk-ink);
+}
+.rs-fix h3 {
+    margin: 0;
+    color: #4A4D52;      /* 在粉筆白上對比 7.1 */
+    font-size: 14px;
+    font-weight: 600;
+}
+.rs-fix-title {
+    margin: 4px 0 0;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+.rs-fix-why {
+    margin: 6px 0 0;
+    color: #33363A;
+    font-size: 16px;
+}
+.result-screen .coach-advice {
+    margin: 12px 0 0;
+}
+#coachSlot:empty {
+    display: none;
+}
+
+/* ---------- 點長條看那一下 ---------- */
+.rep-pick {
+    margin: 12px 0 0;
+    padding: 18px 20px 20px;
+    border-radius: 16px;
+    background: var(--surface);
+}
+.rp-field {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.rp-title {
+    float: left;          /* <legend> 要浮起來才排得進格子（每個瀏覽器都一樣） */
+    padding: 0;
+    font-size: 18px;
+    font-weight: 700;
+}
+.rp-hint {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    text-align: right;
+}
+.rp-plot {
+    position: relative;
+    grid-column: 1 / -1;
+    height: 152px;
+    margin-top: 12px;
+}
+/* 到位的那條線：長條從下面 24 像素（編號）開始往上長 */
+.rp-line {
+    position: absolute;
+    right: 0;
+    bottom: calc(24px + (100% - 48px) * var(--at));
+    left: 0;
+    border-top: 1px dashed rgba(255, 255, 255, 0.5);
+}
+/* 說明放在線的右邊、長條外面：很多下時才不會壓在長條上 */
+.rp-line span {
+    position: absolute;
+    right: 0;
+    top: 0;
+    padding-left: 6px;
+    background: var(--surface);
+    color: var(--muted-2);
+    font-size: 12px;
+    line-height: 1.25;
+    text-align: right;
+    white-space: pre-line;
+    transform: translateY(-50%);
+}
+.rp-bars {
+    position: absolute;
+    inset: 0 36px 0 0;
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    touch-action: pan-y;       /* 左右滑是換一下，上下滑照樣捲頁面 */
+    user-select: none;
+    -webkit-user-select: none;
+}
+.rp-bar {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+    cursor: pointer;
+}
+.rp-bar input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+.rp-col {
+    width: min(20px, 72%);
+    height: calc((100% - 48px) * var(--h));
+    border-radius: 8px 8px 2px 2px;
+    background: var(--accent);
+    opacity: 0.5;
+    transition: opacity var(--t-fast) ease;
+}
+.rp-bar.close .rp-col { background: var(--attn); }
+.rp-bar.shallow .rp-col { background: var(--danger); }
+.rp-bar.front .rp-col { background: var(--info); }
+.rp-n {
+    display: grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    margin-top: 4px;
+    padding: 0 4px;
+    border-radius: 999px;
+    color: var(--muted-2);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.rp-n.skip, .rp-n.near {
+    visibility: hidden;
+}
+/* 有做錯的那一下：長條上面一個紅點（不只靠長條的顏色：深度到位也可能有做錯） */
+.rp-bar.wrong .rp-col::before {
+    content: "";
+    display: block;
+    width: 8px;
+    height: 8px;
+    margin: -14px auto 0;
+    border-radius: 50%;
+    background: var(--danger);
+}
+.rp-bar input:checked ~ .rp-col {
+    opacity: 1;
+}
+.rp-bar input:checked ~ .rp-n {
+    visibility: visible;
+    background: var(--chalk);
+    color: var(--chalk-ink);
+    z-index: 1;
+}
+.rp-bar input:focus-visible ~ .rp-n {
+    outline: 3px solid var(--info);
+    outline-offset: 2px;
+}
+@media (hover: hover) {
+    .rp-bar:hover .rp-col { opacity: 0.8; }
+}
+.rp-art {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 260px;
+    margin-top: 16px;
+    border-radius: 12px;
+    background: var(--bg);
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.rp-floor { stroke: rgba(255, 255, 255, 0.28); stroke-width: 1.5; }
+.rp-std { stroke: var(--accent); stroke-width: 4; opacity: 0.55; }
+.rp-you { stroke: var(--chalk); stroke-width: 5; }
+.rp-wrong { stroke: var(--danger); stroke-width: 7; }
+.rp-key {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    margin: 8px 0 0;
+    color: var(--muted-2);
+    font-size: 14px;
+}
+.rp-key span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.rp-key i { width: 16px; height: 4px; }
+.rp-key .you i { background: var(--chalk); }
+.rp-key .std i { background: var(--accent); opacity: 0.55; }
+/* 說明留兩行的高度：換一下時下面的東西不會跳上跳下 */
+.rp-words {
+    min-height: 78px;
+    margin-top: 14px;
+}
+.rp-now {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.rp-note {
+    margin: 2px 0 0;
+    color: var(--muted-2);
+    font-size: 16px;
+}
+
+/* ---------- 詳細分析：一列一種 ---------- */
+.rs-rows {
+    margin: 12px 0 0;
+    padding: 4px 20px;
+    border-radius: 16px;
+    background: var(--surface);
+}
+.rs-row + .rs-row {
+    border-top: 1px solid var(--line);
+}
+.rs-row > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 52px;
+    font-size: 16px;
+    cursor: pointer;
+    list-style: none;
+}
+.rs-row > summary::-webkit-details-marker {
+    display: none;
+}
+.rs-row > summary:focus-visible {
+    outline: 3px solid var(--info);
+    outline-offset: 2px;
+    border-radius: 8px;
+}
+.rs-val {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted-2);
+    text-align: right;
+}
+.rs-val::after {
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-right: 2px;
+    border: solid var(--muted);
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+    transition: transform var(--t-fast) var(--ease);
+}
+.rs-row[open] > summary .rs-val::after {
+    transform: rotate(45deg);
+}
+.rs-row > :not(summary) {
+    margin-top: 0;
+    margin-bottom: 16px;
+}
+.rs-row > .ai-line {
+    margin-bottom: 8px;
+}
+/* 收在這一列裡的教練建議：標題和這一列一樣，只留「（固定建議）」 */
+#rowCoach .coach-advice {
+    padding: 0;
+    border: 0;
+    background: none;
+}
+.result-screen .cloud-ask {
+    margin: 12px 0 0;
+}
+
+/* ---------- 最下面固定的兩顆 ---------- */
+.rs-foot {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 12px max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    background: var(--bg);
+}
+.rs-foot .start-go {
+    flex: 1 1 0;
+}
+.rs-done {
+    flex: 0 0 112px;
+    min-height: 52px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 18px;
+    font-weight: 600;
+    cursor: pointer;
+}
+@media (hover: hover) {
+    .rs-done:hover { background: var(--surface-2); }
+}
+.rs-foot .start-go[hidden] + .rs-done {
+    flex: 1 1 0;
+}
+.rs-status {
+    flex: 1 1 100%;
+    margin: 0;
+    color: var(--muted-2);
+    font-size: 14px;
+    text-align: center;
+}
+.rs-status:empty {
+    display: none;
+}
+
+/* 電腦、平板橫拿：左邊成績、右邊每一下，一個畫面看得完 */
+@media (min-width: 860px) {
+    .result-screen .summary {
+        display: grid;
+        grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+        gap: 0 40px;
+        align-items: start;
+        max-width: 1040px;
+    }
+    .rs-main {
+        position: sticky;
+        top: 68px;
+    }
+    /* 矮的筆電（1366×768）：圓環小一點，白色那塊「下次先改這一件事」才整塊看得到 */
+    @media (max-height: 860px) {
+        .rs-ring { width: 176px; margin-top: 12px; }
+        #rsCount { font-size: min(64px, 9vh); }
+        .rs-big.wide #rsCount { font-size: min(44px, 6vh); }
+        .rs-goal { font-size: 14px; }
+        .result-screen .rs-legend { margin-top: 10px; }
+        .rs-tiles { margin-top: 12px; padding: 10px 0; }
+        .rs-news { margin-top: 10px; }
+        .rs-fix { margin-top: 12px; padding: 14px 20px 16px; }
+    }
+    .rs-more > :first-child, #coachSlot:empty + .rep-pick {
+        margin-top: 0;
+    }
+    .rs-foot {
+        max-width: 1040px;
+        justify-content: flex-end;
+    }
+    .rs-foot .start-go {
+        flex: 0 0 240px;
+    }
+}
+
+/* 矮的手機（320×640 這種）：圓環小一點，「下次先改這一件事」露得出來 */
+@media (max-width: 859px) and (max-height: 700px) {
+    .rs-ring { width: 160px; margin-top: 12px; }
+    #rsCount { font-size: min(60px, 10vh); }
+    .rs-big.wide #rsCount { font-size: min(44px, 7vh); }
+    .result-screen .rs-legend { margin-top: 10px; }
+    .rs-tiles { margin-top: 12px; padding: 10px 0; }
+    .rs-news { margin-top: 10px; }
+    .rs-fix { margin-top: 12px; }
+}
+/* 手機橫拿：左邊圓環、右邊數字和「下次先改」，一個畫面看得完；下面的按鈕矮一點 */
+@media (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
+    .rs-bar { padding-bottom: 0; }
+    .result-screen .summary { display: block; max-width: 760px; }
+    .rs-main {
+        position: static;
+        display: grid;
+        grid-template-columns: 200px minmax(0, 1fr);
+        column-gap: 32px;
+        align-content: start;
+    }
+    .rs-main > * { grid-column: 2; }
+    .rs-main > .rs-head, .rs-main > .rs-ring, .rs-main > .rs-legend { grid-column: 1; }
+    .rs-main > .rs-head { grid-row: 1; }
+    .rs-main > .rs-ring { grid-row: 2 / span 3; width: 150px; margin-top: 8px; }
+    .rs-main > .rs-legend { grid-row: 5; }
+    .result-screen .rs-head h2 { font-size: 22px; }
+    .rs-tiles { grid-row: 1; margin-top: 0; padding: 8px 0; }
+    .rs-news { grid-row: 2; }
+    .rs-fix { grid-row: 3 / span 3; padding: 12px 16px; }
+    .rs-fix-title { font-size: 22px; }
+    .rs-foot { max-width: 760px; padding-top: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+    .rs-foot .start-go, .rs-done { min-height: 44px; }
+}
+
+/* ---------- 進場 ---------- */
+/* 圓環一段一段出現（每一段的 animation-delay 由 score-card.js 寫，全部不超過 0.5 秒），和中間的數字數上來同時結束 */
+.ring .seg {
+    animation: seg-in var(--t-fast) var(--ease) backwards;
+}
+@keyframes seg-in {
+    from { opacity: 0; }
+}
+.ring .seg.arc {
+    animation: arc-in var(--t-enter) var(--ease) backwards;
+}
+@keyframes arc-in {
+    from { stroke-dasharray: 0 1; }
+}
+.rs-news, .rs-tiles, .rs-fix, .rs-more {
+    animation: rs-rise var(--t-enter) var(--ease) backwards;
+}
+@keyframes rs-rise {
+    from { opacity: 0; transform: translateY(12px); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ring .seg, .ring .seg.arc, .rs-news, .rs-tiles, .rs-fix, .rs-more { animation: none; }
+    .rp-col, .rs-val::after { transition: none; }
+}
+
+/* ---------- 首頁「上次的成績」 ---------- */
+.last-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.last-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.last-text strong {
+    display: block;
+    font-size: 16px;
+}
+.last-text small {
+    display: block;
+    color: var(--muted);
+    font-size: 14px;
+}
+.last-card .chev {
+    flex: none;
+    color: var(--muted);
+}
+/* 運動紀錄的每一次：按了看那一次的成績單 */
+.history-open {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+@media (hover: hover) {
+    .last-card:hover { border-color: rgba(255, 255, 255, 0.28); }
+    .history-open:hover { text-decoration: underline; }
+}
+
+/* ---------- 分享成績（第二輪打磨 5，12/22；js/ui/share-dialog.js） ----------
+   先看到要傳出去的那張圖。手機：從下面浮上來、貼著底，大拇指按得到；電腦：畫面中間 */
+.ss-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 8px 0 20px;
+}
+.ss-bar h2 {
+    margin: 0;
+    font-size: 18px;
+}
+.ss-bar svg, .ss-buttons svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.ss-body {
+    display: grid;
+    gap: 16px;
+    padding: 8px 20px 20px;
+}
+/* 圖還沒畫好時先留一樣大的位置，畫好了不會跳 */
+.ss-art {
+    justify-self: center;
+    height: min(400px, 48vh);
+    height: min(400px, 48dvh);
+    aspect-ratio: 4 / 5;
+    border-radius: 12px;
+    background: #EDEBE6;
+    overflow: hidden;
+}
+.ss-art img {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.ss-art img:not([src]) {
+    visibility: hidden;
+}
+.ss-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.ss-buttons button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.ss-buttons .sheet-main {
+    grid-column: 1 / -1;
+}
+#shareSend[data-how="copy"] .ss-i-send, #shareSend:not([data-how="copy"]) .ss-i-copy {
+    display: none;
+}
+.ss-buttons button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+@media (hover: hover) {
+    .ss-buttons .sheet-other:not(:disabled):hover { background: var(--surface-2); }
+}
+.ss-side {
+    min-width: 0;
+}
+.ss-note {
+    margin: 12px 0 0;
+    color: var(--muted-2);
+    font-size: 14px;
+    text-align: center;
+}
+.ss-note:empty {
+    display: none;
+}
+#shareState {
+    color: var(--text);
+    font-weight: 600;
+}
+.ss-side .copy-fallback {
+    grid-column: 1 / -1;
+    width: 100%;
+}
+@media (max-width: 600px) and (orientation: portrait) {
+    .ss-body {
+        padding-bottom: max(20px, env(safe-area-inset-bottom));
+    }
+}
+/* 手機橫拿：圖在左邊、按鈕在右邊 */
+@media (max-height: 560px) and (orientation: landscape) {
+    #shareDialog { width: min(620px, calc(100% - 32px)); }
+    .ss-body { grid-template-columns: auto 1fr; align-items: center; }
+    .ss-art { height: min(400px, calc(100vh - 116px)); height: min(400px, calc(100dvh - 116px)); }
+}

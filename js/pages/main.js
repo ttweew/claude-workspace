@@ -1,7 +1,7 @@
 // 程式起點：取得畫面元素、串接鏡頭與 AI 骨架偵測、處理按鈕事件
 
 import { SHOW_LABELS_AT_START, DEBUG, PREDICT, FPS_CHOICES, firstDownloadBytes } from '../config.js';
-import { isCameraSupported, openCamera, stopCamera, shouldMirror, activeDeviceId, listCameras, cameraErrorMessage, cameraFrameRate, maxFrameRate, getFrameRate, setFrameRate, getFpsChoice, isAutoFps, setAutoRate, changeFrameRate } from '../platform/camera.js';
+import { isCameraSupported, openCamera, stopCamera, shouldMirror, activeDeviceId, listCameras, cameraErrorMessage, cameraHelp, cameraFrameRate, maxFrameRate, getFrameRate, setFrameRate, getFpsChoice, isAutoFps, setAutoRate, changeFrameRate } from '../platform/camera.js';
 import { videoFileSupported, looksLikeVideo, openVideoFile } from '../platform/video-source.js';
 import { loadPose } from '../ai/pose-source.js';
 import { MODEL_CHOICES, getModelChoice, setModelChoice, rememberAutoModel, autoRemembered, modelToLoad, choiceForFamily } from '../ai/model-choice.js';
@@ -18,6 +18,15 @@ import { framingAdvice, FramingHint, NO_PERSON, LEGS_BLOCKED } from '../analysis
 import { PoseRecorder, buildFile, downloadBlob, downloadText, recordingName } from '../data/recorder.js';
 import { updateDataPanel, updateViewInfo } from '../ui/datapanel.js';
 import { Hud } from '../ui/hud.js';
+import { Gauge } from '../ui/gauge.js';
+import { setupToolMenu } from '../ui/tool-menu.js';
+import { backStack } from '../ui/back.js';
+import { setupPlaceGuide, bodyFacing } from '../ui/place-guide.js';
+import { setupNotice } from '../ui/notice.js';
+import { SetWatch, whyEmpty } from '../analysis/empty-set.js';
+import { Placing } from '../analysis/placing.js';
+import { TiltSensor, cameraPitch } from '../platform/tilt.js';
+import { setupSettingsScreen } from '../ui/settings-screen.js';
 import { Sound, FramingSound, LEVEL_NAMES } from '../ui/sound.js';
 import { isWakeLockSupported, isScreenKeptOn, keepScreenOn, allowScreenOff } from '../platform/screen.js';
 import { getWorkout, onWorkoutChange, setWorkoutLocked, formatSeconds, setWorkout, onWorkoutLock, isWorkout, WORKOUTS } from '../analysis/workouts.js';
@@ -28,7 +37,11 @@ import { makeSnapshot, addSnapshot, loadSnapshots } from '../analysis/validate.j
 import { setupCloudPanel } from '../ui/cloud-panel.js';
 import { setupGrowth } from '../ui/growth-chart.js';
 import { setupCoach } from '../ui/coach-view.js';
-import { coachFacts } from '../analysis/coach.js';
+import { coachFacts, topFix } from '../analysis/coach.js';
+import { marksOf, savedMarks, savedScore, shortFatigue, shortFluency, shortStability, shortAi } from '../analysis/score-card.js';
+import { setupScoreCard, setupLastCard } from '../ui/score-card.js';
+import { renderRepPick } from '../ui/rep-pick.js';
+import { setupResultScreen } from '../ui/result-screen.js';
 import { setupStartPick } from '../ui/start-pick.js';
 import { setupModelPick, choiceLabel } from '../ui/model-pick.js';
 import { setupModelScreen } from '../ui/model-screen.js';
@@ -62,10 +75,13 @@ import { loadTestMode, conditionsFor, testMeta, testFileName } from '../data/tes
 import { setupTestCard } from '../ui/test-card.js';
 import { setupGoalPick } from '../ui/goal-pick.js';
 import { loadGoals, HoldCaller, repGoalText, goalLabel } from '../analysis/goal.js';
+import { repGauge, holdGauge } from '../analysis/depth-gauge.js';
 import { PlanRun, stepSpeech } from '../analysis/plan.js';
 import { setupPlanCard } from '../ui/plan-card.js';
 import { shareText } from '../analysis/share-text.js';
 import { shareOrCopy } from '../ui/share.js';
+import { cardPlan } from '../analysis/share-card.js';
+import { setupShareDialog } from '../ui/share-dialog.js';
 import { TestBar } from '../ui/test-bar.js';
 import { setupLibraryPanel } from '../ui/library-panel.js';
 import { RecCountdown } from '../ui/rec-countdown.js';
@@ -96,13 +112,17 @@ const modelScreenEl = document.getElementById('modelScreen');
 const msTitle = document.getElementById('msTitle');
 const msStatus = document.getElementById('msStatus');
 const msGo = document.getElementById('msGo');
+let resultScreen = null;     // 成績單那一層的開關（12/22，js/ui/result-screen.js，最下面啟動時接上）
+let resultAgain = false;     // 成績單按了「再做一組」：最下面那一行寫開鏡頭的進度、打不開的原因
 let screenCamera = false;   // 轉場畫面按了「開始」：最下面那一行改寫開鏡頭的進度（showScreenStatus）
 let startPick = null;       // 首頁的四個大按鈕（js/ui/start-pick.js；載入的後段才建好，換模型時用它重寫「開始深蹲 · MediaPipe lite」）
 const modelProgress = document.getElementById('modelProgress');
 const modelHint = document.getElementById('modelHint');
+const modelRetry = document.getElementById('modelRetry');   // 自動重試也失敗之後才出現（12/22）
 const perfBtn = document.getElementById('perfBtn');
 const labelLayer = document.getElementById('labels');
 const dataBtn = document.getElementById('dataBtn');
+const toolbar = document.getElementById('toolbar');
 const soundBtn = document.getElementById('soundBtn');
 const dataPanel = document.getElementById('dataPanel');
 const dataRows = document.getElementById('dataRows');
@@ -150,6 +170,7 @@ const growth = setupGrowth();
 const hudReps = document.getElementById('hudReps');
 const repToast = document.getElementById('repToast');
 const hud = new Hud(hudRoot);
+const gauge = new Gauge(hudRepsBox);   // 次數和外面那一圈（深度計，12/22）
 
 // ---------- 狀態 ----------
 let currentStream = null;
@@ -366,6 +387,39 @@ function shadowTick(tracked, now) {
 resetShadow();
 shadowPanel.show(workout.id);
 const framing = new FramingHint();    // 入鏡提示（請往後退、請站到中間…）
+// 教人擺手機、站好（12/22，js/analysis/placing.js）：開鏡頭後還沒站好時的人形框、三項檢查；手機有沒有立直用手機的感測器量
+const placing = new Placing();
+const tilt = new TiltSensor();
+const placeGuide = setupPlaceGuide(document.getElementById('placeGuide'), stage, { onAsk: () => tilt.start({ ask: true }) });
+const lyingWorkout = () => !!tracker.counter && !!tracker.counter.config.position;   // 趴著做的動作：伏地挺身、棒式
+// 開鏡頭（換鏡頭）時從頭教。不教的時候：自由模式沒有姿勢可以比；示範影片裡的人聽不到；實測模式由主持人擺手機；已經做過幾下，換個鏡頭不用再教
+function startPlacing() {
+    if (!tracker.counter || demo || testMode.on || tracker.items.length) placing.stop();
+    else placing.start({ frontCounts: !!tracker.counter.front, lying: lyingWorkout() });
+}
+// 出狀況時的說明（第二輪打磨 6，12/22）：鏡頭打不開、鏡頭中斷、一下都沒數到、AI 沒載入
+const notice = setupNotice(document.getElementById('notice'), { back: backStack() });
+const setWatch = new SetWatch();       // 這次開鏡頭看到了什麼：一下都沒數到時說得出為什麼（js/analysis/empty-set.js）
+const retryCamera = { label: '再試一次', run: () => startCamera(cameraSelect.value) };
+async function copyAddress() {
+    if (await copyText(location.href, startBtn, statusText)) setStatus('已複製網址，打開 Chrome 或 Safari 貼上');
+}
+// 趴著做的動作趴好了沒（站著的動作一直是 true）
+const isPosed = pose => !pose || !lyingWorkout() || tracker.counter.config.position(pose) === null;
+
+// 每一格：hint 是入鏡提示、pose 是這一格的骨架（沒有人是 null）、count 是計次結果（已經開始做了就不用再教）
+// 手機斜了時回傳要說的話，上方的大字、語音跟著講同一句；其他時候回傳 null
+function placeTick(hint, pose, count, now) {
+    const lying = lyingWorkout(), mirrored = video.classList.contains('mirrored');
+    const r = placing.update({
+        advice: hint, tell: hint.kind === 'warn' ? spokenHint(hint.text) : '', view: pose ? pose.view.view : null,
+        posed: isPosed(pose), pitch: cameraPitch(tilt.value, mirrored),
+        started: !!count && (count.state === 'squat' || count.reps > 0 || count.holding === true)
+    }, now);
+    const facing = r.state === 'done' ? 0 : bodyFacing(pose, lying) * (mirrored ? -1 : 1);
+    placeGuide.show(r, { id: workout.id, lying, at: r.state === 'done' ? null : viewRect(), flip: facing ? facing < 0 : null, canAsk: tilt.needsAsk, covered: !dataPanel.hidden });
+    return r.tilted ? { text: r.say, kind: 'warn' } : null;
+}
 const recorder = new PoseRecorder();  // 錄製關鍵點資料，匯出 CSV / JSON
 let testMode = loadTestMode();        // 實測模式（js/data/test-mode.js）：{ on, subject（受測者代號） }
 let testSet = null;                   // 實測正在倒數或錄製的這一組：{ condition（conditionsFor 的一項）, startReps }
@@ -398,11 +452,21 @@ keepBelowInfobar(document.getElementById('infobar'), stage);
 // ---------- AI 模型 ----------
 
 // 首頁與鏡頭畫面同時顯示 AI 模型的載入狀態
-function setModelStatus(text) {
+// failed：載不起來（12/22）：首頁多一顆「重新載入 AI」，鏡頭畫面用上方的大字講（站遠也看得到：現在數不了）
+function setModelStatus(text, { failed = false, retry = false } = {}) {
     if (modelStatus.textContent !== text) modelStatus.textContent = text;
+    modelStatus.classList.toggle('failed', failed);
+    modelRetry.hidden = !retry;
     if (speedStatus) speedStatus(text);
-    setPoseStatus(text);
+    setPoseStatus(text, failed ? 'warn' : '');
     showScreenStatus();
+}
+
+// 首頁的 #status：開鏡頭的進度、打不開的原因。「尚未開啟鏡頭」「鏡頭已關閉」這種平常的狀態不用特別寫出來（12/22，css/home.css 的 .idle）
+const IDLE_STATUS = ['尚未開啟鏡頭', '鏡頭已開啟', '鏡頭已關閉', '示範影片播放中'];
+function setStatus(text) {
+    statusText.textContent = text;
+    statusText.classList.toggle('idle', IDLE_STATUS.includes(text));
 }
 
 // 選 AI 的轉場畫面最下面那一行：平常寫 AI 模型的狀態（點了 YOLO 看得到下載進度），
@@ -410,12 +474,15 @@ function setModelStatus(text) {
 function showScreenStatus() {
     const text = screenCamera ? statusText.textContent : modelStatus.textContent;
     if (msStatus.textContent !== text) msStatus.textContent = text;
+    if (resultAgain && resultScreen.isOpen()) resultScreen.setStatus(statusText.textContent);
 }
 
 // 鏡頭畫面左上角的狀態標籤；kind 決定顏色：'ok' 綠、'warn' 橘、'error' 紅，沒有則為預設深藍
 // 需要使用者調整站位的提示（warn）改用畫面中央的大字橫幅，站遠也看得到；這時左上角的小標籤先收起來，不重複顯示
 // 每一格都會呼叫，內容沒變就不動畫面，比較省電
-function setPoseStatus(text, kind) {
+// hint：每一格的入鏡提示（showHint）。其他的（AI 重新啟動、鏡頭停住…）是出狀況：教人站好的框會蓋掉這個標籤，先收起來
+function setPoseStatus(text, kind, hint = false) {
+    if (!hint) placeGuide.hide();
     if (poseStatus.textContent !== text) poseStatus.textContent = text;
     if (poseStatus.dataset.kind !== (kind || '')) poseStatus.dataset.kind = kind || '';
     const warn = kind === 'warn';
@@ -449,17 +516,26 @@ function cueRecording(text, long, life) {
 // 偵測中每一格：顯示入鏡提示，狀況改變時提醒（完整語音時用講的；不然離開畫面「逼逼逼」、站位不對「逼逼」、站好了「叮」）
 // 「偵測中」「腳被擋住了」不是使用者站錯，不提醒
 function showHint(text, kind, now) {
-    setPoseStatus(text, kind);
+    setPoseStatus(text, kind, true);
     const category = text === NO_PERSON.text ? 'away'
         : kind === 'ok' ? 'ok'
         : kind === 'warn' && text !== LEGS_BLOCKED.text ? 'wrong' : null;
     framingSound.update(category, text, now);
 }
 
+// 影像在螢幕上的位置和大小（骨架、標籤、點畫面都照這個對）。影像那一塊不一定是整個螢幕：
+// 手機直拿時下面留給次數和角度，不蓋到腳（12/22，css/style.css 的 --view-bottom），所以看 <video> 真的在哪裡
+function viewRect() {
+    const rect = videoRect(video.offsetWidth, video.offsetHeight, video.videoWidth, video.videoHeight);
+    rect.left += video.offsetLeft;
+    rect.top += video.offsetTop;
+    return rect;
+}
+
 // 畫布大小 = 影像實際顯示的大小 × 螢幕像素密度
 // 手機螢幕一個點有 2～3 個實體像素，畫布太小會被放大而變模糊；回傳像素密度，畫線時用來換算粗細
 function fitOverlay() {
-    const rect = videoRect(stage.clientWidth, stage.clientHeight, video.videoWidth, video.videoHeight);
+    const rect = viewRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     const w = Math.max(1, Math.round(rect.width * dpr));
     const h = Math.max(1, Math.round(rect.height * dpr));
@@ -507,7 +583,7 @@ async function initPose() {
         if (result === true) break;
         // 這支手機的瀏覽器跑不了 AI：重試也沒用，直接說明原因與怎麼辦（鏡頭仍可開啟）
         if (result === 'unsupported') {
-            setModelStatus(unsupportedText || '這支手機的瀏覽器無法執行 AI（不支援 WebGL2）。' + unsupportedAdvice());
+            setModelStatus(unsupportedText || '這支手機的瀏覽器無法執行 AI（不支援 WebGL2）。' + unsupportedAdvice(), { failed: true });
             finishLoading(false);
             break;
         }
@@ -516,7 +592,7 @@ async function initPose() {
             // YOLO（實驗）載不起來：也可以改回 MediaPipe（11/21）
             setModelStatus(familyOf(modelToLoad()) === 'yolo'
                 ? 'YOLO 模型載入失敗，請檢查網路，或到「進階設定」把 AI 模型改回 MediaPipe（鏡頭仍可使用）'
-                : 'AI 模型載入失敗，請檢查網路（鏡頭仍可使用）');
+                : navigator.onLine === false ? '沒有網路，AI 模型載入失敗；連上網路會自動再試' : 'AI 模型載入失敗，請檢查網路（鏡頭仍可使用）', { failed: true, retry: true });
             finishLoading(false);
             break;
         }
@@ -527,12 +603,19 @@ async function initPose() {
     }
     loadingPose = false;
 }
-// 全部重試都失敗後，網路恢復時再自動試一次
-window.addEventListener('online', () => {
+// 全部重試都失敗後，網路恢復時（或使用者按「重新載入 AI」）再試
+function reloadPose() {
     if (pose || loadingPose) return;
     modelProgress.hidden = false;
     modelHint.hidden = false;
+    setModelStatus('AI 準備中…');
     initPose();
+}
+window.addEventListener('online', reloadPose);
+modelRetry.addEventListener('click', () => {
+    reloadPose();
+    // 按鈕收起來了：焦點留在旁邊的「開始」
+    startBtn.focus({ preventScroll: true });
 });
 
 // 載入一次；成功回傳 true，失敗回傳 false，這支手機根本跑不了 AI 時回傳 'unsupported'
@@ -863,7 +946,10 @@ function measureSecond() {
         && !(isAutoFps() && item.action && item.action.fps) && !(autoModel && item.action && item.action.model));
     // AI 全自動（11/13 整合測試找到）：人站在 2～3 公尺外不碰手機，按不到「不用了」；建議出現時會藏起 AI 全自動的卡片
     // （橫拿時兩張卡片疊在同一個地方），卡片寫的「現在數什麼」就一直看不到。所以 AI 全自動開著時不跳建議（選「自動」的照樣自己調）
-    if (advice && !aiAutoAllowed()) showAdvice(advice);
+    if (!advice || aiAutoAllowed()) return;
+    // 選了動作：先記著，做完放在成績單最下面問（12/22）；自由模式沒有成績單，照舊跳在鏡頭畫面上
+    if (tracker.counter) laterAdvice = advice;
+    else showAdvice(advice);
 }
 
 // 自動調每秒格數：直接換鏡頭的格數（不用重開鏡頭），瀏覽器不支援才重開；換完重新暖機、重新累積秒數
@@ -931,8 +1017,37 @@ function showAdvice(advice) {
 
 function hideAdvice() {
     shownAdvice = null;
+    laterAdvice = null;
     adviceBox.hidden = true;
 }
+// 成績單最下面的速度建議：問要不要打開雲端同步的那次先不問（一次只問一件事），下次再說
+let laterAdvice = null;
+const rsAdvice = document.getElementById('rsAdvice'), rsAdviceYes = document.getElementById('rsAdviceYes'), rsAdviceNo = document.getElementById('rsAdviceNo');
+let askedAdvice = null;
+function askAdvice(advice) {
+    askedAdvice = advice && document.getElementById('cloudAsk').hidden ? advice : null;
+    rsAdvice.hidden = !askedAdvice;
+    if (!askedAdvice) return;
+    document.getElementById('rsAdviceText').textContent = advice.text;
+    rsAdviceYes.hidden = !advice.button;
+    rsAdviceYes.textContent = advice.button || '';
+    rsAdviceNo.textContent = advice.button ? '不用了' : '知道了';
+}
+function applyAdvice(action) {
+    if (!action) return;
+    if (action.fps) applyFps(action.fps);
+    else if (action.model) chooseModel(action.model);
+}
+rsAdviceYes.addEventListener('click', () => {
+    applyAdvice(askedAdvice && askedAdvice.action);
+    askAdvice(null);
+    rsAgain.focus({ preventScroll: true });   // 按鈕收起來了：焦點到「再做一組」，下一組就用新的
+});
+rsAdviceNo.addEventListener('click', () => {
+    if (askedAdvice) skipAdvice(askedAdvice.key);
+    askAdvice(null);
+    rsAgain.focus({ preventScroll: true });
+});
 
 // 重新開始量（開鏡頭、換格數、錄製、切到背景）
 function resetSpeedMeter() {
@@ -948,9 +1063,7 @@ function resetSpeedMeter() {
 adviceYes.addEventListener('click', () => {
     const action = shownAdvice && shownAdvice.action;
     hideAdvice();
-    if (!action) return;
-    if (action.fps) applyFps(action.fps);
-    else if (action.model) chooseModel(action.model);
+    applyAdvice(action);
 });
 adviceNo.addEventListener('click', () => {
     if (shownAdvice) skipAdvice(shownAdvice.key);
@@ -1017,7 +1130,7 @@ function showResult(result, now) {
         ctx.clearRect(0, 0, overlay.width, overlay.height);
         // 影子跟練（12/1）：影子畫在骨架下面，你的骨架永遠看得清楚
         if (ghost) drawGhost(ctx, ghostFigure(workout.id, ghost.depth, shown, overlay.width, overlay.height, processed.view.facing), dpr);
-        drawSkeleton(ctx, shown, shownDerived, dpr, tracked.form.red);
+        drawSkeleton(ctx, shown, shownDerived, dpr, tracked.form.red, showLabels);
         if (drawn) drawBalance(ctx, drawn, dpr);
         // 拍攝方向（view）之後做動作判斷時使用，目前顯示在數據面板
         lastPose = { ...processed, raw, rawWorld, shown, shownDerived, balance };
@@ -1028,8 +1141,11 @@ function showResult(result, now) {
         // 運動模式：站位沒問題時，換成計算次數的提示（例如正面拍時請側身、伏地挺身請趴下）
         const counting = workout;
         const prompt = showCount(tracked);
-        if (prompt && hint.kind === 'ok') showHint(prompt.text, prompt.kind, now);
-        else showHint(hint.text, hint.kind, now);
+        // 智慧課表這一格剛換下一項：這一格的計次結果是上一項的，不拿來判斷「已經開始做了」
+        const count = workout === counting ? tracked.count : null;
+        setWatch.add({ person: true, hint, view: processed.view.view, posed: isPosed(processed), value: count ? count.value : null }, now);
+        const told = placeTick(hint, processed, count, now) || (prompt && hint.kind === 'ok' ? prompt : hint);
+        showHint(told.text, told.kind, now);
         // 站位沒問題時才顯示動作錯誤（站位不對時先處理站位）
         // 智慧課表這一格剛換下一項（workout 換了）：這一格的錯誤是上一項的，不顯示
         showForm(hint.kind === 'ok' && !prompt && workout === counting ? tracked.form : null);
@@ -1044,7 +1160,9 @@ function showResult(result, now) {
         balanceMeter.update(null, now);
         showForm(null);
         const hint = framing.update(NO_PERSON, now);
-        showHint(hint.text, hint.kind, now);
+        setWatch.add({ person: false }, now);
+        const told = placeTick(hint, null, null, now) || hint;
+        showHint(told.text, told.kind, now);
         planTick(false);
     }
     // 錄製：原始資料（未平滑、未過濾，模型輸出什麼就記什麼）＋平滑後的點（和畫面上的骨架相同），兩種都存
@@ -1401,8 +1519,11 @@ function showCount(tracked) {
             if (plan && plan.reached(workout.id, result.reps) && planReached()) return null;
         }
     }
-    if (hudReps.textContent !== text) hudReps.textContent = text;
-    showGoal(result);
+    gauge.number(text);
+    const done = showGoal(result);
+    // 深度計：往下蹲圈跟著填滿，到位變綠；下面寫還差多少（js/analysis/depth-gauge.js）
+    gauge.show(workout.kind === 'hold' ? holdGauge(result, currentGoal(), workout.gauge)
+        : repGauge(result, tracker.counter.config, workout.gauge, done));
     return result.prompt ? { text: result.prompt, kind: result.promptKind } : null;
 }
 
@@ -1446,7 +1567,11 @@ function finishRep(rep, depth) {
     // 影子跟練（12/1）：這一下和影子同步幾分（提示多一行；總結寫平均、最好、最差）；影子這一下沒在帶就沒有
     const synced = shadowCoach ? shadowCoach.scoreRep(rep.start * 1000, rep.end * 1000) : null;
     if (synced !== null) shadowScores.push({ n: rep.n, score: synced });
-    showRepToast(workout.toast(rep) + (shorts.length ? ' · ' + shorts.join('、') : '') + (tired ? ' · ' + TIRED_WORDS[tired] : '') + stall + similar, kind, ai,
+    // 圈亮一下這一下的顏色、數字彈一下（和提示同一個顏色）：不看提示的字也知道算了、好不好
+    gauge.bank(kind);
+    // 三行：第幾下多深、做錯了什麼（或越來越淺）、其他（卡了一下、相似幾 %）
+    const wrong = [shorts.join('、'), tired ? TIRED_WORDS[tired] : ''].filter(Boolean).join(' · ');
+    showRepToast([workout.toast(rep), wrong, (stall + similar).replace(/^ · /, '')], kind, ai,
         synced === null ? null : '跟練 ' + synced + ' 分');
     sayRep(rep, depth, tired, score);
 }
@@ -1486,13 +1611,14 @@ function sayGoal(call) {
 }
 
 // 次數框上面的小字：設了目標時寫「目標 10」「目標 1:00」（沒設寫動作名稱，和以前一樣），做到了變綠
-// result：這一格的次數或秒數（tracker.update 的 count），沒有時只換字
+// result：這一格的次數或秒數（tracker.update 的 count），沒有時只換字；回傳做到目標了沒有
 function showGoal(result) {
     const goal = currentGoal();
     const label = goal === null ? workout.name : goalLabel(workout.id, goal);
     if (hudRepsName.textContent !== label) hudRepsName.textContent = label;
     const done = goal !== null && !!result && (workout.kind === 'hold' ? holdCaller.done : result.reps >= goal);
     if (hudRepsBox.classList.contains('goal-done') !== done) hudRepsBox.classList.toggle('goal-done', done);
+    return done;
 }
 
 // 動作錯誤：畫面上方紅字（只顯示第一個）
@@ -1523,11 +1649,25 @@ function showForm(formResult) {
 
 // kind：'good' 綠、'close' 黃、'shallow' 紅；ai：AI 判斷那一行 { text, differ }（11/7），沒有時 null
 // shadow：影子跟練那一行（12/1，「跟練 92 分」），沒有時 null
-function showRepToast(text, kind, ai = null, shadow = null) {
+// parts：[第一行, 做錯了什麼, 其他]；接起來的字和以前一樣（「第 2 下 · 98° 再低一點 · 上身前傾 · 相似 87%」），畫面上分三行
+function showRepToast([main, wrong, more], kind, ai = null, shadow = null) {
     // 數據面板打開時，大字儀表板也是收起來的（近距離看數字用），提示也不顯示，避免疊在面板上
     if (!dataPanel.hidden) return;
     formTip.hidden = true;
-    repToast.textContent = text;
+    repToast.replaceChildren();
+    for (const [text, name] of [[main, 't-main'], [wrong, 't-err'], [more, 't-more']]) {
+        if (!text) continue;
+        const line = document.createElement('span');
+        line.className = name;
+        if (name !== 't-main') {
+            const dot = document.createElement('span');
+            dot.className = 't-dot';
+            dot.textContent = ' · ';
+            line.append(dot);
+        }
+        line.append(text);
+        repToast.append(line);
+    }
     if (ai) {
         const line = document.createElement('span');
         line.className = 'ai-toast' + (ai.differ ? ' ai-differ' : '');
@@ -1563,7 +1703,8 @@ function resetCounter() {
     formTip.hidden = true;
     formShown.clear();
     resetSpeech();
-    hudReps.textContent = workout.kind === 'hold' ? '0:00' : '0';
+    gauge.number(workout.kind === 'hold' ? '0:00' : '0');
+    gauge.reset();
     hudRepsBox.classList.remove('holding');
     clearTimeout(toastTimer);
     repToast.hidden = true;
@@ -1612,6 +1753,14 @@ function finishSession() {
     // 這次的目標記進總結（「目標 10 下：達成」）；只存在這台裝置，不上傳雲端（js/cloud/sync.js 的白名單沒有）
     const goal = currentGoal();
     if (s && goal !== null) s.goal = goal;
+    // 成績單（12/22）：每一下做得怎樣（一個字母）、AI 評分平均也記進這台裝置的紀錄，以後點開舊的紀錄看得到圓環和分數；不上傳雲端
+    // items 是這次每一下的複本：resetCounter 會清掉計次，成績單點長條時還要用
+    const items = tracker.items.slice();
+    if (s) {
+        s.marks = marksOf(workout.id, items);
+        if (average !== null) s.score = average;
+    }
+    const card = s ? { items, scores: items.map((r, i) => (judged && judged[i] ? repScore(r, judged[i].ai) : null)), judged, worst: k, earlier: loadHistory() } : null;
     sessionStart = Date.now();
     resetCounter();
     if (!s) return;
@@ -1621,11 +1770,11 @@ function finishSession() {
     }
     // 示範影片（10/26）：不是自己運動，不存進運動紀錄、不上傳雲端、不和上一次比；總結照樣顯示
     if (demo) {
-        showSummary(s, null, true, series, goal, ai, score, explain, compare, shadow);
+        showSummary(s, null, { fromDemo: true, series, goal, ai, score, explain, compare, shadow, card });
         return;
     }
     const previous = saveSession(s);
-    showSummary(s, previous, false, series, goal, ai, score, explain, compare, shadow);
+    showSummary(s, previous, { series, goal, ai, score, explain, compare, shadow, card });
     // 智慧課表：紀錄多了一筆，下次的課表跟著重排
     planCard.refresh();
     // 雲端同步：上傳這一筆、還沒打開也還沒問過時在總結下面問一次（js/ui/cloud-panel.js）
@@ -1634,7 +1783,6 @@ function finishSession() {
 
 // 首頁正在顯示的總結（填實際次數後重新寫一次總結用）
 let shownSummary = null;
-const summaryTitle = document.getElementById('summaryTitle');
 const repChart = document.getElementById('repChart');
 const fatigueBox = document.getElementById('fatigueBox');
 const fluencyBox = document.getElementById('fluencyBox');
@@ -1645,39 +1793,80 @@ const explainSummaryBox = document.getElementById('explainSummaryBox');   // AI 
 const shadowSummaryBox = document.getElementById('shadowSummaryBox');   // 影子跟練（12/1）
 const poseCompareBox = document.getElementById('poseCompareBox');   // 你這一下 vs 標準動作（11/12）
 const autoSummaryBox = document.getElementById('autoSummaryBox');   // AI 全自動這次做了哪些動作（11/8 追加）
-// 分享這次的結果（11/14，js/analysis/share-text.js、js/ui/share.js）：把畫面上這幾行整理成一段文字；按了才分享，只有文字
+// 成績單（第二輪打磨 1，12/22）：上半部、首頁「上次的成績」、點長條看那一下
+const resultRoot = document.getElementById('resultScreen');
+const rsAgain = document.getElementById('rsAgain');
+const repPick = document.getElementById('repPick');
+const lastCardEl = document.getElementById('lastCard');
+const byId = id => document.getElementById(id);
+const scoreCard = setupScoreCard({
+    name: byId('rsName'), when: byId('rsWhen'), ring: byId('rsRing'), big: resultRoot.querySelector('.rs-big'), count: byId('rsCount'), unit: byId('rsUnit'), goal: byId('rsGoal'), goalText: byId('rsGoalText'),
+    legend: byId('rsLegend'), tiles: byId('rsTiles'), news: byId('rsNews'), newsText: byId('rsNewsText'),
+    fix: byId('rsFix'), fixHead: byId('rsFixHead'), fixTitle: byId('rsFixTitle'), fixWhy: byId('rsFixWhy')
+});
+const lastCard = setupLastCard({ card: lastCardEl, ring: byId('lastRing'), title: byId('lastTitle'), sub: byId('lastSub'), week: byId('lastWeek') }, { onOpen: openLast });
+let resultReady = false;     // 這次開鏡頭有沒有做出成績：按「結束」要不要打開成績單
+// 首頁「上次的成績」：剛做完的那一次有每一下的姿勢，直接打開；重新整理過就用存著的數字
+function openLast() {
+    const list = loadHistory(), last = list[list.length - 1];
+    if (!last) return;
+    if (shownSummary && shownSummary.card && shownSummary.s.date === last.date && shownSummary.s.workout === last.workout) resultScreen.open();
+    else openRecord(last);
+}
+// 點開以前的一次：和它前一次同一個動作的比
+function openRecord(s) {
+    const earlier = loadHistory().filter(x => x.date < s.date);
+    showSummary(s, [...earlier].reverse().find(x => x.workout === s.workout) || null, { old: true, card: { items: [], scores: [], judged: null, worst: 0, earlier } });
+    resultScreen.open();
+}
+// 分享（11/14 只有文字；12/22 加上成績圖卡，js/ui/share-dialog.js）：文字是把畫面上這幾行整理成一段（js/analysis/share-text.js）；按了才傳出去
 const shareRow = document.getElementById('shareRow');
 const shareBtn = document.getElementById('shareBtn');
 const shareNote = document.getElementById('shareNote');
+const shareEl = id => document.getElementById('share' + id);
+const shareDialog = setupShareDialog({
+    dialog: shareEl('Dialog'), image: shareEl('Image'), send: shareEl('Send'), sendText: shareEl('SendText'), save: shareEl('Save'),
+    words: shareEl('Words'), note: shareEl('State'), close: shareEl('Close')
+}, { back: backStack() });
 shareBtn.addEventListener('click', () => {
     if (!shownSummary) return;
+    const { s, series, card } = shownSummary, url = location.origin + location.pathname.replace(/[^/]*$/, '');
     const texts = selector => [...document.querySelectorAll(selector)].map(el => el.textContent);
     const text = shareText({
-        date: shownSummary.s.date,
+        date: s.date,
         // 「（每個動作各存成一次運動，下面是最後一個）」是給看這一頁的人的說明，分享出去的不用
         list: autoSummaryBox.hidden ? '' : autoSummaryBox.textContent.replace(/（每個動作各存成一次運動，下面是最後一個）$/, ''),
         lines: texts('#summaryLines li'),
         // 影子跟練的同步分（12/1）也一起分享：和 AI 評分一樣是一句分數
         ai: [scoreSummaryBox, shadowSummaryBox].filter(box => !box.hidden).map(box => box.textContent),
         advice: document.getElementById('coachAdvice').hidden ? [] : texts('#coachLines li'),
-        url: location.origin + location.pathname.replace(/[^/]*$/, '')
+        url
     });
-    shareOrCopy(text, shareBtn, shareNote);
+    if (!shareDialog.supported) {
+        shareOrCopy(text, shareBtn, shareNote);
+        return;
+    }
+    const plan = cardPlan({ s, marks: savedMarks(s), score: savedScore(s), items: card.items, scores: card.scores, earlier: card.earlier, sway: shortStability(stabilityOf(series, s.workout)) });
+    shareDialog.open({ plan, items: card.items, text, url: url.replace(/^https?:\/\//, '').replace(/\/$/, '') });
 });
 // series：每一下的圖表要畫的（js/analysis/rep-series.js）；goal：這次的目標（棒式的圖畫目標線）
 // ai：AI 判斷那一句（js/analysis/ai-judge.js 的 aiLine，不含句號；這個動作沒有模型時 ''）
 // score：AI 動作評分那一句（11/10，ai-judge.js 的 scoreLine，不含句號；沒有時 ''）；explain：AI 解釋那一句（11/11，explainLine）
 // compare：你這一下 vs 標準動作（11/12）{ pose（userFigure 的結果）, n（第幾下） }，沒有時 null
 // shadow：影子跟練那一句（12/1，shadow.js 的 shadowLine，不含句號；沒開時 ''）
-function showSummary(s, previous, fromDemo = false, series = null, goal = null, ai = '', score = '', explain = '', compare = null, shadow = '') {
-    // model：這次用的模型（YOLO 判斷不了的錯誤，總結也寫出來）
-    shownSummary = { s, previous, model: currentModel() };
+// card（12/22）：成績單要的 { items（每一下）, scores（每一下的 AI 評分）, judged, worst（分數最差的是第幾個）, earlier（以前的紀錄）}
+// old（12/22）：點開以前的紀錄：只有總結的數字，沒有每一下；不唸建議、不問 Gemini
+function showSummary(s, previous, { fromDemo = false, series = null, goal = null, ai = '', score = '', explain = '', compare = null, shadow = '', card = null, old = false } = {}) {
+    // model：這次用的模型（YOLO 判斷不了的錯誤，總結也寫出來）；以前的紀錄不知道是用哪個模型做的，不寫
+    shownSummary = { s, previous, model: old ? null : currentModel(), series, goal, card };
+    askAdvice(null);   // 剛做完的由 closeCamera 再放上來
     writeSummary();
+    const facts = coachFacts(s, series), items = card ? card.items : [];
+    scoreCard.show({ s, marks: savedMarks(s), score: savedScore(s), earlier: card ? card.earlier : [], fix: topFix(facts, items), demo: fromDemo, sway: shortStability(stabilityOf(series, s.workout)) });
     // AI 全自動做了兩個以上的動作：最上面一句列出來（每個動作各存成一次運動，下面是最後一個的總結）；超過 6 段每種加起來（session.js 的 autoList）
-    const n = aiAutoDone.length;
+    const n = old ? 0 : aiAutoDone.length;
     autoSummaryBox.hidden = n < 2;
     autoSummaryBox.textContent = n < 2 ? '' : '這次做了 ' + n + ' 個動作（' + (plan ? '智慧課表' : 'AI 全自動') + '）' + (n > AUTO_LIST_MAX ? '，每種加起來：' : '：') + autoList(aiAutoDone) + '（每個動作各存成一次運動，下面是最後一個）';
-    summaryTitle.textContent = fromDemo ? '示範影片的結果（不存進運動紀錄）' : '這次運動';
     // 填「實際做了幾下」會改到存起來的最後一筆，示範影片沒有存，不能填；雲端同步的詢問也收起來
     if (fromDemo) document.getElementById('cloudAsk').hidden = true;
     // 計次準確率：計次的動作才有（棒式是計時）
@@ -1689,10 +1878,10 @@ function showSummary(s, previous, fromDemo = false, series = null, goal = null, 
     shareNote.textContent = '';
     for (const old of shareRow.querySelectorAll('.copy-fallback')) old.remove();
     summaryBox.hidden = false;
-    // 框出現之後才畫：要量框的寬度，字才是實際的大小
-    renderRepChart(repChart, series, { goal: s.workout === 'plank' ? goal : null });
+    drawCharts();
     // 疲勞分析（10/28）：前段和後段比（棒式沒有，收起來）
-    renderFatigue(fatigueBox, fatigueOf(series));
+    const fatigue = fatigueOf(series);
+    renderFatigue(fatigueBox, fatigue);
     // 動作流暢度（10/29）：每一下順不順、整組的節奏（棒式沒有，收起來）
     const fluency = fluencyOf(series);
     fluencyBox.hidden = !fluency;
@@ -1713,13 +1902,53 @@ function showSummary(s, previous, fromDemo = false, series = null, goal = null, 
     poseCompareBox.hidden = !(compare && compare.pose && renderCompare(poseCompareBox, s.workout, compare.pose, '你（第 ' + compare.n + ' 下）', ''));
     // 教練建議（10/31）：兩三句；AI 教練打開時請 Gemini 寫，不然（或連不上）用固定句子
     // AI 全自動換動作時（還在運動）只寫固定句子，不唸、不問 Gemini（11/9 保養）
-    coach.show(coachFacts(s, series), { quiet: aiAutoSwitching });
+    coach.show(facts, { quiet: aiAutoSwitching || old });
+    placeCoach();
+    // 詳細分析：每一列右邊寫短短的結果；沒有東西可以說的那一列不出現
+    const unit = WORKOUTS[s.workout].kind === 'hold' ? '次' : '下';
+    setRow('rowNumbers', Number.isFinite(s.best) && unit === '下' ? '最低 ' + s.best + '°' : '');
+    setRow('rowCoach', facts ? document.querySelectorAll('#coachLines li').length + ' 句' : null);
+    setRow('rowReps', series ? (unit === '下' ? '每下 ' + s.tempo + ' 秒' : s.count + ' 次') : null);
+    document.getElementById('rowRepsName').textContent = unit === '下' ? '每一下的圖表' : '每一次的圖表';
+    setRow('rowFluency', shortFluency(fluency));
+    setRow('rowFatigue', shortFatigue(fatigue));
+    setRow('rowStability', shortStability(stability));
+    setRow('rowShadow', shadow ? '看同步幾分' : null);
+    setRow('rowAi', ai ? shortAi(card && card.judged, unit) : null);
+    setRow('rowActual', actualForm.hidden ? null : Number.isInteger(s.actual) ? '你數的 ' + s.actual + ' 下' : '告訴網站');
+    rsAgain.hidden = fromDemo;
+    resultReady = !old;
     showHistory();
+}
+
+// 成績單的一列：value 是右邊短短的結果；null 表示這次沒有這一項，整列不出現。換了一次成績單，打開的列都收起來
+function setRow(id, value) {
+    const row = document.getElementById(id);
+    row.hidden = value === null;
+    row.open = false;
+    row.querySelector('.rs-val').textContent = value || '';
+}
+// 要量寬度才畫得準的圖：成績單打開之後（量得到寬度）再畫一次
+function drawCharts() {
+    const { s, series, goal, card } = shownSummary;
+    renderRepChart(repChart, series, { goal: s.workout === 'plank' ? goal : null });
+    renderRepPick(repPick, { workout: s.workout, items: card ? card.items : [], scores: card ? card.scores : [], start: card ? Math.max(0, card.worst) : 0 });
+}
+// 收起來的那一列量不到寬度（圖用 320 畫）：打開時照實際的寬度再畫一次
+document.getElementById('rowReps').addEventListener('toggle', event => {
+    if (event.target.open && shownSummary) renderRepChart(repChart, shownSummary.series, { goal: shownSummary.s.workout === 'plank' ? shownSummary.goal : null });
+});
+// 教練建議：AI 教練打開時（Gemini 寫的）直接看得到；固定的建議第一句和「下次先改這一件事」是同一件，收在詳細分析裡
+function placeCoach() {
+    const open = coach.enabled();
+    const box = document.getElementById('coachAdvice'), slot = open ? document.getElementById('coachSlot') : document.getElementById('rowCoach');
+    if (box.parentElement !== slot) slot.append(box);
+    if (open) document.getElementById('rowCoach').hidden = true;
 }
 
 function writeSummary() {
     const { s, previous, model } = shownSummary;
-    const unjudged = unjudgedText(s.workout, model);
+    const unjudged = model ? unjudgedText(s.workout, model) : '';
     const lines = [...describe(s), ...compare(s, previous), ...(unjudged ? ['這次用 ' + unjudged] : [])];
     summaryLines.replaceChildren(...lines.map(text => {
         const li = document.createElement('li');
@@ -1743,6 +1972,8 @@ actualForm.addEventListener('submit', event => {
     }
     setActual(shownSummary.s, actual);
     writeSummary();
+    setRow('rowActual', '你數的 ' + actual + ' 下');
+    document.getElementById('rowActual').open = true;
     actualNote.textContent = '已記下：網站算 ' + shownSummary.s.count + ' 下，計次準確率 ' + countAccuracy(shownSummary.s.count, actual) + '%';
 });
 
@@ -1752,11 +1983,20 @@ function showHistory() {
     historyBox.hidden = !list.length;
     historyBox.querySelector('summary').textContent = '運動紀錄（' + list.length + ' 次，存在這台裝置上）';
     historyList.replaceChildren(...list.slice(-10).reverse().map(s => {
-        const li = document.createElement('li');
+        // 每一次都按得開（12/22）：看那一次的成績單
+        const li = document.createElement('li'), button = document.createElement('button');
         const d = new Date(s.date);
-        li.textContent = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') + ' · ' + describe(s)[0];
+        button.type = 'button';
+        button.className = 'history-open';
+        button.textContent = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') + ' · ' + describe(s)[0];
+        button.addEventListener('click', () => openRecord(s));
+        li.append(button);
         return li;
     }));
+    // 上次的成績（12/22）：最近一次；沒有紀錄就不出現
+    const last = list[list.length - 1] || null;
+    lastCard.show(last, last ? topFix(coachFacts(last, null)) : null, list);
+    if (startPick) startPick.refresh();   // 四個大按鈕的「上次 10 下」
     // 清單只列最近 10 次，CSV 是全部（最多 50 次）：按鈕上寫幾次
     historyCsvBtn.textContent = '下載 CSV（全部 ' + list.length + ' 次）';
     // 成長曲線（11/1）：多了一筆、清除紀錄時重新畫
@@ -1770,6 +2010,7 @@ historyCsvBtn.addEventListener('click', () => {
 document.getElementById('clearHistory').addEventListener('click', () => {
     clearHistory();
     summaryBox.hidden = true;
+    shownSummary = null;
     showHistory();
     planCard.refresh();
 });
@@ -1898,7 +2139,6 @@ function showWorkout() {
     hud.setJoints(workout.hud);
     shownAngleKeys = workout.labels.flatMap(joint => ['LEFT_' + joint, 'RIGHT_' + joint]);
     hudRepsBox.hidden = !tracker.counter;
-    hudRepsBox.classList.toggle('time', workout.kind === 'hold');
     showGoal(null);
     hudRoot.classList.toggle('lab', !!tracker.counter);
     // 影子跟練（12/1）：換了動作就換這個動作的影子；自由模式沒有影子（示範視窗那一塊收起來）
@@ -1921,13 +2161,16 @@ onWorkoutChange(next => {
     tracker = new WorkoutTracker(next.id);
     balanceMeter.reset();
     showWorkout();
+    // 鏡頭開著時換動作：站著的換成趴著的（或反過來），手機、位置都要重新擺，從頭教
+    if (currentStream) startPlacing();
+    setWatch.reset();
 });
 
 // 顯示標籤：關節角度一直顯示；「顯示編號」開啟時標出主要關節；使用者點選的點另外顯示 3 秒
 function showPoseLabels() {
     if (!lastPose) return;
     if (picked && performance.now() > picked.until) picked = null;
-    const rect = videoRect(stage.clientWidth, stage.clientHeight, video.videoWidth, video.videoHeight);
+    const rect = viewRect();
     updateLabels(labelLayer, lastPose.shown, lastPose.shownDerived, rect, video.classList.contains('mirrored'),
         showLabels, picked ? picked.id : null, shownAngles());
 }
@@ -1943,7 +2186,7 @@ function shownAngles() {
 function pickPoint(event) {
     if (event.target.closest('#toolbar, #infobar, #dataPanel')) return;
     const bounds = stage.getBoundingClientRect();
-    const rect = videoRect(stage.clientWidth, stage.clientHeight, video.videoWidth, video.videoHeight);
+    const rect = viewRect();
     const x = event.clientX - bounds.left, y = event.clientY - bounds.top;
     const mirrored = video.classList.contains('mirrored');
     const id = lastPose ? nearestPoint(x, y, lastPose.shown, lastPose.shownDerived, rect, mirrored, 40) : null;
@@ -1979,9 +2222,11 @@ function personSwitched() {
 // 開啟鏡頭並切換到全畫面；沒指定 deviceId 時使用裝置預設鏡頭
 async function startCamera(deviceId) {
     const request = ++cameraRequest;
+    // 手機的方向感測器（擺手機的檢查）：iPhone 以前同意過的，要在按下「開始」的這一下裡面再要一次，所以放在最前面
+    tilt.start({ ask: tilt.remembered });
     stopStream();
     // 第一次使用時瀏覽器會先問要不要允許相機，這段時間首頁要有回應，不要還寫著「尚未開啟鏡頭」
-    if (stage.hidden) statusText.textContent = demo ? '正在開啟示範影片…' : '正在開啟鏡頭…（第一次使用請按「允許」使用相機）';
+    if (stage.hidden) setStatus(demo ? '正在開啟示範影片…' : '正在開啟鏡頭…（第一次使用請按「允許」使用相機）');
     showScreenStatus();
     let stream;
     let source = null;   // 示範模式：正在播的影片
@@ -1999,9 +2244,14 @@ async function startCamera(deviceId) {
             cameraSelect.innerHTML = '';
             return startCamera();
         }
-        const message = err.demo ? err.message : cameraErrorMessage(err);
-        closeCamera();
-        statusText.textContent = message;
+        const message = err.demo ? err.message : cameraErrorMessage(err), fromDemo = !!demo;
+        closeCamera({ quiet: true });
+        setStatus(message);
+        // 跳出來說明怎麼辦（12/22）；影片打不開（示範模式）照舊只寫那一行
+        if (!fromDemo) {
+            const help = cameraHelp(err);
+            notice.show(help, help.id === 'inapp' ? { label: '複製網址', run: copyAddress } : retryCamera);
+        }
         // 從選 AI 的畫面按「開始」卻打不開：那個畫面留著，最下面寫原因（例如沒有允許使用相機），改好可以直接再按「開始」
         showScreenStatus();
         return;
@@ -2015,12 +2265,16 @@ async function startCamera(deviceId) {
     if (source) demo.source = source;
     currentStream = stream;
     video.srcObject = stream;
-    if (!tracker.items.length) sessionStart = Date.now();
+    if (!tracker.items.length) {
+        sessionStart = Date.now();
+        setWatch.reset();
+        openedAt = performance.now();
+    }
     measureFrom = performance.now();
     resetFrozenWatch();
     // 保險起見主動播放（iPhone 省電模式可能擋掉自動播放，畫面會停在第一格）
     video.play().catch(() => {});
-    statusText.textContent = demo ? '示範影片播放中' : '鏡頭已開啟';
+    setStatus(demo ? '示範影片播放中' : '鏡頭已開啟');
     showStage(true);
     // 語音對話教練（12/1）：開著鏡頭才聽
     if (voiceChatOn) voiceChat.start();
@@ -2039,8 +2293,12 @@ async function startCamera(deviceId) {
     stream.getVideoTracks()[0].addEventListener('ended', () => {
         if (stream !== currentStream) return;
         const wasDemo = !!demo;
-        closeCamera();
-        statusText.textContent = wasDemo ? '示範影片停止了' : '鏡頭連線中斷（可能被拔除或被其他程式使用），請重新開啟鏡頭';
+        closeCamera({ quiet: true });
+        setStatus(wasDemo ? '示範影片停止了' : '鏡頭連線中斷（可能被拔除或被其他程式使用），請重新開啟鏡頭');
+        // 做到一半斷掉：成績單上說明為什麼停在這裡；還沒做就說怎麼辦
+        if (wasDemo) return;
+        if (resultReady) resultScreen.setStatus('鏡頭中斷了，先把做完的存起來');
+        else notice.show({ title: '鏡頭中斷了', text: '鏡頭被拔掉，或被別的程式拿去用了。', steps: ['接好鏡頭，關掉視訊會議和相機', '按「再試一次」'] }, retryCamera);
     });
     // 上次 AI 壞掉沒救回來：重新開啟鏡頭時再試一次
     if (poseBroken) {
@@ -2048,6 +2306,7 @@ async function startCamera(deviceId) {
         lastRestart = -Infinity;
         restartPose('重新開啟鏡頭');
     }
+    startPlacing();
     detectPose();
     updatePerfInfo();
     // 運動時手機不會因為沒碰螢幕而變暗、鎖定
@@ -2106,7 +2365,8 @@ function stopStream() {
     hideLabels();
     hud.reset();
     // 清掉上一次的偵測狀態（綠色「已偵測到全身」或大字提示），等新的畫面進來再更新；AI 還在載入時保留載入進度文字
-    setPoseStatus(pose ? '等待鏡頭畫面…' : poseStatus.textContent);
+    // AI 還沒載入（或載不起來）：照舊寫 AI 的狀態，載不起來的大字也留著
+    if (pose) setPoseStatus('等待鏡頭畫面…');
 }
 
 // 切換鏡頭畫面與首頁
@@ -2114,20 +2374,42 @@ function stopStream() {
 // 鍵盤焦點移到「關閉鏡頭」；回到首頁時焦點回到「開啟鏡頭」
 const page = document.querySelector('.page');
 const siteNav = document.querySelector('.site-nav');
+// 有一層蓋在上面（設定、選 AI、鏡頭、成績單）：後面的首頁和導覽列不能按
+function coverPage(on) {
+    page.inert = on || !stage.hidden;
+    if (siteNav) siteNav.inert = page.inert;
+}
+// 回到首頁而且沒有成績單可看：焦點放在「開始深蹲」，沒選動作時放在第一個大按鈕（自由模式的按鈕在「更多玩法」最下面，焦點放那裡畫面會跳下去）
+const focusHome = () => (document.getElementById('quickLine').hidden ? document.querySelector('.workout-btn') : startBtn).focus({ preventScroll: true });
+let releaseStage = null;   // 手機的「上一頁」：運動中按了是結束這一組、看成績單，不是離開網站（js/ui/back.js，12/22）
 function showStage(on) {
     if (stage.hidden !== on) return;
     stage.hidden = !on;
+    toolMenu.close();
     const focused = document.activeElement;
     // 從選 AI 的轉場畫面按「開始」：鏡頭畫面已經蓋上來了，那一層直接收掉（不播收起來的動畫），結束時回到的是首頁
     if (on) modelScreen.close({ instant: true });
-    page.inert = on;
-    if (siteNav) siteNav.inert = on;
-    if (on && (focused === startBtn || focused === document.body || modelScreenEl.contains(focused))) stopBtn.focus();
-    if (!on && (stage.contains(focused) || focused === document.body)) startBtn.focus();
+    // 「再做一組」：鏡頭畫面蓋上來，成績單直接收掉
+    if (on) {
+        resultReady = false;
+        resultScreen.close({ refocus: false });
+    }
+    if (on) releaseStage = backStack().push(() => closeCamera());
+    else if (releaseStage) releaseStage();
+    coverPage(on);
+    if (on && (focused === startBtn || focused === document.body || modelScreenEl.contains(focused) || resultRoot.contains(focused))) stopBtn.focus();
+    if (!on && (stage.contains(focused) || focused === document.body)) focusHome();
 }
 
-// 關閉鏡頭並回到首頁
-function closeCamera() {
+// AI 沒載入就按了「開始」、又等不到：一下都沒數到不是動作的問題
+const AI_MISSING = { title: 'AI 還沒載入，所以沒有數', text: '鏡頭有開，但看骨架的 AI 還沒下載好。', steps: ['確認有連上網路', '「開始」按鈕下面寫「AI 模型已就緒」再開始'] };
+let openedAt = 0;
+// 關閉鏡頭並回到首頁。quiet：鏡頭打不開、中斷（那邊自己會說明），不用說「一下都沒數到」
+function closeCamera({ quiet = false } = {}) {
+    const advice = laterAdvice;   // 下面停掉鏡頭時會清掉
+    const silent = quiet || demo || testMode.on || plan || aiAutoDone.length || !currentStream || !tracker.counter;
+    const why = silent ? null : pose ? whyEmpty(setWatch, workout.id, tracker.counter.config, spokenHint)
+        : performance.now() - openedAt > 8000 ? AI_MISSING : null;
     if (speedCard) speedCard.close('關掉鏡頭了');
     cameraRequest++;
     stopStream();
@@ -2140,12 +2422,20 @@ function closeCamera() {
         showClipTag();
         showTestBar();
     }
+    shadowPanel.giveBack();   // 首頁「影子跟練」只開這一次
     hideAutoNote();
     library.hide();
     allowScreenOff();
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    placing.stop();
+    placeGuide.hide();
+    tilt.stop();
     showStage(false);
-    statusText.textContent = '鏡頭已關閉';
+    setStatus('鏡頭已關閉');
+    // 做完先看到成績單（12/22）：這次開鏡頭有做出成績才打開（一下都沒有就回首頁）
+    askAdvice(resultReady ? advice : null);
+    if (resultReady) resultScreen.open();
+    else if (why) notice.show(why, pose ? retryCamera : null);
 }
 
 // 把所有鏡頭放進下拉選單，並選到目前使用的那一顆；只有一顆鏡頭時沒得選，隱藏選單
@@ -2169,6 +2459,7 @@ async function fillCameraSelect() {
 function updateDataBtn() {
     setBtnText(dataBtn, dataPanel.hidden ? '' : '隱藏', '數據' + (recorder.recording ? (recorder.paused ? ' ❚❚' : ' ●') : ''));
     dataBtn.setAttribute('aria-pressed', String(!dataPanel.hidden));
+    toolbar.classList.toggle('recording', recorder.recording);   // 手機上「數據」收在「更多」裡，紅點放在「更多」上
 }
 
 // 錄製中顯示「已錄／上限」，人走回來看一眼就知道還剩多久
@@ -2561,7 +2852,7 @@ function showModelChoice() {
         : autoRemembered()
         ? '自動：這台裝置之前量到 full 跟不上，所以用 lite（再選一次「自動」會重新判斷）'
         : '實驗中：先用比較準的 full；開鏡頭、站進畫面後量到這台裝置跟不上，會自動改用 lite 並記住';
-    modelHint.textContent = '第一次使用需下載約 ' + Math.round(firstDownloadBytes(modelToLoad()) / 1e6) + ' MB，之後開啟會快很多';
+    modelHint.textContent = '第一次約 ' + Math.round(firstDownloadBytes(modelToLoad()) / 1e6) + ' MB，之後很快';
     showModelNote();
 }
 
@@ -2793,7 +3084,8 @@ startBtn.addEventListener('click', () => {
     if (!planStarting) plan = null;
     startCamera(cameraSelect.value);
 });
-stopBtn.addEventListener('click', closeCamera);
+stopBtn.addEventListener('click', () => closeCamera());
+const toolMenu = setupToolMenu(document.getElementById('moreBtn'), document.getElementById('toolMenu'), toolbar);
 cameraSelect.addEventListener('change', () => startCamera(cameraSelect.value));
 fullscreenBtn.addEventListener('click', toggleFullscreen);
 // 切到別的 App 再回來時，瀏覽器會自動解除螢幕常亮，這裡重新開啟
@@ -2942,21 +3234,63 @@ const modelScreen = setupModelScreen({
         return checked && !checked.disabled ? checked : msGo;
     },
     // 打開時首頁和導覽列不能按（鏡頭畫面開著時本來就不能按）
-    setInert: on => {
-        page.inert = on || !stage.hidden;
-        if (siteNav) siteNav.inert = page.inert;
-    },
+    setInert: coverPage,
+    backStack: backStack(),
     onOpen: () => {
-        const w = getWorkout();
-        msTitle.textContent = w.name;
-        msGo.textContent = '開始' + w.name;
+        const w = getWorkout(), withShadow = shadowPanel.borrowed;
+        msTitle.textContent = withShadow ? '影子跟練：' + w.name : w.name;
+        msGo.textContent = withShadow ? '跟著影子做' + w.name : '開始' + w.name;
         msFigure.setExercise(w.id);
         msFigure.start();
         screenCamera = false;
         showScreenStatus();
     },
-    // 收起來就停掉示範動畫（看不到時不畫，省電）
-    onClose: () => msFigure.stop()
+    // 收起來就停掉示範動畫（看不到時不畫，省電）；沒有開始就回首頁：影子還回去
+    onClose: () => {
+        msFigure.stop();
+        if (stage.hidden) shadowPanel.giveBack();
+    }
+});
+// 首頁「影子跟練」（12/22）：用目前選的動作（沒選過就深蹲），影子只開這一次；一樣先選 AI 再開始
+document.getElementById('playShadow').addEventListener('click', event => {
+    if (!hasShadow(getWorkout().id)) setWorkout('squat');
+    shadowPanel.borrow();
+    modelScreen.open(event.currentTarget);
+});
+// 設定（12/22，js/ui/settings-screen.js）：導覽列的「設定」打開
+setupSettingsScreen({
+    root: document.getElementById('settingsScreen'),
+    title: document.getElementById('settingsTitle'),
+    done: document.getElementById('settingsDone'),
+    opener: document.getElementById('navSettings'),
+    setInert: coverPage,
+    back: backStack()
+});
+// 成績單（第二輪打磨 1，12/22）：打開時才量得到寬度，圖重畫一次、播進場（圓環一段一段出現、數字數上來）
+resultScreen = setupResultScreen({
+    root: resultRoot,
+    title: document.getElementById('rsName'),
+    buttons: [document.getElementById('rsClose'), document.getElementById('rsDone')],
+    again: rsAgain,
+    status: document.getElementById('rsStatus'),
+    setInert: coverPage,
+    backStack: backStack(),
+    onOpen: () => {
+        resultAgain = false;
+        drawCharts();
+        scoreCard.play();
+    },
+    // 收起來時焦點回到首頁「上次的成績」（再按就打開同一張）；沒有紀錄（示範影片）回到開始的按鈕
+    onClose: refocus => {
+        scoreCard.settle();
+        if (!refocus) return;
+        if (lastCardEl.hidden) focusHome();
+        else lastCardEl.focus({ preventScroll: true });
+    },
+    onAgain: () => {
+        resultAgain = true;
+        startBtn.click();
+    }
 });
 startPick = setupStartPick({
     grid: document.getElementById('workoutGrid'),
@@ -2965,10 +3299,11 @@ startPick = setupStartPick({
     startBtn,
     freeBtn: document.getElementById('freeBtn'),
     modelText: () => choiceLabel(getModelChoice()),
+    history: loadHistory,
     onPick: button => modelScreen.open(button)
 });
 if (!isCameraSupported()) {
-    statusText.textContent = '此瀏覽器不支援鏡頭功能，請改用新版 Chrome、Safari 或 Edge';
+    setStatus('此瀏覽器不支援鏡頭功能，請改用新版 Chrome、Safari 或 Edge');
     startPick.setDisabled(true);
 }
 // 首頁的「智慧課表」卡片（11/14）：照運動紀錄和目標排一套；不能開鏡頭、實測模式開著（每一組由主持人選）時不能按
@@ -3002,7 +3337,7 @@ clipFile.addEventListener('change', () => {
     const file = clipFile.files && clipFile.files[0];
     if (!file) return;
     if (!looksLikeVideo(file)) {
-        statusText.textContent = '請選影片檔（mp4、webm）';
+        setStatus('請選影片檔（mp4、webm）');
         return;
     }
     demo = { file, source: null };
@@ -3013,7 +3348,7 @@ clipFile.addEventListener('change', () => {
 function demoEnded(source) {
     if (!demo || demo.source !== source) return;
     closeCamera();
-    statusText.textContent = '示範影片播完了';
+    setStatus('示範影片播完了');
 }
 // 鏡頭畫面左上角的「示範影片：檔名」：看的人知道這不是現場的鏡頭
 function showClipTag() {

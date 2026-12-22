@@ -4,7 +4,7 @@
 //   伏地挺身 3 下：沒有穩定度；320 寬的手機：總結不超出畫面；每一下的提示多一行 AI 判斷（11/7）也不超出
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, serve, open, script, rep, workout, summary, usedFrames } from './harness.mjs';
+import { launch, serve, open, script, rep, workout, summary, usedFrames, openRow } from './harness.mjs';
 import { P } from '../../js/skeleton/landmarks.js';
 import { PosePipeline } from '../../js/skeleton/pipeline.js';
 import { WorkoutTracker } from '../../js/analysis/tracker.js';
@@ -98,6 +98,7 @@ test('伏地挺身 3 下：沒有穩定度；320 寬的手機：總結、表格�
     assert.match(s.lines[0], /^伏地挺身 3 下/);
     assert.equal(s.stability, '');
     assert.ok(!s.head.includes('晃動'));
+    await openRow(page, 'rowReps');
     await page.click('#repChart details.rep-table summary');
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     assert.ok(width <= 320, '整頁寬 ' + width);

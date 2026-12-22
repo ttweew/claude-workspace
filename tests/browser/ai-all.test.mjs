@@ -10,7 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { launch, serve, open, script, rep, summary, violations } from './harness.mjs';
+import { launch, serve, open, script, rep, summary, violations, tool, settings } from './harness.mjs';
 import { demoLandmarks } from '../helpers.mjs';
 import { P } from '../../js/skeleton/landmarks.js';
 import { parseRecording, analyzeRecording } from '../../js/data/replay-core.js';
@@ -66,7 +66,7 @@ test('全部 AI 功能一起用：320 寬的手機、斷網；AI 全自動、手
     await page.waitForLoadState('load');
     await page.goto(site.base + 'index.html?workout=free');
     await ready(page);
-    await page.click('#aiAutoToggle');
+    await settings(page, () => page.click('#aiAutoToggle'));
     assert.equal(await page.isChecked('#gestureToggle'), true, '手勢控制錄影預設開著');
 
     // 斷網，重新打開首頁：從手機裡存的檔案打開，AI 照常
@@ -111,10 +111,10 @@ test('全部 AI 功能一起用：320 寬的手機、斷網；AI 全自動、手
     assert.ok(said.includes('開始錄影') && said.includes('結束錄影'), said.join('／'));
 
     // 錄製檔（斷網也能下載）
-    await page.click('#dataBtn');
+    await tool(page, '#dataBtn');
     const [json] = await Promise.all([page.waitForEvent('download'), page.click('#jsonBtn')]);
     const recording = readFileSync(await json.path(), 'utf8');
-    await page.click('#dataBtn');
+    await tool(page, '#dataBtn');
 
     // 結束：總結的 AI 幾句、對照圖，說的是同一下；教練建議沒有網路用固定句子
     await page.click('#stopBtn');

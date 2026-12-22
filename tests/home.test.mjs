@@ -2,7 +2,9 @@
 // 畫面的部分在瀏覽器測試；這裡測決定要怎麼顯示的規則
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PICKS, startLook, FREE_TEXT } from '../js/ui/start-pick.js';
+import { readFileSync } from 'node:fs';
+import { PICKS, SUB, startLook, lastText, FREE_TEXT } from '../js/ui/start-pick.js';
+import { POSES } from '../js/ui/demo.js';
 import { pickTexts, choiceLabel } from '../js/ui/model-pick.js';
 import { insetFrom } from '../js/ui/model-screen.js';
 import { unjudgedRules } from '../js/analysis/form.js';
@@ -12,6 +14,27 @@ import { WORKOUTS } from '../js/analysis/workouts.js';
 
 test('四個大按鈕：計次、計時的動作都有，自由模式不在裡面', () => {
     assert.deepEqual(PICKS.slice().sort(), Object.keys(WORKOUTS).filter(id => id !== 'free').sort());
+});
+
+test('四個大按鈕直接寫在 index.html（12/22）：順序、名稱、小字和程式一樣；火柴人就是示範動畫蹲到底的樣子', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), f = v => v.toFixed(1);
+    const buttons = [...html.matchAll(/<button type="button" class="workout-btn" data-workout="(\w+)"[\s\S]*?<\/button>/g)];
+    assert.deepEqual(buttons.map(m => m[1]), PICKS);
+    for (const [text, id] of buttons) {
+        const pose = POSES[id](1), lines = pose.lines.map(line => 'M' + line.map(p => f(p[0]) + ' ' + f(p[1])).join('L')).join('');
+        assert.equal(text.match(/class="bones" d="([^"]+)"/)[1], lines, id + '：demo.js 的姿勢改了，index.html 的火柴人也要換');
+        assert.deepEqual(text.match(/<circle cx="([\d.]+)" cy="([\d.]+)"/).slice(1), pose.head.map(f), id);
+        assert.equal(text.match(/wb-name">([^<]+)/)[1], WORKOUTS[id].name);
+        assert.equal(text.match(/wb-sub">([^<]+)/)[1], SUB[id]);
+    }
+});
+
+test('按鈕上的「上次 10 下」：同一個動作最近一次；棒式寫撐多久（無條件捨去）；沒做過、資料被改過是空的', () => {
+    const list = [{ workout: 'squat', count: 8, date: 1 }, { workout: 'plank', best: 26.9, count: 2, date: 2 }, { workout: 'squat', count: 10, date: 3 }];
+    assert.equal(lastText(list, 'squat'), '上次 10 下');
+    assert.equal(lastText(list, 'plank'), '上次撐 0:26');
+    assert.equal(lastText(list, 'lunge'), '');
+    for (const bad of [null, undefined, 'x', [null, 3, { workout: 'squat' }, { workout: 'squat', count: '10' }]]) assert.equal(lastText(bad, 'squat'), '', JSON.stringify(bad));
 });
 
 test('「用目前的動作開鏡頭」的按鈕（#startBtn）：選過動作寫「開始深蹲 · MediaPipe lite」（11/24 起回到首頁直接用上次選的 AI），自由模式是最下面的小字', () => {

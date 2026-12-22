@@ -161,6 +161,7 @@ const tapeThigh = $('tapeThigh'), tapeShank = $('tapeShank');
 // 動作分析：用錄製時選的運動模式（檔案的 meta.workout）計算次數和錯誤，和鏡頭畫面同一套；也可以自己選
 // 網址 ?workout=pushup 或以前的 ?lab=squat 可以直接指定
 const URL_PARAMS = new URLSearchParams(location.search);
+let jumped = false;   // 網址帶 #labCard 的，已經捲過去了
 const URL_WORKOUT = isWorkout(URL_PARAMS.get('workout')) ? URL_PARAMS.get('workout') : URL_PARAMS.get('lab') === 'squat' ? 'squat' : '';
 const POINTS = 33;
 
@@ -364,6 +365,11 @@ async function analyze() {
     // 一開始選在第一個有角度的格子（最前面幾格點還沒穩定，角度都是「—」）
     cursor = Math.max(0, rows.findIndex(row => row.present && Object.values(row.angles).some(a => a !== null)));
     result.hidden = false;
+    // 首頁「3D 動作實驗室」連到 replay.html?demo#labCard（12/22）：內容出來之後才捲得到；只捲一次，之後選別的檔案不會又跳下去
+    if (location.hash === '#labCard' && !jumped) {
+        jumped = true;
+        requestAnimationFrame(() => $('labCard').scrollIntoView());
+    }
     setStatus('已讀取「' + data.name + '」，共 ' + rows.length + ' 格');
     showSummary();
     showStats();

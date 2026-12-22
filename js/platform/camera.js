@@ -2,6 +2,7 @@
 // 這裡只處理鏡頭本身，畫面上的文字與按鈕由 main.js 負責
 
 import { CAMERA_RESOLUTION, FPS_CHOICES, FPS_FROM_URL } from '../config.js';
+import { describeDevice } from './support.js';
 
 // 使用者選的每秒格數（30、60、90、120，或 'auto' 自動），網站會記住；網址的 ?fps= 優先，但不記住
 // 自動：從每秒 30 格開始，main.js 依 AI 實際的速度用 setAutoRate() 在 30、60 之間調整
@@ -108,6 +109,33 @@ export function cameraErrorMessage(err) {
             return '瀏覽器基於安全性封鎖了相機，請使用 https 開頭的網址開啟';
         default:
             return '無法開啟鏡頭：' + err.name + '（' + err.message + '）';
+    }
+}
+
+// 鏡頭打不開時的說明（第二輪打磨 6，12/22；js/ui/notice.js 的小視窗）：發生什麼事、在這種手機（電腦）上一步一步怎麼做
+// 設定的位置照系統寫；瀏覽器常常改版，只寫找得到的名字（「網站設定」「權限」），不寫死長什麼樣子
+const RETRY = '改好之後按「再試一次」；還是不行就重新整理這一頁';
+function allowSteps({ os, browser }) {
+    if (os === 'iOS' || os === 'iPadOS') return browser.startsWith('Safari')
+        ? ['點網址旁邊的選單圖示，選「網站設定」', '「相機」改成「允許」', RETRY]
+        : ['到「設定」App，往下找到這個瀏覽器（例如 Chrome）', '打開「相機」', RETRY];
+    if (os === 'Android') return ['點網址左邊的圖示，選「權限」', '「相機」改成「允許」', RETRY];
+    return ['點網址左邊的圖示', '「相機」（攝影機）改成「允許」', RETRY];
+}
+export function cameraHelp(err, device = describeDevice()) {
+    switch (err && err.name) {
+        case 'NotAllowedError':
+            if (device.inApp) return { id: 'inapp', title: '在這個 App 裡面開不了相機', text: 'LINE、Instagram 這類 App 自己的瀏覽器，不讓網頁用相機。', steps: ['按「複製網址」', '打開 Chrome 或 Safari，貼上網址'] };
+            return { id: 'denied', title: '沒有允許使用相機', text: '要看得到你，才數得出次數。影像只在這台裝置裡處理，不會上傳。', steps: allowSteps(device) };
+        case 'NotFoundError':
+        case 'OverconstrainedError':
+            return { id: 'missing', title: '找不到鏡頭', text: '這台裝置沒有鏡頭，或外接鏡頭沒有接好。', steps: ['外接鏡頭：拔掉重新插一次', '筆電：看看鏡頭有沒有蓋子，或關掉鏡頭的按鍵', RETRY] };
+        case 'NotReadableError':
+            return { id: 'busy', title: '鏡頭被別的程式用走了', text: '同一個鏡頭一次只能給一個程式用。', steps: ['關掉視訊會議、相機，和其他開著鏡頭的分頁', RETRY] };
+        case 'SecurityError':
+            return { id: 'http', title: '這個網址不能用相機', text: '瀏覽器只讓 https 開頭的網址用相機。', steps: ['確認網址是 https:// 開頭，再重新打開'] };
+        default:
+            return { id: 'other', title: '鏡頭打不開', text: '瀏覽器說：' + (err && err.name ? err.name : '不知道的錯誤') + (err && err.message ? '（' + err.message + '）' : ''), steps: ['重新整理這一頁', '還是不行就換 Chrome 或 Safari 試試'] };
     }
 }
 
