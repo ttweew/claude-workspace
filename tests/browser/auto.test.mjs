@@ -3,7 +3,7 @@
 //   錄製中不換（卡片寫原因），停止錄製後才換過去；開關會記住
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, serve, open, script, rep, summary, violations } from './harness.mjs';
+import { launch, serve, open, script, rep, summary, violations, closeCard, tool, settings, layered } from './harness.mjs';
 
 const stand = (id, frames) => ({ id, depth: 0, frames });
 // 站 4 秒，再深蹲 8 下（每下約 2.7 秒）：AI 大約做到第 2 下才認出深蹲
@@ -35,7 +35,7 @@ test('打開「AI 全自動」、自由模式開鏡頭：認出深蹲就自己�
     await page.goto(site.base + 'index.html?workout=free');
     await ready(page);
     assert.equal(await page.isChecked('#aiAutoToggle'), false, '預設關');
-    await page.click('#aiAutoToggle');
+    await settings(page, () => page.click('#aiAutoToggle'));
     assert.equal(await page.evaluate(() => localStorage.getItem('aiAuto')), '1');
     await page.click('#startBtn');
     await page.waitForFunction(() => !document.getElementById('stage').hidden, null, { timeout: 10000 });
@@ -75,9 +75,9 @@ test('錄製中不自動換（卡片寫原因），停止錄製後才換過去�
     assert.equal(await page.isChecked('#aiAutoToggle'), true, '記住打開');
     await page.click('#startBtn');
     await page.waitForFunction(() => !document.getElementById('stage').hidden, null, { timeout: 10000 });
-    await page.click('#dataBtn');
+    await tool(page, '#dataBtn');
     await page.click('#recordBtn');
-    await page.click('#dataBtn');
+    await tool(page, '#dataBtn');
     await page.waitForFunction(() => document.getElementById('activityText').textContent === '錄製中不自動開始數（先停止錄製）', null, { timeout: 20000 });
     // 開始蹲了好幾下還是不換（錄製檔只記一個動作）
     await page.waitForTimeout(9000);
@@ -85,16 +85,17 @@ test('錄製中不自動換（卡片寫原因），停止錄製後才換過去�
     // 網址選的自由模式不會存起來（null）；沒有換成深蹲
     assert.notEqual(await page.evaluate(() => localStorage.getItem('workout')), 'squat');
     // 停止錄製：馬上換過去開始數
-    await page.click('#dataBtn');
+    await tool(page, '#dataBtn');
     await page.click('#recordBtn');
-    await page.click('#dataBtn');
+    await tool(page, '#dataBtn');
     await page.waitForFunction(() => !document.getElementById('hudRepsBox').hidden, null, { timeout: 10000 });
     assert.equal(await page.evaluate(() => localStorage.getItem('workout')), 'squat');
     assert.match(await page.textContent('#activityText'), /^開始數深蹲/);
     // 關掉：和以前一樣（自由模式只猜、按了才換）
     await page.click('#stopBtn');
     await page.waitForFunction(() => document.getElementById('stage').hidden, null, { timeout: 10000 });
-    await page.click('#aiAutoToggle');
+    await closeCard(page);
+    await settings(page, () => page.click('#aiAutoToggle'));
     assert.equal(await page.evaluate(() => localStorage.getItem('aiAuto')), '0');
     assert.deepEqual(page.errors, []);
     await context.close();
@@ -130,6 +131,7 @@ test('AI 全自動換了動作（深蹲 → 伏地挺身）：換過去時講上
     assert.match((await summary(page)).lines[0], /^伏地挺身 6 下/);
     assert.deepEqual(await violations(page, '#summary'), []);
     // 重新打開網頁（假的 AI 從頭播）、只做深蹲就結束：只有一個動作，不寫
+    await layered(page);
     await page.reload();
     await ready(page);
     await page.click('#startBtn');

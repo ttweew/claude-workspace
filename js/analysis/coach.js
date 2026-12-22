@@ -6,7 +6,7 @@
 import { WORKOUTS, isWorkout, formatSeconds } from './workouts.js';
 import { errorRule, errorShort } from './form.js';
 import { fatigueOf } from './fatigue.js';
-import { fluencyOf, repList } from './fluency.js';
+import { fluencyOf, repList, LIST_MAX } from './fluency.js';
 import { stabilityOf } from './stability.js';
 import { frontCount } from './session.js';
 
@@ -24,6 +24,10 @@ const DEPTH_CUE = {
     pushup: '胸口再靠近地面一點（手肘 95° 以下），身體保持一直線',
     lunge: '後膝往地面放，前後腳的膝蓋都彎到約 90°'
 };
+
+// 成績單「下次先改這一件事」的大字（12/22）：沒有到位時每個動作怎麼說
+const DEPTH_TITLE = { squat: '再蹲低一點', pushup: '再下去一點', lunge: '後膝再低一點' };
+const DEPTH_SHORT = { squat: '想像往後坐到椅子上，坐到大腿和地面平行', pushup: '胸口再靠近地面一點，身體保持一直線', lunge: '後膝往地面放，前後膝蓋都彎到約 90°' };
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 
@@ -58,45 +62,87 @@ export function coachFacts(s, series) {
     return f;
 }
 
-// 兩三句固定的建議（f：coachFacts 的結果）；一定至少一句
-export function fixedAdvice(f) {
-    if (!f) return [];
-    const lines = [];
+// 哪幾下有這種錯（成績單用）：「第 7、8 下」；每一下都有寫「每一下」；太多下（或看不到是哪幾下，例如以前的紀錄）寫「10 下裡有 7 下」
+function which(f, items, id, n) {
+    const unit = f.kind === 'hold' ? ' 次' : ' 下';
+    const ns = items.map((r, i) => (Array.isArray(r.errors) && r.errors.includes(id) ? (Number.isInteger(r.n) ? r.n : i + 1) : 0)).filter(Boolean);
+    if (f.count > 1 && n >= f.count) return f.kind === 'hold' ? '每一次' : '每一下';
+    return ns.length === n && n <= LIST_MAX ? '第 ' + ns.join('、') + unit : f.count + unit + '裡有 ' + n + unit;
+}
+
+const depthPoint = (f, total) => ({
+    title: DEPTH_TITLE[f.workout],
+    why: total + ' 下裡有 ' + (total - f.good) + ' 下還沒到位。' + DEPTH_SHORT[f.workout] + '。',
+    line: '到位 ' + f.good + '／' + total + ' 下：' + DEPTH_CUE[f.workout] + '。'
+});
+
+// 要改的地方，最要緊的在前面；每一點 { title（成績單的大字）, why（成績單大字下面那一句）, line（教練建議的句子） }
+// items：每一下（成績單要寫是第幾下；沒有就只寫幾下）
+function points(f, items = []) {
+    const out = [];
     // 有判斷姿勢的下數：正面數的那幾下（12/14）沒有深度、沒判斷錯誤，不算在比例的分母裡
     const total = Math.max(0, (f.count || 0) - (f.front || 0));
     // 1. 最常出現的錯誤：用畫面上的紅字（例如「上身太前傾，胸口挺起來」）
     const top = f.errors[0];
     if (top && (top.count >= COACH.ERROR_REPS || (total && top.count / total >= COACH.ERROR_SHARE))) {
         const rule = errorRule(f.workout, top.id);
-        lines.push('「' + top.name + '」出現 ' + top.count + (f.kind === 'hold' ? ' 次' : ' 下') + '：' + rule.text + '。');
+        out.push({
+            title: rule.speech,
+            why: which(f, items, top.id, top.count) + '：' + rule.text + '。',
+            line: '「' + top.name + '」出現 ' + top.count + (f.kind === 'hold' ? ' 次' : ' 下') + '：' + rule.text + '。'
+        });
     }
     if (f.kind === 'reps') {
         // 正面數的佔一半以上：最要緊的是側身，網站才看得到姿勢
         if (f.front && f.front / f.count >= COACH.FRONT_SHARE) {
-            lines.push('有 ' + f.front + ' 下是正面數的，看不到姿勢：側身對著手機，才能判斷' + (DEPTH_CUE[f.workout] ? '有沒有到位、' : '') + '有沒有錯誤。');
+            out.push({
+                title: '側身對著手機',
+                why: '有 ' + f.front + ' 下是正面數的，只算得出次數。側身才看得到' + (DEPTH_CUE[f.workout] ? '有沒有到位、' : '') + '有沒有做錯。',
+                line: '有 ' + f.front + ' 下是正面數的，看不到姿勢：側身對著手機，才能判斷' + (DEPTH_CUE[f.workout] ? '有沒有到位、' : '') + '有沒有錯誤。'
+            });
         }
         // 2. 到位的不到六成
         if (total && f.good / total < COACH.GOOD_SHARE && DEPTH_CUE[f.workout]) {
-            lines.push('到位 ' + f.good + '／' + total + ' 下：' + DEPTH_CUE[f.workout] + '。');
+            out.push(depthPoint(f, total));
         }
         // 3. 疲勞分析看到的跡象
-        if (f.fatigue) lines.push('後段' + f.fatigue.join('、') + '，可能累了：下一組前多休息一下，或少做幾下。');
+        if (f.fatigue) out.push({ title: '下一組前多休息', why: '後段' + f.fatigue.join('、') + '，可能累了。', line: '後段' + f.fatigue.join('、') + '，可能累了：下一組前多休息一下，或少做幾下。' });
         // 4. 節奏忽快忽慢
-        if (f.rhythm === 'uneven') lines.push('節奏忽快忽慢：試著每一下一樣快，例如下去數 1、2，起來數 1、2。');
+        if (f.rhythm === 'uneven') out.push({ title: '每一下一樣快', why: '這組忽快忽慢。下去數 1、2，起來數 1、2。', line: '節奏忽快忽慢：試著每一下一樣快，例如下去數 1、2，起來數 1、2。' });
         // 5. 中途卡住
-        if (f.stalls) lines.push(repList(f.stalls) + '中途卡了一下：下去、起來都一口氣做完，不要停在半路。');
+        if (f.stalls) out.push({ title: '一口氣做完', why: repList(f.stalls) + '中途卡了一下。下去、起來都不要停在半路。', line: repList(f.stalls) + '中途卡了一下：下去、起來都一口氣做完，不要停在半路。' });
     }
+    return out;
+}
+
+// 兩三句固定的建議（f：coachFacts 的結果）；一定至少一句
+export function fixedAdvice(f) {
+    if (!f) return [];
+    const lines = points(f).map(p => p.line);
     // 做得好的地方（要改的少於兩點時補上，讓人知道哪裡可以保持）
     if (lines.length < 2) lines.push(praise(f));
     return lines.slice(0, COACH.MAX_LINES);
 }
 
-function praise(f) {
-    const good = [];
+// 成績單「下次先改這一件事」（12/22）：只挑最要緊的一點，人一次記得住一件事
+//   和上面的教練建議同一個順序、同一套門檻；都沒有要改的，再看有沒有哪一下沒到位（教練建議要超過四成沒到位才說），全部都好就給一個小目標
+// f：coachFacts 的結果；items：每一下（沒有就不寫是第幾下）。回傳 { kind: 'fix'（要改的）| 'next'（做得好，下次多一點）, title, why }，f 是 null 時 null
+export function topFix(f, items = []) {
+    if (!f) return null;
+    const first = points(f, items)[0];
+    if (first) return { kind: 'fix', title: first.title, why: first.why };
     if (f.kind === 'hold') {
-        if (f.count && f.clean === f.count) good.push('每一次都沒有偵測到錯誤');
-        return (good.length ? '做得好：' + good.join('、') + '。' : '') + '最久撐了 ' + formatSeconds(f.best) + '，下次試試多撐 5 秒。';
+        return { kind: 'next', title: '多撐 5 秒', why: '最久撐了 ' + formatSeconds(f.best) + (f.count && f.clean === f.count ? '，每一次都沒有偵測到錯誤。' : '。') };
     }
+    const total = Math.max(0, (f.count || 0) - (f.front || 0));
+    if (total && f.good < total && DEPTH_CUE[f.workout]) return { kind: 'fix', title: depthPoint(f, total).title, why: depthPoint(f, total).why };
+    const good = goodPoints(f);
+    return { kind: 'next', title: '多做 2 下', why: good.length ? '這組' + good.join('、') + '。' : '姿勢穩了再慢慢加。' };
+}
+
+// 做得好的地方（計次的動作）
+function goodPoints(f) {
+    const good = [];
     // 正面數的那幾下（12/14）沒判斷姿勢：只看側面數的，說「側面數的」
     const judged = Math.max(0, (f.count || 0) - (f.front || 0));
     const side = f.front ? '側面數的' : '';
@@ -104,5 +150,13 @@ function praise(f) {
     if (judged && f.clean === judged) good.push(side ? '側面數的都沒有偵測到錯誤' : '沒有偵測到錯誤');
     if (f.rhythm === 'steady') good.push('節奏穩');
     if (isNum(f.similarity) && f.similarity >= 90) good.push('和示範動作很像（相似 ' + f.similarity + '%）');
+    return good;
+}
+
+function praise(f) {
+    if (f.kind === 'hold') {
+        return (f.count && f.clean === f.count ? '做得好：每一次都沒有偵測到錯誤。' : '') + '最久撐了 ' + formatSeconds(f.best) + '，下次試試多撐 5 秒。';
+    }
+    const good = goodPoints(f);
     return (good.length ? '做得好：' + good.join('、') + '。' : '') + '下次可以多做 2 下，或每一下放慢一點。';
 }

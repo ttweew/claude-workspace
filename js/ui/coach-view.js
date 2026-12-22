@@ -41,6 +41,8 @@ export function setupCoach({ speak }) {
     // 每次運動完一個號碼：Gemini 慢慢回來時，使用者已經又做了一組，舊的回答就不用了
     let round = 0;
     return {
+        // AI 教練打開了沒（成績單決定建議放在哪裡，12/22）
+        enabled: () => aiCoach.enabled,
         // 開鏡頭時（js/pages/main.js）：AI 教練打開的話先準備（App Check 的通行證），運動完不用等
         prepare() {
             aiCoach.warm();

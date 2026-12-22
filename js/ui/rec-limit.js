@@ -3,9 +3,9 @@
 // 旁邊顯示檔案大約多大；手機選 15、20 分鐘時提醒：錄製中的資料都放在記憶體裡（20 分鐘約 165 MB），
 // 手機的瀏覽器記憶體不夠時會直接重新整理網頁，整段就不見了。只提醒、不禁止（有些手機記憶體夠）
 import { MAX_SECONDS, LIMIT_MINUTES, JSON_MB_PER_MINUTE } from '../data/recorder.js';
-import { describeDevice } from '../platform/support.js';
+import { isPhone } from '../platform/support.js';
 
-const PHONE = ['iOS', 'iPadOS', 'Android'].includes(describeDevice().os);
+const PHONE = isPhone();
 const PHONE_WARN_MINUTES = 15;
 const KEY = 'recordLimit';
 

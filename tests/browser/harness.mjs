@@ -43,6 +43,11 @@ export async function violations(page, selector = null) {
     // 用 evaluate 放進頁面（不用 addScriptTag）：網站有內容安全政策（CSP，11/17），擋得掉塞進頁面的 <script>，
     // evaluate 是瀏覽器的開發工具直接執行的，不受 CSP 管
     await page.evaluate(axeSource());
+    // 進場的動畫播完再檢查（12/22 成績單）：淡入到一半時字是半透明的，對比度會算錯；一直重複的動畫（示範小人）不等
+    await page.evaluate(() => Promise.race([
+        Promise.allSettled(document.getAnimations().filter(a => a.effect && Number.isFinite(a.effect.getComputedTiming().endTime)).map(a => a.finished)),
+        new Promise(done => setTimeout(done, 3000))
+    ]).then(() => null));
     return page.evaluate(sel => window.axe.run(sel ? document.querySelector(sel) : document)
         .then(r => r.violations.map(v => v.id + ':' + v.nodes.length + ' (' + v.nodes[0].target.join(' ') + ')')), selector);
 }
@@ -51,7 +56,9 @@ export async function violations(page, selector = null) {
 export async function launch() {
     const { chromium } = playwright();
     const executablePath = process.env.PLAYWRIGHT_CHROMIUM || undefined;
-    return chromium.launch(executablePath ? { executablePath } : {});
+    // LANG：Linux 上沒有設語言時，瀏覽器把中文檔名（成績圖卡「深蹲_20261222.png」）換成 download（12/22）
+    const env = { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' };
+    return chromium.launch(executablePath ? { executablePath, env } : { env });
 }
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
@@ -84,7 +91,7 @@ const encode = lm => lm.map(p => [+p.x.toFixed(4), +p.y.toFixed(4), 0, p.visibil
 
 // 排骨架：每一段是 { id（示範動畫的動作）, depth（0～1，或 i => depth）, frames（幾格）, move（i => 每個點怎麼移，可省略），
 //   yaw（身體轉向鏡頭多少，tests/helpers.mjs 的 demoLandmarks；1 就是正面，12/14 正面也數，可省略）、
-//   edit（lm => 整個骨架怎麼改，例如跪姿要把腳踝移到膝蓋上面，12/14，可省略）}
+//   edit（(lm, i 這一段的第幾格) => 整個骨架怎麼改，例如跪姿要把腳踝移到膝蓋上面，12/14，可省略）}
 // 每秒 30 格
 export function script(parts) {
     const frames = [];
@@ -92,7 +99,7 @@ export function script(parts) {
         for (let i = 0; i < part.frames; i++) {
             const depth = typeof part.depth === 'function' ? part.depth(i) : part.depth;
             let lm = demoLandmarks(part.id, depth, { yaw: part.yaw || 0 });
-            if (part.edit) lm = part.edit(lm);
+            if (part.edit) lm = part.edit(lm, i);
             if (part.move) lm = lm.map((p, k) => part.move(p, k, frames.length));
             frames.push(encode(lm));
         }
@@ -253,7 +260,7 @@ export async function seenFrames(page) {
 }
 
 // 假鏡頭（640×480）、假的講話（記下講了什麼，在 window.__said）；錄製前不倒數
-// 每一下的提示（#repToast，2.5 秒就收起來）：出現時記下第一行的字（12/14）、AI 判斷那一行（11/7）、和規則不一樣（藍色）、提示的左右邊，在 window.__toasts
+// 每一下的提示（#repToast，2.5 秒就收起來）：出現時記下第幾下、做錯了什麼、相似度（12/22 起分成三行，接起來）、AI 判斷那一行（11/7）、和規則不一樣（藍色）、提示的左右邊，在 window.__toasts
 const INIT = `(() => {
   try { localStorage.setItem('recordCountdown', '0'); } catch (e) {}
   const seen = window.__fakeSeen = [];
@@ -277,7 +284,7 @@ const INIT = `(() => {
     new MutationObserver(() => {
       if (toast.hidden) return;
       const line = toast.querySelector('.ai-toast'), box = toast.getBoundingClientRect();
-      toasts.push({ text: toast.firstChild ? toast.firstChild.textContent : '', ai: line ? line.textContent : null, differ: !!line && line.classList.contains('ai-differ'), left: box.left, right: box.right });
+      toasts.push({ text: [...toast.querySelectorAll('.t-main, .t-err, .t-more')].map(x => x.textContent).join(''), ai: line ? line.textContent : null, differ: !!line && line.classList.contains('ai-differ'), left: box.left, right: box.right });
     }).observe(toast, { childList: true });
   });
 })();`;
@@ -390,6 +397,40 @@ export async function workout(page, base, id, done, { settle = 1500, beforeStop 
     if (beforeStop) await beforeStop();
     await page.click('#stopBtn');
     await page.waitForFunction(() => !document.getElementById('summary').hidden, null, { timeout: 10000 });
+}
+
+// 收起一層之後，瀏覽紀錄多放的那一格是晚一點才退掉的（js/ui/back.js）：等它退好再做下一件事，
+// 不然馬上重新整理、換頁會和「退一格」打架（net::ERR_ABORTED；真人沒有這麼快）
+export const settled = page => page.waitForFunction(() => !history.state, null, { timeout: 5000 });
+// 反過來：開著一層時要重新整理，先等多放的那一格放好。12/22 在 GitHub 的機器上失敗過一次：關掉又打開、30 毫秒內就重新整理，
+//   重新整理和「放一格」撞在一起，網頁載入後退掉那一格會退到網站外面（在這裡重現 6 次有 1 次；放好之後 0 次）
+export const layered = page => page.waitForFunction(() => !!history.state && history.state.layer > 0, null, { timeout: 5000 });
+
+// 「設定」那一層（12/22，js/ui/settings-screen.js）：打開、做事（act）、按「完成」收起來
+export async function settings(page, act) {
+    if (!(await page.isVisible('#settingsScreen'))) await page.click('#navSettings');
+    await act();
+    if (await page.isVisible('#settingsScreen')) {
+        await page.click('#settingsDone');
+        await settled(page);
+    }
+}
+
+// 按鏡頭畫面工具列的按鈕：手機直拿時編號、數據、全螢幕收在「更多」裡（12/22，js/ui/tool-menu.js），看不到就先打開
+export async function tool(page, selector) {
+    if (!(await page.isVisible(selector))) await page.click('#moreBtn');
+    await page.click(selector);
+}
+
+// 成績單（12/22，js/ui/result-screen.js）蓋在首頁上面：要用首頁的東西（運動紀錄、成長曲線、設定）之前先按「完成」
+export async function closeCard(page) {
+    if (!(await page.isVisible('#resultScreen'))) return;
+    await page.click('#rsDone');
+    await settled(page);
+}
+// 成績單的詳細分析一列一列收著：點開那一列（id：rowReps、rowCoach、rowAi…），已經打開就不動
+export async function openRow(page, id) {
+    if (!(await page.evaluate(x => document.getElementById(x).open, id))) await page.click('#' + id + ' > summary');
 }
 
 // 「這次運動」的內容：總結每一行、流暢度、穩定度、AI 判斷（11/7）、每一下的表格

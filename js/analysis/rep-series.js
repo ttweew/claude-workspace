@@ -13,6 +13,11 @@ export const DEPTH_LINES = {
     pushup: { good: PUSHUP_CONFIG.good, close: PUSHUP_CONFIG.close, joint: '手肘' },
     lunge: { good: LUNGE_CONFIG.good, close: LUNGE_CONFIG.close, joint: '膝蓋' }
 };
+// 每一下多深畫成長條時多高（0～1；成績單、成績圖卡共用）：150°（站直，計次的門檻）是 0、60° 是滿的；
+// 從 150° 開始量，差 10° 才看得出高低（從 180° 量時每一條都差不多高）。正面數的沒有角度，畫最矮的一小條
+export const DEPTH_BAR = { low: 60, high: 150, least: 0.06 };
+export const depthHeight = r => (!r || r.front || !Number.isFinite(r.min) ? DEPTH_BAR.least
+    : Math.max(DEPTH_BAR.least, Math.min(1, (DEPTH_BAR.high - r.min) / (DEPTH_BAR.high - DEPTH_BAR.low))));
 const DEPTHS = ['good', 'close', 'shallow'];
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 // 動作穩定度（stability.js）的數字：在範圍裡才用（被改壞的是 null）；重心前後晃動是 %（小腿長 100%），棒式是度

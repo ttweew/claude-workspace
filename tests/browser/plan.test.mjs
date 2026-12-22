@@ -4,7 +4,7 @@
 //   分享：手機用系統的分享選單，不能用時複製；內容和畫面上的一樣
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, serve, open, script, rep, workout, summary, violations } from './harness.mjs';
+import { launch, serve, open, script, rep, workout, summary, violations, tool, settings } from './harness.mjs';
 
 const hold = (id, frames) => ({ id, depth: 0, frames });
 const squats = n => Array.from({ length: n }, () => rep('squat', { hold: 10, rest: 20 })).flat();
@@ -153,9 +153,9 @@ test('智慧課表：錄製中做到了不能換下一項（卡片寫原因、�
     await page.click('#planStart');
     await page.waitForFunction(() => !document.getElementById('stage').hidden, null, { timeout: 10000 });
     await page.waitForFunction(() => document.getElementById('activityTitle').textContent === '智慧課表', null, { timeout: 20000 });
-    await page.click('#dataBtn');
+    await tool(page, '#dataBtn');
     await page.click('#recordBtn');
-    await page.click('#dataBtn');
+    await tool(page, '#dataBtn');
     await page.waitForFunction(() => /錄製中不能換下一項/.test(document.getElementById('activityText').textContent), null, { timeout: 40000 });
     assert.equal(await cardText(page), '第 1／2 項：深蹲 3 下做到了；錄製中不能換下一項（先停止錄製）');
     assert.equal(await page.evaluate(() => localStorage.getItem('workout')), 'squat');
@@ -165,9 +165,9 @@ test('智慧課表：錄製中做到了不能換下一項（卡片寫原因、�
     // 預設不唸分數
     assert.ok(before.includes('1 下') && before.includes('2 下'), JSON.stringify(before));
     // 停止錄製：馬上換過去
-    await page.click('#dataBtn');
+    await tool(page, '#dataBtn');
     await page.click('#recordBtn');
-    await page.click('#dataBtn');
+    await tool(page, '#dataBtn');
     await page.waitForFunction(() => localStorage.getItem('workout') === 'pushup', null, { timeout: 10000 });
     assert.match((await said(page)).find(t => t.includes('下一個：')), /^深蹲做完 3 下(，AI 評分平均 \d+ 分)?；下一個：伏地挺身 3 下$/);
     assert.match(await cardText(page), /^第 2／2 項：伏地挺身 3 下/);
@@ -228,10 +228,10 @@ test('實測模式開著時不能開始課表（寫原因）；關掉就可以',
     assert.equal(await page.textContent('#planLine'), '深蹲 10 下 → 伏地挺身 8 下 → 棒式 20 秒 → 弓箭步 10 下');
     assert.equal(await page.isEnabled('#planStart'), true);
     assert.equal(await page.isHidden('#planHint'), true);
-    await page.click('#testToggle');
+    await settings(page, () => page.click('#testToggle'));
     assert.equal(await page.isDisabled('#planStart'), true);
     assert.equal(await page.textContent('#planHint'), '實測模式開著時不能用課表（每一組由主持人選）');
-    await page.click('#testToggle');
+    await settings(page, () => page.click('#testToggle'));
     assert.equal(await page.isEnabled('#planStart'), true);
     assert.equal(await page.isHidden('#planHint'), true);
     assert.deepEqual(page.errors, []);
@@ -246,9 +246,11 @@ test('分享這次的結果：手機用系統的分享選單，內容和畫面�
     });
     await workout(page, site.base, 'squat', () => document.getElementById('hudReps').textContent === '3');
     assert.equal(await page.isVisible('#shareBtn'), true);
+    // 按「分享」先看到成績圖卡（12/22，tests/browser/share.test.mjs），這裡測「只傳文字」
     await page.click('#shareBtn');
+    await page.click('#shareWords');
     await page.waitForFunction(() => window.__shared && window.__shared.length === 1, null, { timeout: 5000 });
-    assert.equal(await page.textContent('#shareNote'), '已經送到分享選單');
+    assert.equal(await page.textContent('#shareState'), '已經送到分享選單');
     const shared = await page.evaluate(() => window.__shared[0]);
     assert.deepEqual(Object.keys(shared), ['text'], '只送文字');
     const lines = shared.text.split('\n');
@@ -264,18 +266,19 @@ test('分享這次的結果：手機用系統的分享選單，內容和畫面�
         navigator.share = async () => { throw new Error('not allowed'); };
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copied = t; } } });
     });
-    await page.click('#shareBtn');
+    await page.click('#shareWords');
     await page.waitForFunction(() => typeof window.__copied === 'string', null, { timeout: 5000 });
     assert.equal(await page.evaluate(() => window.__copied), shared.text);
-    assert.equal(await page.textContent('#shareNote'), '已複製，可以貼到 LINE 或訊息裡');
+    assert.equal(await page.textContent('#shareState'), '已複製，可以貼到 LINE 或訊息裡');
     // 使用者自己關掉分享選單：不複製、不寫字
     await page.evaluate(() => {
         window.__copied = null;
         navigator.share = async () => { const e = new Error('cancel'); e.name = 'AbortError'; throw e; };
     });
-    await page.click('#shareBtn');
-    await page.waitForFunction(() => document.getElementById('shareNote').textContent === '', null, { timeout: 5000 });
+    await page.click('#shareWords');
+    await page.waitForFunction(() => document.getElementById('shareState').textContent === '', null, { timeout: 5000 });
     assert.equal(await page.evaluate(() => window.__copied), null);
+    await page.click('#shareClose');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     assert.deepEqual(await violations(page, '#summary'), []);
     assert.deepEqual(page.errors, []);

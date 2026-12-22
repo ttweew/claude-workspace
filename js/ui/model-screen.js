@@ -25,12 +25,13 @@ const CLOSE_FALLBACK_MS = 600;
 
 // root：整個畫面（role="dialog"，一開始 hidden）；back：「← 換動作」；go：「開始」；onGo()：按了「開始」
 // focusTarget()：打開時焦點放哪裡（main.js：選了的那張卡片的圓點）；setInert(on)：首頁、導覽列要不要 inert
-// onOpen()／onClose()：打開、收起時（main.js 填字、開始和停止示範動畫）
+// onOpen()／onClose()：打開、收起時（main.js 填字、開始和停止示範動畫）；backStack：手機的「上一頁」收起這一層（js/ui/back.js）
 // 回傳 { open(from), close({ instant }), isOpen() }：from 是按的那顆按鈕；instant 不播收起來的動畫（鏡頭畫面已經蓋上來了）
-export function setupModelScreen({ root, back, go, onGo, focusTarget, setInert, onOpen, onClose }) {
+export function setupModelScreen({ root, back, go, onGo, focusTarget, setInert, onOpen, onClose, backStack }) {
     let origin = null;      // 從哪一顆按鈕打開的（收起時縮回去、焦點回去）
     let frame = 0;          // 下一格才加 open（展開的動畫）
     let closing = null;     // 收起來的動畫還在跑：{ timer, done }
+    let release = null;     // 手機的「上一頁」（js/ui/back.js，12/22）：收起來時把多放的那一格退掉
     const reduceMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
     // 剪裁的起點設成按鈕現在的位置（打開時、收起前各量一次：中間首頁可能捲動過）
@@ -52,6 +53,8 @@ export function setupModelScreen({ root, back, go, onGo, focusTarget, setInert, 
         root.hidden = true;
         root.classList.remove('open', 'closing');
         setInert(false);
+        if (release) release();
+        release = null;
         if (onClose) onClose();
         if (refocus && origin && origin.isConnected && !origin.disabled && !origin.hidden) origin.focus();
         origin = null;
@@ -66,6 +69,7 @@ export function setupModelScreen({ root, back, go, onGo, focusTarget, setInert, 
         root.hidden = false;
         root.scrollTop = 0;
         setInert(true);
+        release = backStack ? backStack.push(() => close()) : null;
         if (onOpen) onOpen();
         if (reduceMotion()) {
             root.classList.add('open');

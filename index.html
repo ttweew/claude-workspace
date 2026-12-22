@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <!-- 內容安全政策（CSP，11/17 大翻查）：只准從下面這些地方載入程式和連線，萬一哪裡被塞進奇怪的 HTML，裡面的程式也不會執行
-         改了這裡要一起改每一頁（8 頁一模一樣；12/1 多了雙人對戰）；要加新的外部網址、改 nomodule 那段文字，見 tests/csp.test.mjs
+         改了這裡要一起改每一頁（9 頁一模一樣；12/22 多了找不到這一頁）；要加新的外部網址、改 nomodule 那段文字，見 tests/csp.test.mjs
          11/17 加 reCAPTCHA（App Check：AI 教練問 Gemini 前先拿通行證）：程式、背景的小框在 www.google.com/recaptcha/，換通行證在 content-firebaseappcheck.googleapis.com -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://apis.google.com https://www.google.com/recaptcha/ 'sha256-iQEbWtFX42m3EIMX/PbE/O4/U22oWzjxnHeW3ZJKxSw=' 'sha256-hUz9vlIPhn29/M8dszu4kkysvLVNd1zHZc/JBEmGQ8U=' 'sha256-yT2XKdpb+SAGm4vquUYsabTlZ0gk85cZyn+VPZeaVEU='; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com https://www.gstatic.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://firebasevertexai.googleapis.com https://www.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/ http://127.0.0.1:* http://localhost:*; worker-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src https://ai-sport-analysis-bf82e.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -34,6 +34,10 @@
     <!-- 換頁時新的一頁淡入（12/22）：這一行要直接寫在每一頁裡。放在 css/style.css 時瀏覽器太早判斷「這一頁沒有開」，一次都不會淡入（量過） -->
     <style>@view-transition { navigation: auto; }</style>
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/score.css">
+    <link rel="stylesheet" href="css/home.css">
+    <!-- 畫第一個畫面之前先看這台裝置有沒有紀錄（12/22）：有的話先留好「上次的成績」「開始深蹲」的位置，載入完下面的東西不會往下跳 -->
+    <script src="js/ui/first-paint.js"></script>
 </head>
 <body>
     <a class="skip-link" href="#content">跳到主要內容</a>
@@ -55,21 +59,16 @@
             <a href="help.html">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg>使用說明
             </a>
+            <a id="navSettings" href="./#settings">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>設定
+            </a>
         </div>
     </nav>
 
-    <div class="page">
+    <div class="page home">
         <header class="hero">
-            <div class="brand">
-                <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-                    <rect width="32" height="32" rx="9"/>
-                    <g><circle cx="16" cy="7.5" r="2.6"/><path d="M16 11v8M9 14l7-2 7 2M16 19l-5 7M16 19l5 7"/></g>
-                </svg>
-                <span>打開網頁就能用，影像不會離開你的手機</span>
-            </div>
             <h1>AI 智慧<span class="accent">運動分析</span>系統</h1>
-            <p class="intro">用一支鏡頭，即時看見你的運動姿勢。不用穿戴裝置、不用安裝 App，打開網頁就能開始。</p>
-
+            <p class="intro">用一支鏡頭，即時看見你的運動姿勢。影像只在你的裝置裡處理，不會上傳。</p>
             <!-- 示意圖：側面深蹲的骨架與膝蓋角度（只在寬螢幕顯示） -->
             <svg class="hero-art" viewBox="0 0 360 360" role="img" aria-label="示意圖：側面深蹲蹲到位，骨架與膝蓋角度 85 度">
                 <rect class="art-bg" x="10" y="10" width="340" height="340" rx="28"/>
@@ -95,18 +94,94 @@
                     <text x="106" y="320">已偵測到全身</text>
                 </g>
             </svg>
+            <!-- 上次的成績（12/22，js/ui/score-card.js 的 setupLastCard）：最近一次的圓環、幾下幾分、下次先改什麼；按了打開成績單（#resultScreen）
+                 還沒做過任何一次時不出現；電腦版在標題右邊 -->
+            <button id="lastCard" type="button" class="last-card" hidden>
+                <svg id="lastRing" class="ring-mini" viewBox="0 0 52 52" aria-hidden="true"></svg>
+                <span class="last-text"><strong id="lastTitle"></strong><small id="lastSub"></small></span>
+                <span class="last-week"><small>近 7 天</small><svg id="lastWeek" viewBox="0 0 76 10" role="img"></svg></span>
+                <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+            </button>
+        </header>
 
-            <div class="start-card" id="content" tabindex="-1">
-                <!-- 先選動作（10/19 組員回饋：很多人直接按「開啟鏡頭」，進了只看骨架的自由模式，不計次、沒有總結）：
-                     四個大按鈕按了選好動作（js/ui/start-pick.js 放進 #workoutGrid），轉場到選 AI 的畫面（#modelScreen，11/24）。
-                     #startBtn 一直是「用目前選的動作開鏡頭」：選的是某個動作時放在 #quickLine（「開始深蹲 · MediaPipe lite」），自由模式時是最下面那一行小字 -->
-                <!-- 實測模式開著時，最上面一條黃色提醒（10/21 使用者回饋：重要但不容易發現的地方要用醒目的顏色；用完忘了關，平常運動也會一直錄） -->
-                <p id="testOnNote" class="attn-bar" role="status" hidden></p>
-                <h2 id="pickTitle" class="pick-title">今天要做什麼運動？</h2>
-                <div id="workoutGrid" class="workout-grid" role="group" aria-labelledby="pickTitle"></div>
+        <main id="content" tabindex="-1">
+            <!-- 實測模式開著時，最上面一條黃色提醒（10/21 使用者回饋：重要但不容易發現的地方要用醒目的顏色；用完忘了關，平常運動也會一直錄） -->
+            <p id="testOnNote" class="attn-bar" role="status" hidden></p>
+            <!-- 先選動作（10/19 組員回饋：很多人直接按「開啟鏡頭」，進了只看骨架的自由模式，不計次、沒有總結）：
+                 四個大按鈕按了選好動作（js/ui/start-pick.js），轉場到選 AI 的畫面（#modelScreen，11/24）。
+                 12/22 起按鈕直接寫在這裡（以前是程式放進來的，載入時下面的東西會往下跳）；火柴人是示範動畫蹲到底的樣子，
+                 和 js/ui/demo.js 的姿勢一樣（tests/home.test.mjs 會比）；最後一行程式填「上次 10 下」，沒做過的寫網站算什麼
+                 #startBtn 一直是「用目前選的動作開鏡頭」：選的是某個動作時放在 #quickLine（「開始深蹲 · MediaPipe lite」），自由模式時在「更多玩法」最下面 -->
+            <section class="pick" aria-labelledby="pickTitle">
+                <h2 id="pickTitle">今天要做什麼運動？</h2>
+                <div id="workoutGrid" class="workout-grid" role="group" aria-labelledby="pickTitle">
+                    <button type="button" class="workout-btn" data-workout="squat" aria-haspopup="dialog">
+                        <svg class="wb-art" viewBox="10 30 220 138" aria-hidden="true"><path class="floor" d="M20 163H220"/><path class="bones" d="M104.8 65.2L81.8 105.0L121.5 118.7L104.0 158.0L120.0 158.0M104.8 65.2L134.7 67.8L162.6 68.8"/><path class="arc" d="M106.4 113.5A16 16 0 0 0 115.0 133.3"/><circle cx="113.3" cy="50.5" r="9"/></svg>
+                        <span class="wb-name">深蹲</span><span class="wb-sub">計次 · 看膝蓋</span>
+                    </button>
+                    <button type="button" class="workout-btn" data-workout="pushup" aria-haspopup="dialog">
+                        <svg class="wb-art" viewBox="10 30 220 138" aria-hidden="true"><path class="floor" d="M20 163H220"/><path class="bones" d="M38.0 160.0L44.0 152.0L85.5 140.6L125.9 129.4L170.3 117.2M170.3 117.2L149.5 138.9L170.0 158.0"/><path class="arc" d="M160.6 127.3A16 16 0 0 1 161.2 149.8"/><circle cx="186.7" cy="112.7" r="9"/></svg>
+                        <span class="wb-name">伏地挺身</span><span class="wb-sub">計次 · 看手肘</span>
+                    </button>
+                    <button type="button" class="workout-btn" data-workout="plank" aria-haspopup="dialog">
+                        <svg class="wb-art" viewBox="10 30 220 138" aria-hidden="true"><path class="floor" d="M20 163H220"/><path class="bones" d="M24.0 160.0L30.0 152.0L72.3 144.2L113.6 136.6L160.0 128.0M160.0 128.0L160.0 158.0L190.0 158.0"/><circle cx="176.7" cy="124.9" r="9"/></svg>
+                        <span class="wb-name">棒式</span><span class="wb-sub">計時 · 一直線</span>
+                    </button>
+                    <button type="button" class="workout-btn" data-workout="lunge" aria-haspopup="dialog">
+                        <svg class="wb-art" viewBox="10 30 220 138" aria-hidden="true"><path class="floor" d="M20 163H220"/><path class="bones" d="M109.6 67.0L108.0 113.0L150.0 115.0L150.0 158.0L166.0 158.0M108.0 113.0L102.5 154.6L60.0 148.0L50.0 160.0M109.6 67.0L89.4 89.2L111.0 107.0"/><path class="arc" d="M134.0 114.2A16 16 0 0 0 150.0 131.0"/><circle cx="110.2" cy="50.0" r="9"/></svg>
+                        <span class="wb-name">弓箭步</span><span class="wb-sub">計次 · 看膝蓋</span>
+                    </button>
+                </div>
                 <!-- 選過動作之後回到首頁（做完一組、或網址 ?workout= 指定了動作）：「開始深蹲 · MediaPipe lite」不用再選，直接用上次選的 AI 開始
                      （js/ui/start-pick.js 把 #startBtn 放進來；要換 AI 再按一次上面的「深蹲」）；自由模式（沒選動作）時藏起來 -->
                 <p id="quickLine" class="quick-line" hidden></p>
+                <!-- AI 的狀態、開鏡頭失敗的原因：固定留兩行的高度，載入完下面的東西不會往上跳 -->
+                <div class="start-status">
+                    <!-- aria-live：狀態改變時，螢幕閱讀器會唸出來 -->
+                    <p id="status" class="idle" aria-live="polite">尚未開啟鏡頭</p>
+                    <p id="modelStatus" aria-live="polite">AI 準備中…</p>
+                    <!-- AI 載入進度條：不顯示百分比，用文字說明目前在做什麼 -->
+                    <div id="modelProgress" role="progressbar" aria-label="AI 載入進度"><div class="fill"></div></div>
+                    <p id="modelHint">第一次約 18 MB，之後很快</p>
+                    <!-- 自動重試也失敗之後才出現（12/22） -->
+                    <button id="modelRetry" type="button" class="retry-btn" hidden>重新載入 AI</button>
+                    <noscript><p>請開啟瀏覽器的 JavaScript 功能，才能使用本網站。</p></noscript>
+                </div>
+            </section>
+
+            <!-- 智慧課表（11/14，js/analysis/plan.js、js/ui/plan-card.js）：照這台裝置上的運動紀錄排一套（規則，不是模型），
+                 做完一項自動換下一項，全程用講的帶，不用碰手機；每一下照樣有 AI 判斷和分數。#planLine、#planSteps 由 plan-card.js 填入 -->
+            <div id="planBox" class="plan-box">
+                <div class="plan-head">
+                    <p class="plan-title"><strong>智慧課表</strong><small>照你的紀錄排一套；做完一項自動換下一項，全程用講的帶，不用碰手機</small></p>
+                    <button id="planStart" type="button" class="plan-start">開始課表</button>
+                </div>
+                <p id="planLine" class="plan-line"></p>
+                <details class="plan-more">
+                    <summary>怎麼排的、要做哪幾項</summary>
+                    <ul id="planSteps" class="plan-steps"></ul>
+                    <p class="plan-note">照上一次做了幾下、做得好不好來排：做得不錯就多一點，錯誤多就先少做、把動作做好；沒有紀錄的用起步的下數；「目標」卡片設了目標的照你設的。換下一項時會留幾秒讓你換姿勢。</p>
+                </details>
+                <p id="planHint" class="plan-hint" role="status" hidden></p>
+            </div>
+
+            <!-- 更多玩法（12/22）：影子跟練、3D 動作實驗室、雙人對戰以前藏在示範視窗、重播頁第四張卡、頁尾一行字，很多人不知道有 -->
+            <section class="more" aria-labelledby="moreTitle">
+                <h2 id="moreTitle">更多玩法</h2>
+                <ul class="play-list">
+                    <li><button id="playShadow" type="button" class="play-card">
+                        <svg class="play-art" viewBox="0 0 96 72" aria-hidden="true"><g class="ghost"><path d="M50 22L38 40L58 46L50 64H58M50 22L64 23L78 24"/><circle cx="54" cy="13" r="5"/></g><g><path d="M40 19L30 38L50 45L44 64H52M40 19L54 22L68 24"/><circle cx="44" cy="10" r="5"/></g></svg>
+                        <span class="play-text"><strong>影子跟練</strong><small>跟著淡藍色的影子一起做，每一下打同步分</small></span>
+                    </button></li>
+                    <li><a class="play-card" href="replay.html?demo#labCard">
+                        <svg class="play-art" viewBox="0 0 96 72" aria-hidden="true"><path class="grid" d="M8 58L48 46L88 58L48 70ZM28 52L68 64M68 52L28 64"/><path class="left" d="M56 24L55 40L62 49L58 62M44 20L56 24M43 38L55 40"/><path class="right" d="M44 20L43 38L38 48L42 60"/><circle cx="50" cy="12" r="5"/></svg>
+                        <span class="play-text"><strong>3D 動作實驗室</strong><small>把動作轉一圈，從每個角度看</small></span>
+                    </a></li>
+                    <li><a class="play-card" href="battle.html">
+                        <svg class="play-art" viewBox="0 0 96 72" aria-hidden="true"><path class="grid" d="M48 8V64" stroke-dasharray="3 4"/><g class="left"><path d="M22 34L14 46L28 50L23 62H30M22 34L36 35"/><circle cx="25" cy="27" r="4.4"/></g><g class="right"><path d="M68 30L66 44L70 53L68 62H75M68 30L78 36"/><circle cx="69" cy="22" r="4.4"/></g></svg>
+                        <span class="play-text"><strong>雙人對戰</strong><small>兩個人並排做，先做到目標的贏</small></span>
+                    </a></li>
+                </ul>
                 <p id="freeLine" class="free-line">
                     <button id="startBtn" type="button" class="free-start">只看骨架（自由模式，不計次）</button>
                     <button id="freeBtn" type="button" class="free-start" hidden>只看骨架（自由模式，不計次）</button>
@@ -117,71 +192,11 @@
                     <button id="clipBtn" type="button" class="free-start">用一段影片代替鏡頭（示範模式）</button>
                     <input id="clipFile" type="file" accept="video/*" hidden>
                 </p>
-                <!-- 智慧課表（11/14，js/analysis/plan.js、js/ui/plan-card.js）：照這台裝置上的運動紀錄排一套（規則，不是模型），
-                     做完一項自動換下一項，全程用講的帶，不用碰手機；每一下照樣有 AI 判斷和分數。#planLine、#planSteps 由 plan-card.js 填入 -->
-                <div id="planBox" class="plan-box">
-                    <div class="plan-head">
-                        <p class="plan-title"><strong>智慧課表</strong><small>照你的紀錄排一套；做完一項自動換下一項，全程用講的帶，不用碰手機</small></p>
-                        <button id="planStart" type="button" class="plan-start">開始課表</button>
-                    </div>
-                    <p id="planLine" class="plan-line"></p>
-                    <details class="plan-more">
-                        <summary>怎麼排的、要做哪幾項</summary>
-                        <ul id="planSteps" class="plan-steps"></ul>
-                        <p class="plan-note">照上一次做了幾下、做得好不好來排：做得不錯就多一點，錯誤多就先少做、把動作做好；沒有紀錄的用起步的下數；「目標」卡片設了目標的照你設的。換下一項時會留幾秒讓你換姿勢。</p>
-                    </details>
-                    <p id="planHint" class="plan-hint" role="status" hidden></p>
-                </div>
-                <!-- 運動總結（js/analysis/session.js）：關鏡頭後顯示這次做了幾下、品質、和上一次比較；紀錄存在這台裝置上 -->
-                <div id="summary" class="summary" aria-live="polite" hidden>
-                    <h2 id="summaryTitle">這次運動</h2>
-                    <!-- AI 全自動（11/8 追加）：這次換過動作時，列出做了哪些動作、各幾下（每個動作各存成一次運動，下面是最後一個） -->
-                    <p id="autoSummaryBox" class="fluency" hidden></p>
-                    <ul id="summaryLines"></ul>
-                    <!-- 教練建議（10/31，js/analysis/coach.js、js/ui/coach-view.js）：兩三句；AI 教練打開時請 Gemini 寫，不然用固定句子 -->
-                    <div id="coachAdvice" class="coach-advice" hidden>
-                        <h3 class="coach-title">教練建議<span id="coachSource" class="coach-source"></span></h3>
-                        <ul id="coachLines" class="coach-lines"></ul>
-                        <p id="coachStatus" class="coach-status" role="status"></p>
-                    </div>
-                    <!-- 疲勞分析（10/28，js/analysis/fatigue.js、js/ui/fatigue-view.js）：同一組的前段和後段比，6 下以上才比 -->
-                    <div id="fatigueBox" class="fatigue" hidden></div>
-                    <!-- 動作流暢度（10/29，js/analysis/fluency.js）：每一下有沒有中途卡住、整組的節奏穩不穩 -->
-                    <p id="fluencyBox" class="fluency" hidden></p>
-                    <!-- 動作穩定度（10/30，js/analysis/stability.js）：深蹲、弓箭步重心前後晃動，棒式髖部上下晃動；只顯示數字 -->
-                    <p id="stabilityBox" class="fluency" hidden></p>
-                    <!-- AI 判斷（11/7，js/analysis/ai-judge.js）：AI 模型判成哪幾種各幾下、和規則一樣幾下；和重播分析那一句一字不差 -->
-                    <p id="aiSummaryBox" class="fluency ai-line" hidden></p>
-                    <p id="scoreSummaryBox" class="fluency ai-line" hidden></p>
-                    <p id="explainSummaryBox" class="fluency ai-line" hidden></p>
-                    <!-- 影子跟練（12/1，js/analysis/shadow.js）：同步平均幾分、最好和最差的一下；只在畫面上，不存、不上傳 -->
-                    <p id="shadowSummaryBox" class="fluency shadow-line" hidden></p>
-                    <!-- 你這一下 vs 標準動作（11/12，js/ui/pose-compare.js）：分數最差的那一下最低點的骨架和示範動畫並排 -->
-                    <div id="poseCompareBox" class="pose-compare" hidden></div>
-                    <!-- 每一下的圖表（10/27，js/ui/rep-chart.js）：深度、每下幾秒（棒式：每一次撐幾秒），下面有表格 -->
-                    <div id="repChart" class="rep-chart" hidden></div>
-                    <!-- 計次準確率（10/20）：填自己數的次數，和網站算的比；只存在這台裝置（實測時用） -->
-                    <form id="actualForm" class="actual-form" hidden>
-                        <label for="actualInput">實際做了幾下？</label>
-                        <input id="actualInput" type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-describedby="actualNote">
-                        <button type="submit">記下</button>
-                        <p id="actualNote" class="actual-note" role="status"></p>
-                    </form>
-                    <!-- 分享這次的結果（11/14，js/analysis/share-text.js、js/ui/share.js）：把上面幾行整理成一段文字，手機用系統的分享選單、
-                         電腦複製到剪貼簿；只有文字和數字，按了才送出去 -->
-                    <p id="shareRow" class="share-row">
-                        <button id="shareBtn" type="button">分享這次的結果</button>
-                        <span id="shareNote" class="share-note" role="status"></span>
-                    </p>
-                    <!-- 第一次有總結時問一次要不要打開雲端同步（js/ui/cloud-ask.js）；選過就不再問 -->
-                    <div id="cloudAsk" class="cloud-ask" hidden>
-                        <p>要把運動紀錄存一份到雲端嗎？只存總結的數字，不含影像；之後可以畫成長曲線。</p>
-                        <div class="cloud-ask-btns">
-                            <button id="cloudAskYes" type="button">打開雲端同步</button>
-                            <button id="cloudAskNo" type="button">不用了</button>
-                        </div>
-                    </div>
-                </div>
+            </section>
+
+            <!-- 我的紀錄：三列都還沒有東西時整塊不出現（css/style.css） -->
+            <section id="records" class="records" aria-labelledby="recordsTitle">
+                <h2 id="recordsTitle">我的紀錄</h2>
                 <!-- 成長曲線（11/1，js/ui/growth-chart.js）：運動紀錄照日期畫成一條線，一天一個點；雲端同步打開時雲端上的也算 -->
                 <details id="growthBox" class="history row-card" hidden>
                     <summary><span>成長曲線<small id="growthSub"></small></span></summary>
@@ -216,9 +231,41 @@
                         <p class="lib-status" role="status"></p>
                     </div>
                 </details>
-                <!-- 設定（10/21 整理）：每一項一張卡片，排法一樣：左邊標題＋說明，右邊開關（語音的三個選項在下面）
-                     常用的語音、雲端同步放前面（10/19 組員回饋：收在進階設定裡沒人知道）；實測模式、進階設定在後面 -->
-                <div class="quick-settings">
+            </section>
+
+            <section class="place" aria-labelledby="stepsTitle">
+                <h2 id="stepsTitle">手機怎麼擺</h2>
+                <div class="place-card">
+                    <svg class="place-art" viewBox="0 0 318 128" role="img" aria-label="手機立直放在腰的高度，離人 2 到 3 公尺，人側身站"><path class="floor" d="M8 112H310"/><path class="stand" d="M40 112V64"/><rect x="33" y="40" width="14" height="26" rx="3"/><path class="view" d="M56 50L252 10M56 56L252 110"/><path class="body" d="M264 36L262 64L266 86L264 110H274M264 36L272 52L282 64"/><circle cx="266" cy="22" r="8"/><path class="stand" d="M52 122H252"/><text x="152" y="104">2～3 公尺</text></svg>
+                    <ol class="steps">
+                        <li><strong>立直，放在腰的高度</strong>離你 2～3 公尺，螢幕朝著你</li>
+                        <li><strong>側身站</strong>從側面拍，角度最準</li>
+                        <li><strong>頭到腳都拍到</strong>還沒站好時畫面會一步一步告訴你，變綠就開始</li>
+                    </ol>
+                </div>
+                <p class="note"><a href="help.html">使用說明</a>有更完整的步驟和常見問題</p>
+            </section>
+        </main>
+
+        <footer>
+            <p>&copy; 2026 AI 智慧運動分析系統 · 專題作品 · <a href="help.html">使用說明</a> · <a href="replay.html">重播分析</a> · <a href="battle.html">雙人對戰</a> · <a href="results.html">研究成果</a> · <a href="https://github.com/ttweew/claude-workspace" target="_blank" rel="noopener">原始碼（AGPL-3.0）</a></p>
+            <!-- 加到主畫面（10/29，js/platform/install.js）：瀏覽器說可以安裝時才出現（Chrome、Edge）；iPhone 看使用說明 -->
+            <button id="installBtn" class="install-btn" type="button" hidden>加到主畫面（像 App 一樣打開）</button>
+        </footer>
+    </div>
+
+    <!-- 設定（第二輪打磨 3，12/22；js/ui/settings-screen.js）：以前八張卡片夾在首頁中間，手機首頁有五個半畫面長。
+         收成一頁，照「什麼時候會用到」分五組；導覽列的「設定」打開（別的頁面連到 ./#settings），放在 .page 外面（打開時首頁設成 inert）
+         每一項的 id 和以前一樣：程式照樣找得到 -->
+    <div id="settingsScreen" class="settings-screen" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+        <div class="st-sheet">
+            <div class="st-bar">
+                <h2 id="settingsTitle" tabindex="-1">設定</h2>
+                <button id="settingsDone" type="button">完成</button>
+            </div>
+            <div class="st-body">
+                <!-- 最常改的兩項放最前面：卡片自己有標題，上面不用再寫一次 -->
+                <section class="st-group" aria-label="常用">
                     <!-- 目標（10/25 組員回饋，js/ui/goal-pick.js、js/analysis/goal.js）：每個動作選常用的目標或自己填，存在這台裝置上；
                          做到時提醒，之後繼續計次、計時；棒式另外每 10 秒報一次時間，最後 5 秒倒數。四列由 goal-pick.js 填入 -->
                     <fieldset id="goalPick" class="goal-pick set-card">
@@ -235,11 +282,29 @@
                             <label><input type="radio" id="voiceOff" name="voiceMode" value="off"><span>不講話</span></label>
                         </div>
                         <!-- 每一下也唸 AI 分數（11/14）：「3 下，92 分」；預設關，選「完整」才唸（AI 是合成資料訓練的示範） -->
-                        <label class="check-pick"><input type="checkbox" id="scoreVoiceToggle"> 每一下也唸 AI 分數（「3 下，92 分」；語音選「完整」才唸）</label>
-                        <!-- 語音對話教練（12/1，js/ui/voice-chat.js）：開著鏡頭時一直聽，叫「教練」再說要做什麼；預設關（Chrome 會把聲音送到 Google 辨識成文字） -->
-                        <label class="check-pick"><input type="checkbox" id="voiceChatToggle" aria-describedby="voiceChatNote"> 語音對話（實驗）：運動中叫「教練」，再說「幾下了」「開始錄影」「換伏地挺身」「打開影子」「我做得怎樣」「結束」</label>
-                        <p id="voiceChatNote" class="switch-more">要用麥克風。語音辨識由瀏覽器處理：Chrome 會把聲音送到 Google 變成文字（網站只拿到文字、不錄音）；關鏡頭就不聽</p>
+                        <label class="switch-pick"><input type="checkbox" id="scoreVoiceToggle" role="switch"> <span>每一下也唸 AI 分數<small>「3 下，92 分」；語音選「完整」才唸</small></span></label>
                     </fieldset>
+                </section>
+                <section class="st-group" aria-labelledby="stHands">
+                    <h3 id="stHands">不用碰手機</h3>
+                    <!-- AI 全自動（11/9，js/analysis/auto-mode.js）：不用選動作，AI 自動辨識動作認出你在做什麼就自動開始計次，換動作也跟著換；
+                         AI 認出來之前做的那幾下也算。預設關（AI 是用合成的火柴人訓練的示範，可能認錯）；實測模式不用（每一組由主持人選） -->
+                    <div id="aiAutoBox" class="set-card">
+                        <label class="switch-pick"><input type="checkbox" id="aiAutoToggle" role="switch"> <span>AI 全自動<small>不用選動作：AI 認出你在做深蹲、伏地挺身、棒式或弓箭步，就自動開始數，換動作也跟著換（AI 是用火柴人訓練的示範，可能認錯）</small></span></label>
+                    </div>
+                    <!-- 手勢控制（11/8，js/analysis/gesture.js）：站在遠處舉起一隻手過頭 2 秒，開始或結束錄影（AI 看骨架判斷）；預設打開
+                         只認「站著、一隻手比頭頂高、另一隻手放著」：做動作、兩手往上伸懶腰都不會碰到 -->
+                    <div id="gestureBox" class="set-card">
+                        <label class="switch-pick"><input type="checkbox" id="gestureToggle" role="switch" checked> <span>手勢控制錄影<small>站在遠處舉起一隻手過頭 2 秒，開始或結束錄影（AI 看骨架判斷，不用走回手機按）</small></span></label>
+                    </div>
+                    <div id="voiceChatBox" class="set-card">
+                        <!-- 語音對話教練（12/1，js/ui/voice-chat.js）：開著鏡頭時一直聽，叫「教練」再說要做什麼；預設關（Chrome 會把聲音送到 Google 辨識成文字） -->
+                        <label class="switch-pick"><input type="checkbox" id="voiceChatToggle" role="switch" aria-describedby="voiceChatNote"> <span>語音對話（實驗）<small>運動中叫「教練」，再說「幾下了」「開始錄影」「換伏地挺身」「打開影子」「我做得怎樣」「結束」</small></span></label>
+                        <p id="voiceChatNote" class="switch-more">要用麥克風。語音辨識由瀏覽器處理：Chrome 會把聲音送到 Google 變成文字（網站只拿到文字、不錄音）；關鏡頭就不聽</p>
+                    </div>
+                </section>
+                <section class="st-group" aria-labelledby="stNet">
+                    <h3 id="stNet">會用到網路的，打開才會送資料</h3>
                     <!-- 雲端同步（js/cloud/cloud.js）：預設關閉，打開才把運動總結的數字存一份到雲端（Firebase）；網站還沒接上 Firebase 時整段不出現 -->
                     <div id="cloudBox" class="set-card" hidden>
                         <label class="switch-pick"><input type="checkbox" id="cloudToggle" role="switch" aria-describedby="cloudStatus"> <span>雲端同步運動紀錄<small>只存總結的數字，不含影像</small></span></label>
@@ -254,29 +319,9 @@
                         <p class="switch-more"><a href="help.html#coachFaq">AI 教練是什麼？</a></p>
                         <p id="coachNote" class="cloud-status"></p>
                     </div>
-                    <!-- 手勢控制（11/8，js/analysis/gesture.js）：站在遠處舉起一隻手過頭 2 秒，開始或結束錄影（AI 看骨架判斷）；預設打開
-                         只認「站著、一隻手比頭頂高、另一隻手放著」：做動作、兩手往上伸懶腰都不會碰到 -->
-                    <div id="gestureBox" class="set-card">
-                        <label class="switch-pick"><input type="checkbox" id="gestureToggle" role="switch" checked> <span>手勢控制錄影<small>站在遠處舉起一隻手過頭 2 秒，開始或結束錄影（AI 看骨架判斷，不用走回手機按）</small></span></label>
-                    </div>
-                    <!-- AI 全自動（11/9，js/analysis/auto-mode.js）：不用選動作，AI 自動辨識動作認出你在做什麼就自動開始計次，換動作也跟著換；
-                         AI 認出來之前做的那幾下也算。預設關（AI 是用合成的火柴人訓練的示範，可能認錯）；實測模式不用（每一組由主持人選） -->
-                    <div id="aiAutoBox" class="set-card">
-                        <label class="switch-pick"><input type="checkbox" id="aiAutoToggle" role="switch"> <span>AI 全自動<small>不用選動作：AI 認出你在做深蹲、伏地挺身、棒式或弓箭步，就自動開始數，換動作也跟著換（AI 是用火柴人訓練的示範，可能認錯）</small></span></label>
-                    </div>
-                    <!-- 實測模式（10/20，js/data/test-mode.js）：實測那天主持人用。開著時鏡頭畫面上方出現「這組要做的」按鈕，
-                         選了就倒數、自動錄製，按「這組做完」存進錄製檔（可以改成也馬上下載；檔名有受測者代號、動作、這組要做的）
-                         10/21 從進階設定拿出來（使用者回饋：收在裡面不容易發現）；開著時卡片變黃，代號、下載的選項才出現 -->
-                    <div id="testBox" class="test-pick set-card">
-                        <label class="switch-pick"><input type="checkbox" id="testToggle" role="switch" aria-describedby="testHint"> <span>實測模式<small>實測那天主持人用：每一組自動錄製，做完存進「錄製檔」</small></span></label>
-                        <div id="testMore" hidden>
-                            <label class="fps-pick">受測者代號
-                                <input id="testSubject" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="testHint">
-                            </label>
-                            <label class="check-pick"><input type="checkbox" id="testAutoDownload"> 每組做完也馬上下載（不勾：先存在「錄製檔」，最後再一起下載）</label>
-                            <p id="testHint" class="test-hint">只用代號（A、B、C…），不寫名字。檔名例如 test_A_squat_good_20261021_153012.json</p>
-                        </div>
-                    </div>
+                </section>
+                <section class="st-group" aria-labelledby="stMore">
+                    <h3 id="stMore">其他</h3>
                     <!-- 進階設定：一般不用改（預設每秒 30 格、lite 模型最穩）；改過的設定會寫在標題上（#advancedNote）
                          10/21 使用者回饋：灰色小字在黑底上看不到 → 整列像按鈕、「進階設定」用黃色 -->
                     <details id="advanced" class="advanced set-card">
@@ -294,73 +339,22 @@
                         <p id="modelPickHint" class="fps-hint" hidden></p>
                         <p class="switch-more"><a href="help.html#modelFaq">MediaPipe 和 YOLO 差在哪？</a></p>
                     </details>
-                </div>
-                <!-- aria-live：狀態改變時，螢幕閱讀器會唸出來 -->
-                <p id="status" aria-live="polite">尚未開啟鏡頭</p>
-                <p id="modelStatus" aria-live="polite">AI 準備中…</p>
-                <!-- AI 載入進度條：不顯示百分比，用文字說明目前在做什麼 -->
-                <div id="modelProgress" role="progressbar" aria-label="AI 載入進度"><div class="fill"></div></div>
-                <p id="modelHint">第一次使用需下載約 18 MB，之後開啟會快很多</p>
-                <noscript><p>請開啟瀏覽器的 JavaScript 功能，才能使用本網站。</p></noscript>
+                    <!-- 實測模式（10/20，js/data/test-mode.js）：實測那天主持人用。開著時鏡頭畫面上方出現「這組要做的」按鈕，
+                         選了就倒數、自動錄製，按「這組做完」存進錄製檔（可以改成也馬上下載；檔名有受測者代號、動作、這組要做的）
+                         10/21 從進階設定拿出來（使用者回饋：收在裡面不容易發現）；開著時卡片變黃，代號、下載的選項才出現 -->
+                    <div id="testBox" class="test-pick set-card">
+                        <label class="switch-pick"><input type="checkbox" id="testToggle" role="switch" aria-describedby="testHint"> <span>實測模式<small>實測那天主持人用：每一組自動錄製，做完存進「錄製檔」</small></span></label>
+                        <div id="testMore" hidden>
+                            <label class="fps-pick">受測者代號
+                                <input id="testSubject" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="testHint">
+                            </label>
+                            <label class="check-pick"><input type="checkbox" id="testAutoDownload"> 每組做完也馬上下載（不勾：先存在「錄製檔」，最後再一起下載）</label>
+                            <p id="testHint" class="test-hint">只用代號（A、B、C…），不寫名字。檔名例如 test_A_squat_good_20261021_153012.json</p>
+                        </div>
+                    </div>
+                </section>
             </div>
-        </header>
-
-        <main>
-            <section aria-labelledby="stepsTitle">
-                <h2 id="stepsTitle">開始前的準備</h2>
-                <ol class="steps">
-                    <li><strong>擺好裝置</strong>把手機或筆電放在 2～3 公尺外，高度約在腰部</li>
-                    <li><strong>側面對鏡頭</strong>深蹲、弓箭步從側面拍，角度最準</li>
-                    <li><strong>全身入鏡</strong>畫面上的提示變成綠色「已偵測到全身」就可以開始</li>
-                </ol>
-            </section>
-
-            <section aria-labelledby="featuresTitle">
-                <h2 id="featuresTitle">可以做什麼</h2>
-                <div class="features">
-                    <article class="feature">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M6 10l6-2 6 2M12 14l-4 6M12 14l4 6"/></svg>
-                        <h3>即時骨架偵測</h3>
-                        <p>Google MediaPipe 在你的裝置上即時找出 33 個身體關鍵點，影像不會上傳。</p>
-                    </article>
-                    <article class="feature">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L12 5l7 14"/><path d="M8.5 12.5a4 4 0 0 1 7 0"/></svg>
-                        <h3>關節角度</h3>
-                        <p>膝蓋、髖部的彎曲角度即時顯示，站遠也有大字儀表板看得清楚。</p>
-                    </article>
-                    <article class="feature">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12l3 3 5-6"/></svg>
-                        <h3>入鏡提示</h3>
-                        <p>告訴你該往前、往後或站到中間，全身入鏡時提示會變成綠色。</p>
-                    </article>
-                    <article class="feature">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M7 16V9M12 16V5M17 16v-4"/></svg>
-                        <h3>數據錄製</h3>
-                        <p>錄下每個關鍵點的座標，匯出 CSV 或 JSON，給 Excel 或後端 AI 分析。</p>
-                    </article>
-                </div>
-            </section>
-
-            <section aria-labelledby="exercisesTitle">
-                <h2 id="exercisesTitle">支援的運動</h2>
-                <!-- 每個動作一張卡片：側面示範動畫＋重點（js/pages/exercise-demos.js 依 js/ui/demo.js 的內容畫出來） -->
-                <ul class="exercises">
-                    <li data-exercise="squat"><h3>深蹲</h3></li>
-                    <li data-exercise="pushup"><h3>伏地挺身</h3></li>
-                    <li data-exercise="plank"><h3>棒式</h3></li>
-                    <li data-exercise="lunge"><h3>弓箭步</h3></li>
-                </ul>
-                <p class="note">按卡片上的「開始」就會開鏡頭並計算次數（棒式計時），用上次選的 AI；想換 AI 就按最上面的大按鈕，選好動作會換到選 AI 的畫面。開鏡頭後也可以按右上角換動作、看示範。請側面對著鏡頭，全身入鏡。第一次使用可以先看<a href="help.html">使用說明</a>。</p>
-                <!-- 雙人對戰（12/1，battle.html）：另外一頁 -->
-                <p class="note battle-link"><strong>兩個人一起？</strong><a href="battle.html">雙人對戰</a>：兩個人並排做同一個動作，AI 各數各的，誰先做到目標的下數誰贏（用 YOLO 模型）。</p>
-            </section>
-        </main>
-
-        <footer>
-            <p>&copy; 2026 AI 智慧運動分析系統 · 專題作品 · <a href="help.html">使用說明</a> · <a href="replay.html">重播分析</a> · <a href="battle.html">雙人對戰</a> · <a href="results.html">研究成果</a> · <a href="https://github.com/ttweew/claude-workspace" target="_blank" rel="noopener">原始碼（AGPL-3.0）</a></p>
-            <!-- 加到主畫面（10/29，js/platform/install.js）：瀏覽器說可以安裝時才出現（Chrome、Edge）；iPhone 看使用說明 -->
-            <button id="installBtn" class="install-btn" type="button" hidden>加到主畫面（像 App 一樣打開）</button>
-        </footer>
+        </div>
     </div>
 
     <!-- 選好動作之後的轉場畫面（11/24 使用者：不要像設定一樣放在首頁，做一個轉場的特效讓我們選模型；js/ui/model-screen.js）：
@@ -385,6 +379,145 @@
         </div>
     </div>
 
+    <!-- 成績單（第二輪打磨 1，12/22；js/ui/result-screen.js、score-card.js、rep-pick.js，樣式 css/score.css）：
+         做完按「結束」直接看到這一層，不用在首頁往下滑找（以前總結放在首頁中間，第一個畫面看不到）
+         上面：一格一下的圓環、大數字、AI 評分、和上次比、下次先改哪一件事；往下：點長條看每一下的姿勢；最下面一列一列的詳細分析，點開才看
+         放在 .page 外面：打開時 .page 和導覽列設成 inert（和選 AI 的畫面一樣）；按「再做一組」時鏡頭畫面（#stage）直接蓋上來 -->
+    <!-- 出狀況時的說明（第二輪打磨 6，12/22；js/ui/notice.js）：鏡頭打不開、一下都沒數到、AI 沒載入 -->
+    <dialog id="notice" class="sheet notice" aria-labelledby="noticeTitle" aria-describedby="noticeText">
+        <h2 id="noticeTitle"></h2>
+        <p id="noticeText"></p>
+        <ol id="noticeSteps"></ol>
+        <div class="notice-buttons">
+            <button id="noticeMain" type="button" class="sheet-main"></button>
+            <button id="noticeClose" type="button" class="sheet-other">知道了</button>
+        </div>
+    </dialog>
+    <!-- 分享這次的成績（第二輪打磨 5，12/22；js/ui/share-dialog.js、share-card.js）：成績圖卡（在這台裝置上畫）、傳送／存檔／只傳文字（11/14 的那段） -->
+    <dialog id="shareDialog" class="sheet" aria-labelledby="shareTitle">
+        <div class="ss-bar">
+            <h2 id="shareTitle">分享成績</h2>
+            <button id="shareClose" type="button" class="rs-icon" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <div class="ss-body">
+            <div class="ss-art"><img id="shareImage" width="1080" height="1350" alt=""></div>
+            <div class="ss-side">
+                <div class="ss-buttons">
+                    <button id="shareSend" type="button" class="sheet-main"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ss-i-send" d="M12 15V4M8 8l4-4 4 4M5 12v7h14v-7"/><path class="ss-i-copy" d="M9 9h10v11H9zM5 15V4h10"/></svg><span id="shareSendText">傳送圖片</span></button>
+                    <button id="shareSave" type="button" class="sheet-other"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg><span>存圖片</span></button>
+                    <button id="shareWords" type="button" class="sheet-other"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 11h14M5 16h9"/></svg><span>只傳文字</span></button>
+                </div>
+                <p id="shareState" class="ss-note" role="status"></p>
+                <p class="ss-note">只有數字和骨架線條，沒有你的影像。</p>
+            </div>
+        </div>
+    </dialog>
+    <div id="resultScreen" class="result-screen" role="dialog" aria-modal="true" aria-labelledby="rsName" hidden>
+        <div class="rs-bar">
+            <button id="rsClose" type="button" class="rs-icon" aria-label="關閉成績單，回首頁"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            <!-- 分享（12/22，js/ui/share-dialog.js）：打開下面的 #shareDialog，先看到要傳的圖再選怎麼傳；很舊的瀏覽器沒有 <dialog>，直接傳文字 -->
+            <p id="shareRow" class="share-row">
+                <button id="shareBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 12v7h14v-7"/></svg>分享</button>
+                <span id="shareNote" class="share-note" role="status"></span>
+            </p>
+        </div>
+        <!-- 運動總結（js/analysis/session.js）：這次做了幾下、品質、和上一次比較；紀錄存在這台裝置上 -->
+        <div id="summary" class="summary" hidden>
+            <div class="rs-main">
+                <div class="rs-head">
+                    <h2 id="rsName" tabindex="-1">深蹲</h2>
+                    <p id="rsWhen"></p>
+                </div>
+                <!-- AI 全自動、智慧課表（11/8 追加）：這次換過動作時，列出做了哪些動作、各幾下（每個動作各存成一次運動，下面是最後一個） -->
+                <p id="autoSummaryBox" class="rs-list" hidden></p>
+                <!-- 圓環：一格是一下，綠＝做對、黃＝再改一點、紅＝太淺；中間是幾下（棒式是最久的一次） -->
+                <div class="rs-ring">
+                    <svg id="rsRing" class="ring" viewBox="0 0 240 240" role="img"></svg>
+                    <div class="rs-big">
+                        <p class="rs-count"><span id="rsCount">0</span><span id="rsUnit" class="rs-unit"></span></p>
+                        <p id="rsGoal" class="rs-goal" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="rsGoalText"></span></p>
+                    </div>
+                </div>
+                <ul id="rsLegend" class="rs-legend"></ul>
+                <dl id="rsTiles" class="rs-tiles"></dl>
+                <p id="rsNews" class="rs-news" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-6 4 4 6-8M15 7h5v5"/></svg><span id="rsNewsText"></span></p>
+                <!-- 下次先改這一件事（js/analysis/coach.js 的 topFix）：只挑最要緊的一點，一次記得住一件事 -->
+                <section id="rsFix" class="rs-fix" aria-labelledby="rsFixHead" hidden>
+                    <h3 id="rsFixHead"></h3>
+                    <p id="rsFixTitle" class="rs-fix-title"></p>
+                    <p id="rsFixWhy" class="rs-fix-why"></p>
+                </section>
+            </div>
+            <div class="rs-more">
+                <!-- AI 教練打開時（Gemini 寫的兩三句）放這裡；沒打開時固定的建議收在下面「教練建議」那一列（js/pages/main.js 搬） -->
+                <div id="coachSlot"></div>
+                <!-- 點長條看那一下的姿勢（js/ui/rep-pick.js） -->
+                <section id="repPick" class="rep-pick" hidden></section>
+                <!-- 詳細分析：一列一種，右邊是短短的結果，點開看完整的一句（內容和以前的總結一字不差） -->
+                <div class="rs-rows">
+                    <details class="rs-row" id="rowNumbers"><summary><span>這次的數字</span><span class="rs-val"></span></summary><ul id="summaryLines"></ul></details>
+                    <details class="rs-row" id="rowCoach"><summary><span>教練建議</span><span class="rs-val"></span></summary>
+                        <!-- 教練建議（10/31，js/analysis/coach.js、js/ui/coach-view.js）：兩三句；AI 教練打開時請 Gemini 寫，不然用固定句子 -->
+                        <div id="coachAdvice" class="coach-advice" hidden>
+                            <h3 class="coach-title">教練建議<span id="coachSource" class="coach-source"></span></h3>
+                            <ul id="coachLines" class="coach-lines"></ul>
+                            <p id="coachStatus" class="coach-status" role="status"></p>
+                        </div>
+                    </details>
+                    <!-- 每一下的圖表（10/27，js/ui/rep-chart.js）：深度、每下幾秒（棒式：每一次撐幾秒），下面有表格 -->
+                    <details class="rs-row" id="rowReps"><summary><span id="rowRepsName">每一下的圖表</span><span class="rs-val"></span></summary><div id="repChart" class="rep-chart" hidden></div></details>
+                    <!-- 動作流暢度（10/29，js/analysis/fluency.js）：每一下有沒有中途卡住、整組的節奏穩不穩 -->
+                    <details class="rs-row" id="rowFluency"><summary><span>節奏</span><span class="rs-val"></span></summary><p id="fluencyBox" class="fluency" hidden></p></details>
+                    <!-- 疲勞分析（10/28，js/analysis/fatigue.js、js/ui/fatigue-view.js）：同一組的前段和後段比，6 下以上才比 -->
+                    <details class="rs-row" id="rowFatigue"><summary><span>後半段</span><span class="rs-val"></span></summary><div id="fatigueBox" class="fatigue" hidden></div></details>
+                    <!-- 動作穩定度（10/30，js/analysis/stability.js）：深蹲、弓箭步重心前後晃動，棒式髖部上下晃動；只顯示數字 -->
+                    <details class="rs-row" id="rowStability"><summary><span>身體晃動</span><span class="rs-val"></span></summary><p id="stabilityBox" class="fluency" hidden></p></details>
+                    <!-- 影子跟練（12/1，js/analysis/shadow.js）：同步平均幾分、最好和最差的一下；只在畫面上，不存、不上傳 -->
+                    <details class="rs-row" id="rowShadow"><summary><span>影子跟練</span><span class="rs-val"></span></summary><p id="shadowSummaryBox" class="fluency shadow-line" hidden></p></details>
+                    <!-- AI 判斷（11/7，js/analysis/ai-judge.js）：AI 模型判成哪幾種各幾下、和規則一樣幾下；和重播分析那一句一字不差
+                         AI 評分（11/10）、AI 解釋（11/11）；你這一下 vs 標準動作（11/12，js/ui/pose-compare.js）：分數最差的那一下最低點的骨架和示範動畫並排 -->
+                    <details class="rs-row" id="rowAi"><summary><span>AI 怎麼判的</span><span class="rs-val"></span></summary>
+                        <p id="aiSummaryBox" class="fluency ai-line" hidden></p>
+                        <p id="scoreSummaryBox" class="fluency ai-line" hidden></p>
+                        <p id="explainSummaryBox" class="fluency ai-line" hidden></p>
+                        <div id="poseCompareBox" class="pose-compare" hidden></div>
+                    </details>
+                    <!-- 計次準確率（10/20）：填自己數的次數，和網站算的比；只存在這台裝置（實測時用） -->
+                    <details class="rs-row" id="rowActual"><summary><span>次數不對？</span><span class="rs-val"></span></summary>
+                        <form id="actualForm" class="actual-form" hidden>
+                            <label for="actualInput">實際做了幾下？</label>
+                            <input id="actualInput" type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-describedby="actualNote">
+                            <button type="submit">記下</button>
+                            <p id="actualNote" class="actual-note" role="status"></p>
+                        </form>
+                    </details>
+                </div>
+                <!-- 第一次有總結時問一次要不要打開雲端同步（js/ui/cloud-ask.js）；選過就不再問 -->
+                <div id="cloudAsk" class="cloud-ask" hidden>
+                    <p>要把運動紀錄存一份到雲端嗎？只存總結的數字，不含影像；之後可以畫成長曲線。</p>
+                    <div class="cloud-ask-btns">
+                        <button id="cloudAskYes" type="button">打開雲端同步</button>
+                        <button id="cloudAskNo" type="button">不用了</button>
+                    </div>
+                </div>
+                <!-- 速度建議（12/22 起）：運動中量到的，做完才在這裡問；以前跳在鏡頭畫面上，人站在 2～3 公尺外按不到，還會蓋住頭 -->
+                <div id="rsAdvice" class="cloud-ask" hidden>
+                    <p id="rsAdviceText"></p>
+                    <div class="cloud-ask-btns">
+                        <button id="rsAdviceYes" type="button"></button>
+                        <button id="rsAdviceNo" type="button">不用了</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- 最下面固定兩顆：再做一組（按 #startBtn 開鏡頭，同一個動作）、完成（回首頁）；開鏡頭的進度、打不開的原因寫在上面那一行 -->
+        <div class="rs-foot">
+            <p id="rsStatus" class="rs-status" role="status"></p>
+            <button id="rsAgain" type="button" class="start-go">再做一組</button>
+            <button id="rsDone" type="button" class="rs-done">完成</button>
+        </div>
+    </div>
+
     <div id="stage" hidden>
         <!-- playsinline 讓 iPhone 不會自動全螢幕，muted 讓瀏覽器允許自動播放 -->
         <video id="video" autoplay playsinline muted></video>
@@ -392,6 +525,18 @@
         <canvas id="overlay"></canvas>
         <!-- 關鍵點的編號標籤（網頁文字，比畫在畫布上清楚） -->
         <div id="labels"></div>
+        <!-- 教人擺手機、站好（12/22，js/ui/place-guide.js）：開鏡頭後還沒站好時出現人形框、一句大字和幾步檢查，站好就變綠、收起來 -->
+        <div id="placeGuide" hidden>
+            <svg class="pg-shape" aria-hidden="true"></svg>
+            <div class="pg-panel">
+                <p class="pg-say" role="status"></p>
+                <div class="pg-row">
+                    <!-- iPhone 要按一下同意，網頁才能量手機斜不斜（js/platform/tilt.js） -->
+                    <button class="pg-ask" type="button" hidden><span class="pg-mark" aria-hidden="true"><b>1</b></span><span>檢查手機立直</span></button>
+                    <ol class="pg-steps"></ol>
+                </div>
+            </div>
+        </div>
         <!-- 入鏡提示的大字橫幅：站遠也看得到（例如「請往後退」） -->
         <div id="banner" role="status" hidden></div>
         <!-- 動作做錯時（js/analysis/form.js）：和入鏡提示同一個位置的紅字，站位沒問題時才出現；做錯的部位骨架也會變紅
@@ -408,8 +553,12 @@
             <div class="hud-side" data-side="RIGHT">
                 <div class="metric"><span class="metric-label">右膝</span><span class="metric-value">—</span></div>
                 <div class="metric"><span class="metric-label">右髖</span><span class="metric-value">—</span></div>
-                <!-- 次數（棒式是秒數）：選了運動模式才顯示；放在畫面右邊那一組的最下面 -->
-                <div class="metric" id="hudRepsBox" hidden><span id="hudRepsName" class="metric-label">深蹲</span><span id="hudReps" class="metric-value">0</span></div>
+                <!-- 次數（棒式是秒數）＋深度計（12/22，js/ui/gauge.js）：選了運動模式才顯示。外面那一圈跟著你往下蹲填滿，到位變綠；
+                     下面的字（「再低 28°」「到位」）每一格都會變，不給螢幕閱讀器唸（做完一下另外會講） -->
+                <div class="metric" id="hudRepsBox" hidden>
+                    <svg class="gauge-ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="gauge-track" cx="50" cy="50" r="44"/><circle class="gauge-fill" cx="50" cy="50" r="44" pathLength="1"/><circle class="gauge-flash" cx="50" cy="50" r="44"/></svg>
+                    <span id="hudRepsName" class="metric-label">深蹲</span><span id="hudReps" class="metric-value">0</span><span id="hudDepth" class="gauge-word" aria-hidden="true"></span>
+                </div>
             </div>
         </div>
         <!-- 每完成一下深蹲，短暫顯示這一下的深度（實驗中） -->
@@ -457,16 +606,21 @@
         <div id="toolbar">
             <!-- 結束：最常用、最重要的按鈕，放最左邊、實心強調 -->
             <button id="stopBtn" class="primary" title="關閉鏡頭，回到首頁"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span class="btn-text">結束</span></button>
-            <!-- 有兩顆以上鏡頭時才顯示 -->
-            <select id="cameraSelect" aria-label="選擇鏡頭" title="選擇鏡頭" hidden></select>
-            <!-- 功能按鈕靠右：圖示＋文字；開關類的按鈕用 aria-pressed 告訴螢幕閱讀器現在是開還是關 -->
-            <button id="labelBtn" class="tool" aria-pressed="false" title="也可以直接點畫面上的點，查看它的編號與名稱"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h6l8 8-6 6-8-8z"/><circle cx="8.5" cy="8.5" r="1.2"/></svg><span class="btn-text"><span class="btn-verb">顯示</span>編號</span></button>
-            <button id="dataBtn" class="tool" aria-pressed="false" title="顯示關鍵點的 x、y、z 數值，並可錄製匯出"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9"/></svg><span class="btn-text">數據</span></button>
+            <!-- 這一組在寬的畫面直接排在工具列；窄的畫面（手機直拿）收進「更多」（12/22，js/ui/tool-menu.js）：
+                 運動時用得到的只有結束、錄影、音量，三顆就夠大、一行放得下 -->
+            <div id="toolMenu" class="tool-menu">
+                <!-- 有兩顆以上鏡頭時才顯示 -->
+                <select id="cameraSelect" aria-label="選擇鏡頭" title="選擇鏡頭" hidden></select>
+                <!-- 功能按鈕靠右：圖示＋文字；開關類的按鈕用 aria-pressed 告訴螢幕閱讀器現在是開還是關 -->
+                <button id="labelBtn" class="tool" aria-pressed="false" title="也可以直接點畫面上的點，查看它的編號與名稱"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h6l8 8-6 6-8-8z"/><circle cx="8.5" cy="8.5" r="1.2"/></svg><span class="btn-text"><span class="btn-verb">顯示</span>編號</span></button>
+                <button id="dataBtn" class="tool" aria-pressed="false" title="顯示關鍵點的 x、y、z 數值，並可錄製匯出"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9"/></svg><span class="btn-text">數據</span></button>
+                <button id="fullscreenBtn" class="tool" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="btn-text">全螢幕</span></button>
+            </div>
             <!-- 錄影（10/20）：像手機相機一樣的錄影控制列（開始、暫停、結束，每一段自動存進錄製檔）；實測模式開著時用上方的實測控制列，這顆藏起來 -->
             <button id="recModeBtn" class="tool" aria-pressed="false" aria-controls="recBar" title="像手機錄影：開始、暫停、結束，每一段自動存進「錄製檔」"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle class="rec-dot" cx="12" cy="12" r="3.2"/></svg><span class="btn-text">錄影</span></button>
             <!-- 提示音音量：點一下換一段（關、小、中、大）；窄螢幕只留喇叭圖示和「中」這類一個字 -->
             <button id="soundBtn" class="tool" title="提示音的音量：點一下切換 關、小、中、大，會試聽一聲"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path class="sound-waves" d="M15.5 10a3 3 0 0 1 0 4M18 7.5a6.5 6.5 0 0 1 0 9"/></svg><span class="btn-text"><span class="sound-word">音量 </span><span class="sound-level">中</span></span></button>
-            <button id="fullscreenBtn" class="tool" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="btn-text">全螢幕</span></button>
+            <button id="moreBtn" class="tool" type="button" aria-expanded="false" aria-controls="toolMenu" aria-label="更多工具" title="顯示編號、數據、全螢幕"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
         </div>
         <div id="infobar">
             <span id="poseStatus">AI 準備中…</span>
@@ -487,7 +641,8 @@
             <span id="lightNote" role="status" hidden>光線太暗：骨架可能不準、畫面變卡，請開燈或面向光源</span>
             <!-- 用的模型判斷不了的錯誤（11/21）：例如 YOLO 沒有腳跟、腳尖，深蹲不判斷「腳跟離地」；一直寫著，不能默默當作做對 -->
             <span id="modelNote" role="status" hidden></span>
-            <!-- 速度建議（js/ai/advisor.js）：量完這台裝置實際跑多快後出現；只建議，按「試試看」才換 -->
+            <!-- 速度建議（js/ai/advisor.js）：量完這台裝置實際跑多快後出現；只建議，按「試試看」才換。
+                 自由模式才在這裡跳；選了動作的做完才問（成績單的 #rsAdvice，12/22） -->
             <div id="advice" aria-live="polite" hidden>
                 <div class="advice-card">
                     <p><strong>速度建議</strong><span id="adviceText"></span></p>

@@ -72,6 +72,9 @@ const frontToast = (rep, angled) => (rep.front ? '第 ' + rep.n + ' 下 · ' + F
 //   name：名稱；hud：大字儀表板每一側顯示的兩個關節；labels：骨架旁一直顯示角度的關節
 //   kind：'reps' 計次、'hold' 計時、null 不計；create()：建立計算的物件
 //   toast(rep)：完成一下時的短提示
+//   gauge：深度計下面的字（12/22，depth-gauge.js）：off 還沒擺好姿勢、ready 還沒伸直過、down 往下、up 起身要伸直；
+//     棒式：off 還沒趴好、up 趴著但是沒一直線、down 撐著
+const STANDING = { ready: '先站直', down: '往下蹲', up: '站直' };
 export const WORKOUTS = {
     free: {
         id: 'free', name: '自由', kind: null, hud: ['KNEE', 'HIP'], labels: ['KNEE', 'HIP'],
@@ -80,12 +83,14 @@ export const WORKOUTS = {
     squat: {
         id: 'squat', name: '深蹲', kind: 'reps', hud: ['KNEE', 'HIP'], labels: ['KNEE', 'HIP'],
         hint: '膝蓋彎到 ' + SQUAT.GOOD + '° 以下算蹲到位',
+        gauge: STANDING,
         create: () => new SquatCounter(),
         toast: rep => frontToast(rep, r => '第 ' + r.n + ' 下 · ' + Math.round(r.min) + '° ' + SQUAT_DEPTH[r.depth])
     },
     pushup: {
         id: 'pushup', name: '伏地挺身', kind: 'reps', hud: ['ELBOW', 'HIP'], labels: ['ELBOW', 'HIP'],
         hint: '手肘彎到 ' + PUSHUP_CONFIG.good + '° 以下算到位',
+        gauge: { off: '先趴下', ready: '先撐直', down: '往下', up: '撐直' },
         create: () => new RepCounter(PUSHUP_CONFIG),
         // 跪姿（12/14）：提示寫出來，使用者知道網站看的是肩、髖、膝這條線
         toast: rep => '第 ' + rep.n + ' 下 · 手肘 ' + Math.round(rep.min) + '° ' + DEPTH[rep.depth] + (rep.kneel ? '（跪姿）' : '')
@@ -93,12 +98,14 @@ export const WORKOUTS = {
     plank: {
         id: 'plank', name: '棒式', kind: 'hold', hud: ['HIP', 'KNEE'], labels: ['HIP', 'KNEE'],
         hint: '肩、髖、膝一直線時計時',
+        gauge: { off: '先趴下', up: '身體打直', down: '撐住' },
         create: () => new HoldTimer(PLANK_CONFIG),
         toast: hold => '第 ' + hold.n + ' 次 · 撐了 ' + formatSeconds(hold.seconds) + (hold.kneel ? '（跪姿）' : '')
     },
     lunge: {
         id: 'lunge', name: '弓箭步', kind: 'reps', hud: ['KNEE', 'HIP'], labels: ['KNEE', 'HIP'],
         hint: '前後腳膝蓋都彎到 ' + LUNGE_CONFIG.good + '° 以下算到位',
+        gauge: STANDING,
         create: () => new RepCounter(LUNGE_CONFIG),
         toast: rep => frontToast(rep, r => '第 ' + r.n + ' 下 · 膝蓋 ' + Math.round(r.min) + '° ' + DEPTH[r.depth])
     }

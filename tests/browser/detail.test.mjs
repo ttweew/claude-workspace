@@ -3,7 +3,7 @@
 // 樣式表裡寫的數字（字級、圓角、動畫時間）在 tests/design.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, serve, open } from './harness.mjs';
+import { launch, serve, open, violations } from './harness.mjs';
 
 const PAGES = ['index', 'replay', 'help', 'results', 'report', 'compare', 'protractor', 'battle'];
 const SIZES = [{ width: 390, height: 844, mobile: true }, { width: 1440, height: 900 }];
@@ -123,6 +123,27 @@ test('鍵盤：第一次按 Tab 出現「跳到主要內容」，按 Enter 就�
         await page.keyboard.press('Tab');
         assert.equal(await page.evaluate(() => document.getElementById('content').contains(document.activeElement)), true, p);
     }
+    await context.close();
+});
+
+test('網址打錯：看到的是網站自己的「找不到這一頁」，樣式、按鈕都在（打錯好幾層也一樣），按「回首頁」回得去', async () => {
+    const { context, page } = await open(browser, [], { width: 390, height: 844, mobile: true });
+    // GitHub Pages：網站在 /claude-workspace/ 底下，沒有的網址都給 404.html
+    await context.route('**/claude-workspace/**', async route => {
+        const path = new URL(route.request().url()).pathname.replace('/claude-workspace/', '');
+        const r = await context.request.get(site.base + (path || 'index.html'));
+        if (r.ok()) return route.fulfill({ response: r });
+        return route.fulfill({ status: 404, contentType: 'text/html; charset=utf-8', body: await (await context.request.get(site.base + '404.html')).text() });
+    });
+    await page.goto(site.base + 'claude-workspace/a/b/nothing.html');
+    assert.equal(await page.textContent('h1'), '找不到這一頁');
+    const look = await page.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, over: document.documentElement.scrollWidth - innerWidth,
+        small: [...document.querySelectorAll('a')].map(a => a.getBoundingClientRect()).filter(r => r.height > 1 && (r.width < 44 || r.height < 44)).length }));
+    assert.deepEqual(look, { bg: 'rgb(19, 20, 22)', over: 0, small: 0 });
+    assert.deepEqual(await violations(page), []);
+    await page.click('.lost-home');
+    await page.waitForURL('**/claude-workspace/');
+    assert.equal(await page.textContent('h1'), 'AI 智慧運動分析系統');
     await context.close();
 });
 

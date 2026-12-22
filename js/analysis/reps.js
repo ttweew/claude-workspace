@@ -68,12 +68,18 @@ export class RepCounter {
     }
 
     // pose：pipeline.process 的結果（沒有人時為 null）；timeMs：時間
-    // 回傳 { reps（次數）, state, value（現在的角度）, prompt（要提醒的話）, promptKind（'warn' 要使用者調整、'' 只是說明）, rep（這一格剛完成的一下） }
+    // 回傳 { reps（次數）, state, value（現在的角度）, prompt（要提醒的話）, promptKind（'warn' 要使用者調整、'' 只是說明）, rep（這一格剛完成的一下）,
+    //   low、hip、off：深度計用（depth-gauge.js） }
     update(pose, timeMs) {
         // 正面也數：每一格都量屁股的高度（側面拍時也一路量站直的高度，轉成正面時馬上能數）
         const fr = this.front ? this.front.update(pose ? pose.landmarks : null, timeMs) : null;
         if (this.front) this.noteView(pose, timeMs);
         const out = this.angleUpdate(pose, timeMs);
+        // 深度計（12/22，depth-gauge.js）要的：這一下到目前最低的角度（還沒開始彎是 null）；
+        // 正面拍（持續 frontMs 才算）時看屁股的高度 { ratio, low（蹲下去、等站起來）}，不是正面拍是 null
+        out.low = this.current ? this.current.min : null;
+        out.hip = fr && this.frontSince !== null && timeMs - this.frontSince >= this.config.frontMs
+            ? { ratio: fr.ratio, low: !!this.front.low } : null;
         // 正面也數：屁股回到站直的高度、數到一下。站起來的那一格是什麼角度都可以，只要這一下過程中有被判成正面的格子（frontFrames）：
         //   12/14 MM-Fit 的弓箭步（MediaPipe）左右腳輪流做，一隻腳那一下判成斜側面、另一隻判成正面，正面那一下站起來的那一格
         //   常常剛好跳成斜側面、或量不到膝蓋，以前只在正面的格子數，兩邊都不數（w15 一組 10 下只數到 7 下）
@@ -172,6 +178,7 @@ export class RepCounter {
             if (timeMs - this.offSince >= c.positionMs) {
                 this.abandon();
                 out.prompt = off;
+                out.off = true;   // 姿勢還沒擺好（例如伏地挺身還站著），深度計寫「先趴下」
             }
             out.state = this.state;
             return out;
@@ -314,7 +321,7 @@ export class HoldTimer {
         return this.holds.reduce((m, h) => Math.max(m, h.seconds), this.current ? this.current.ms / 1000 : 0);
     }
 
-    // 回傳 { seconds（這一次撐了幾秒）, holding（現在姿勢對、正在計時）, prompt, promptKind, hold（這一格剛結束的一次） }
+    // 回傳 { seconds（這一次撐了幾秒）, holding（現在姿勢對、正在計時）, prompt, promptKind, hold（這一格剛結束的一次）, lying（趴好了，深度計用） }
     update(pose, timeMs) {
         const c = this.config;
         const dt = this.lastTime === null ? 0 : Math.min(Math.max(timeMs - this.lastTime, 0), c.maxStepMs);
@@ -357,6 +364,7 @@ export class HoldTimer {
         }
         out.holding = !!this.current && this.lastGood !== null && timeMs - this.lastGood <= c.graceMs;
         out.seconds = this.current ? this.current.ms / 1000 : 0;
+        out.lying = !!this.current;   // 趴好了（這一次開始了），深度計用
         return out;
     }
 

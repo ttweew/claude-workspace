@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { launch, serve, open, script, rep, summary, violations } from './harness.mjs';
+import { launch, serve, open, script, rep, summary, violations, tool } from './harness.mjs';
 
 const stand = (id, frames) => ({ id, depth: 0, frames });
 const SQUAT = script([stand('squat', 60), ...[1, 2, 3, 4].flatMap(() => rep('squat', { hold: 10, rest: 40 })), stand('squat', 60)]);
@@ -57,7 +57,7 @@ test('錄製檔：用 YOLO 錄的記 yolo26n-pose，腳跟、腳尖的點看不�
     await page.waitForFunction(() => !document.getElementById('stage').hidden, null, { timeout: 10000 });
     await page.waitForFunction(() => document.getElementById('hudReps').textContent === '1', null, { timeout: 60000 });
     // 錄製鈕、下載鈕在「數據」面板裡
-    await page.click('#dataBtn');
+    await tool(page, '#dataBtn');
     await page.click('#recordBtn');
     await page.waitForFunction(() => document.getElementById('recordBtn').classList.contains('recording'), null, { timeout: 5000 });
     await page.waitForTimeout(2500);
@@ -112,6 +112,7 @@ test('首頁：AI 模型選單分 MediaPipe、YOLO 兩組；選 YOLO 有說明�
     await page.waitForFunction(() => /已就緒|失敗/.test(document.getElementById('poseStatus').textContent), null, { timeout: 60000 });
     const groups = await page.evaluate(() => [...document.querySelectorAll('#modelSelect optgroup')].map(g => [g.label, [...g.children].map(o => o.value)]));
     assert.deepEqual(groups, [['MediaPipe（Google）', ['lite', 'full', 'auto']], ['YOLO（Ultralytics，實驗）', ['yolo-n', 'yolo-s']]]);
+    await page.click('#navSettings');
     await page.click('#advancedTitle');
     await page.selectOption('#modelSelect', 'yolo-s');
     const hint = await page.textContent('#modelPickHint');

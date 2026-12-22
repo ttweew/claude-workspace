@@ -1,7 +1,5 @@
-// 四個動作的示範動畫（js/ui/demo.js）放到首頁和鏡頭畫面，也是選運動模式的地方（js/analysis/workouts.js）
-// 首頁「支援的運動」：每個動作一張卡片，看得到才動；卡片上的「開始深蹲」選好動作並開鏡頭
-// 鏡頭畫面：右上角「選擇動作」按鈕打開小視窗，選動作（也可以選「自由」，只看角度）、看示範
-// 鏡頭畫面開著時首頁的動畫被蓋住（瀏覽器仍然當作「看得到」），要停，不和 AI 搶運算
+// 鏡頭畫面右上角「選擇動作」按鈕打開的小視窗：四個動作的示範動畫（js/ui/demo.js），也是選運動模式的地方（js/analysis/workouts.js；也可以選「自由」，只看角度）
+// 首頁「支援的運動」四張卡片 12/22 拿掉：上面四個大按鈕已經有火柴人，按了進選 AI 的畫面也看得到示範動畫，同樣的東西不用放兩次
 
 import { EXERCISES, DemoFigure } from '../ui/demo.js';
 import { WORKOUTS, getWorkout, setWorkout, onWorkoutChange, onWorkoutLock } from '../analysis/workouts.js';
@@ -20,57 +18,6 @@ function cueList(list, exercise) {
 }
 function label(svg, exercise) {
     svg.setAttribute('aria-label', exercise.name + '的示範動畫：側面火柴人，標出' + exercise.metric);
-}
-
-// ---------- 首頁卡片 ----------
-const cards = [];
-for (const card of document.querySelectorAll('.exercises [data-exercise]')) {
-    const exercise = byId(card.dataset.exercise);
-    if (!exercise) continue;
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 240 180');
-    svg.setAttribute('class', 'demo-art');
-    svg.setAttribute('role', 'img');
-    label(svg, exercise);
-    card.prepend(svg);
-    const list = document.createElement('ul');
-    list.className = 'demo-cues';
-    cueList(list, exercise);
-    // 選好這個動作並開鏡頭
-    const start = document.createElement('button');
-    start.type = 'button';
-    start.className = 'start-workout';
-    start.textContent = '開始' + exercise.name;
-    start.addEventListener('click', () => {
-        setWorkout(exercise.id);
-        const startBtn = document.getElementById('startBtn');
-        if (startBtn && !startBtn.disabled) startBtn.click();
-    });
-    card.append(list, start);
-    cards.push({ card, figure: new DemoFigure(svg, exercise.id), visible: false });
-}
-// 目前選的動作：卡片加綠框
-function markCards() {
-    const id = getWorkout().id;
-    for (const c of cards) c.card.classList.toggle('selected', c.card.dataset.exercise === id);
-}
-markCards();
-
-function updateCards() {
-    for (const c of cards) {
-        if (c.visible && !document.hidden && !stageOpen()) c.figure.start();
-        else c.figure.stop();
-    }
-}
-if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(entries => {
-        for (const entry of entries) {
-            const c = cards.find(x => x.card === entry.target);
-            if (c) c.visible = entry.isIntersecting;
-        }
-        updateCards();
-    });
-    cards.forEach(c => observer.observe(c.card));
 }
 
 // ---------- 鏡頭畫面的「示範」視窗 ----------
@@ -95,7 +42,6 @@ for (const id of ['free', ...EXERCISES.map(e => e.id)]) {
 
 onWorkoutChange(workout => {
     current = workout.id;
-    markCards();
     showExercise();
 });
 // 錄製中不能換動作（js/analysis/workouts.js）：其他動作的按鈕變灰，並說明原因
@@ -141,15 +87,9 @@ panel.addEventListener('keydown', event => {
 });
 showExercise();
 
-// 鏡頭畫面打開、關閉：首頁的動畫跟著停或動；關鏡頭時收起示範視窗
+// 關鏡頭時收起示範視窗
 if (stage) {
     new MutationObserver(() => {
         if (!stageOpen()) setOpen(false);
-        updateCards();
     }).observe(stage, { attributes: true, attributeFilter: ['hidden'] });
 }
-document.addEventListener('visibilitychange', () => {
-    updateCards();
-    if (document.hidden) figure.stop();
-    else if (!panel.hidden && byId(current)) figure.start();
-});

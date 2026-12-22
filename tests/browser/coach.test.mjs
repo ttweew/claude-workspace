@@ -5,13 +5,10 @@
 //   失敗的情況（10/31 保養）：沒有網路、超過 10 秒、回答怪怪的（英文、編出來的數字）、太忙（429）都改用固定句子；列點、粗體、表情符號整理掉
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { launch, serve, open, script, rep, workout } from './harness.mjs';
+import { launch, serve, open, script, rep, workout, closeCard, violations, settings, layered } from './harness.mjs';
 import { FAILURE_TEXT } from '../../js/cloud/ai-coach.js';
 import { AI_MODEL, APP_CHECK_SITE_KEY } from '../../js/cloud/config.js';
 
-const require = createRequire(import.meta.url);
 // 每一下在底部停 10 格（12/9）：沒停的話膝蓋 90° 以下只有約 4 格，CI 的機器慢、每 4 格才拿一格時可能整段跳過，
 // 那一下就判成「再低一點」，建議少了「每一下都到位」（#169 的 browser 失敗過一次）。停 10 格時每 5 格拿一格也都到位（85～86°）
 const SQUAT = script([{ id: 'squat', depth: 0, frames: 60 }, ...[1, 2, 3, 4, 5, 6].flatMap(() => rep('squat', { hold: 10, rest: 30 }))]);
@@ -131,28 +128,32 @@ test('Firebase 主控台還沒開 AI Logic：改用固定句子，寫出原因',
 test('首頁的開關：預設關閉；打開、關閉會記住；320 寬、axe-core（開關、教練建議）', async () => {
     const { context, page } = await open(browser, SQUAT, { width: 320, height: 640, mobile: true });
     await page.goto(site.base + 'index.html');
+    await page.click('#navSettings');
     assert.equal(await page.isVisible('#coachBox'), true);
     assert.equal(await page.isChecked('#coachToggle'), false);
     await page.click('#coachToggle');
     assert.equal(await page.evaluate(() => localStorage.getItem('aiCoach')), '1');
     assert.match(await page.textContent('#coachNote'), /^打開了/);
+    await layered(page);
     await page.reload();
     assert.equal(await page.isChecked('#coachToggle'), true);
-    await page.click('#coachToggle');
+    await settings(page, () => page.click('#coachToggle'));
     assert.equal(await page.evaluate(() => localStorage.getItem('aiCoach')), '0');
     await context.close();
 
     const run = await session({ coachOn: true, fakeAI: { reply: '蹲得很穩。下次放慢一點。' }, size: { width: 320, height: 640, mobile: true } });
     const width = await run.page.evaluate(() => [document.documentElement.scrollWidth, Math.round(document.getElementById('coachAdvice').getBoundingClientRect().right)]);
     assert.ok(Math.max(...width) <= 320, '320 寬不超出：' + width);
-    const axe = readFileSync(process.env.AXE_CORE || require.resolve('axe-core/axe.min.js'), 'utf8');
-    await run.page.evaluate(axe);   // 不用 addScriptTag：網站的 CSP 會擋（harness.mjs 的 violations）
     // axe-core 一次只能跑一個：一個一個檢查
-    const v = await run.page.evaluate(async () => {
-        const out = [];
-        for (const sel of ['#summary', '#coachBox']) out.push(...(await window.axe.run(document.querySelector(sel))).violations.map(x => x.id + ':' + x.nodes.length));
-        return out;
-    });
+    const v = [];
+    for (const sel of ['#summary', '#coachBox']) {
+        // 開關在「設定」：先把成績單收起來、打開設定（12/22）
+        if (sel === '#coachBox') {
+            await closeCard(run.page);
+            await run.page.click('#navSettings');
+        }
+        v.push(...await violations(run.page, sel));
+    }
     assert.deepEqual(v, []);
     assert.deepEqual(run.page.errors, []);
     await run.context.close();

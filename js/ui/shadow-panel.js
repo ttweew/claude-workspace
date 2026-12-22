@@ -13,7 +13,7 @@ const NOTE = {
 
 // els：{ box（整塊）, toggle（勾選框）, tempo（節奏選單）, note（說明）}；onChange(reason)：'toggle' 或 'tempo'
 export function setupShadowPanel({ box, toggle, tempo, note }, onChange) {
-    let on = false, tempoId = 'normal';
+    let on = false, tempoId = 'normal', borrowed = false;
     try {
         on = localStorage.getItem(ON_KEY) === '1';
         const saved = localStorage.getItem(TEMPO_KEY);
@@ -32,6 +32,7 @@ export function setupShadowPanel({ box, toggle, tempo, note }, onChange) {
     toggle.checked = on;
     tempo.value = tempoId;
     toggle.addEventListener('change', () => {
+        borrowed = false;
         on = toggle.checked;
         save(ON_KEY, on ? '1' : '0');
         onChange('toggle');
@@ -49,6 +50,18 @@ export function setupShadowPanel({ box, toggle, tempo, note }, onChange) {
     return {
         get on() { return on; },
         get tempo() { return tempoId; },
+        // 首頁「影子跟練」（12/22）：這一次先打開、不記住，關鏡頭時還回去（giveBack）；本來就開著的人不受影響
+        get borrowed() { return borrowed; },
+        borrow() {
+            if (on) return;
+            borrowed = on = toggle.checked = true;
+            onChange('toggle');
+        },
+        giveBack() {
+            if (!borrowed) return;
+            borrowed = on = toggle.checked = false;
+            onChange('toggle');
+        },
         // 換動作：自由模式沒有影子（整塊收起來）；棒式沒有節奏（選單停用）
         show(workoutId) {
             box.hidden = !hasShadow(workoutId);

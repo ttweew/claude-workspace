@@ -40,7 +40,24 @@ export function userFigure(workoutId, points, width, height, facing) {
     const lines = [chain([[side, 'SHOULDER'], [side, 'HIP']]).concat(leg(side).slice(1)), chain([[side, 'SHOULDER'], [side, 'ELBOW'], [side, 'WRIST']])];
     if (workoutId === 'lunge') lines.push(leg(other));
     const head = seen(P.NOSE) ? map(P.NOSE) : seen(id(side, 'EAR')) ? map(id(side, 'EAR')) : null;
-    return { lines: lines.filter(l => l.length >= 2), joints: lines.flat(), head };
+    // 每個部位在哪裡（12/22）：成績單把做錯的部位畫成紅線；看不到的點是 null。弓箭步的小腿、腳是前腳的
+    const spot = (s, k) => (seen(id(s, k)) ? map(id(s, k)) : null);
+    const at = { shoulder: spot(side, 'SHOULDER'), hip: spot(side, 'HIP'), knee: spot(side, 'KNEE'), ankle: spot(side, 'ANKLE'), toe: spot(side, 'FOOT_INDEX'), elbow: spot(side, 'ELBOW'),
+        frontKnee: spot(anchorSide, 'KNEE'), frontAnkle: spot(anchorSide, 'ANKLE'), frontToe: spot(anchorSide, 'FOOT_INDEX') };
+    return { lines: lines.filter(l => l.length >= 2), joints: lines.flat(), head, at };
+}
+
+// 做錯的部位要畫紅的線（form.js 規則的 parts，和鏡頭畫面標紅的是同一段）；點看不到的那一段不畫
+export function wrongLines(figure, parts) {
+    const a = figure.at, out = [];
+    const add = (...points) => { if (points.every(Boolean)) out.push(points); };
+    for (const part of parts) {
+        if (part === 'torso') add(a.shoulder, a.hip);
+        else if (part === 'thigh') add(a.hip, a.knee);
+        else if (part === 'foot') add(a.ankle, a.toe);
+        else if (part === 'frontShank') { add(a.frontKnee, a.frontAnkle); add(a.frontAnkle, a.frontToe); }
+    }
+    return out;
 }
 
 // 標準動作：示範動畫最低點

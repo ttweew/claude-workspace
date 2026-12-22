@@ -82,12 +82,12 @@ test('換頁淡入的那一行直接寫在每一頁、在樣式表前面（放�
 });
 
 test('每一頁都有：跳到主要內容、分享預覽（標題、一句話、圖）、按下去的反應', () => {
-    assert.equal(PAGES.length, 8);
+    assert.equal(PAGES.length, 9);
     for (const f of PAGES) {
         const html = read(f);
         assert.match(html, /<body>\s*<a class="skip-link" href="#content">跳到主要內容<\/a>/, f + '：第一個就是跳過導覽列');
         assert.equal([...html.matchAll(/ id="content" tabindex="-1"/g)].length, 1, f);
-        assert.ok(html.includes('src="js/ui/touch.js"'), f);
+        assert.match(html, /src="(\/claude-workspace\/)?js\/ui\/touch\.js"/, f);
         const meta = name => (html.match(new RegExp('<meta property="og:' + name + '" content="([^"]+)">')) || [])[1];
         assert.equal(meta('title'), html.match(/<title>([^<]+)<\/title>/)[1], f + '：預覽的標題和分頁標題一樣');
         assert.ok(meta('description').length >= 15, f);

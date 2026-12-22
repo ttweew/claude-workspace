@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { launch, serve, open, script, rep } from './harness.mjs';
+import { launch, serve, open, script, rep, closeCard, tool } from './harness.mjs';
 import { P } from '../../js/skeleton/landmarks.js';
 import { cloudSession, sessionId } from '../../js/cloud/sync.js';
 import { parseRecording, analyzeRecording } from '../../js/data/replay-core.js';
@@ -50,16 +50,16 @@ async function homeSession(frames, workoutId, done, settle = 1500) {
     await page.waitForFunction(() => /已就緒|失敗/.test(document.getElementById('poseStatus').textContent), null, { timeout: 60000 });
     await page.click('#startBtn');
     await page.waitForFunction(() => !document.getElementById('stage').hidden, null, { timeout: 10000 });
-    await page.click('#dataBtn');
+    await tool(page, '#dataBtn');
     await page.click('#recordBtn');
-    await page.click('#dataBtn');
+    await tool(page, '#dataBtn');
     await page.waitForFunction(done, null, { timeout: 120000 });
     await page.waitForTimeout(settle);
-    await page.click('#dataBtn');
+    await tool(page, '#dataBtn');
     await page.click('#recordBtn');
     const [json] = await Promise.all([page.waitForEvent('download'), page.click('#jsonBtn')]);
     const recording = readFileSync(await json.path(), 'utf8');
-    await page.click('#dataBtn');
+    await tool(page, '#dataBtn');
     await page.click('#stopBtn');
     await page.waitForFunction(() => !document.getElementById('summary').hidden, null, { timeout: 10000 });
     await page.waitForFunction(() => (window.__cloudWrites || []).length > 0, null, { timeout: 10000 });
@@ -90,6 +90,7 @@ function cloudOf(home) {
 }
 // 運動紀錄的 CSV 最後一列（欄名 → 字）
 async function csvLast(page) {
+    await closeCard(page);
     await page.click('#historyBox > summary');
     const [csv] = await Promise.all([page.waitForEvent('download'), page.click('#historyCsv')]);
     const lines = readFileSync(await csv.path(), 'utf8').replace(/^\uFEFF/, '').trim().split('\r\n').map(l => l.split(','));
@@ -97,6 +98,7 @@ async function csvLast(page) {
 }
 // 成長曲線今天那一點（選的數字）
 async function growthToday(page, metric) {
+    await closeCard(page);
     if (!(await page.evaluate(() => document.getElementById('growthBox').open))) {
         await page.click('#growthBox > summary');
         await page.waitForFunction(() => !document.getElementById('growthChart').hidden && !document.getElementById('growthNote').textContent.startsWith('正在讀'), null, { timeout: 20000 });

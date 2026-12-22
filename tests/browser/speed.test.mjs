@@ -5,7 +5,7 @@
 //   按「停止」：量好的留著、剩下的寫「沒測」，換回原本的模型；axe-core
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, serve, open, script, violations } from './harness.mjs';
+import { launch, serve, open, script, violations, tool } from './harness.mjs';
 
 // 站著不動 80 秒：四個模型各量約 10 秒，加上換模型的時間（假 AI 的時間從第一次偵測開始算，排完了就是「沒有人」）
 const STAND = script([{ id: 'squat', depth: 0, frames: 30 * 80 }]);
@@ -29,7 +29,7 @@ async function openCard(page, url) {
     });
     await page.click('#startBtn');
     await page.waitForFunction(() => !document.getElementById('stage').hidden, null, { timeout: 10000 });
-    await page.click('#dataBtn');
+    await tool(page, '#dataBtn');
     await page.click('#speedBtn');
     await page.waitForFunction(() => !document.getElementById('speedTest').hidden);
     // 數據面板收起來（小手機上面板會蓋住卡片的按鈕），焦點在「開始」
@@ -92,7 +92,7 @@ test('測 AI 速度：四個模型各量一次、換回原本的 lite（選的�
     }));
     assert.deepEqual(running, { model: true, fps: true, go: '停止', close: true });
     // 測的時候又打開數據面板、按錄製：不會錄（測到一半會換模型），卡片寫為什麼
-    await page.click('#dataBtn');
+    await tool(page, '#dataBtn');
     const label = await page.textContent('#recordBtn');
     await page.click('#recordBtn');
     await page.waitForTimeout(500);

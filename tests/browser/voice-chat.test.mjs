@@ -4,7 +4,7 @@
 //   關著不聽；開鏡頭中途打開就開始聽；沒允許麥克風就停、寫出原因；瀏覽器不支援時開關不能勾；axe-core
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, serve, open, script, rep, violations } from './harness.mjs';
+import { launch, serve, open, script, rep, violations, settings } from './harness.mjs';
 import { HELP_TEXT } from '../../js/analysis/voice-intent.js';
 
 const SQUAT = script([{ id: 'squat', depth: 0, frames: 60 }, ...[1, 2, 3].flatMap(() => rep('squat', { rest: 30 })), { id: 'squat', depth: 0, frames: 2400 }]);
@@ -130,7 +130,7 @@ test('關著不聽；開著鏡頭中途打開就開始聽；沒允許麥克風�
     // 回首頁打開（會記住）再開鏡頭
     await page.click('#stopBtn');
     await page.waitForFunction(() => document.getElementById('stage').hidden, null, { timeout: 10000 });
-    await page.check('#voiceChatToggle');
+    await settings(page, () => page.check('#voiceChatToggle'));
     assert.equal(await page.evaluate(() => localStorage.getItem('voiceChat')), '1');
     await start(page);
     await page.waitForFunction(() => window.__listening >= 1, null, { timeout: 5000 });
@@ -150,7 +150,7 @@ test('瀏覽器不支援語音辨識：開關不能勾、寫出原因；320 寬�
     assert.equal(await page.isChecked('#voiceChatToggle'), false);
     assert.match(await page.textContent('#voiceChatNote'), /不能語音辨識/);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
-    assert.deepEqual(await violations(page, '#voicePick'), []);
+    await settings(page, async () => assert.deepEqual(await violations(page, '#settingsScreen'), []));
     await start(page);
     await page.waitForTimeout(500);
     assert.equal(await page.isVisible('#voiceChatChip'), false);
