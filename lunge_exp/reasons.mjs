@@ -1,0 +1,7 @@
+// 每一段：哪些屁股上下沒被算、為什麼：node reasons.mjs <專案> <動作> <檔案…>
+import { readFile } from 'node:fs/promises'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
+const [W, ex, ...files] = process.argv.slice(2), at = f => import(pathToFileURL(join(W, f)).href); const { parseRecording } = await at('js/data/replay-core.js'), { PosePipeline } = await at('js/skeleton/pipeline.js'), { FrontCounter, HIP_RULES } = await at('js/analysis/front-count.js');
+for (const f of files) { const p = parseRecording(await readFile(f, 'utf8')), pipe = new PosePipeline(), c = new FrontCounter(HIP_RULES[ex]), t0 = p.frames[0].t; pipe.nearByFacing = f.endsWith('B.json'); let n = 0; const L = []; let was = null;
+  for (const x of p.frames) { const T = ((x.t - t0) / 1000).toFixed(1), q = pipe.process(x.raw, x.t, p.meta.videoWidth, p.meta.videoHeight), top = c.top && c.top.y, leg = c.leg, r = c.update(q && q.landmarks, x.t), k = c.track.at(-1); if (r.rep) n++;
+    if (was && !c.low && !r.rep) { const from = c.track.find(y => y.t >= was.start) || k; L.push(`${((was.start - t0) / 1000).toFixed(1)}~${T}${k && k.still ? ' 站著不動' : ''} 軀幹${(k.torso / from.torso).toFixed(2)} 肩${(k.wide / from.wide).toFixed(2)} 往下${((was.y - top) / leg).toFixed(2)} 腿縮${was.seen ? ((leg - was.seen.leg) / (was.seen.y - top)).toFixed(2) : null}`); } was = c.low ? { ...c.low, seen: c.low.seen && { ...c.low.seen } } : null; }
+  console.log(f.split('/').at(-1), '數到', n, '沒算：', L.join('｜')); }

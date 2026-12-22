@@ -1,0 +1,2 @@
+import { maker } from './hip2.mjs';
+export async function variants(at, ex) { const mk = (await maker(at))(ex), L = [{ site: 1 }, { mode: 'swing', ank: .5, drop: .12, back: .75, hips: .1 }]; for (const drop of [.1, .13, .16]) for (const scale of [0, .15]) for (const legs of [0, .05]) L.push({ mode: 'hip', drop, back: .75, scale, legs }); return L.map(o => ({ name: JSON.stringify(o), make: () => mk(o) })); }

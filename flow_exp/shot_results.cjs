@@ -1,0 +1,5 @@
+const { chromium } = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path'); const [, , ROOT, OUT] = process.argv;
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/json' };
+(async () => { const s = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': T[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }).listen(0); const p = s.address().port, b = await chromium.launch();
+  for (const [n, w] of [['m', 390], ['d', 1200]]) { const g = await b.newPage({ viewport: { width: w, height: 900 } }); await g.goto(`http://127.0.0.1:${p}/results.html`); for (const id of ['distance', 'depth', 'headline']) { const e = await g.$('#' + id); await e.screenshot({ path: `${OUT}/r_${n}_${id}.png` }); } console.log(n, 'overflow', await g.evaluate(() => document.documentElement.scrollWidth - innerWidth)); }
+  await b.close(); s.close(); })();

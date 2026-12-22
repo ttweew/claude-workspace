@@ -1,0 +1,9 @@
+// 沒看過的 w09～w20：照 PREREG.md 的做法數一次
+import { load, pt, PICK, mainView } from './lib.mjs';
+import { pctl } from './lib.mjs';
+const sets = load(process.argv[2]).filter(s => !PICK.has(s.w));
+const sig = d => d.pts.map(r => { if (!r) return null; const a = pt(r, 11), b = pt(r, 12); if (a.v < .65 || b.v < .65) return null; const w = [pt(r, 15), pt(r, 16)].filter(q => q.v >= .65); return w.length ? w.reduce((t, q) => t + q.y, 0) / w.length - (a.y + b.y) / 2 : null; });
+function swing(h, { P, F, smooth = 5 }) { const half = smooth >> 1; const s = h.map((v, i) => { if (v === null) return null; const w = h.slice(Math.max(0, i - half), i + half + 1).filter(x => x !== null); return w.reduce((a, b) => a + b, 0) / w.length; }); const sorted = s.filter(x => x !== null).sort((a, b) => a - b); if (sorted.length < 30) return null; const h0 = pctl(sorted, .95); if (!(h0 > 0)) return null; let n = 0, down = false, peak = -Infinity, valley = Infinity; for (const v of s) { if (v === null) continue; if (!down) { if (v > peak) peak = v; else if (v < peak - P * h0) { down = true; valley = v; } } else if (v < valley) valley = v; else if (v > valley + Math.max(P * h0, F * (peak - valley))) { down = false; n++; peak = v; } } return n; }
+for (const side of ['A', 'B']) { let ok = 0, site = 0, n = 0, over = 0, sum = 0, gt = 0; const bad = [], by = {};
+    for (const s of sets) { const d = s.sides[side]; if (!d) continue; n++; gt += s.reps; const c = swing(sig(d), { P: .3, F: .5 }) ?? 0, v = mainView(d.view); sum += c; by[v] ??= [0, 0, 0]; by[v][1]++; if (d.reps.length === s.reps) { site++; by[v][2]++; } if (c === s.reps) { ok++; by[v][0]++; } else { bad.push(`${s.w}/${s.start} ${v} 標註${s.reps} 數到${c} 網站${d.reps.length}`); if (c > s.reps) over++; } }
+    console.log('模型', side, `數對 ${ok}／${n}（網站現在 ${site}）、多數 ${over} 組、共 ${sum}／${gt} 下`, JSON.stringify(by)); console.log('  ' + bad.join('\n  ')); }

@@ -1,0 +1,1 @@
+import { readFileSync } from 'node:fs'; const D = process.argv[2]; for (const f of ['sets_0', 'sets_1']) for (const s of JSON.parse(readFileSync(D + '/' + f + '.json', 'utf8'))) { const x = s.reps.filter(r => !r.f && r.d === 'shallow'); if (x.length) console.log(s.name, s.side, s.view, x.map(r => `${r.s.toFixed(1)}~${r.e.toFixed(1)} ${r.min}°`).join('  ')); }

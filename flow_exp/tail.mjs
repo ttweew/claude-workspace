@@ -1,0 +1,6 @@
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { readFile } from 'node:fs/promises';
+const [, , W, FILE, ex, from, every = 0.2] = process.argv, imp = p => import(pathToFileURL(join(W, p)).href);
+const { parseRecording } = await imp('js/data/replay-core.js'), { PosePipeline } = await imp('js/skeleton/pipeline.js'), { WorkoutTracker } = await imp('js/analysis/tracker.js');
+const p = parseRecording(await readFile(FILE, 'utf8')), pipe = new PosePipeline(), tr = new WorkoutTracker(ex); pipe.nearByFacing = /_B\.json$/.test(FILE); let next = +from;
+for (const f of p.frames) { const q = pipe.process(f.raw, f.t, p.meta.videoWidth, p.meta.videoHeight), o = tr.update(q, f.t), t = f.t / 1000; if (o.done && t >= +from) console.log('  ●', tr.items.length, JSON.stringify({ min: Math.round(o.done.min), d: o.done.depth, front: o.done.front, s: o.done.start, e: o.done.end, er: o.done.errors })); if (t < next) continue; next = t + +every; const c = tr.counter.front, r = c && c.track ? c.track.at(-1) : null;
+    console.log(t.toFixed(2), q ? `${q.view.view} 比 ${q.view.ratio?.toFixed(2)} 全 ${q.view.spread?.toFixed(2)}` : '沒人', '肘', o.count.value === null ? '-' : Math.round(o.count.value), o.count.state, '肩高', r && r.t === f.t ? r.height.toFixed(3) + ' 撐 ' + r.floor : '-', 'low', !!(c && c.low), '｜', o.count.prompt || ''); }

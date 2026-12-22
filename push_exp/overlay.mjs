@@ -1,0 +1,8 @@
+// 影片某幾秒的畫面疊上錄製檔的骨架（只給自己看）：node overlay.mjs <專案> <影片> <錄製檔> <輸出資料夾> <秒…>
+import { readFile, writeFile } from 'node:fs/promises'; import { execFileSync } from 'node:child_process'; import { pathToFileURL } from 'node:url'; import { join, basename } from 'node:path';
+const [W, VID, REC, OUT, ...T] = process.argv.slice(2), at = f => import(pathToFileURL(join(W, f)).href); const { parseRecording } = await at('js/data/replay-core.js'); const p = parseRecording(await readFile(REC, 'utf8'));
+const E = [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28]]; let html = '<body style="margin:0;background:#222;display:flex;gap:4px;color:#fff;font:14px sans-serif">';
+for (const t of T.map(Number)) { const img = join(OUT, basename(REC, '.json') + '_' + t + '.jpg'); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(t), '-i', VID, '-frames:v', '1', '-q:v', '4', img]);
+  const f = p.frames.reduce((a, b) => (Math.abs(b.t / 1000 - t) < Math.abs(a.t / 1000 - t) ? b : a)); const w = 300, h = w * p.meta.videoHeight / p.meta.videoWidth; const l = f.raw;
+  html += `<div>${t}s ${l ? '' : '沒有骨架'}<div style="position:relative;width:${w}px;height:${h}px;overflow:hidden"><img src="file://${img}" width=${w} height=${h}><svg width=${w} height=${h} style="position:absolute;left:0;top:0">` + (l ? E.map(([a, b]) => `<line x1="${l[a].x * w}" y1="${l[a].y * h}" x2="${l[b].x * w}" y2="${l[b].y * h}" stroke="#0f0" stroke-width="2"/>`).join('') : '') + '</svg></div></div>'; }
+await writeFile(join(OUT, 'o.html'), '<meta charset=utf8>' + html);

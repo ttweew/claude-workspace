@@ -1,0 +1,3 @@
+const W = process.argv[2]; const { demoLandmarks } = await import(W + '/tests/helpers.mjs'), { pressPoints } = await import(W + '/js/analysis/press-count.js');
+const lm = demoLandmarks('pushup', 0); for (const [n, i] of [['肩', 11], ['肘', 13], ['腕', 15], ['髖', 23], ['膝', 25], ['踝', 27]]) console.log(n, lm[i].x.toFixed(3), lm[i].y.toFixed(3));
+for (const d of [0, .05, .08, .1, .12]) { const p = pressPoints(lm.map((q, i) => ({ ...q, y: q.y + (i >= 25 ? d : 0) }))); console.log(d, 'flat', p.flat, '腕-踝', ((p.wrist - p.legs.ANKLE) / p.height).toFixed(2), '腕-髖', ((p.wrist - p.legs.HIP) / p.height).toFixed(2)); }

@@ -1,0 +1,6 @@
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { readFile } from 'node:fs/promises';
+const [, , W, DIR, ...ks] = process.argv, imp = p => import(pathToFileURL(join(W, p)).href);
+const A = await imp('tools/alexgym.mjs'), { PosePipeline } = await imp('js/skeleton/pipeline.js'), { WorkoutTracker } = await imp('js/analysis/tracker.js');
+const pose = A.parsePose(await readFile(join(DIR, 'lat_pose_squat.json'), 'utf8'));
+for (const k of ks) { const rec = A.toRecording(pose.samples[k], { workout: 'squat', seconds: 2 }), pipe = new PosePipeline(), tr = new WorkoutTracker('squat'); console.log('#' + k); let i = 0;
+    for (const f of rec.frames) { const p = pipe.process(f.raw, f.t, 1080, 1920), o = tr.update(p, f.t); if (o.done) console.log('   ●', JSON.stringify({ min: Math.round(o.done.min), front: o.done.front, errors: o.done.errors })); if (f.t < 2400 || f.t > 5400 || i++ % 4) continue; const m = o.form.m; console.log('  ', (f.t / 1000).toFixed(2), p ? `${p.view.view} 比 ${p.view.ratio?.toFixed(2)} 全 ${p.view.spread?.toFixed(2)} ${m?.side} 膝 ${Math.round(p.angles.LEFT_KNEE)} ${Math.round(p.angles.RIGHT_KNEE)}` : '沒人', '腳跟', m?.heel === null || m?.heel === undefined ? '-' : m.heel.toFixed(2), o.count.state, o.form.errors.map(e => e.id).join()); } }

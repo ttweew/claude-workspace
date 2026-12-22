@@ -1,0 +1,10 @@
+// 休息的片段會不會多數（深蹲組間休息的錄影，換成弓箭步的計次）：node restgrid.mjs <專案> <動作> <A|B> <規則清單> [d]
+import { readFile, readdir } from 'node:fs/promises'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
+const S = '/tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad', [W, EX, side, RULES, D] = process.argv.slice(2), at = f => import(pathToFileURL(join(W, f)).href);
+const { parseRecording } = await at('js/data/replay-core.js'), { PosePipeline } = await at('js/skeleton/pipeline.js'), { WORKOUTS } = await at('js/analysis/workouts.js'); const { variants } = await import(pathToFileURL(RULES).href), vs = await variants(at, EX);
+const REC = S + '/datasets/mmfit_rest/rec', clips = new Map(JSON.parse(await readFile(S + '/rest_run/clips.json', 'utf8')).map(c => [c.name, c])), re = new RegExp(`^(w\\d{2}_squats_\\w+)_${side}\\.json$`), tot = vs.map(() => ({ n: 0, hit: [] })); let sec = 0;
+for (const f of (await readdir(REC)).filter(f => re.test(f)).sort()) { const name = re.exec(f)[1], c = clips.get(name); if (!c) continue; let p; try { p = parseRecording(await readFile(join(REC, f), 'utf8')); } catch { continue; }
+  const a = c.rest[0] - c.a + (c.kind === 'lead' || c.kind === 'before' ? 0 : 1), b = c.rest[1] - c.a + (['lead', 'rest', 'before'].includes(c.kind) ? .5 : 0), t0 = p.frames[0].t / 1000; sec += b - a;
+  const pipe = new PosePipeline(); pipe.nearByFacing = side === 'B'; const ps = p.frames.map(x => { const q = pipe.process(x.raw, x.t, p.meta.videoWidth, p.meta.videoHeight); return [q ? { ...q, landmarks: q.landmarks.map(z => ({ ...z })), angles: { ...q.angles }, view: { ...q.view } } : null, x.t]; });
+  vs.forEach((v, i) => { const k = v.make(WORKOUTS); for (const [q, t] of ps) k.update(q, t); const r = k.reps.filter(x => x.end - t0 > a && x.end - t0 <= b); tot[i].n += r.length; if (r.length) tot[i].hit.push(`${name}:${r.map(x => `${(x.start - t0).toFixed(1)}~${(x.end - t0).toFixed(1)}${x.front ? '只數' : ''}`).join(',')}`); }); }
+vs.forEach((v, i) => console.log(`${side} 休息 ${(sec / 60).toFixed(1)} 分 多數 ${tot[i].n}　${v.name}${D ? '　' + tot[i].hit.join(' ') : ''}`));

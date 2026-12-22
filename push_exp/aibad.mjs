@@ -1,0 +1,9 @@
+// 標準姿勢、MediaPipe、看角度數、AI 說不是做對的：每一下的特徵
+import { readFile, readdir } from 'node:fs/promises'; import { pathToFileURL } from 'node:url'; import { join } from 'node:path';
+const [W, S, SIDE = 'A'] = process.argv.slice(2), REC = S + '/datasets/mmfit/rec', at = f => import(pathToFileURL(join(W, f)).href);
+const { parseRecording, analyzeRecording } = await at('js/data/replay-core.js'); const { judgeRep } = await at('js/analysis/ai-judge.js'); const { kneeMedian, postureOf } = await at('tools/mmfit.mjs');
+const { PushupCounter } = await at('js/analysis/pushup.js').catch(() => ({})); const split = new Set(); if (PushupCounter) { const o = PushupCounter.prototype.split; PushupCounter.prototype.split = function (...a) { const r = o.apply(this, a); split.add(r); return r; }; }
+const good = { s: 0, n: 0 }, sp = { s: 0, n: 0 }, rows = [], all = [];
+for (const f of (await readdir(REC)).filter(f => new RegExp(`^w\\d+_pushups_\\d+_${SIDE}\\.json$`).test(f)).sort()) { const p = parseRecording(await readFile(join(REC, f), 'utf8')), m = p.meta, r = await analyzeRecording(p, m.videoWidth, m.videoHeight, { workout: 'pushup' }); if (postureOf(kneeMedian(r)) !== 'full') continue;
+  for (const x of r.reps) { if (x.front) continue; const j = judgeRep("pushup", x); if (!j) continue; const is = split.has(x), g = is ? sp : good; g.n++; if (j.ai.label === 'good') g.s++; const line = `${f.slice(0, 18)} 第${x.n}下 ${is ? '切' : '　'} ${j.ai.label.padEnd(5)} ${(x.end - x.start).toFixed(2)}s 最低${Math.round(x.min)} 相似${x.similarity} 晃${x.sway ?? '-'} 卡${x.stalls ?? '-'} ${JSON.stringify(x.features)}`; if (is) all.push(line); else if (j.ai.label !== 'good') rows.push(line); } }
+console.log('手肘自己伸直的', good, '切開的', sp); console.log(all.join('\n')); console.log('--- 其他說做錯的'); console.log(rows.slice(0, 14).join('\n'));

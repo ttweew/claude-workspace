@@ -1,0 +1,10 @@
+// 用專案的模擬人：正面計次每一次開始、結束、站好的原因：node wf2.mjs <專案> <動作> <手機> <距離> <方向> [fps]
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
+const [, , W, w, phone, d, yaw, fps = 20] = process.argv, imp = p => import(pathToFileURL(join(W, p)).href), P = await imp('tests/person.mjs');
+const { parseRecording } = await imp('js/data/replay-core.js'), { PosePipeline } = await imp('js/skeleton/pipeline.js'), { WorkoutTracker } = await imp('js/analysis/tracker.js'), f3 = v => v === null || v === undefined || Number.isNaN(v) ? '-' : v.toFixed(3);
+const rec = parseRecording(JSON.stringify(P.film(P.session(w, { d: +d, yaw: +yaw, n: 5 }), P.PHONES[phone], { workout: w, fps: +fps }))), pipe = new PosePipeline(), tr = new WorkoutTracker(w), c = tr.counter.front;
+const mv = c.moved.bind(c); c.moved = row => { const v = mv(row); if (v) { const from = c.track.find(x => x.t >= c.low.start); console.log('    ✕ moved 軀幹', f3(row.torso / from.torso), '肩', f3(row.wide / from.wide)); } return v; };
+const sd = c.standing.bind(c); c.standing = row => { const v = sd(row), low = c.low; if (v && low) console.log('    站好（蹲到一半重新記）still', row.still, 'leg', f3(row.leg), 'seen', low.seen && f3(low.seen.leg), '頂', f3(c.top.leg)); return v; };
+let was = false, next = 0;
+for (const f of rec.frames) { const p = pipe.process(f.raw, f.t, rec.meta.videoWidth, rec.meta.videoHeight), o = tr.update(p, f.t), row = c.track.at(-1), t = (f.t / 1000).toFixed(2); if (!!c.low !== was) { was = !!c.low; console.log(t, was ? '▼' : '▲', 'top', c.top && f3(c.top.y), 'hip', row && f3(row.hip), 'leg', f3(c.leg)); } if (o.done) console.log(t, '● ', tr.items.length, o.done.front ? '只數' : '角度');
+    if (f.t >= next) { next = f.t + 700; const T = c.tall; console.log(t, p ? p.view.view + ' ' + p.view.ratio?.toFixed(2) : '藏', row ? `hip ${f3(row.hip)} leg ${f3(row.leg)} 軀 ${f3(row.torso)} 肩 ${f3(row.wide)} still ${row.still}` : '', '｜tall', T ? `${f3(T.leg)} ${f3(T.torso)} ${f3(T.wide)}` : '-', 'leg', f3(c.leg), 'settled', c.settled); } }

@@ -306,3 +306,13 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - `parts.mjs`、`shot.mjs`、`side.mjs`、`pdf.mjs`、`replay_shot.mjs`：一段一段截圖、並排、存成 PDF 看列印的樣子。
   - `mut.py`、`mut2.py`：故意改壞（15、8 個），看測試抓不抓得到。`build_page.py`：那一次怎麼把內容放進 `results.html`。
   - `full.sh`：整套瀏覽器測試（三組同時）→ 完整回歸，一個接一個。
+- 12/22～12/23 伏地挺身哪個方向都數（#186）、深蹲弓箭步看屁股（#187）、照真的用法走一遍（#188）、當下的紅字（#189）：四個資料夾放回 `$S/` 同名的位置。都要先有各份公開資料算好的錄製檔（`datasets/`，照 repo 的 docs 下載、重算）。
+  - `push_exp/pub.sh <專案> <輸出資料夾>`：**五份公開資料一次重算**（約 50 秒），改了計次、判斷錯誤就跑，和上一版的報告 `diff`。`push_exp/runall.sh <專案> <輸出> x`：伏地挺身的組、休息、Mendeley。
+  - `lunge_exp/check.sh <專案> <名字>`：Zenodo、MM-Fit 深蹲弓箭步、休息、走路，約 10 秒。`PREREG*.md` 是看沒看過的資料之前先寫下來的門檻。
+  - `flow_exp/`：模擬的人（repo 的 `tests/person.mjs`）
+    - `matrix.mjs <專案> <動作> <person.mjs>`：手機四種高度 × 距離 × 方向，數對幾種（docs/phone-placement.md 的表）；`posecells.mjs`：看得到姿勢的有幾下；`hold.mjs`：停在最低點；`wf2.mjs`、`wp.mjs`：把一種情況一格一格印出來。
+    - 真人影片縮小成站遠：`cam.py`（決定怎麼縮、怎麼走出畫面）→ `render.sh`（ffmpeg）→ `fast_mp.mjs`（只跑 MediaPipe，一段約 6 秒，要設 `NODE_PATH`）→ `cam_eval.mjs`（畫得出來的比例、次數，新舊兩版比）。
+    - `rowcmp.py <新> <舊>`：AI 的資料表，規則抓到幾下、哪一段變了。
+  - `depth_exp/`：`when.mjs <專案> <動作> <A|B> <資料夾::檔名規則>`：當下跳出來的紅字是什麼時候跳的、總結有沒有記（docs/mmfit.md「當下跳出來的紅字」）；`unseen.mjs`：總結有記、當下沒出現過的；`live.mjs`、`livep.mjs`：同樣的事用模擬的人看；`pairs.mjs`、`fit.py`、`cls.py`：肩膀下去幾成和手肘角度的關係。
+  - `results_run/fulltest.sh <commit> <名字>`：整套瀏覽器測試（三組同時）→ 完整回歸（`reg3.sh`）。主資料夾要沒有沒存的東西。
+  - `deck_dec.py <deck.json> <輸出> <圖片網址 json>`：簡報 12 月的 6 頁；`slidecheck/dec.cjs`：截圖、檢查有沒有超出邊界。
