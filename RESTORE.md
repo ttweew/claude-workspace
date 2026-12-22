@@ -278,3 +278,18 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
     - 截圖（人放大）：`ffmpeg -i 影片.mp4 -vf "crop=$(python3 -I mendeley_run/sheet.py 錄製檔_A.json),fps=4,scale=-2:96,tile=20x7" -frames:v 1 截圖.jpg`。
   - 解壓縮只取深蹲、伏地挺身：路徑和檔名照 `Dataset Exercise-wise/<動作>/<good|bad>/<front|side|diagonal>/subject_XXX_<動作>_<good|bad>_<角度>.mp4` 比對過才寫（294 段，每段約 30 秒、每秒 15 格）。
     - `knees.mjs <標註> <錄製檔資料夾>`：每一組的膝蓋中位數（跪姿 71～75°、標準 150° 以上）；`sidecount.mjs`：正側面的 w16～w19 每個模型數對幾組、有沒有多數。
+- 12/15 AI 加真人資料（#179、#180，`docs/real-mix.md`）：`real_mix/` 的檔案放回 `$S/real_mix`。
+  - `proto.mjs`：四種訓練法的第一版試算（正式的是 repo 的 `tools/real-mix.mjs`）；`cmp_models.mjs`、`size.mjs`：新舊模型檔比、樹的大小。
+  - `mut.py`、`mut2.py`：故意改壞（10、6 個），看測試抓不抓得到。
+- 12/22 計次的門檻放寬（#181，`docs/mmfit.md`「門檻放寬」）：`rest_run/` 的檔案放回 `$S/rest_run`。
+  - 休息的片段：不用下載整段錄影，只抓要的那幾段。
+    - `sizes.json`（21 段錄影的大小）用 Zenodo 的 API 做：`https://zenodo.org/api/records/7672767` 的 `files[].key`、`size`，存成 `{ "w00": 位元組, … }`。
+    - `python3 -I windows.py <標註資料夾> clips.json`：每一組前後要剪哪幾秒（209 段）。`clips.json` 是從標註算出來的，標註沒寫授權，不要放上來。
+    - `python3 -I range_proxy.py sizes.json <暫存資料夾> 8791`：本機的小伺服器，ffmpeg 要哪一段就向 Zenodo 抓那一段（8 MB 一塊，最多 6 個同時抓）。剪出來的和整段下載剪的一模一樣（12/22 用 w19 核對過每一格）。剪完就可以刪掉暫存資料夾。
+    - `cut.sh <同時幾段>`：剪片。12/22 21 段約 45 分鐘（Zenodo 每次要等 4～8 秒才開始傳）。
+  - `loop_r.sh <第幾個> <共幾個>`：片段丟進模型對照頁（`compare_run_r.mjs`，每秒 15 格），錄製檔在 `$S/datasets/mmfit_rest/rec/`；網站用 `rest_run/site`（`git worktree add --detach`，改程式時才不會影響正在算的）。4 個同時跑約 1 小時。
+  - `grid.mjs <squat|pushup> <輸出> <錄製檔…>`：一次試很多組門檻（骨架只算一次）；`sum_grid.py <S>`：Mendeley、MM-Fit 的下數表；`rest_eval.py <S> <深蹲> <伏地挺身> ["門檻;門檻"]`：休息時多數幾下、在哪幾秒。
+  - `with_cfg.mjs "squat.up=150,squat.down=135,pushup.up=140,heel.standKnee=150" <工具> <參數…>`：只在記憶體裡換門檻，跑 repo 的工具（`REPO=` 指定哪一份網站）。
+  - `metrics.mjs <舊> <新> <錄製檔…>`：同一下的秒數、相似度、晃動、AI 判斷新舊差多少。`final.sh both`：新舊兩版把五份資料的報告都重算，**改到特徵的算法一定要跑**（12/22 弓箭步的 AI 就是這樣才發現壞掉的）。
+  - `typical.mjs <錄製檔…>`：真人沒報錯的每一下，數字的第 10、50、90 百分位（`tests/ai-judge.test.mjs` 的真人典型數字）；`lunge_same.mjs <S>`：哪幾個動作的模型和 main 上的一樣。
+  - `mut.py <暫存資料夾>`：故意改壞 10 個地方。`sim_doc.mjs`、`sim_shallow.mjs`、`demo_angles.mjs`、`alex_two.mjs`：註解裡引用的數字怎麼量的。
