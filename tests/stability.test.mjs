@@ -7,6 +7,7 @@ import { WorkoutTracker } from '../js/analysis/tracker.js';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
 import { P } from '../js/skeleton/landmarks.js';
 import { demoLandmarks, random } from './helpers.mjs';
+import { readFile } from 'node:fs/promises';
 
 const W = 640, H = 480;
 
@@ -54,6 +55,15 @@ test('示範動畫（標準動作、完全不晃）：深蹲、弓箭步每一�
         assert.equal(reps.length, 3, id);
         assert.deepEqual(reps.map(r => r.sway), [STABILITY.REFERENCE[id], STABILITY.REFERENCE[id], STABILITY.REFERENCE[id]], id);
         assert.equal(reps[0].samples, undefined, '算完不留曲線');
+    }
+});
+
+// 12/22：門檻改了、REFERENCE 跟著改，兩頁的說明還寫舊的數字（瀏覽器測試沒過才發現）
+test('使用說明、研究成果頁寫的示範動畫晃動，和 STABILITY.REFERENCE 一樣', async () => {
+    const { squat, lunge } = STABILITY.REFERENCE;
+    for (const page of ['help.html', 'results.html']) {
+        const text = await readFile(new URL('../' + page, import.meta.url), 'utf8');
+        assert.ok(text.includes('深蹲 ' + squat + '%、弓箭步 ' + lunge + '%'), page);
     }
 });
 
@@ -106,7 +116,7 @@ test('總結的那一句：平均、最多的是第幾下、示範動畫的數�
     const s = stabilityOf(repSeries('squat', set([2.1, 2.3, 2.2, 2.4, 3.9, 4.3])), 'squat');
     assert.deepEqual(s.front, { from: 1, to: 2, sway: 2.2 });
     assert.deepEqual(s.back, { from: 5, to: 6, sway: 4.1 });
-    assert.equal(stabilityLine(s), '動作穩定度：重心前後晃動平均 2.9%（小腿長 100%；示範動畫 2.3%），最多的是第 6 下（4.3%）；前段（第 1～2 下）2.2% → 後段（第 5～6 下）4.1%');
+    assert.equal(stabilityLine(s), '動作穩定度：重心前後晃動平均 2.9%（小腿長 100%；示範動畫 1.6%），最多的是第 6 下（4.3%）；前段（第 1～2 下）2.2% → 後段（第 5～6 下）4.1%');
     const few = stabilityOf(repSeries('lunge', set([2.5, 3.1])), 'lunge');
     assert.equal(stabilityLine(few), '動作穩定度：重心前後晃動平均 2.8%（小腿長 100%；示範動畫 2.7%），最多的是第 2 下（3.1%）；做 6 下以上才比前段、後段');
     // 只有 1 下：不寫「最多的是」

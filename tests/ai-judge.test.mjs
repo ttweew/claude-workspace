@@ -16,7 +16,7 @@ import { readRowsTable } from '../tools/real-mix.mjs';
 // AI 判斷那一句的開頭（12/15：深蹲、伏地挺身另外用了 Mendeley 公開資料的真人，docs/real-mix.md；弓箭步、棒式只用火柴人）
 const DEMO = 'AI 判斷（示範：模型是用合成資料訓練的，不是真人）：';
 const SQUAT = 'AI 判斷（模型用火柴人和 23 位真人（公開資料）訓練）：';
-const PUSHUP = 'AI 判斷（模型用火柴人和 21 位真人（公開資料）訓練）：';
+const PUSHUP = 'AI 判斷（模型用火柴人和 22 位真人（公開資料）訓練）：';
 
 test('模型檔：四個動作各一個，特徵、標記照 features.js、form.js；寫明是合成資料訓練的、深蹲和伏地挺身另外用了幾位真人', () => {
     assert.equal(MODELS.version, 1);
@@ -32,9 +32,9 @@ test('模型檔：四個動作各一個，特徵、標記照 features.js、form.
     assert.equal(AI_MODEL.synthetic, true);
     assert.deepEqual(AI_MODEL.subjects, ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
     // 公開資料的真人（tools/train.mjs --real）：只記幾位，代號是資料集的（s001），和實測的代號分得開
-    assert.deepEqual(AI_MODEL.real, { squat: 23, pushup: 21 });
+    assert.deepEqual(AI_MODEL.real, { squat: 23, pushup: 22 });
     assert.ok(Object.values(MODELS.real).every(r => r.dataset === 'Mendeley' && r.subjects.every(s => /^s\d{3}$/.test(s))));
-    assert.deepEqual(['squat', 'pushup', 'lunge', 'plank'].map(modelSource), ['模型用火柴人和 23 位真人（公開資料）訓練', '模型用火柴人和 21 位真人（公開資料）訓練',
+    assert.deepEqual(['squat', 'pushup', 'lunge', 'plank'].map(modelSource), ['模型用火柴人和 23 位真人（公開資料）訓練', '模型用火柴人和 22 位真人（公開資料）訓練',
         '示範：模型是用合成資料訓練的，不是真人', '示範：模型是用合成資料訓練的，不是真人']);
     for (const id of ['free', 'constructor', '__proto__', '', null]) assert.equal(modelSource(id), '示範：模型是用合成資料訓練的，不是真人');
 });
@@ -49,6 +49,19 @@ test('網站裡的模型就是這套程式訓練出來的（不一樣就要重�
     for (const m of MODELS.models) assert.equal(JSON.stringify(trainModel(m.workout, all)), JSON.stringify(m), m.workout);
     // 資料表的人數和模型檔寫的一樣
     for (const [w, r] of Object.entries(MODELS.real)) assert.deepEqual(r.subjects, [...new Set(real.filter(x => x.workout === w).map(x => x.subject))].sort(), w);
+});
+
+// 12/22：改相似度的算法時，只用火柴人訓練的弓箭步模型學成「分數沒那麼高就是做錯」（火柴人做對的接近 100 分，真人多半 80～95 分），
+// MM-Fit 真人的弓箭步說做對的從 87% 掉到 4%；上面那項只核對「和訓練出來的一樣」，抓不到這種。真人的錄製檔不放進 repo，用量到的中位數守著
+test('真人沒做錯的典型數字（MM-Fit 弓箭步、Mendeley 深蹲和伏地挺身的中位數）：相似度 80～95 分，AI 都要說做對', () => {
+    const real = {
+        lunge: { min: 78, seconds: 1.2, sway: 14, lean: 3.5, knee: -7 },
+        squat: { min: 78, seconds: 1.2, sway: 4.7, stalls: 0, lean: 37, heel: -1.7 },
+        pushup: { min: 84, seconds: 0.9, stalls: 0, sag: -0.4, pike: -1.2 }
+    };
+    for (const [id, f] of Object.entries(real)) {
+        for (const similarity of [80, 85, 90, 95]) assert.equal(aiJudgeFeatures(id, { ...f, similarity }).label, 'good', id + ' 相似度 ' + similarity);
+    }
 });
 
 test('訓練時沒看過的合成受測者（K）：AI 判斷猜得準；和直接用特徵猜的一樣', async () => {

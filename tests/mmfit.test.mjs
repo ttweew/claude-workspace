@@ -84,10 +84,10 @@ async function folders(labels, recs) {
 
 test('MM-Fit：試算伸直的門檻，算完一定改回網站的數字（出錯也一樣）；門檻要在往下的門檻和 180° 之間', async () => {
     const before = PUSHUP_CONFIG.up;
-    assert.equal(UP_TRIALS[0], before, '第一個是網站現在的門檻');
+    assert.ok(UP_TRIALS.includes(before), '有網站現在的門檻');
     assert.equal(await withUp(135, () => PUSHUP_CONFIG.up), 135);
     assert.equal(PUSHUP_CONFIG.up, before);
-    await assert.rejects(withUp(140, async () => { throw new Error('算到一半壞掉'); }), /算到一半壞掉/);
+    await assert.rejects(withUp(150, async () => { throw new Error('算到一半壞掉'); }), /算到一半壞掉/);
     assert.equal(PUSHUP_CONFIG.up, before);
     for (const bad of [PUSHUP_CONFIG.down, 181, NaN, '140']) await assert.rejects(withUp(bad, () => 0), /伸直的門檻/, String(bad));
     // 合成的火柴人伸直到 180°：門檻放低也還是 10 下
@@ -171,7 +171,7 @@ test('MM-Fit：報告的每一段（照拍攝角度數次數剛好／差 1／差
     const text = reportLines({ sets, skipped: [{ file: 'x', why: '檔名不對' }], trials }).join('\n');
     for (const s of ['伏地挺身 4 組（1 段錄影；跪姿 1 組、標準 3 組）、標註共 38 下', '跳過 1 個（檔名不對）', 'A MediaPipe lite、B YOLO26n',
         '| A MediaPipe lite | 全部 | 4 | 2／4（50%） | 1 | 1 | 38 | 27 |', '| A MediaPipe lite | 正面（網站請人側身，照設計不數） | 1 | 0／1（0%） | 0 | 1 | 10 | 0 |',
-        '| 150°（現在） | A MediaPipe lite | 3 | 2／3（66.7%） | 1 | 0 | 28 | 27 |', '| 140° | B YOLO26n | 3 | 3／3（100%） | 0 | 0 | 30 | 30 |',
+        '| 150° | A MediaPipe lite | 3 | 2／3（66.7%） | 1 | 0 | 28 | 27 |', '| 140°（現在） | B YOLO26n | 3 | 3／3（100%） | 0 | 0 | 30 | 30 |',
         '| A MediaPipe lite | 跪姿 | 10 | 0／10（0%） | 塌腰 10 |', '| B YOLO26n | 標準 | 3 | 12 | 0 | 100° |',
         '| w01 | 1000 | 跪姿 | 10 | 10（塌腰 10） | 側面 | 25% | 9 | 側面 | 0% |', '| w01 | 800 | 標準 | 8 | 7 | 側面 | 25% | — | — | — |']) {
         assert.ok(text.includes(s), '報告裡要有：' + s);
@@ -235,21 +235,25 @@ function capElbows(text, maxDeg) {
     return JSON.stringify(rec);
 }
 
-test('MM-Fit：手臂伸不直（最多 142°）的人，網站現在一下都不數；試算門檻放到 140° 以下就數得到（每個門檻真的重算）', async () => {
-    const stiff = capElbows(syntheticSet('P', 'pushup', 'good').text, 142);
+test('MM-Fit：伸直時手肘只到 142° 的人，網站數得到（12/22 門檻 150° → 140°）；只到 137° 的，試算門檻放到 135° 以下才數得到（每個門檻真的重算）', async () => {
+    // MM-Fit 側面拍的真人很多就是這樣：以前（150°）一下都不數
+    const real = capElbows(syntheticSet('P', 'pushup', 'good').text, 142);
+    assert.equal((await analyzeFile(real)).items.length, 10, '142° 算伸直');
+    assert.equal((await withUp(150, () => analyzeFile(real))).items.length, 0, '以前的門檻一下都不算');
+    const stiff = capElbows(syntheticSet('P', 'pushup', 'good').text, 137);
     const dir = await folders({ 'w04_labels.csv': '100,700,10,pushups\n' }, { 'w04_pushups_100_A.json': stiff });
     const log = console.log;
     console.log = () => {};
     try {
-        assert.equal((await analyzeFile(stiff)).items.length, 0, '現在要 150° 才算伸直');
+        assert.equal((await analyzeFile(stiff)).items.length, 0, '現在要 140° 才算伸直');
         const out = join(dir, 'report.md');
         await main([join(dir, 'labels'), join(dir, 'rec'), '--out', out]);
         const text = await readFile(out, 'utf8');
-        for (const [up, got] of [[150, '0／1（0%） | 1 | 0 | 10 | 0'], [145, '0／1（0%） | 1 | 0 | 10 | 0'], [140, '1／1（100%） | 0 | 0 | 10 | 10'],
+        for (const [up, got] of [[150, '0／1（0%） | 1 | 0 | 10 | 0'], [145, '0／1（0%） | 1 | 0 | 10 | 0'], [140, '0／1（0%） | 1 | 0 | 10 | 0'],
             [135, '1／1（100%） | 0 | 0 | 10 | 10'], [130, '1／1（100%） | 0 | 0 | 10 | 10']]) {
-            assert.ok(text.includes('| ' + up + '°' + (up === 150 ? '（現在）' : '') + ' | A MediaPipe（檔案沒寫模型） | 1 | ' + got + ' |'), up + '°');
+            assert.ok(text.includes('| ' + up + '°' + (up === 140 ? '（現在）' : '') + ' | A MediaPipe（檔案沒寫模型） | 1 | ' + got + ' |'), up + '°');
         }
-        assert.equal(PUSHUP_CONFIG.up, UP_TRIALS[0]);
+        assert.equal(PUSHUP_CONFIG.up, 140);
     } finally {
         console.log = log;
         await rm(dir, { recursive: true, force: true });
@@ -270,7 +274,7 @@ test('MM-Fit：命令列（存報告、參數不對、對不到任何一組）',
         assert.match(text, /伏地挺身 1 組/);
         assert.match(text, /\| w03 \| 100 \| 標準 \| 10 \| 10 \| 側面 \| 0% \|/);
         for (const up of UP_TRIALS) assert.match(text, new RegExp('\\| ' + up + '°(（現在）)? \\| A MediaPipe（檔案沒寫模型） \\| 1 \\| 1／1（100%） \\|'), up + '°');
-        assert.equal(PUSHUP_CONFIG.up, UP_TRIALS[0], '算完門檻改回來');
+        assert.equal(PUSHUP_CONFIG.up, 140, '算完門檻改回來');
         for (const args of [[], [join(dir, 'labels')], [join(dir, 'labels'), join(dir, 'rec'), '--out'], [join(dir, 'labels'), join(dir, 'nope')]]) {
             process.exitCode = 0;
             await main(args);
@@ -346,7 +350,7 @@ test('MM-Fit 的深蹲、弓箭步（12/9 第二輪）：照動作找錄製檔�
             console.error = error;
             process.exitCode = 0;
         }
-        assert.equal(PUSHUP_CONFIG.up, UP_TRIALS[0]);
+        assert.equal(PUSHUP_CONFIG.up, 140);
     } finally {
         await rm(dir, { recursive: true, force: true });
     }

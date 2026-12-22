@@ -138,37 +138,37 @@ test('Mendeley：同一段側面影片，網站數的減 B 看屁股的高度（
     // 側面：s001 做對的 B 找到人 40%（不當參考）；s001 做錯的參考是 B 屁股 9 下：網站 A 4 下、B 0 下
     const base = standRows(VIDEOS);
     assert.deepEqual(base.map(r => [r.up, r.side, r.quality, r.n, r.same, r.fewer, r.more, r.median, r.counted, r.ref]),
-        [[160, 'A', 'bad', 1, 0, 1, 0, -5, 4, 9], [160, 'B', 'bad', 1, 0, 1, 0, -9, 0, 9]]);
-    // 試算 150°：重算的側面 A 9 下、B 10 下（參考還是原本的 B 屁股 9 下）；重算時沒有的段不比
+        [[150, 'A', 'bad', 1, 0, 1, 0, -5, 4, 9], [150, 'B', 'bad', 1, 0, 1, 0, -9, 0, 9]]);
+    // 試算 160°：重算的側面 A 9 下、B 10 下（參考還是原本的 B 屁股 9 下）；重算時沒有的段不比
     const trial = [video('s001', 'squat', 'bad', 'side', res(many(9), { model: 'lite' }), res(many(10), { model: 'yolo-n' }))];
-    const rows = standRows(VIDEOS, [{ up: 150, videos: trial }]);
-    assert.deepEqual(rows.filter(r => r.up === 150).map(r => [r.side, r.quality, r.n, r.same, r.off1, r.median, r.counted, r.ref]),
+    const rows = standRows(VIDEOS, [{ up: 160, videos: trial }]);
+    assert.deepEqual(rows.filter(r => r.up === 160).map(r => [r.side, r.quality, r.n, r.same, r.off1, r.median, r.counted, r.ref]),
         [['A', 'bad', 1, 1, 0, 0, 9, 9], ['B', 'bad', 1, 0, 1, 1, 10, 9]]);
-    assert.deepEqual(standRows(VIDEOS, [{ up: 150, videos: [] }]).filter(r => r.up === 150), []);
+    assert.deepEqual(standRows(VIDEOS, [{ up: 160, videos: [] }]).filter(r => r.up === 160), []);
     // 參考答案要 B 找到人至少 80%
     assert.equal(REF_MIN_FOUND, 0.8);
     const edge = [video('s009', 'squat', 'good', 'side', res(many(5), { model: 'lite' }), res(many(5), { found: 0.8, hip: 6, model: 'yolo-n' })),
         video('s010', 'squat', 'good', 'side', res(many(5), { model: 'lite' }), res(many(5), { found: 0.79, hip: 6, model: 'yolo-n' }))];
     assert.deepEqual(standRows(edge).map(r => [r.side, r.n, r.median]), [['A', 1, -1], ['B', 1, -1]]);
-    const text = reportLines({ videos: VIDEOS, skipped: [], trials: [{ up: 150, videos: trial }] }).join('\n');
-    for (const s of ['網站數的（膝蓋的角度）減 B YOLO26n 看屁股的高度（B 找到人 80% 以上、量得到的段）。網站現在膝蓋 160° 以上才算站直、這一下做完；150° 是試算，網站沒有改。',
-        '| 160°（網站） | A MediaPipe lite | 做錯 | 1 | 0／1（0%） | 0 | 1 | 0 | -5 | 4／9 |', '| 150° | B YOLO26n | 做錯 | 1 | 0／1（0%） | 1 | 0 | 0 | +1 | 10／9 |']) {
+    const text = reportLines({ videos: VIDEOS, skipped: [], trials: [{ up: 160, videos: trial }] }).join('\n');
+    for (const s of ['網站數的（膝蓋的角度）減 B YOLO26n 看屁股的高度（B 找到人 80% 以上、量得到的段）。網站現在膝蓋 150° 以上才算站直、這一下做完；160°（12/22 以前的門檻） 是試算。',
+        '| 150°（網站） | A MediaPipe lite | 做錯 | 1 | 0／1（0%） | 0 | 1 | 0 | -5 | 4／9 |', '| 160° | B YOLO26n | 做錯 | 1 | 0／1（0%） | 1 | 0 | 0 | +1 | 10／9 |']) {
         assert.ok(text.includes(s), '報告裡要有：' + s);
     }
 });
 
 test('Mendeley：站直的門檻暫時換掉，算完（出錯也一樣）一定改回來；不合理的門檻不收', async () => {
     const before = SQUAT_CONFIG.up;
-    assert.equal(await withStand(150, async () => SQUAT_CONFIG.up), 150);
+    assert.equal(await withStand(160, async () => SQUAT_CONFIG.up), 160);
     assert.equal(SQUAT_CONFIG.up, before);
-    await assert.rejects(withStand(150, async () => { throw new Error('壞了'); }), /壞了/);
+    await assert.rejects(withStand(160, async () => { throw new Error('壞了'); }), /壞了/);
     assert.equal(SQUAT_CONFIG.up, before, '出錯也改回來');
-    for (const bad of [SQUAT_CONFIG.down, 181, NaN, '150', null]) {
+    for (const bad of [SQUAT_CONFIG.down, 181, NaN, '160', null]) {
         await assert.rejects(withStand(bad, async () => 0), /站直的門檻要在/, String(bad));
     }
     assert.equal(SQUAT_CONFIG.up, before);
-    // 用網站的算法重算：火柴人每一下都站直到 160° 以上，150° 也一樣 10 下
-    const r = await withStand(150, () => analyzeFile(syntheticSet('P', 'squat', 'good').text, 'squat'));
+    // 用網站的算法重算：火柴人每一下都站直到 160° 以上，160° 也一樣 10 下
+    const r = await withStand(160, () => analyzeFile(syntheticSet('P', 'squat', 'good').text, 'squat'));
     assert.equal(r.items.length, 10);
     assert.equal(MAX_LENGTH_GAP_S, 3);
 });
@@ -201,7 +201,7 @@ test('Mendeley：命令列（存報告、參數不對、讀不到任何一段）
         assert.equal(process.exitCode, 0);
         const report = await readFile(out, 'utf8');
         assert.match(report, /1 人、1 段（深蹲 1 段、伏地挺身 0 段）/);
-        assert.match(report, /150° 是試算，網站沒有改/, '命令列會跑站直的門檻試算');
+        assert.match(report, /160°（12\/22 以前的門檻） 是試算/, '命令列會跑站直的門檻試算');
         for (const args of [[], [dir, dir], [dir, '--out']]) {
             process.exitCode = 0;
             await main(args);

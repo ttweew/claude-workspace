@@ -138,7 +138,7 @@ test('軌跡：最深那一下（膝蓋 80°）髖往下約 26 公分、往後�
     assert.match(travelLine({ up: 0.2, forward: 0.1, left: 0.1, guessed: ['forward', 'left'] }, 'hip', null), /^這 3 秒 髖部（兩邊中間）移動：上下 20 公分（前後、左右是鏡頭前後的方向/);
 });
 
-test('再平滑一次（前後 0.15 秒平均）：側面拍時深度方向的假移動少一半以上，上下只少 1 公分以內；沒有的格子不補', async () => {
+test('再平滑一次（前後 0.15 秒平均）：側面拍時深度方向的假移動少一半以上，上下只少 1.2 公分以內；沒有的格子不補', async () => {
     const noisy = await demo(8), clean = await demo(8, { worldNoise: 0 });
     const leftOf = (r, smooth) => {
         const times = Array.from(r.t);
@@ -152,7 +152,8 @@ test('再平滑一次（前後 0.15 秒平均）：側面拍時深度方向的�
     const before = leftOf(noisy, false), after = leftOf(noisy, true);
     const sum = (list, k) => list.reduce((s, t) => s + t[k], 0);
     assert.ok(sum(after, 'left') < sum(before, 'left') * 0.5, '假的左右移動 ' + sum(before, 'left') + ' → ' + sum(after, 'left'));
-    leftOf(clean, false).forEach((t, k) => near(leftOf(clean, true)[k].up, t.up, 0.01, '第 ' + (k + 1) + ' 下上下'));
+    // 12/22 站直的門檻 160° → 150°：一下的頭尾正在動，平均時多少一點點（最多 1.1 公分，以前 1 公分以內）
+    leftOf(clean, false).forEach((t, k) => near(leftOf(clean, true)[k].up, t.up, 0.012, '第 ' + (k + 1) + ' 下上下'));
     // 一條直線（等速移動）平均完還是同一條直線（前後對稱，不會慢半拍）
     const n = 31, times = Array.from({ length: n }, (_, i) => i / 30);
     const line = new Float32Array(n * POINTS * 3).fill(NaN);

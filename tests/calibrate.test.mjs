@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
 import { Calibrator, personalThresholds } from '../js/analysis/calibrate.js';
 import { WorkoutTracker } from '../js/analysis/tracker.js';
+import { SQUAT_CONFIG } from '../js/analysis/squat.js';
 import { demoLandmarks } from './helpers.mjs';
 
 const W = 640, H = 480;
@@ -35,27 +36,30 @@ test('站直不動 1.5 秒：記下站直的膝蓋角度和手機傾斜；一直
     assert.equal(feed(new Calibrator(), repeat(demoLandmarks('squat', 0, { yaw: 1 }), 90)), null, '正面拍');
 });
 
-test('站直的門檻：站直只有 165° → 門檻降到 155°；站得很直維持 160°；最低 145°', () => {
-    const squat = { up: 160, down: 140 };
-    assert.deepEqual(personalThresholds(squat, { knee: 165 }), { up: 155, down: 140 });
-    assert.deepEqual(personalThresholds(squat, { knee: 178 }), { up: 160, down: 140 });
+test('站直的門檻：站直只有 158° → 門檻降到 148°；站得很直維持 150°；最低 145°；「有蹲下去」至少比站直低 15°', () => {
+    const squat = SQUAT_CONFIG;
+    assert.deepEqual({ up: squat.up, down: squat.down }, { up: 150, down: 135 }, '網站的門檻（12/22 起）');
+    assert.deepEqual(personalThresholds(squat, { knee: 158 }), { up: 148, down: 133 });
+    assert.deepEqual(personalThresholds(squat, { knee: 178 }), { up: 150, down: 135 });
     assert.deepEqual(personalThresholds(squat, { knee: 150 }), { up: 145, down: 130 });
-    assert.deepEqual(personalThresholds(squat, null), { up: 160, down: 140 });
+    assert.deepEqual(personalThresholds(squat, null), { up: 150, down: 135 });
 });
 
-test('手機放得高、站直時膝蓋看起來只有 158°：校正前一下都算不到，校正後都算到', () => {
-    // 深度 0.12 時膝蓋約 158°：當作這個人「站直」的樣子
-    const frames = [...repeat(demoLandmarks('squat', 0.12), 60)];
+test('手機放得高、站直時膝蓋看起來只有 156°，連續蹲時只回到 148°：校正前一下都算不到，校正後都算到', () => {
+    // 深度 0.14 時膝蓋約 156°：當作這個人「站直」的樣子；0.24 時約 148°：連續蹲、還沒完全站直就蹲下一下
+    // （12/22 起沒校正也只要 150°，站直 156° 的人不校正也算得到；校正幫的是站直、又沒完全站直的這種）
+    const frames = [...repeat(demoLandmarks('squat', 0.14), 60)];
     for (let k = 0; k < 3; k++) {
-        for (let i = 0; i <= 30; i++) frames.push(demoLandmarks('squat', 0.12 + 0.88 * i / 30));
-        for (let i = 30; i >= 0; i--) frames.push(demoLandmarks('squat', 0.12 + 0.88 * i / 30));
-        frames.push(...repeat(demoLandmarks('squat', 0.12), 20));
+        const from = k ? 0.24 : 0.14;
+        for (let i = 0; i <= 30; i++) frames.push(demoLandmarks('squat', from + (1 - from) * i / 30));
+        for (let i = 30; i >= 0; i--) frames.push(demoLandmarks('squat', 0.24 + 0.76 * i / 30));
+        frames.push(...repeat(demoLandmarks('squat', 0.24), 10));
     }
     const tracker = new WorkoutTracker('squat');
     feed(tracker, frames);
     assert.equal(tracker.items.length, 3, '校正後算到 3 下');
-    assert.ok(tracker.baseline && tracker.baseline.knee <= 160, '校正 ' + JSON.stringify(tracker.baseline));
-    // 不讓它校正（一開始就開始蹲，沒有站著不動）：門檻維持 160°，一下都算不到
+    assert.ok(tracker.baseline && tracker.baseline.knee <= 158, '校正 ' + JSON.stringify(tracker.baseline));
+    // 不讓它校正（一開始就開始蹲，沒有站著不動）：門檻維持 150°，一下都算不到
     const noCal = new WorkoutTracker('squat');
     feed(noCal, frames.slice(60));
     assert.equal(noCal.items.length, 0);
@@ -69,7 +73,7 @@ test('沿用錄製檔記下的校正結果（重播分析）：門檻和前傾�
     for (const bad of [null, {}, { knee: '158', tilt: 0 }, { knee: 158 }, { knee: NaN, tilt: 0 }]) {
         const u = new WorkoutTracker('squat');
         assert.equal(u.useBaseline(bad), false, JSON.stringify(bad));
-        assert.equal(u.counter.config.up, 160);
+        assert.equal(u.counter.config.up, 150);
     }
     assert.equal(new WorkoutTracker('pushup').useBaseline({ knee: 158, tilt: 0 }), false, '伏地挺身不校正');
 });

@@ -99,6 +99,15 @@ test('腳跟的基準：每一下用開始前站直的那 1 秒；人換了位�
     rep(-0.4 * shank / H);
     rep(0.3 * shank / H);
     assert.deepEqual([...seen], [], '換位置不算');
+    // 站起來膝蓋最多約 155° 的人（12/22 起 150° 就算站直）：也有基準，故意墊腳抓得到（以前要 160°，這種人整組都不判斷）
+    const lowPipe = new PosePipeline(), low = new FormChecker('squat');
+    const lowSeen = new Set();
+    let u = 0;
+    for (const d of [...Array(40).fill(0.16), ...Array.from({ length: 31 }, (_, i) => 0.16 + 0.84 * i / 30), ...Array(20).fill(1)]) {
+        const lm = move(demoLandmarks('squat', d), both('HEEL'), 0, -0.25 * shank / H * (d - 0.16) / 0.84);
+        low.update(lowPipe.process(lm, u += 33, W, H), u).errors.forEach(e => lowSeen.add(e.id));
+    }
+    assert.deepEqual([...lowSeen], ['heel'], '站直只到 155°，墊腳照樣抓');
     // 一開始就蹲著（前面沒有站直）：沒有基準，不判斷
     const fresh = new FormChecker('squat');
     const out = fresh.update(new PosePipeline().process(demoLandmarks('squat', 1), 33, W, H), 33);
