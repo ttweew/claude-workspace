@@ -17,7 +17,8 @@ test('正面也數的試算（12/9）：屁股離腳踝多高；四個點都要�
     const round = h => h.map(v => (v === null ? null : Math.round(v * 1000) / 1000));
     assert.deepEqual(round(hipHeights([hipFrame(0.5, 0.9), { t: 0, raw: null }, hipFrame(0.5, 0.9, 0.6), hipFrame(0.5, NaN)])), [0.39, null, null, null],
         '兩邊平均；可信度不到 0.65、點不在都不算');
-    assert.deepEqual(HIP_RULES, { squat: { down: 0.75, up: 0.9 }, lunge: { down: 0.8, up: 0.92 } }, '12/9 用 MM-Fit w00～w08 選好的門檻（選完才看其他資料）');
+    assert.deepEqual(Object.fromEntries(Object.entries(HIP_RULES).map(([k, r]) => [k, [r.down, r.up]])), { squat: [0.75, 0.9], lunge: [0.8, 0.92] },
+        '12/9 用 MM-Fit w00～w08 選好的門檻（選完才看其他資料）');
 
     const stand = n => Array(n).fill(0.4);
     const dip = d => [0.4, 0.37, 0.34, 0.31, d, d, d, d, d, 0.31, 0.34, 0.37];
