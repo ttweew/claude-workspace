@@ -167,7 +167,8 @@ const POINTS = 33;
 
 // 曲線顏色：膝綠、髖藍、肘橘；左邊實線、右邊虛線
 const COLORS = { KNEE: '#3DC98A', HIP: '#4CC3FF', ELBOW: '#FFB547' };
-const VIEW_COLORS = { side: '#3DC98A', oblique: '#FFC857', front: '#FF5C5C', none: 'rgba(255,255,255,0.18)' };
+// 拍攝方向：正面以前是紅色；12/14 起正面也數次數，不是做錯，改成灰色（12/22，紅色只留給做錯）
+const VIEW_COLORS = { side: '#3DC98A', oblique: '#FFC857', front: '#8C939A', none: 'rgba(255,255,255,0.18)' };
 const shown = new Set(['LEFT_KNEE', 'RIGHT_KNEE', 'LEFT_HIP', 'RIGHT_HIP']);
 let showRaw = false;
 let show3d = false;    // 曲線圖上加畫 3D 膝蓋角度（處理過的 3D 座標算的）
@@ -923,7 +924,7 @@ function drawSkeleton() {
     const seen = j => r.smoothVis[base + j] === 1;
     ctx.lineWidth = 2.5;
     ctx.lineCap = 'round';
-    ctx.strokeStyle = '#3DC98A';
+    ctx.strokeStyle = '#EDEBE6';   // 線是粉筆白，和鏡頭畫面一樣（js/ui/draw.js）；關節的顏色和圖表的線一樣
     ctx.beginPath();
     for (const [a, b] of BONES) {
         const ia = P[a], ib = P[b];
@@ -937,7 +938,7 @@ function drawSkeleton() {
         if (!seen(j)) continue;
         ctx.fillStyle = COLORS[key.split('_')[1]];
         ctx.beginPath();
-        ctx.arc(...at(r.smooth, j), 3.5, 0, Math.PI * 2);
+        ctx.arc(...at(r.smooth, j), 4, 0, Math.PI * 2);
         ctx.fill();
     }
     // 重心（和鏡頭畫面一樣的記號）

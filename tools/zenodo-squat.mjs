@@ -11,7 +11,7 @@ import { readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { analyzeRecording, VIEW_CODES } from '../js/data/replay-core.js';
-import { judgeRep } from '../js/analysis/ai-judge.js';
+import { judgeRep, modelSource } from '../js/analysis/ai-judge.js';
 import { errorShort } from '../js/analysis/form.js';
 import { VIEW_NAMES } from '../js/analysis/view.js';
 import { HIP_RULES, hipHeights, hipCount } from './hip-count.mjs';
@@ -186,7 +186,7 @@ export function depthRows(results) {
     }).filter(r => r.n);
 }
 
-// 4. 網站現在的 AI 模型（合成資料訓練，js/analysis/ai-model.js）：有網站說法的那幾種，AI 和規則各猜對幾下
+// 4. 網站現在的 AI 模型（js/analysis/ai-model.js；深蹲 12/15 起加了 Mendeley 的真人訓練，沒看過這份）：有網站說法的那幾種，AI 和規則各猜對幾下
 export function aiRows(results) {
     return [...CLASSES].filter(([, info]) => info.truth).map(([folder, info]) => {
         let n = 0, ai = 0, rule = 0;
@@ -243,7 +243,7 @@ export function reportLines({ results, skipped }, { aspect = ASPECT, fps = 30 } 
             + (r.median === null ? '—' : r.median + '°（' + r.low + '～' + r.high + '°）') + ' |');
     }
 
-    lines.push('', '## 4. AI 模型（網站現在的，用合成的火柴人訓練）', '', '| 資料集的標籤 | 下數 | AI 模型猜對 | 規則猜對 |', '|---|---|---|---|');
+    lines.push('', '## 4. 網站現在的 AI 模型', '', modelSource('squat') + '。', '', '| 資料集的標籤 | 下數 | AI 模型猜對 | 規則猜對 |', '|---|---|---|---|');
     const ai = aiRows(results);
     if (!ai.length) lines.push('| （沒有數到的） | 0 | — | — |');
     for (const r of ai) lines.push('| ' + r.info.name + ' | ' + r.n + ' | ' + frac(r.ai, r.n) + ' | ' + frac(r.rule, r.n) + ' |');

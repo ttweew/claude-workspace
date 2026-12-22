@@ -23,7 +23,7 @@ claude-workspace/
 ├── battle.html         雙人對戰（12/1）：兩個人並排做同一個動作，YOLO 一次找到每一個人，各數各的，誰先做到目標誰贏
 ├── help.html           使用說明
 ├── 404.html            網址打錯時看到的「找不到這一頁」（12/22；GitHub Pages 自己會用這個檔名，連結要寫從網站根目錄開始的完整路徑）
-├── results.html        研究成果（使用說明底下：目前量到的數字整理成一頁，報告時打開；10/28）
+├── results.html        研究成果（使用說明底下：目前量到的數字整理成一頁，報告時打開；10/28；12/22 加公開資料的真人，數字的出處在 docs/public-data.md）
 ├── sw.js               離線功能（Service Worker；瀏覽器規定要放在網站最外層）
 ├── LICENSE             授權全文：GNU AGPL-3.0（11/22 起整個專案；README 的「授權」）
 ├── manifest.webmanifest  加到手機主畫面（10/29）：名稱、圖示、從主畫面打開沒有網址列、長按圖示的四個動作捷徑
@@ -64,9 +64,10 @@ claude-workspace/
 │                       mendeley.mjs 公開資料集 Mendeley（三支手機同時拍的深蹲、伏地挺身，模型對照頁算的錄製檔）：拍攝角度、數次數、站直的門檻試算、做對做錯（12/10，見 mendeley.md）、
 │                       real-mix.mjs 網站的 AI 加真人資料會不會變好：Mendeley 做對的深蹲、伏地挺身＋用他們的動作做出來的錯，四種訓練法、另外三份資料只拿來測（12/15，見 real-mix.md）、
 │                       og-image.html 分享網址時的預覽圖（用瀏覽器截成 icons/og.png，見第六節；12/22）、
+│                       squat-depth.mjs 深蹲要蹲多深才算到位：三份有標深度的公開資料放在一起比、試算門檻（12/22，問老師用，見 public-data.md）、
 │                       xlsx.mjs 讀 Excel 檔的第一個工作表（不裝套件，ALEX-GYM-1 的評分表用）
 ├── tests/              自動測試（node --test tests/）
-├── docs/               文件（這份、資料格式、設計規劃、日後改進；YOLO 的校正和自己訓練：yolo-training.md；公開資料集 EC3D：ec3d.md、Zenodo 深蹲：zenodo-squat.md、MM-Fit：mmfit.md、ALEX-GYM-1：alexgym.md、Mendeley：mendeley.md；AI 加真人資料：real-mix.md）
+├── docs/               文件（這份、資料格式、設計規劃、日後改進；YOLO 的校正和自己訓練：yolo-training.md；五份公開資料的總表、研究成果頁的出處：public-data.md；公開資料集 EC3D：ec3d.md、Zenodo 深蹲：zenodo-squat.md、MM-Fit：mmfit.md、ALEX-GYM-1：alexgym.md、Mendeley：mendeley.md；AI 加真人資料：real-mix.md）
 └── .github/workflows/  自動化：發布網站、每次推送時跑測試
 ```
 
@@ -291,7 +292,7 @@ npm test
 | `tests/protractor.test.mjs` | 照片量角器：三個點的角度（直角、一直線、重疊、縮放不變）；AI 的點算出來和網站的角度一樣；看不清楚的點不用；存進驗證實驗 A 的清單（來源、統計、CSV 最後一欄）；被改過的來源；記下的一筆寫上模型、另一個模型的角度（11/22） |
 | `tests/library.test.mjs` | 錄影：暫停中不錄、已錄時間和錄製上限不算暫停、暫停的地方時間空一段（`meta.pauses`）；錄製檔清單被改過的項目整理掉；zip 的檔名、大小、CRC、解壓縮後一樣 |
 | `tests/ui.test.mjs` | 大字儀表板：前鏡頭左側那組在畫面左邊、後鏡頭對調；看不到顯示「—」；被擋住的那一側變淡，門檻附近不會一直閃；用 YOLO 時照靠近鏡頭的那一側（11/22）。提示音：還沒走進畫面不響、離開 1 秒後響且最多提醒 3 次、站位提示換來換去至少隔 2 秒、腳被擋住不響。每秒格數：鏡頭兩次叫醒之間送來幾格都算到。示範動畫：最低點的角度符合重點字、骨頭長度不變、不會穿過地面；點畫面的位置換回鏡頭畫面的座標（11/22） |
-| `tests/design.test.mjs` | 設計標準（12/22，[design-plan.md](design-plan.md)「第二輪」）：樣式表的字級、圓角、動畫時間、曲線只用固定的幾種；滑鼠效果都限定有滑鼠的裝置；按鈕按下去有反應；每一頁都有「跳到主要內容」、分享預覽；數字和單位不拆開 |
+| `tests/design.test.mjs` | 設計標準（12/22，[design-plan.md](design-plan.md)「第二輪」）：樣式表的字級、圓角、動畫時間、曲線只用固定的幾種；滑鼠效果都限定有滑鼠的裝置；綠色、紅色只用在有意思的地方；按鈕按下去有反應；每一頁都有「跳到主要內容」、分享預覽；數字和單位不拆開 |
 | `tests/growth.test.mjs` | 成長曲線：一天一個點的每一種數字（和總結的到位比例一樣）、這台裝置＋雲端同一筆只算一次、最多 30 天、那一句話、不認得的動作和數字；雲端讀回來的用上傳的同一套條件檢查 |
 | `tests/features.test.mjs` | AI 模型的特徵（11/2）：持續 0.4 秒的最大值（一閃而過的不算、看不到就斷開、照時間不是照格數）、規則不檢查時不量、棒式只看一直線的那段、每個動作的欄位、被改壞的數字；合成的四位受測者每一下每條規則：規則報錯 ⇔ 特徵 > 門檻（504 個） |
 | `tests/dataset.test.mjs` | AI 模型的資料（11/2）：一組 → 每一下一列、標記是這組要做的、規則的判斷另外一份；CSV 的欄位、留空、防公式；摘要；合成的實測檔整個流程（重錄的不放、不是實測檔的說原因、順序和實測報表一樣）；命令列工具 |
@@ -337,6 +338,8 @@ npm test
 | `tests/score-card.test.mjs` | 成績單（12/22）：每一下的記號、圓環的格子、目標、三格數字、和以前比、時間怎麼寫、最近 7 天；被改過的紀錄當作沒有 |
 | `tests/depth-gauge.test.mjs` | 深度計（12/22）：圈和字跟著角度走、到位才變綠、棒式照目標、正面看屁股的高度；計次的結果和沒有深度計時一樣 |
 | `tests/placing.test.mjs` | 教人擺手機（12/22）：本來就站好的不出現、一步一步的順序、6 秒照他的、趴著的動作、手機斜了；手機的角度直拿橫拿都對；感測器要不要先問 |
+| `tests/results.test.mjs` | 研究成果頁（12/22）：長條、百分比和旁邊的幾分之幾一樣、最上面的合計是下面每一列加起來的、每個數字在 `docs/public-data.md` 都找得到、深度的圖沒有超出刻度、目錄沒有漏、外面的連結和授權；公開資料的報告照網站現在的模型寫 AI 用什麼訓練 |
+| `tests/squat-depth.test.mjs` | 深蹲蹲多深的試算（12/22，`tools/squat-depth.mjs`）：四分之一、中位數、四分之三和 ALEX-GYM-1 的報告同一種算法，門檻「以下」含剛好等於，讀不到資料不當掉 |
 | `tests/empty-set.test.mjs` | 一下都沒數到（12/22）：照順序找第一個卡住的地方、寫的門檻和計次的一樣、太短不說、切到別的 App 的時間不算 |
 | `tests/share-card.test.mjs` | 成績圖卡（12/22）：數字和成績單一樣、進步才寫、骨架挑最好的一下、沒有深度就不畫長條；圖用哪一種方式送出去 |
 | `tests/back.test.mjs` | 手機的「上一頁」（12/22，假的瀏覽紀錄）：先收一層、多放的格子退乾淨、一層換一層、重新整理 |
@@ -378,6 +381,7 @@ npm run test:browser
 | `tests/browser/place.test.mjs` | 教人站好（12/22）：太近 → 面對鏡頭 → 側身一步一步打勾，說的話和語音同一句；本來就站好的看不到；趴著的動作、框跟著人翻；iPhone 按了同意才量；六種螢幕的版面 |
 | `tests/browser/share.test.mjs` | 分享成績（12/22）：手機傳出去的是一張 PNG、電腦複製和存檔、Esc／上一頁／點旁邊只收起小視窗、五種螢幕都看得到整張圖 |
 | `tests/browser/states.test.mjs` | 出狀況時（12/22）：鏡頭打不開（iPhone、LINE、被別的程式用走）、做到一半鏡頭斷掉、一下都沒數到、AI 載不起來再按「重新載入」 |
+| `tests/browser/results.test.mjs` | 研究成果頁（12/22）：長條照比例、深度圖的圓點和 90° 虛線在對的位置（320～1280 四種寬度）；印出來是白底黑字、長條和圖照印、「要問老師的」自己一頁 |
 | `tests/consistency.test.mjs` | 資料一致性（11/1 保養）：同一串合成骨架、像瀏覽器一樣有小數的時間，運動時（首頁）的算法和「錄製程式存成 JSON → 重播的程式」算出來的總結、疲勞分析、流暢度、穩定度一模一樣（錄製檔的時間以前四捨五入到整數毫秒時會差 0.1） |
 | `tests/browser/consistency.test.mjs` | 資料一致性（11/1 保養）：同一次運動（首頁做 8 下深蹲、棒式 26 秒，同時錄製），手機上的總結、每一下的圖、疲勞分析、流暢度、穩定度、這台裝置的紀錄、CSV、成長曲線，雲端上傳的那一筆，重播分析讀同一個錄製檔，數字都一樣；棒式撐到一半才錄、還在撐就停止錄製的檔案，重播都寫出來；重播分析每一下的 AI 判斷和 node 算的一樣（11/4）；運動中每一下提示的 AI 那一行（和規則不一樣的藍色）和重播分析每一下一樣、首頁總結和重播分析的 AI 那一句一字不差（11/7） |
 | `tests/browser/ai.test.mjs` | AI 判斷（11/4）：重播分析每一下的「AI 判斷（把握）」和 node 用同一套程式算的一樣、和規則不一樣的標出來、上面一句（一樣幾下、實測檔各猜對幾下、訓練時看過的不能算數）、手機寬度、axe-core；實測報表 AI 模型和規則各猜對幾列 |
@@ -419,6 +423,7 @@ npm run test:browser
 | 換 YOLO 的模型檔（例如自己訓練的） | `tools/export-yolo.py` 轉檔，放進 `models/yolo/`；`js/config.js` 的 `YOLO_FILES`（檔名、大小）、`sw.js` 的 `AI_SHA256`、`models/yolo/README.md` 的表 |
 | 自己訓練有腳跟、腳尖的 YOLO | 照 [yolo-training.md](yolo-training.md)：`tools/yolo-dataset.py`（影片＋MediaPipe 的錄製檔 → 訓練資料）、`tools/yolo-train.py`（訓練、轉檔）；放進網站時 `js/ai/models.js` 那一筆寫 `feet: true`、`kpts: 21`，首頁選單是 `js/ai/model-choice.js` 的 `MODEL_CHOICES`、`js/pages/main.js` 的 `MODEL_TEXT`、`MODEL_GROUPS` |
 | 換成另一個模型時門檻要改多少 | 模型對照頁下載兩份錄製檔，`node tools/calibrate-models.mjs A.json B.json`（[yolo-training.md](yolo-training.md) 第 5 步）；門檻在 `js/analysis/` 的設定 |
+| 五份公開資料全部重算（改了計次、判斷錯誤的規則以後） | 照 [public-data.md](public-data.md)「怎麼重算」，約 1 分半；總表和研究成果頁一起改，`tests/results.test.mjs` 會核對兩邊一樣 |
 | 用公開資料集（EC3D）算網站在真人身上準不準 | 照 [ec3d.md](ec3d.md)：`tools/ec3d-export.py`（作者的 pickle → JSON）、`node tools/ec3d.mjs datasets/ec3d/ec3d.json`（報告）；標籤怎麼對到網站的說法在 `tools/ec3d-convert.mjs` 的 `LABELS` |
 | 用 Zenodo 的深蹲資料（MediaPipe 的 CSV）算網站準不準 | 照 [zenodo-squat.md](zenodo-squat.md)：`node tools/zenodo-squat.mjs datasets/zenodo-squat`；資料夾怎麼對到網站的說法在 `tools/zenodo-squat.mjs` 的 `CLASSES`，畫面寬高比 `--aspect` |
 | 用影片＋標註（MM-Fit）算網站的伏地挺身、深蹲、弓箭步數得準不準、門檻改了會怎樣 | 照 [mmfit.md](mmfit.md)：剪出每一組 → 模型對照頁算兩個模型的錄製檔 → `node tools/mmfit.mjs 標註資料夾 錄製檔資料夾 [--exercise squats]`；要試的伸直門檻在 `tools/mmfit.mjs` 的 `UP_TRIALS` |

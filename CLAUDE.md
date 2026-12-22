@@ -44,6 +44,7 @@
 - 故意先做簡單版、知道有限制的地方，註解用「捷徑：」開頭，寫限制是什麼、什麼時候要改。`grep -rn "捷徑：" js/` 一次列出來（期末報告的「限制與未來工作」用得到）。
 - 外部來的資料都當成可能被改過，包括網址參數、錄製檔、localStorage。先比對清單（例如 `isWorkout`），不要直接拿去查物件（`constructor` 這種名字查得到東西）。
 - 同一個數字在畫面、提示、總結要一樣（例如秒數一律無條件捨去）。
+- 改了計次、判斷錯誤的規則：五份公開資料要重算（docs/public-data.md「怎麼重算」，約 1 分半），總表和研究成果頁一起改（`tests/results.test.mjs` 會核對）。
 - 網站只透過 `js/cloud/` 用雲端。上傳的欄位改了，要同時改 `js/cloud/sync.js` 和 `firestore.rules`。
 - 換 MediaPipe 版本或模型：`js/config.js`，以及 `sw.js` 的版本號、`AI_CACHE` 和 `AI_SHA256` 指紋。
 - 每一頁的 `<meta http-equiv="Content-Security-Policy">`（CSP）九頁一模一樣；加新的外部網址或改頁面裡的程式要一起改（`tests/csp.test.mjs`）。

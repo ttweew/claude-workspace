@@ -587,7 +587,7 @@ h1 .accent {
 .share-row button {
     min-height: 44px;
     padding: 0 14px;
-    border: 1px solid rgba(61, 201, 138, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.24);
     border-radius: 12px;
     background: transparent;
     color: var(--text);
@@ -747,7 +747,6 @@ h2 {
 }
 .val-stats {
     margin: 10px 0 0;
-    color: var(--accent);
     font-weight: 600;
 }
 /* 準確度比賽（11/22）：各模型的平均誤差、同一張照片誰比較準，一行一句 */
@@ -1021,10 +1020,10 @@ h2 {
 .actual-form button {
     min-height: 44px;
     padding: 0 14px;
-    border: 1px solid var(--accent);
+    border: 1px solid rgba(255, 255, 255, 0.24);
     border-radius: 12px;
     background: transparent;
-    color: var(--accent);
+    color: var(--text);
     font: inherit;
     font-size: 14px;
     cursor: pointer;
@@ -1523,7 +1522,7 @@ a {
 }
 @media (hover: hover) {
     .toc a:hover {
-        border-color: var(--accent);
+        border-color: rgba(255, 255, 255, 0.45);
     }
 }
 /* 檢查這支手機 */
@@ -3540,7 +3539,7 @@ code {
 /* 使用說明：實測任務卡（組員實測那天照著做，做完打勾） */
 .task-card {
     padding: 16px;
-    border: 1px solid rgba(61, 201, 138, 0.4);
+    border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--surface);
 }
@@ -3646,7 +3645,7 @@ code {
 }
 .result-table tbody th {
     white-space: nowrap;
-    color: var(--accent);
+    color: var(--text);   /* 12/22：以前是綠色，綠色只留給做對、完成 */
 }
 .exp {
     display: grid;

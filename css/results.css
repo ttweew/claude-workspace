@@ -27,6 +27,11 @@
     font-size: 14px;
     line-height: 1.5;
 }
+.stat-of {
+    color: var(--muted);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
 @media (max-width: 640px) {
     .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .stat-value { font-size: 28px; }
@@ -45,3 +50,249 @@
 /* 列標題（裝置名稱「Windows 筆電（Chrome）」）可以換行：320 寬的手機上三欄的表格才放得下，不用左右捲動
    （只有這張表：其他兩欄的表格列標題很短，不換行比較好讀） */
 .results .device-table tbody th { white-space: normal; }
+
+/* ---------- 比例的長條（12/22）：數字寫在旁邊，長條只是讓人一眼比得出高低 ----------
+   顏色照全站的標準：綠色只留給做對、紅色只留給做錯，所以比例用粉筆白、「以前」用灰色 */
+.results h3 small, .bar-table tbody th small, .deg-name small {
+    display: block;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+}
+.bar-table caption {
+    padding: 0 6px 6px;
+    font-weight: 700;
+    text-align: left;
+}
+.bar-table tbody th {
+    width: 42%;
+    white-space: normal;
+}
+.bar-table td { vertical-align: middle; }
+.meter {
+    display: grid;
+    grid-template-columns: 7em minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+}
+.ratio {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.bar {
+    display: block;
+    height: 8px;
+    border-radius: 0 8px 8px 0;
+    background: var(--line);
+}
+.bar > span {
+    display: block;
+    width: calc(var(--v) * 1%);
+    height: 100%;
+    border-radius: inherit;
+    background: var(--chalk);
+}
+/* 「判得對不對」兩張表：電腦上並排，手機上一張接一張 */
+.bar-cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+    gap: 16px 32px;
+    align-items: start;
+}
+.bar-cols .meter { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.results .bar-block + .prose, .results .bar-cols + .prose { margin-top: 12px; }
+
+/* 改之前、改之後：同一批影片各算一次，兩條上下放 */
+.ba-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+    gap: 10px;
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.ba {
+    display: grid;
+    gap: 6px;
+    align-content: start;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+.results .ba h3 {
+    margin: 0 0 6px;
+    font-size: 16px;
+    line-height: 1.5;
+}
+.ba-row {
+    display: grid;
+    grid-template-columns: 2.4em minmax(0, 1fr) 4.4em;
+    gap: 10px;
+    align-items: center;
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+}
+.ba-row .ratio { text-align: right; }
+.ba-row.was { color: var(--muted); font-weight: 400; }
+.ba-row.was .bar > span { background: var(--muted); }
+.ba-why {
+    margin: 6px 0 0;
+    color: var(--muted-2);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* 蹲多深（給老師看的圖）：左邊 40°、右邊 110°，90° 是網站現在的標準 */
+.deg-chart {
+    max-width: 760px;
+    margin: 16px 0;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+.deg-chart figcaption {
+    margin-bottom: 10px;
+    color: var(--muted-2);
+    font-size: 14px;
+    line-height: 1.6;
+}
+.deg-group {
+    margin: 10px 0 2px;
+    font-size: 14px;
+    font-weight: 700;
+}
+/* 一排三格：名稱、刻度、幾度；手機上名稱和幾度在上面、刻度自己一排（--name、--value 歸零） */
+.deg-plot {
+    --name: 10em;
+    --value: 2.6em;
+    --gap: 14px;
+    position: relative;
+}
+/* 網站現在的標準：一條從上到下的虛線，畫在最底下，圓點、橫條蓋在上面 */
+.deg-plot::before {
+    content: "";
+    position: absolute;
+    top: 22px;
+    bottom: 28px;
+    left: calc(var(--name) + var(--gap) + (100% - var(--name) - var(--value) - 2 * var(--gap)) * 50 / 70);
+    border-left: 1px dashed var(--muted);
+}
+.deg-row {
+    display: grid;
+    grid-template-columns: var(--name) minmax(0, 1fr) var(--value);
+    column-gap: var(--gap);
+    align-items: center;
+}
+.deg-name { line-height: 1.4; }
+.deg-name small { display: inline; margin-left: 6px; white-space: nowrap; }
+.deg-value {
+    font-weight: 700;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.deg-track {
+    position: relative;
+    align-self: stretch;
+    min-height: 34px;
+}
+.deg-half, .deg-dot {
+    position: absolute;
+    top: 50%;
+    background: var(--deg-color);
+}
+.deg-row.good { --deg-color: var(--accent); }
+.deg-row.shallow { --deg-color: var(--attn); }
+.deg-half {
+    left: calc((var(--from) - 40) / 70 * 100%);
+    width: calc((var(--to) - var(--from)) / 70 * 100%);
+    height: 6px;
+    margin-top: -3px;
+    border-radius: 8px;
+    opacity: 0.4;
+}
+.deg-dot {
+    left: calc((var(--at) - 40) / 70 * 100%);
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    border: 2px solid var(--surface);
+    border-radius: 999px;
+}
+.deg-head .deg-track, .deg-axis .deg-track { min-height: 24px; }
+.deg-limit, .deg-axis .deg-track span {
+    position: absolute;
+    top: 0;
+    translate: -50% 0;
+    white-space: nowrap;
+    font-size: 14px;
+}
+.deg-limit {
+    left: calc((90 - 40) / 70 * 100%);
+    padding: 0 6px;
+    background: var(--surface);
+    font-weight: 700;
+}
+.deg-axis .deg-track span {
+    left: calc((var(--at) - 40) / 70 * 100%);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+.deg-axis { margin-top: 6px; }
+.deg-axis .deg-name { color: var(--muted); font-size: 14px; }
+
+@media (max-width: 640px) {
+    /* 手機：數字在上、長條在下，長條才夠長 */
+    .meter { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .bar-table tbody th { width: 50%; }
+    .deg-plot { --name: 0em; --value: 0em; --gap: 0px; }
+    .deg-row { grid-template: "name value" "track track" / minmax(0, 1fr) auto; }
+    .deg-name { grid-area: name; }
+    .deg-value { grid-area: value; }
+    .deg-track { grid-area: track; min-height: 26px; }
+    .deg-head { grid-template: "track" / minmax(0, 1fr); }
+    .deg-axis { grid-template: "track" "name" / minmax(0, 1fr); }
+    .deg-head .deg-name, .deg-head .deg-value, .deg-axis .deg-value { display: none; }
+}
+/* 「猜對的比例」四欄：手機上也放得下，數字置右好比較；電腦上不拉滿，數字才不會離太遠 */
+.ai-table { max-width: 640px; }
+.ai-table td, .ai-table thead th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- 列印、存成 PDF（12/22）：書面報告直接附這一頁 ----------
+   以前直接印：瀏覽器把深色底拿掉、白字變成淺灰色，長條和圖全部不見。這裡換成白底黑字，長條、圓點照印 */
+@media print {
+    :root {
+        color-scheme: light;
+        --bg: #FFFFFF;
+        --surface: #FFFFFF;
+        --line: rgba(0, 0, 0, 0.18);
+        --text: #16181A;
+        --muted: #55595E;
+        --muted-2: #3C4044;
+        --chalk: #2B2F33;
+        --accent: #1E8F5E;      /* 綠、黃在白紙上要深一點才看得清楚 */
+        --attn: #B97F00;
+        --info: #0B5CA0;
+    }
+    /* 導覽列、目錄、頁尾是在螢幕上按的，紙上不用 */
+    .site-nav, .skip-link, .results .toc, .results footer, .results .screen-only { display: none; }
+    .page { max-width: none; padding: 0; }
+    .results section { break-inside: auto; }
+    .bar, .bar > span, .deg-half, .deg-dot { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    /* 卡片、圖、表格的一列不切成兩頁；標題不會自己留在上一頁的最下面 */
+    .stat, .ba, .deg-chart, .source-table, .results tr, .results li { break-inside: avoid; }
+    .results h2, .results h3, .bar-table caption { break-after: avoid; }
+    .bar-cols, .ba-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ba-row.was .bar > span { background: #9AA0A6; }
+    /* 「要問老師的」自己一頁：可以只印這一頁帶去問 */
+    #depth { break-before: page; }
+    #depth + section { break-before: page; }
+    /* 紙上按不到連結：出處把網址印出來 */
+    .results .note a[href^="http"]::after {
+        content: " " attr(href);
+        word-break: break-all;
+    }
+}

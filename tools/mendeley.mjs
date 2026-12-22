@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseRecording, analyzeRecording, needsFrameSize } from '../js/data/replay-core.js';
 import { keyOfFile, profileOf, hasFeet } from '../js/ai/models.js';
-import { judgeRep } from '../js/analysis/ai-judge.js';
+import { judgeRep, modelSource } from '../js/analysis/ai-judge.js';
 import { errorShort, unjudgedRules } from '../js/analysis/form.js';
 import { VIEW_NAMES } from '../js/analysis/view.js';
 import { SQUAT_CONFIG } from '../js/analysis/squat.js';
@@ -355,7 +355,8 @@ export function reportLines({ videos, skipped, trials = [] }) {
         }
     }
 
-    lines.push('', '## 6. 網站現在的 AI 模型（用合成的火柴人訓練）：說做對的下數', '', '| 模型 | 動作 | 資料集 | AI 說做對 |', '|---|---|---|---|');
+    lines.push('', '## 6. 網站現在的 AI 模型：說做對的下數', '', ...Object.values(EXERCISES).map(e => '- ' + e.name + '：' + modelSource(e.workout).replace(/^示範：/, '') + '。'),
+        '- 12/15 起網站的 AI 就是用這份資料訓練的（做對的側面影片）：這些人它看過，數字會偏高，不能拿來說 AI 有多準；沒看過的人考幾分見 docs/real-mix.md。', '', '| 模型 | 動作 | 資料集 | AI 說做對 |', '|---|---|---|---|');
     for (const r of reps) lines.push('| ' + who(r.side) + ' | ' + EXERCISES[r.exercise].name + ' | ' + QUALITY_NAMES[r.quality] + ' | ' + pct(r.aiGood, r.aiN) + ' |');
 
     lines.push('', '## 7. 深度（側面拍、網站有數到的，最低的角度）', '', '| 模型 | 動作 | 資料集 | 到位 | 再低一點 | 太淺 | 最低的角度（中位數） | 網站的到位 |', '|---|---|---|---|---|---|---|---|');
