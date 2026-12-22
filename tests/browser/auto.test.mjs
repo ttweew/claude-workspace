@@ -39,9 +39,9 @@ test('打開「AI 全自動」、自由模式開鏡頭：認出深蹲就自己�
     assert.equal(await page.evaluate(() => localStorage.getItem('aiAuto')), '1');
     await page.click('#startBtn');
     await page.waitForFunction(() => !document.getElementById('stage').hidden, null, { timeout: 10000 });
-    await page.waitForFunction(() => /^你現在站著/.test(document.getElementById('activityText').textContent), null, { timeout: 20000 });
+    await page.waitForFunction(() => /^現在沒在做動作/.test(document.getElementById('activityText').textContent), null, { timeout: 20000 });
     const standing = await card(page);
-    assert.deepEqual(standing, { hidden: false, title: 'AI 全自動', text: '你現在站著；開始做動作，AI 認出來就自動開始數', button: null });
+    assert.deepEqual(standing, { hidden: false, title: 'AI 全自動', text: '現在沒在做動作；開始做，AI 認出來就自動開始數', button: null });
     // 開始深蹲：自己換成深蹲（和選深蹲一樣：開始數、記住選的動作）
     await page.waitForFunction(() => !document.getElementById('hudRepsBox').hidden, null, { timeout: 30000 });
     assert.equal(await page.evaluate(() => localStorage.getItem('workout')), 'squat');

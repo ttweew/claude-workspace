@@ -1,7 +1,9 @@
 // AI 自動辨識動作（11/8）：看最近 3 秒的骨架，AI 模型猜你在做哪一個動作（站著、深蹲、伏地挺身、棒式、弓箭步）
 // 首頁自由模式寫出猜的動作、一鍵切換過去；重播分析寫出這段錄影 AI 猜是什麼動作
-// 模型和 ai-judge.js 同一套 Random Forest（forest.js），模型檔 activity-model.js 是 tools/train-activity.mjs 用合成的火柴人
-// （示範動畫）訓練的示範；真人的錄製檔來了用同一個指令重新訓練
+// 模型和 ai-judge.js 同一套 Random Forest（forest.js），模型檔 activity-model.js 是 tools/train-activity.mjs 訓練的：
+//   12/23 起用公開資料的真人（MM-Fit、Mendeley）、模擬的人（各種方向、步伐、快慢）、火柴人一起訓練。
+//   以前只用火柴人，考火柴人 100%，考真人幾乎都說「還不確定」：AI 全自動遇到真人，MM-Fit 深蹲 64 組、弓箭步 62 組一組都不會自己開始數。
+//   換成真人訓練後，拿沒看過的人考，三個動作 191 組有 190 組自己開始數（docs/activity.md）
 //
 // 為什麼看「一段時間」：一格看不出深蹲和站著（深蹲站直的那一格和站著一樣），要看膝蓋有沒有一直彎下去又起來
 // 為什麼是 3 秒：合成資料一下（下去、停、起來、站直休息）是 2.5～4 秒，3 秒裡一定看得到一部分的動作。
@@ -12,9 +14,10 @@ import { P, isVisible } from '../skeleton/landmarks.js';
 import { predictModel } from './forest.js';
 import MODEL from './activity-model.js';
 
-// 猜的種類（模型檔的 classes 也是這個順序）和中文
+// 猜的種類（模型檔的 classes 也是這個順序）和中文。
 export const ACTIVITIES = ['stand', 'squat', 'pushup', 'plank', 'lunge'];
-export const ACTIVITY_NAMES = { stand: '站著', squat: '深蹲', pushup: '伏地挺身', plank: '棒式', lunge: '弓箭步' };
+//   stand 是「沒在做動作」：站著、走動、坐著、趴著休息都算（12/23；以前只學過站著不動，休息時常被猜成伏地挺身、棒式）
+export const ACTIVITY_NAMES = { stand: '休息', squat: '深蹲', pushup: '伏地挺身', plank: '棒式', lunge: '弓箭步' };
 export const WINDOW_MS = 3000;   // 看最近 3 秒
 export const STEP_MS = 500;      // 每 0.5 秒猜一次（每一格都猜沒有必要：3 秒裡只多了一格，猜的結果幾乎一樣）
 const MIN_SPAN = 0.9;            // 這一段至少有 2.7 秒的資料（剛開鏡頭的前 2.7 秒不猜）
@@ -22,12 +25,21 @@ const MIN_PRESENT = 0.7;         // 這一段至少 7 成的格子看得到人
 
 // 模型用的特徵（順序就是模型檔的 features）
 //   tilt：身體（肩膀中間 → 髖部中間）和垂直線差幾度：站著約 0°、趴著約 70～90°；tiltRange：這段時間變了多少
-//   knee、hip、elbow：膝、髖、手肘角度（左右平均）的平均、最小、這段時間變了多少（最大 − 最小）
-//   kneeDiff、hipDiff：左右差幾度（弓箭步前腳、後腳的髖差很多）
-//   hipMove、shoulderMove：髖部、肩膀上下移動多少（除以身體長度：離鏡頭遠近不影響）
-//   spread：兩腳踝前後（畫面左右）分開多遠（除以身體長度；弓箭步約 1 倍以上，深蹲、伏地挺身、棒式兩腳併在一起）
-export const ACTIVITY_FEATURES = ['tilt', 'tiltRange', 'knee', 'kneeMin', 'kneeRange', 'hip', 'hipMin', 'hipRange',
-    'elbow', 'elbowMin', 'elbowRange', 'kneeDiff', 'hipDiff', 'hipMove', 'shoulderMove', 'spread'];
+//   tiltEnd、legsEnd：最後半秒的 tilt、legs（下面）。趴下去準備時先蹲下、手撐地，前半段和深蹲一樣，最後是趴著還是站著才分得出來
+//   knee、hip、elbow：膝、髖、手肘角度（左右平均）的平均；kneeRange、elbowRange：這段時間變了多少
+//   hipDiff、hipDiffMax：左右髖差幾度的平均、最大（弓箭步前腳、後腳差很多）
+//   spread：兩腳踝前後（畫面左右）分開多遠；step：這個距離變了多少（弓箭步腳會踩出去、收回來，深蹲從頭到尾一樣）
+//   hipMove、shoulderMove、handsMove：髖部、肩膀、手腕上下移動多少（伏地挺身手不動、肩膀動；深蹲髖部動）
+//   legs、legsMin：髖部比腳踝高多少的平均、最低（站著約 1.3、蹲下去變小、趴著接近 0）；hands：手腕比肩膀低多少
+//   kneeGap：兩個膝蓋一高一低最多差多少；kneeTurn、ankleTurn：這個高低差、腳踝的高低差變了多少
+//     弓箭步蹲下去才一高一低。斜著拍的深蹲兩個膝蓋也一高一低，但從頭到尾一樣，所以要看「變了多少」，只看差多少會認錯
+// 後面這幾個（12/23）從哪個方向拍都看得到；角度面對鏡頭時會被壓扁，只靠角度認不出正面的動作
+// 「變了多少」「最大」「最低」看第 5～95 百分位：真人的點偶爾跳一下，取最大最小會被那一格帶走
+export const ACTIVITY_FEATURES = ['tilt', 'tiltRange', 'tiltEnd', 'knee', 'kneeRange', 'hip', 'elbow', 'elbowRange', 'hipDiff', 'hipDiffMax', 'spread', 'step',
+    'hipMove', 'shoulderMove', 'handsMove', 'legs', 'legsMin', 'legsEnd', 'hands', 'kneeGap', 'kneeTurn', 'ankleTurn'];
+const END_MS = 500;              // 最後這麼久的平均（tiltEnd、legsEnd）
+const LOOSE = 0.5;               // 膝蓋、腳踝、手腕只看大概在哪裡，可信度放寬（和 press-count.js 一樣）
+const WIDE = 1.25;               // 量長度用身體長或肩寬的 1.25 倍（大約一樣長），取大的：面對手機趴著時身體在畫面上只剩一點點長
 
 const round1 = v => Math.round(v * 10) / 10;
 const round3 = v => Math.round(v * 1000) / 1000;
@@ -57,15 +69,26 @@ export function frameValues(p) {
     const body = Math.hypot(shoulder.x - hip.x, shoulder.y - hip.y);
     if (!(body > 0)) return null;
     const knee = pair(p.angles, 'KNEE'), hipAngle = pair(p.angles, 'HIP'), elbow = pair(p.angles, 'ELBOW');
-    const la = lm[P.LEFT_ANKLE], ra = lm[P.RIGHT_ANKLE];
+    const la = lm[P.LEFT_ANKLE], ra = lm[P.RIGHT_ANKLE], ls = lm[P.LEFT_SHOULDER], rs = lm[P.RIGHT_SHOULDER];
     const spread = la && ra && isVisible(la) && isVisible(ra) ? Math.abs(la.x - ra.x) * w / body : null;
+    const wide = ls && rs && isVisible(ls) && isVisible(rs) ? Math.hypot((ls.x - rs.x) * w, (ls.y - rs.y) * h) : 0;
+    const ankle = loose(lm, P.LEFT_ANKLE, P.RIGHT_ANKLE, h), wrist = loose(lm, P.LEFT_WRIST, P.RIGHT_WRIST, h), knees = loose(lm, P.LEFT_KNEE, P.RIGHT_KNEE, h);
     return {
         // 畫面的 y 往下：肩膀在髖部上面時 shoulder.y − hip.y 是負的
         tilt: Math.atan2(Math.abs(shoulder.x - hip.x), hip.y - shoulder.y) * 180 / Math.PI,
-        knee: knee.mean, hip: hipAngle.mean, elbow: elbow.mean,
-        kneeDiff: knee.diff, hipDiff: hipAngle.diff,
-        hipY: hip.y, shoulderY: shoulder.y, body, spread
+        knee: knee.mean, hip: hipAngle.mean, elbow: elbow.mean, hipDiff: hipAngle.diff,
+        hipY: hip.y, shoulderY: shoulder.y, wristY: wrist.y, spread,
+        scale: Math.max(body, WIDE * wide),
+        legs: ankle.y === null ? null : ankle.y - hip.y, hands: wrist.y === null ? null : wrist.y - shoulder.y,
+        // 左邊減右邊，留正負號：只有「誰高」換了邊，或從一樣高變成一高一低時才會變
+        kneeTurn: knees.turn, ankleTurn: ankle.turn, step: ankle.turn === null ? null : (la.x - ra.x) * w
     };
+}
+// 左右兩個點（可信度放寬）：y 看得到的平均高度、turn 左邊比右邊低多少（兩邊都看得到才有）；像素
+function loose(lm, a, b, h) {
+    const ok = q => !!q && finite(q.x) && finite(q.y) && q.visibility >= LOOSE;
+    const seen = [lm[a], lm[b]].filter(ok);
+    return { y: seen.length ? seen.reduce((s, q) => s + q.y, 0) / seen.length * h : null, turn: seen.length === 2 ? (lm[a].y - lm[b].y) * h : null };
 }
 
 // 一段時間的特徵：samples 是 [{ t（毫秒）, v（frameValues 的結果或 null） }]，照時間排好
@@ -78,33 +101,34 @@ export function windowFeatures(samples) {
     if (seen.length < samples.length * MIN_PRESENT) return null;
     const list = key => seen.map(s => s.v[key]).filter(finite);
     const mean = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
-    const min = a => (a.length ? Math.min(...a) : null);
-    const range = a => (a.length ? Math.max(...a) - Math.min(...a) : null);
-    const body = mean(list('body'));
-    const move = key => { const r = range(list(key)); return r === null || !(body > 0) ? null : round3(r / body); };
-    const out = {};
-    const r1 = v => (v === null ? null : round1(v));
-    for (const key of ['tilt', 'knee', 'hip', 'elbow']) {
-        const a = list(key);
-        out[key] = r1(mean(a));
-        if (key !== 'tilt') out[key + 'Min'] = r1(min(a));
-        out[key + 'Range'] = r1(range(a));
-    }
-    out.kneeDiff = r1(mean(list('kneeDiff')));
-    out.hipDiff = r1(mean(list('hipDiff')));
-    out.hipMove = move('hipY');
-    out.shoulderMove = move('shoulderY');
+    const at = (a, q) => (a.length ? [...a].sort((x, y) => x - y)[Math.round((a.length - 1) * q)] : null);
+    const range = a => (a.length ? at(a, 0.95) - at(a, 0.05) : null);
+    const from = samples[samples.length - 1].t - END_MS, last = key => mean(seen.filter(s => s.t >= from).map(s => s.v[key]).filter(finite));
+    const scale = mean(list('scale'));
+    const deg = v => (v === null ? null : round1(v)), part = v => (v === null || !(scale > 0) ? null : round3(v / scale));
     const spread = mean(list('spread'));
-    out.spread = spread === null ? null : round3(spread);
-    return Object.fromEntries(ACTIVITY_FEATURES.map(k => [k, out[k]]));
+    return {
+        tilt: deg(mean(list('tilt'))), tiltRange: deg(range(list('tilt'))), tiltEnd: deg(last('tilt')),
+        knee: deg(mean(list('knee'))), kneeRange: deg(range(list('knee'))), hip: deg(mean(list('hip'))),
+        elbow: deg(mean(list('elbow'))), elbowRange: deg(range(list('elbow'))),
+        hipDiff: deg(mean(list('hipDiff'))), hipDiffMax: deg(at(list('hipDiff'), 0.95)),
+        spread: spread === null ? null : round3(spread), step: part(range(list('step'))),
+        hipMove: part(range(list('hipY'))), shoulderMove: part(range(list('shoulderY'))), handsMove: part(range(list('wristY'))),
+        legs: part(mean(list('legs'))), legsMin: part(at(list('legs'), 0.05)), legsEnd: part(last('legs')), hands: part(mean(list('hands'))),
+        kneeGap: part(at(list('kneeTurn').map(Math.abs), 0.95)), kneeTurn: part(range(list('kneeTurn'))), ankleTurn: part(range(list('ankleTurn')))
+    };
 }
 
 // 模型檔被改壞（不是這個格式）就不猜
 const valid = m => !!m && m.type === 'random-forest' && m.version === 1 && m.task === 'activity' && Array.isArray(m.trees) && m.trees.length > 0
     && Array.isArray(m.features) && m.features.join() === ACTIVITY_FEATURES.join() && Array.isArray(m.classes) && m.classes.join() === ACTIVITIES.join();
 export const hasActivityModel = () => valid(MODEL);
-// 模型的來歷（畫面上寫出來）：synthetic（用合成資料訓練的）
-export const ACTIVITY_MODEL = { synthetic: !!MODEL && MODEL.synthetic === true };
+// 模型的來歷（重播分析寫出來）：用了幾位真人；沒有真人的資料是示範
+export function activitySource(model = MODEL) {
+    const real = model && model.real, count = v => Number.isInteger(v) && v > 0;
+    return real && count(real.people) && count(real.sessions)
+        ? '模型用公開資料的真人（' + real.people + ' 位，加上 ' + real.sessions + ' 段錄影）和火柴人訓練' : '示範：模型是用合成資料訓練的，不是真人';
+}
 
 // 一段時間的特徵 → { label, confidence（投這一種的比例 0～1） }；沒有模型、特徵是 null 時回傳 null
 export function guessActivity(features, model = MODEL) {
@@ -186,8 +210,8 @@ export class ActivityDisplay {
     }
 }
 
-// 一段錄影（重播分析）：每 0.5 秒猜的結果統計成「各猜幾秒」，最多的在前面（站著放最後：沒在做動作）
-// guesses：[{ label, confidence } 或 null]；回傳 { total（秒）, list: [{ label, seconds }], top（最多的動作，不算站著；沒有時 null） }
+// 一段錄影（重播分析）：每 0.5 秒猜的結果統計成「各猜幾秒」，最多的在前面（休息放最後）
+// guesses：[{ label, confidence } 或 null]；回傳 { total（秒）, list: [{ label, seconds }], top（最多的動作，不算休息；沒有時 null） }
 export function activitySummary(guesses) {
     const counts = new Map(ACTIVITIES.map(a => [a, 0]));
     let total = 0;

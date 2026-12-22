@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { launch, serve, open, script, rep, violations } from './harness.mjs';
 import { syntheticSet } from '../synthetic-sets.mjs';
 import { parseRecording, analyzeRecording } from '../../js/data/replay-core.js';
-import { ACTIVITY_NAMES } from '../../js/analysis/activity.js';
+import { ACTIVITY_NAMES, activitySource } from '../../js/analysis/activity.js';
 import { WORKOUTS } from '../../js/analysis/workouts.js';
 import { PoseRecorder } from '../../js/data/recorder.js';
 import { judgeReps, scoreAverage } from '../../js/analysis/ai-judge.js';
@@ -37,7 +37,7 @@ test('首頁自由模式：站著時寫站著、開始深蹲後寫「你在做�
         sure: document.getElementById('activitySure').textContent,
         button: document.getElementById('activitySwitch').hidden ? null : document.getElementById('activitySwitch').textContent
     }));
-    await page.waitForFunction(() => /^你現在站著/.test(document.getElementById('activityText').textContent), null, { timeout: 20000 });
+    await page.waitForFunction(() => /^現在沒在做動作/.test(document.getElementById('activityText').textContent), null, { timeout: 20000 });
     const standing = await card();
     assert.equal(standing.hidden, false);
     assert.equal(standing.button, null, '站著：沒有切換的按鈕');
@@ -74,7 +74,7 @@ async function expectedLine(text, id) {
     const out = await analyzeRecording(parsed, parsed.meta.videoWidth, parsed.meta.videoHeight, { workout: null });
     const sum = out.activity;
     // 不到 1 秒的不寫
-    return 'AI 自動辨識動作（示範：模型是用合成資料訓練的，不是真人）：' + sum.list.filter(x => x.seconds >= 1).map(x => ACTIVITY_NAMES[x.label] + ' ' + Math.floor(x.seconds) + ' 秒').join('、')
+    return 'AI 自動辨識動作（' + activitySource() + '）：' + sum.list.filter(x => x.seconds >= 1).map(x => ACTIVITY_NAMES[x.label] + ' ' + Math.floor(x.seconds) + ' 秒').join('、')
         + '；大部分在做' + ACTIVITY_NAMES[sum.top] + (id ? (sum.top === id ? '，和現在分析的動作一樣' : '，和現在分析的「' + WORKOUTS[id].name + '」不一樣') : '') + '。';
 }
 
