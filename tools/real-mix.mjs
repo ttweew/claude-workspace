@@ -209,9 +209,9 @@ export function readRowsTable(text) {
 // ---------- 訓練法、比 ----------
 const of = (rows, w) => rows.filter(r => r.workout === w);
 export const VARIANTS = [
-    { id: 'synthetic', name: '只有火柴人（網站現在的）', rows: (w, syn) => of(syn, w) },
+    { id: 'synthetic', name: '只有火柴人', rows: (w, syn) => of(syn, w) },
     { id: 'good', name: '火柴人＋真人做對', rows: (w, syn, real) => of(syn, w).concat(of(real, w).filter(r => r.condition === 'good')) },
-    { id: 'made', name: '火柴人＋真人做對＋做出來的錯', rows: (w, syn, real) => of(syn, w).concat(of(real, w)) },
+    { id: 'made', name: '火柴人＋真人做對＋做出來的錯（網站現在的，12/15 起）', rows: (w, syn, real) => of(syn, w).concat(of(real, w)) },
     { id: 'realOnly', name: '只用真人（做對＋做出來的錯）', rows: (w, syn, real) => of(real, w) }
 ];
 

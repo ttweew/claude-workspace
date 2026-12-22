@@ -50,7 +50,7 @@ export class PushupCounter extends RepCounter {
     }
 
     update(pose, timeMs) {
-        const press = this.front.update(pose ? pose.landmarks : null, timeMs);
+        const press = this.front.update(pose ? pose.landmarks : null, timeMs, pose ? pose.width / pose.height : 1);
         if (press.posed && !this.front.low && press.ratio >= 1 - PRESS.TOP) this.shouldersUp();
         const out = this.angleUpdate(pose, timeMs);
         if (out.value !== null && this.straight(out.value)) this.soft = false;
@@ -93,8 +93,9 @@ export class PushupCounter extends RepCounter {
     }
 
     // 手腕動得比肩膀多：手在動，不是伏地挺身（休息、起身時手肘也會一彎一直）
+    // 上一下已經照肩膀算完、手肘這時候才伸直（after，見 split）：肩膀沒有再往下就是同一下，不要再算（12/23，MM-Fit w00 最後一下）
     counts(cur, timeMs) {
-        return super.counts(cur, timeMs) && this.front.handsStill(cur.start, timeMs);
+        return super.counts(cur, timeMs) && this.front.handsStill(cur.start, timeMs) && (cur.after === undefined || this.front.dropped(cur.after));
     }
 
     // 肩膀在最高點：手肘差一點沒到伸直的門檻也當作撐直了；停在上面休息的時間不算進下一下
@@ -126,7 +127,7 @@ export class PushupCounter extends RepCounter {
         Object.assign(this.front, { low, top });
         this.lastTop = at;
         this.current = rest.length > 1
-            ? { start: rest[1].t, min: next.v, minAux: null, bottom: next.t, reachedDown: next.v <= this.config.down, views: new Set(cur.views), samples: rest } : null;
+            ? { start: rest[1].t, min: next.v, minAux: null, bottom: next.t, reachedDown: next.v <= this.config.down, views: new Set(cur.views), samples: rest, after: press.end } : null;
         this.state = this.current ? (this.current.reachedDown ? 'squat' : 'down') : 'stand';
         this.soft = true;
         return rep;

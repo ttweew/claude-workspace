@@ -91,6 +91,7 @@ export class FrontCounter {
         this.legs = [];           // 看得到腳踝的格子（最近 TALL_MS，每 TALL_STEP_MS 一格）
         this.tall = null;         // 裡面站得最直的那一格（比例對照用）
         this.leg = null;          // 站直的腿長
+        this.wide = null;         // 最後一次站好時，肩膀寬是腿長的幾倍（斜著站時比較窄）
         this.settled = false;     // 看過站好的樣子了沒
         this.stillSince = null;   // 從什麼時候開始不動
         this.shiftSince = null;   // 從什麼時候開始遠近不一樣
@@ -118,6 +119,7 @@ export class FrontCounter {
             if (low && low.seen && low.seen.leg <= (1 - this.rule.drop) * Math.min(this.top.leg, row.leg)) out.rep = this.finish(timeMs);
             this.settled = true;
             this.leg = row.leg;
+            this.wide = row.wide / row.leg;
             this.top = { y: row.high, t: timeMs, leg: row.leg };
             this.low = null;
         } else out.rep = this.step(row);
@@ -157,10 +159,13 @@ export class FrontCounter {
 
     // 現在站著嗎：腿、軀幹、肩膀的比例和站得最直的那一格一樣（人走近、走遠時一起變大、變小）
     // 蹲下去時腿縮短了，肩膀沒有變窄，比例對不上。上身很前傾時軀幹會縮得和腿一樣多（12/22 Zenodo 的早安式），所以肩膀也要對
+    // 肩膀比較窄可以（12/23）：走過來是面對手機，站好以後常常斜著站。蹲下去中要和最後一次站好的樣子比：
+    //   斜 45° 蹲到底停一下時，腿短了，肩膀和腿的比例剛好和走路時面對手機一樣，和那時候比會被當成換了位置
     standing(row) {
         const { t, leg, still } = row, tall = this.tall;
-        const like = (key, limit) => Math.abs(row[key] / tall[key] / (leg / tall.leg) - 1) <= limit;
-        const torso = leg !== null && !!tall && like('torso', TORSO), all = torso && like('wide', SHOULDER);
+        const bigger = (key, was = tall[key] / tall.leg) => row[key] / leg / was - 1;    // 和腿比，變大了幾成
+        const torso = leg !== null && !!tall && Math.abs(bigger('torso')) <= TORSO;
+        const all = torso && bigger('wide') <= SHOULDER && !(this.low && this.wide && bigger('wide', this.wide) > SHOULDER);
         if (!still || this.stillSince === null) this.stillSince = t;
         if (!all || Math.abs(leg / this.leg - 1) < SHIFT || this.shiftSince === null) this.shiftSince = t;
         if (still) return all || (torso && t - this.stillSince >= TURNED_MS);

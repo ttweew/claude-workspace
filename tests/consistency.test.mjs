@@ -74,3 +74,50 @@ test('深蹲：運動時和重播寫的一樣（總結、疲勞分析、流暢�
         assert.deepEqual(words('squat', await inReplay('squat', SQUAT, times)), home, 'seed ' + seed);
     }
 });
+
+// 開鏡頭後過一下才按「開始錄製」（12/23，GitHub 上慢的電腦抓到的）：錄到一半才校正好（站直不動 1.5 秒）
+//   以前重播要自己再校正一次，錄到的站直時間不到 1.5 秒就一直沒校正：每一下的前傾差 2°，AI 評分差 1 分
+test('錄到一半才校正好：每一下量到的數字，首頁和重播一模一樣', async () => {
+    const pick = r => ({ min: r.min, start: r.start, similarity: r.similarity, stalls: r.stalls, sway: r.sway, features: r.features, errors: r.errors });
+    for (const [recordAt, late] of [[300, true], [1200, true], [2000, false]]) {
+        const times = browserTimes(SQUAT, 5), t0 = times[0][1];
+        const pipeline = new PosePipeline(), tracker = new WorkoutTracker('squat'), recorder = new PoseRecorder();
+        let started = 0;
+        for (const [i, t] of times) {
+            if (!recorder.recording && t - t0 >= recordAt) {
+                recorder.start({ videoWidth: 640, videoHeight: 480, workout: 'squat', calibration: tracker.baseline });
+                started = t;
+            }
+            // 和 js/pages/main.js 同一個順序：先算這一格，校正好就記下來，再存這一格
+            const { calibrated } = tracker.update(pipeline.process(points(SQUAT[i]), t, 640, 480), t);
+            if (calibrated) recorder.calibrated(calibrated, t);
+            recorder.add(t, points(SQUAT[i]), null);
+        }
+        recorder.stop();
+        const { meta } = recorder;
+        assert.deepEqual(meta.calibration, tracker.baseline, '校正的結果記進錄製檔');
+        assert.equal(meta.calibratedAt > 0, late, recordAt + ' 毫秒才錄：' + meta.calibratedAt);
+        const { reps } = await analyzeRecording(parseRecording(recorder.toJSON()), 640, 480, { workout: 'squat' });
+        // 時間的起點不一樣（首頁從開鏡頭、重播從開始錄製算）
+        const home = tracker.items.map(r => ({ ...pick(r), start: r.start - started / 1000 }));
+        assert.equal(reps.length, 8);
+        reps.map(pick).forEach((r, i) => {
+            assert.ok(Math.abs(r.start - home[i].start) < 0.001, '第 ' + (i + 1) + ' 下開始的時間');
+            assert.ok(Math.abs(r.min - home[i].min) < 0.05, '第 ' + (i + 1) + ' 下最低的角度');
+            assert.deepEqual({ ...r, start: 0, min: 0 }, { ...home[i], start: 0, min: 0 }, recordAt + ' 毫秒才錄，第 ' + (i + 1) + ' 下');
+        });
+    }
+    // 沒在錄、已經有校正結果的不記；被改壞的時間、校正結果：照以前的做法（重播自己校正），不會壞掉
+    const r = new PoseRecorder();
+    r.calibrated({ knee: 170, tilt: 1 }, 5);
+    r.start({ calibration: { knee: 160, tilt: 3 } });
+    r.calibrated({ knee: 170, tilt: 1 }, 5);
+    assert.deepEqual([r.meta.calibration, r.meta.calibratedAt], [{ knee: 160, tilt: 3 }, undefined]);
+    for (const [calibration, at] of [[{ knee: 'x', tilt: 0 }, 900], [{ knee: 168, tilt: 1.9 }, 'abc'], [{ knee: 168, tilt: 1.9 }, -5], [null, 900], [{ knee: 168, tilt: 1.9 }, 1e12]]) {
+        const rec = new PoseRecorder();
+        rec.start({ videoWidth: 640, videoHeight: 480, workout: 'squat', calibration, calibratedAt: at });
+        for (const [i, t] of browserTimes(SQUAT, 5)) rec.add(t, points(SQUAT[i]), null);
+        const { reps } = await analyzeRecording(parseRecording(rec.toJSON()), 640, 480, { workout: 'squat' });
+        assert.equal(reps.length, 8, JSON.stringify([calibration, at]));
+    }
+});

@@ -117,6 +117,15 @@ export class PoseRecorder {
         return true;
     }
 
+    // 錄製中才校正好（12/23，js/analysis/calibrate.js）：記下結果和時間，重播在同一格才套用
+    //   以前只記開始錄製時的（還沒校正就是空的），重播要自己從錄影裡再校正一次，手機傾斜差 0.1～2°，AI 評分有時差 1 分
+    //   只記第一次（中途鏡頭斷掉會重新校正，結果差不多）；沒在錄的時候不記。暫停時校正好的照記：繼續之後的第一格就套用
+    calibrated(baseline, timeMs) {
+        if (!this.recording || !baseline || this.meta.calibration) return;
+        this.meta.calibration = { knee: baseline.knee, tilt: baseline.tilt };
+        this.meta.calibratedAt = this.startTime === null ? 0 : Math.round((timeMs - this.startTime) * 100) / 100;
+    }
+
     get frameCount() {
         return this.frames.length;
     }

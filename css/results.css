@@ -53,7 +53,7 @@
 
 /* ---------- 比例的長條（12/22）：數字寫在旁邊，長條只是讓人一眼比得出高低 ----------
    顏色照全站的標準：綠色只留給做對、紅色只留給做錯，所以比例用粉筆白、「以前」用灰色 */
-.results h3 small, .bar-table tbody th small, .deg-name small {
+.results h3 small, .result-table tbody th small, .deg-name small {
     display: block;
     color: var(--muted);
     font-size: 14px;

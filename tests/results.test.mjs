@@ -53,7 +53,7 @@ test('最上面的四個大數字：百分比算得對，而且就是下面每�
 test('頁面上的每一個「幾分之幾」，出處的總表都找得到', () => {
     const missing = [...new Set(tables.flat().map(r => r.n + '／' + r.of))].filter(x => !doc.includes(x + ' '));
     assert.deepEqual(missing, []);
-    for (const x of ['368／371', '186／191', '755／870', '123／163']) assert.ok(doc.includes(x), x);
+    for (const x of ['368／371', '187／191', '773／894', '124／162']) assert.ok(doc.includes(x), x);
 });
 
 test('改之前、改之後：長條照同一個總數畫，數字和總表一樣', () => {
@@ -88,11 +88,11 @@ test('蹲多深的圖：圓點就是右邊的度數、在橫條裡面、不超�
     assert.equal(SQUAT_CONFIG.good, 90, '網站的門檻改了的話，圖上的線、文字要一起改');
     assert.ok(text(part).includes('網站：90°'));
     // 文字裡的「幾下有幾下」和總表的門檻試算一樣
-    for (const [limit, a, b, c, d] of [['90°（現在）', 41, 9, 34, 110], ['70°', 34, 2, 26, 43]]) {
-        assert.match(doc, new RegExp('\\| ' + limit + ' \\| ' + a + '／41 \\| ' + b + '／19 \\|.*\\| ' + c + '／47 \\| ' + d + '／209 \\|'));
+    for (const [limit, a, b, c, d] of [['90°（現在）', 41, 9, 35, 113], ['70°', 34, 2, 28, 43]]) {
+        assert.match(doc, new RegExp('\\| ' + limit + ' \\| ' + a + '／41 \\| ' + b + '／19 \\|.*\\| ' + c + '／46 \\| ' + d + '／210 \\|'));
     }
-    assert.match(text(part), /EC3D 41 下全部、ALEX-GYM-1 47 下有 34 下）.*19 下有 9 下、209 下有 110 下/);
-    assert.match(text(part), /19 下剩 2 下、209 下剩 43 下）.*41 下剩 34 下、47 下剩 26 下/);
+    assert.match(text(part), /EC3D 41 下全部、ALEX-GYM-1 46 下有 35 下）.*19 下有 9 下、210 下有 113 下/);
+    assert.match(text(part), /19 下剩 2 下、210 下剩 43 下）.*41 下剩 34 下、46 下剩 28 下/);
 });
 
 test('公開資料的四個指標（弓箭步）：用上面兩張表的下數算出來一樣', () => {
@@ -102,6 +102,18 @@ test('公開資料的四個指標（弓箭步）：用上面兩張表的下數�
     assert.ok(text(section('public')).includes(line), line);
     assert.ok(doc.includes(line));
     assert.ok(text(section('public')).includes('EC3D，' + (good.of + bad.of) + ' 下'));
+});
+
+test('手機放哪裡：模擬的人那張表，是 docs/phone-placement.md 每一格加起來的', () => {
+    const place = read('docs/phone-placement.md');
+    const page = [...section('distance').matchAll(/<tr><th scope="row">(深蹲|弓箭步|伏地挺身|棒式)(?:<small>[^<]*<\/small>)?<\/th><td>(\d+)／(\d+)<\/td><td><strong>(\d+)／(\d+)<\/strong><\/td><\/tr>/g)];
+    assert.equal(page.length, 4);
+    for (const [, name, before, of, after, of2] of page) {
+        const cells = place.match(new RegExp('\\| ' + name + '(?:（計時）)? \\| (\\d+)／(\\d+) → (\\d+)／\\d+ \\| (\\d+)／(\\d+) → (\\d+)／\\d+ \\| (\\d+)／(\\d+) → (\\d+)／')).slice(1).map(Number);
+        const use = name === '棒式' ? 2 : 3;    // 棒式面對手機本來就不計時，頁面上只算側面、斜 30°
+        const add = k => Array.from({ length: use }, (_, i) => cells[i * 3 + k]).reduce((a, b) => a + b, 0);
+        assert.deepEqual([before, after, of, of2].map(Number), [add(0), add(2), add(1), add(1)], name);
+    }
 });
 
 test('目錄的每一項都連得到；有出處和授權', () => {

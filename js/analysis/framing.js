@@ -24,21 +24,27 @@ function legsInFrame(landmarks) {
     return ['LEFT_KNEE', 'RIGHT_KNEE', 'LEFT_ANKLE', 'RIGHT_ANKLE'].every(k => inside(landmarks[P[k]]));
 }
 
+// 「離太遠了」：人在畫面上不到長邊的這麼多（直拿 640 像素高的畫面約 160 像素）
+//   12/23 用真人影片縮小來量（MM-Fit＋真的 MediaPipe，docs/phone-placement.md）：深蹲、弓箭步縮到 0.2 還數得對，
+//   伏地挺身在 0.25 左右開始漏（50 下數到 43 下）、0.2 只剩一半。先提醒、不影響計次
+const FAR = 0.25;
+
 // 看得到的那一側「肩→髖→膝→踝」三段長度加起來（兩側都看得到取長的）；看不全就是 0
-function legChain(landmarks) {
+function legChain(landmarks, kx, ky) {
     let best = 0;
     for (const side of ['LEFT_', 'RIGHT_']) {
         const pts = ['SHOULDER', 'HIP', 'KNEE', 'ANKLE'].map(k => landmarks[P[side + k]]);
         if (!pts.every(isVisible)) continue;
         let len = 0;
-        for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+        for (let i = 1; i < pts.length; i++) len += Math.hypot((pts[i].x - pts[i - 1].x) * kx, (pts[i].y - pts[i - 1].y) * ky);
         best = Math.max(best, len);
     }
     return best;
 }
 
 // 依照這一格的關鍵點，判斷入鏡狀況；回傳 { text, kind }，kind：'ok' 綠色、'warn' 橘色
-export function framingAdvice(landmarks) {
+// aspect：畫面寬 ÷ 高。座標是比例，量長度時換成「長邊 = 1」：手機直拿時畫面窄，趴著的人佔一半寬也只有 240 像素（12/23）
+export function framingAdvice(landmarks, aspect = 1) {
     // 一個點都還沒畫出來（剛偵測到人，點還在確認中）：還不能判斷，不要誤報「太近了」
     if (!landmarks.some(isVisible)) return CHECKING;
     // 左右任一邊看得到就算：從側面拍時，遠離鏡頭的那一側會被身體擋住，這是正常的
@@ -60,9 +66,10 @@ export function framingAdvice(landmarks) {
     // 取寬或高較大的一邊：站著時看高度，伏地挺身、棒式躺平時看寬度
     // 蹲低時頭到腳的高度會少將近一半，但身體本身沒有變小：也量「肩→髖→膝→踝」沿著身體的長度，取大的
     // 站直時這段長度比頭到腳短，不影響原本的判斷（真實錄影：蹲到底時誤跳「離太遠了」約 2 秒）
-    const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), legChain(landmarks));
+    const kx = Math.min(1, aspect), ky = Math.min(1, 1 / aspect);
+    const size = Math.max((Math.max(...xs) - Math.min(...xs)) * kx, (Math.max(...ys) - Math.min(...ys)) * ky, legChain(landmarks, kx, ky));
     const centerX = (Math.max(...xs) + Math.min(...xs)) / 2;
-    if (size < 0.25) return { text: '離太遠了，可以往前一點', kind: 'warn' };
+    if (size < FAR) return { text: '離太遠了，可以往前一點', kind: 'warn' };
     if (centerX < 0.2 || centerX > 0.8) return { text: '請站到畫面中間一點', kind: 'warn' };
     return { text: '已偵測到全身', kind: 'ok' };
 }

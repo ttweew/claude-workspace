@@ -137,6 +137,17 @@ test('入鏡提示：蹲到底時人沒有變小，不提示「離太遠」；�
     assert.equal(framingAdvice(far).text, '離太遠了，可以往前一點');
 });
 
+// 12/23：以前趴著的人看佔畫面幾成寬，手機直拿時畫面窄，佔 0.3 也只有 144 像素，伏地挺身已經開始漏數了還不提醒
+test('入鏡提示：站著、趴著用同一把尺（畫面的長邊），手機直拿、橫拿都一樣', () => {
+    const lie = w => sidePose({ NOSE: [0.5 + w / 2, 0.55], SHOULDER: [0.5 + w * 0.35, 0.6], HIP: [0.5, 0.62], KNEE: [0.5 - w * 0.25, 0.63], ANKLE: [0.5 - w / 2, 0.64] });
+    const tooFar = (pose, aspect) => framingAdvice(pose, aspect).text === '離太遠了，可以往前一點';
+    assert.deepEqual([tooFar(lie(0.3), 3 / 4), tooFar(lie(0.36), 3 / 4)], [true, false], '直拿：寬度 0.3 是長邊的 0.225');
+    assert.deepEqual([tooFar(lie(0.22), 4 / 3), tooFar(lie(0.3), 4 / 3)], [true, false], '橫拿：寬度就是長邊');
+    const stand = h => sidePose({ NOSE: [0.5, 0.9 - h], SHOULDER: [0.5, 0.9 - h * 0.85], HIP: [0.5, 0.9 - h * 0.55], KNEE: [0.5, 0.9 - h * 0.28], ANKLE: [0.5, 0.9] });
+    assert.deepEqual([tooFar(stand(0.23), 3 / 4), tooFar(stand(0.27), 3 / 4)], [true, false], '直拿站著：和以前一樣');
+    assert.deepEqual([tooFar(stand(0.3), 4 / 3), tooFar(stand(0.36), 4 / 3)], [true, false], '橫拿的畫面矮，同樣的比例像素比較少');
+});
+
 // ---------- 光線偵測（js/analysis/light.js） ----------
 test('光線：平均亮度用人眼加權；連續 3 秒太暗才提醒、回到 60 以上才收起來', async () => {
     const { averageLuma, LightMeter } = await import('../js/analysis/light.js');

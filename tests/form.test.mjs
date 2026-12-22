@@ -68,6 +68,21 @@ test('深蹲：腳跟比站直時往上移超過 14%（小腿長）算腳跟離�
     // ALEX-GYM-1 教練評「腳掌沒貼地」的，網站量到的有到 54～58%：這些要照樣抓
     assert.deepEqual(run('squat', (lm, d) => move(lm, both('HEEL'), 0, up(0.55) * d)).seen, ['heel'], '往上移 55%：照樣抓');
     assert.ok(HEEL_MAX > 0.55);
+    // 持續超過 60%：這一下剩下的時間都不判斷（12/23）。人在畫面上往後移，站直時記的位置不能用了；下一下重新量，照樣抓得到
+    const two = (first, second) => {
+        const pipeline = new PosePipeline(), checker = new FormChecker('squat'), out = [];
+        let t = 0;
+        for (const lift of [first, second]) {
+            const seen = new Set(), step = (d, k) => checker.update(pipeline.process(move(demoLandmarks('squat', d), both('HEEL'), 0, up(lift(k, d))), t += 33, W, H), t).errors.forEach(e => seen.add(e.id));
+            for (let i = 0; i < 40; i++) step(0, 0);
+            for (let i = 0; i <= 60; i++) step(Math.sin(Math.PI * i / 60), i / 60);
+            out.push([...seen].join());
+        }
+        return out;
+    };
+    assert.deepEqual(two((k, d) => (k < 0.2 ? 0.9 : 0.3) * Math.min(1, 6 * d), (k, d) => 0.3 * d), ['', 'heel']);
+    // 只跳一格是點跳掉：那一格不看，其他照樣判斷
+    assert.equal(two((k, d) => (Math.abs(k - 0.3) < 0.01 ? 0.9 : 0.3 * d), () => 0)[0], 'heel');
     // 以前的量法（腳跟比腳尖高）：腳尖往下移，看起來就像腳跟比較高；現在不看腳尖
     assert.deepEqual(run('squat', (lm, d) => move(lm, both('FOOT_INDEX'), 0, -up(0.4) * d)).seen, [], '腳尖往下移不算');
 });

@@ -63,7 +63,7 @@ function measure() {
         const last = rows.size > 1 ? rows.get(Math.max(...rows.keys())) : '';
         if (last && last.replace(/[。，、：；！？）」]/g, '').length <= 1) lonely.push(name(b) + ' 最後一行「' + last + '」');
     }
-    return { small, lonely, over: document.documentElement.scrollWidth - innerWidth, jump: Math.round(window.__jump * 1000) / 1000 };
+    return { small, lonely, over: document.documentElement.scrollWidth - innerWidth, jump: Math.round(window.__jump * 1000) / 1000, moved: window.__moved };
 }
 
 for (const size of SIZES) {
@@ -72,7 +72,15 @@ for (const size of SIZES) {
         // 版面往下跳多少（瀏覽器的 CLS：0.1 以下算好）
         await page.addInitScript(() => {
             window.__jump = 0;
-            new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) window.__jump += e.value; }).observe({ type: 'layout-shift', buffered: true });
+            window.__moved = [];   // 是誰跳了、跳的時候 AI 載入到哪（12/23：GitHub 上偶爾 0.039，要看得出原因）
+            const name = n => (!n ? '?' : n.nodeType === 3 ? '「' + n.data.trim().slice(0, 10) + '」' : n.id ? '#' + n.id : n.tagName.toLowerCase() + '.' + n.className);
+            new PerformanceObserver(list => {
+                for (const e of list.getEntries()) if (!e.hadRecentInput) {
+                    window.__jump += e.value;
+                    if (e.value > 0.005) window.__moved.push(Math.round(e.startTime) + ' 毫秒 ' + e.sources.map(s => name(s.node) + ' ' + Math.round(s.previousRect.y) + '→' + Math.round(s.currentRect.y) + '（高 ' + Math.round(s.previousRect.height) + '→' + Math.round(s.currentRect.height) + '）').join('、')
+                        + '，AI：' + (document.getElementById('modelStatus') || {}).textContent);
+                }
+            }).observe({ type: 'layout-shift', buffered: true });
         });
         const small = {}, over = {}, jump = {}, lonely = [];
         for (const p of PAGES) {
@@ -81,7 +89,7 @@ for (const size of SIZES) {
             const m = await page.evaluate(measure);
             if (m.small.length) small[p] = m.small;
             if (m.over > 0) over[p] = m.over;
-            if (m.jump > 0.02) jump[p] = m.jump;
+            if (m.jump > 0.02) jump[p] = [m.jump, ...m.moved];
             lonely.push(...m.lonely.map(x => p + ' ' + x));
         }
         assert.deepEqual(small, {}, '比手指小的');

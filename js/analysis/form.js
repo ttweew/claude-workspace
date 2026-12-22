@@ -104,6 +104,14 @@ export const HEEL_BASE = { standKnee: 150, ms: 1000, minFrames: 5 };
 //   試算：ALEX-GYM-1 教練評「腳掌沒貼地」的 49 下照樣抓到 38 下，評「貼地」的誤報 58 → 52 下（211 下）；
 //   Mendeley 做對的深蹲 15 → 11 下、做錯的 23 → 20 下。50% 時 ALEX 少抓 2 下，80% 時誤報少得比較少，取 60%
 export const HEEL_MAX = 0.6;
+// 持續這麼久都超過 HEEL_MAX：不是點跳掉，是人在畫面上換了位置，站直時記下來的高度不能用了，這一下剩下的時間都不判斷（12/23）
+//   ALEX-GYM-1 有幾段蹲下去時整個人往後移，膝蓋才彎一點，腳跟就「升高」小腿的一半：誤報 61 → 58 下（205 下），抓到的一樣 39／51 下
+//   超過一格就整下不判斷的話，Mendeley 做出來的腳跟離地少抓 15 下（蹲很深時腳跟的點本來就會跳），所以要持續
+const HEEL_LOST_MS = 150;
+// 左右兩邊的肩膀、屁股在畫面上離太開（軀幹長的 3 成以上）時不判斷：正面拍，或蹲到最低時骨架歪掉、左右一高一低，這時候腳跟的點也不準
+//   12/23 拍攝方向改成站著時不看上下差（view.js），蹲到底不會再跳成正面，這一條留著以前的上下差：
+//   拿掉的話 ALEX-GYM-1 教練評「貼地」的誤報 54 → 62 下（205 下），多抓到的只有 1 下
+export const HEEL_SPREAD = 0.3;
 const median = list => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
 export class HeelBase {
     constructor() {
@@ -112,14 +120,14 @@ export class HeelBase {
 
     reset() {
         this.standing = [];   // 最近 1 秒站直的格子 { t, side, y（腳跟）, shank（小腿長） }
-        this.base = null;     // 這一下的基準 { side, y, shank }
+        this.base = null;     // 這一下的基準 { side, y, shank, odd（從什麼時候開始高得不合理）, lost（基準不能用了，這一下不判斷） }
     }
 
     // side：看得比較清楚的那一側；回傳腳跟往上移多少（站直時的小腿長為 1，往下是負數）
     // 站直、還沒有基準（一開始就蹲著、站直的時間不到 5 格）、看不到那幾個點、正面拍、換了一側時回傳 null（不判斷）
     update(pose, side, timeMs) {
         const knee = pose.angles[side + '_KNEE'];
-        if ((pose.view && pose.view.view === 'front') || knee === null || knee === undefined
+        if ((pose.view && (pose.view.view === 'front' || pose.view.spread >= HEEL_SPREAD)) || knee === null || knee === undefined
             || !seen(pose, side + '_HEEL', side + '_ANKLE', side + '_KNEE')) return null;
         const heel = pt(pose, side + '_HEEL');
         if (knee > HEEL_BASE.standKnee) {
@@ -136,7 +144,9 @@ export class HeelBase {
         }
         if (this.base.side !== side || !(this.base.shank >= 1)) return null;
         const up = (this.base.y - heel.y) / this.base.shank;
-        return up > HEEL_MAX ? null : up;
+        if (up <= HEEL_MAX) this.base.odd = null;
+        else if (timeMs - (this.base.odd ??= timeMs) >= HEEL_LOST_MS) this.base.lost = true;
+        return this.base.lost || up > HEEL_MAX ? null : up;
     }
 }
 
@@ -194,7 +204,7 @@ const has = v => v !== null && v !== undefined && Number.isFinite(v);
 // 身體一直線的程度（hipSag，以肩到腳踝的長度為 1）換成「身體彎了幾度」：髖部在中間時，彎的角度約 2·atan(2·偏離)
 // 0.07 → 16°、0.09 → 20°（和 hipSag 上面的說明一樣）
 export const bendDegrees = sag => 2 * Math.atan(2 * sag) * 180 / Math.PI;
-const SAG = 0.07, PIKE = 0.09;
+export const SAG = 0.07, PIKE = 0.09;
 // 腳跟離地：腳跟比站直時往上移多少（以小腿長為 1，見 HeelBase），暫定 0.14（10/24），等看過受測者 A 的影片再定
 // 10/20 實測，每一下持續 0.4 秒的最大值：受測者 B 正常深蹲 −0.04～0.04、故意墊腳 0.15～0.24（完全分得開）；
 // 受測者 A 正常 0.05～0.20、故意 0.11～0.26（有重疊，A 離鏡頭比較遠、小腿在畫面上只有約 80 像素，也可能正常蹲時腳跟真的有抬一點）；

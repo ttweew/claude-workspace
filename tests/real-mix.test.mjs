@@ -126,7 +126,7 @@ test('比：每次留一位、每種訓練法、規則；另外的資料只在�
     assert.ok(lines.includes('## 深蹲') && lines.includes('## 伏地挺身'));
     assert.ok(lines.includes('3 位、做對 15 下、做出來的上身前傾 15 下。'), lines.join('\n'));
     assert.ok(lines.some(l => l.startsWith('| 訓練法 | Mendeley 沒看過的人：全部 | 做對 | 上身前傾（做出來的） | 火柴人 I、J、K | ALEX：腳跟離地抓到 | ALEX：腳掌貼地被說腳跟離地 |')));
-    assert.ok(lines.some(l => l.startsWith('| 只有火柴人（網站現在的） | ')));
+    assert.ok(lines.some(l => l.startsWith('| 只有火柴人 | ')));
     assert.ok(lines.some(l => l.startsWith('| 規則（不用訓練） | 30／30（100%） | ')));
     assert.ok(lines.includes('沒算的檔案：x.json（壞掉）。'));
 });

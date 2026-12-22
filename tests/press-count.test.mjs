@@ -73,6 +73,30 @@ test('手撐在地上：手腕不比腳踝高（看不到腳踝看膝蓋、再�
     }
     const up = standing();
     assert.ok(!one(up) && !one(hide(up, 'ANKLE')) && !one(hide(up, 'ANKLE', 'KNEE')), '站著');
+    // 斜後面拍（腳比手靠近手機，12/23）：手比較遠，在畫面上比腳踝高一大截；腿是平的、手比屁股低，照樣是撐在地上
+    const feetNear = map(demoLandmarks('pushup', 0), (q, i) => ({ ...q, y: q.y + (i >= 25 ? 0.1 : 0) }));
+    assert.ok(one(feetNear));
+    assert.equal(one(map(feetNear, (q, i) => (i >= 27 ? { ...q, x: feetNear[P.LEFT_HIP].x, y: q.y + 0.2 } : q))), false, '腿是直的：站著、手撐膝蓋喘氣');
+});
+
+// 12/23：真人影片縮小成走遠的樣子時，趴在近處的那一格（肩膀離手很高）一直留著，之後每一下都被說「肩膀還沒回來」
+test('肩膀回來了沒：只看最近 12 秒，很久以前離手機比較近、比較高的那一格不算', () => {
+    const c = new PressCounter(), at = (t, h) => c.track.push({ t, height: h, wrist: 0.8, shoulder: 0.8 - h, legs: {}, floor: true });
+    at(0, 0.4);
+    for (let t = 1000; t <= 11000; t += 100) at(t, 0.1);
+    assert.equal(c.stillLow(0), true, '12 秒以內：還沒回來');
+    for (let t = 11100; t <= 13000; t += 100) at(t, 0.1);
+    assert.equal(c.stillLow(0), false);
+});
+
+// 12/23 MM-Fit w00 最後一下：肩膀先回來（算了一下），手肘 1 秒多以後才伸直，以前又算一下
+test('肩膀已經算過的那一下，手肘晚一點才伸直：肩膀沒有再往下就不算第二下', () => {
+    const c = new PressCounter(), at = (t, h) => c.track.push({ t, height: h, wrist: 0.8, shoulder: 0.8 - h, legs: {}, floor: true });
+    [0.3, 0.2, 0.1, 0.2, 0.3, 0.3].forEach((h, i) => at(i * 100, h));
+    assert.equal(c.dropped(200), false, '從最低點一路往上');
+    [0.3, 0.27, 0.22].forEach((h, i) => at(600 + i * 100, h));
+    assert.equal(c.dropped(200), true, '又往下超過兩成');
+    assert.equal(c.dropped(750), true, '看得到的格子太少：不擋');
 });
 
 test('正面、斜前面拍：每一下都數到，只有次數（沒有角度、深度、錯誤）；說明側身才看得到姿勢，不是警告', () => {
@@ -259,7 +283,7 @@ test('整次運動：正面數的沒有錯誤、相似度，總結寫幾下只�
 });
 
 test('門檻：寫在程式裡的數字（改了要用 MM-Fit、休息的片段、Mendeley 重算，docs/mmfit.md）', () => {
-    assert.deepEqual(PRESS, { DROP: 0.2, BACK: 0.5, HANDS: 1, TOP: 0.1, ANKLE: -0.1, KNEE: -0.2, HIP: 0.3 });
+    assert.deepEqual(PRESS, { DROP: 0.2, BACK: 0.5, HANDS: 1, TOP: 0.1, ANKLE: -0.1, KNEE: -0.2, HIP: 0.3, FLAT: 1 });
     assert.deepEqual(PUSHUP_CONFIG.front, { down: 0.8, up: 0.9 });
     assert.ok(new PushupCounter(PUSHUP_CONFIG).front instanceof PressCounter);
 });

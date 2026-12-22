@@ -36,6 +36,7 @@ export class WorkoutTracker {
         this.featureMeter = new FeatureMeter(this.workout.id);
         // 個人校正（calibrate.js）：站直不動約 2 秒後，「站直」的門檻和上身前傾的判斷依這個人調整
         this.calibrator = CALIBRATED.includes(this.workout.id) ? new Calibrator() : null;
+        this.waiting = false;     // 重播分析：知道後面哪一格才校正好，之前不要自己校正（waitBaseline）
         this.defaults = this.counter ? { up: this.counter.config.up, down: this.counter.config.down } : null;
     }
 
@@ -50,9 +51,20 @@ export class WorkoutTracker {
     }
 
     // 沿用已經有的校正結果（重播分析用錄製檔記下的 meta.calibration，結果才會和當時畫面上的一樣）
+    // 錄到一半才校正好的（meta.calibratedAt，12/23）：之前那段先不要自己校正（waitBaseline），到了那一格再套用
     // 格式不對（例如舊檔案、手改過的檔案）就不用，改成從錄影裡站直不動的那段自己校正
+    waitBaseline(baseline) {
+        this.waiting = this.canUse(baseline);
+        return this.waiting;
+    }
+
+    canUse(baseline) {
+        return !!this.calibrator && !!baseline && Number.isFinite(baseline.knee) && Number.isFinite(baseline.tilt);
+    }
+
     useBaseline(baseline) {
-        if (!this.calibrator || !baseline || !Number.isFinite(baseline.knee) || !Number.isFinite(baseline.tilt)) return false;
+        this.waiting = false;
+        if (!this.canUse(baseline)) return false;
         this.calibrator.baseline = { knee: baseline.knee, tilt: baseline.tilt };
         this.applyBaseline(this.calibrator.baseline);
         return true;
@@ -96,7 +108,7 @@ export class WorkoutTracker {
     // 每一格：回傳 { form（這一格的錯誤，見 form.js）, count（計次／計時的結果，自由模式是 null）, done（剛完成的一下或一次，已經記上 errors），
     //   calibrated（這一格剛校正好時是校正結果） }
     update(pose, timeMs) {
-        const calibrated = this.calibrator ? this.calibrator.update(pose, timeMs) : null;
+        const calibrated = this.calibrator && !this.waiting ? this.calibrator.update(pose, timeMs) : null;
         if (calibrated) this.applyBaseline(calibrated);
         const form = this.form.update(pose, timeMs);
         if (!this.counter) return { form, count: null, done: null, calibrated };

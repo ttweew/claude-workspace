@@ -11,6 +11,7 @@ import { RepCounter, HoldTimer, REP_DEFAULTS, SHALLOW_QUICK_MS, bodyTilt, cleare
 import { SquatCounter, SQUAT, DEPTH_TEXT as SQUAT_DEPTH } from './squat.js';
 import { PushupCounter } from './pushup.js';
 import { poseSide } from '../skeleton/landmarks.js';
+import { hipSag, SAG, PIKE } from './form.js';
 import { HIP_RULES, FRONT_INFO, FRONT_REP_TEXT } from './front-count.js';
 import { PRESS } from './press-count.js';
 
@@ -58,11 +59,22 @@ export const PUSHUP_CONFIG = {
 // 棒式：趴著，而且肩、髖、膝一直線（髖部角度 ≥ 160°）、腳伸直（膝蓋 ≥ 150°）
 // 捷徑：跪姿棒式不計時（要腳伸直）。12/14 跪姿只做到不誤報塌腰、這一次的提示寫「（跪姿）」（form.js 的 KneelState）；
 //   要計時的話，跪姿時不看膝蓋、只看肩、髖、膝一直線，計時器要拿得到 FormChecker 判斷的跪姿。教練最推薦初學先做跪姿棒式（docs/coach-notes.md）
-export const PLANK = { HIP: 160, KNEE: 150 };
+// 用 YOLO 時（pose.near 有值）改看肩、髖、腳踝，和塌腰、屁股太高同一個量法、同樣的門檻：YOLO 常把趴著的人的膝蓋放到地板上（form.js 的 KNEEL），
+//   看膝蓋的話撐得很直也不計時。公開資料沒有棒式，拿伏地挺身撐在上面的時候來量（12/23，MM-Fit 標準姿勢、側面拍的 17 組，docs/mmfit.md）：
+//   被當成一直線的時間，一半的組不到 34% → 四分之三的組 100%
+// WIDE：肩寬＋髖寬是軀幹的這麼多以內都計時（側面約 45° 以內），不必等到 view.js 說的「斜側面」。
+//   直線從哪個方向拍都是直線；MediaPipe 真人伏地挺身 0.3～0.45 的 16 組，撐在上面被當成一直線的時間也是 100%。
+//   YOLO 斜著拍時屁股的點偏高，不放寬
+export const PLANK = { HIP: 160, KNEE: 150, WIDE: 0.45 };
 export const PLANK_CONFIG = {
     position: pose => (lying(pose) ? null : '棒式：趴下撐好、側面對著鏡頭就開始計時'),
+    front: pose => pose.view.view === 'front' && !(pose.view.ratio <= PLANK.WIDE && !pose.near && lying(pose)),
     good: pose => {
         const side = poseSide(pose);
+        if (pose.near) {
+            const sag = hipSag(pose, side);
+            return sag !== null && sag >= -PIKE && sag <= SAG;
+        }
         const hip = pose.angles[side + '_HIP'], knee = pose.angles[side + '_KNEE'];
         return hip !== null && hip !== undefined && hip >= PLANK.HIP && (knee === null || knee === undefined || knee >= PLANK.KNEE);
     },
