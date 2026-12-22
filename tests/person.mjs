@@ -152,8 +152,9 @@ const REPS = {
 const SAG = { sag: 0.13, pike: -0.2 };
 const SECONDS = { squat: 2.6, lunge: 2.8, pushup: 2, plank: 12 };
 
-// 整段：d 離手機幾公尺、yaw 拍攝方向、n 幾下、settle 站好以後多久開始做、hold 做到最低時停幾秒
-export function session(workout, { d = 2.5, yaw = 0, n = 5, mistake = null, settle = 1.2, hold = 0 } = {}) {
+// 整段：d 離手機幾公尺、yaw 拍攝方向、n 幾下、settle 站好以後多久開始做、hold 做到最低時停幾秒、
+//   bent 趴著的動作，趴下去準備、做完起身時手腳撐著、屁股翹高幾秒（MM-Fit 真人一半超過 1.2 秒，最長 2.5 秒）
+export function session(workout, { d = 2.5, yaw = 0, n = 5, mistake = null, settle = 1.2, hold = 0, bent = 0 } = {}) {
     // 趴著的人身體中間在畫面中間：腳往後移半個身體
     const lying = workout === 'pushup' || workout === 'plank', back = lying ? 0.65 : 0;
     const place = { x: -Math.cos(rad(yaw)) * back, z: d + Math.sin(rad(yaw)) * back }, near = { x: 0, z: TAP }, there = { ...place, yaw };
@@ -161,12 +162,13 @@ export function session(workout, { d = 2.5, yaw = 0, n = 5, mistake = null, sett
     const s = [[1.5, () => ({ pose: squat(), ...near, yaw: 90 })], turn(near, 90, away), go(near, place), turn(place, away, yaw), [settle, stand]];
     const top = workout === 'plank' ? plank({ sag: SAG[mistake] || 0 }) : pushup({ sag: SAG[mistake] || 0 });
     const move = (a, b) => [0.8, u => ({ pose: between(a, b, ease(u)), ...there })];
-    if (lying) s.push(move(squat(), crouch()), move(crouch(), top), [0.8, () => ({ pose: top, ...there })]);
+    const high = workout === 'plank' ? plank({ sag: -0.35 }) : pushup({ sag: -0.35 }), stay = [bent, () => ({ pose: high, ...there })];
+    if (lying) s.push(move(squat(), crouch()), ...(bent ? [move(crouch(), high), stay, move(high, top)] : [move(crouch(), top)]), [0.8, () => ({ pose: top, ...there })]);
     for (let i = 0; i < n; i++) {
         const rep = REPS[workout](i, mistake), sec = SECONDS[workout], all = sec + hold;
         const at = u => (u * all <= sec / 2 ? u * all / sec : Math.max(0.5, (u * all - hold) / sec));     // 前一半往下、停 hold 秒、後一半回來
         s.push([all, u => ({ pose: rep(at(u)), ...there })], [0.25, lying ? () => ({ pose: top, ...there }) : stand]);
     }
-    if (lying) s.push(move(top, crouch()), move(crouch(), squat()));
+    if (lying) s.push(...(bent ? [move(top, high), stay, move(high, crouch())] : [move(top, crouch())]), move(crouch(), squat()));
     return [...s, [1, stand], turn(place, yaw, home), go(place, near), [1, () => ({ pose: squat(), ...near, yaw: 90 })]];
 }

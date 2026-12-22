@@ -13,6 +13,8 @@
 //   比動作錯誤重要（最後 5 秒不要被「收緊腹部」打斷），只講錯誤時也講；棒式每 10 秒報時是 count（完整才講）
 // 疲勞提醒（10/28，js/analysis/fatigue.js）：越來越淺時講一次「越來越淺了」，和動作錯誤一樣（form），這一下沒有錯誤才講
 
+import { LIE_DOWN, NO_PERSON } from '../analysis/framing.js';
+
 export const VOICE_MODES = ['full', 'errors', 'off'];
 export const VOICE_MODE_NAMES = { full: '完整', errors: '只講錯誤', off: '不講話' };
 
@@ -126,7 +128,8 @@ const SPOKEN = new Map([
     ['看不到肩膀，請調整鏡頭角度', '看不到肩膀，請調整鏡頭'],
     ['離太遠了，可以往前一點', '太遠了，往前一點'],
     ['請站到畫面中間一點', '請站到中間'],
-    ['已偵測到全身', '站好了']
+    ['已偵測到全身', '站好了'],
+    ['已偵測到肩膀和手', '站好了']
 ]);
 export function spokenHint(text) {
     if (typeof text !== 'string') return '';
@@ -134,6 +137,13 @@ export function spokenHint(text) {
     // 「請側身對著鏡頭，正面拍膝蓋角度不準」這類：後半句是原因，畫面上看得到，唸前半就好
     if (text.startsWith('請側身')) return '請側身';
     return text;
+}
+
+// 站位要唸的那一句：name 是 FramingSound 的哪一種；lying：趴著做的動作（站好了 → 趴好了）
+export function framingWords(name, text, lying = false) {
+    if (name === 'away') return spokenHint(NO_PERSON.text);
+    if (name === 'lie') return LIE_DOWN;
+    return name === 'ok' && lying ? '趴好了' : spokenHint(text);
 }
 
 // 一下做完要講的那一句：{ kind, text }，不用講時回傳 null

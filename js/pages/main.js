@@ -14,7 +14,7 @@ import { PosePipeline } from '../skeleton/pipeline.js';
 import { WorldStabilizer } from '../skeleton/world.js';
 import { predictPose } from '../skeleton/predict.js';
 import { getDerivedPoints } from '../skeleton/landmarks.js';
-import { framingAdvice, FramingHint, NO_PERSON, LEGS_BLOCKED } from '../analysis/framing.js';
+import { framingAdvice, FramingHint, NO_PERSON, readyHint, hintCategory } from '../analysis/framing.js';
 import { PoseRecorder, buildFile, downloadBlob, downloadText, recordingName } from '../data/recorder.js';
 import { updateDataPanel, updateViewInfo } from '../ui/datapanel.js';
 import { Hud } from '../ui/hud.js';
@@ -61,7 +61,7 @@ import { ActivityMeter, ActivityDisplay, ACTIVITY_NAMES, hasActivityModel } from
 import { AutoSwitch, dropRecounted } from '../analysis/auto-mode.js';
 import { RaiseHand, HOLD_MS, SHOW_AFTER_MS } from '../analysis/gesture.js';
 import { Voice, loadVoiceMode } from '../ui/voice.js';
-import { SpeechPlan, ErrorStreak, LastingError, speaks, spokenHint, repLine } from '../ui/speech-plan.js';
+import { SpeechPlan, ErrorStreak, LastingError, speaks, spokenHint, framingWords, repLine } from '../ui/speech-plan.js';
 import { setupVoicePick } from '../ui/voice-pick.js';
 import { LightMeter, averageLuma } from '../analysis/light.js';
 import { setupOffline, forgetAiFiles } from '../platform/offline.js';
@@ -392,6 +392,7 @@ const placing = new Placing();
 const tilt = new TiltSensor();
 const placeGuide = setupPlaceGuide(document.getElementById('placeGuide'), stage, { onAsk: () => tilt.start({ ask: true }) });
 const lyingWorkout = () => !!tracker.counter && !!tracker.counter.config.position;   // 趴著做的動作：伏地挺身、棒式
+const HOLD_STARTED_S = 3;      // 棒式撐過這麼久就算做過了：之後站起來、走回手機，不再唸站位（FramingSound 的 started）
 // 開鏡頭（換鏡頭）時從頭教。不教的時候：自由模式沒有姿勢可以比；示範影片裡的人聽不到；實測模式由主持人擺手機；已經做過幾下，換個鏡頭不用再教
 function startPlacing() {
     if (!tracker.counter || demo || testMode.on || tracker.items.length) placing.stop();
@@ -503,7 +504,7 @@ function canSpeak(kind) {
 
 // 入鏡提示（js/ui/sound.js 的 FramingSound 決定什麼時候提醒）：完整語音時唸出來（「請往後退」「站好了」），不然照舊嗶聲
 function cueFraming(name, text) {
-    if (canSpeak('setup')) speech.offer('setup', spokenHint(name === 'away' ? NO_PERSON.text : text), performance.now());
+    if (canSpeak('setup')) speech.offer('setup', framingWords(name, text, lyingWorkout()), performance.now());
     else sound.play(name);
 }
 
@@ -515,13 +516,11 @@ function cueRecording(text, long, life) {
 }
 
 // 偵測中每一格：顯示入鏡提示，狀況改變時提醒（完整語音時用講的；不然離開畫面「逼逼逼」、站位不對「逼逼」、站好了「叮」）
-// 「偵測中」「腳被擋住了」不是使用者站錯，不提醒
-function showHint(text, kind, now) {
+// floor：趴著做的動作，全身入鏡以後人還站著（'up'，說「側面趴下，手撐好」）還是趴好了（'down'），見 framing.js 的 hintCategory
+function showHint(text, kind, now, floor = null) {
     setPoseStatus(text, kind, true);
-    const category = text === NO_PERSON.text ? 'away'
-        : kind === 'ok' ? 'ok'
-        : kind === 'warn' && text !== LEGS_BLOCKED.text ? 'wrong' : null;
-    framingSound.update(category, text, now);
+    const started = tracker.items.length > 0 || (workout.kind === 'hold' && tracker.counter.best >= HOLD_STARTED_S);
+    framingSound.update(hintCategory(text, kind, floor), text, now, started);
 }
 
 // 影像在螢幕上的位置和大小（骨架、標籤、點畫面都照這個對）。影像那一塊不一定是整個螢幕：
@@ -1144,7 +1143,7 @@ function showResult(result, now) {
         showPoseLabels();
         hud.update(landmarks, angles, processed.near);
         // 依拍到的部位提示怎麼站，全身入鏡時顯示綠色「已偵測到全身」
-        const hint = framing.update(framingAdvice(landmarks, processed.width / processed.height), now);
+        const hint = readyHint(framing.update(framingAdvice(landmarks, processed.width / processed.height), now), !!tracker.counter && tracker.counter.posed === true);
         // 運動模式：站位沒問題時，換成計算次數的提示（例如正面拍時請側身、伏地挺身請趴下）
         const counting = workout;
         const prompt = showCount(tracked);
@@ -1152,7 +1151,7 @@ function showResult(result, now) {
         const count = workout === counting ? tracked.count : null;
         setWatch.add({ person: true, hint, view: processed.view.view, posed: isPosed(processed), value: count ? count.value : null }, now);
         const told = placeTick(hint, processed, count, now) || (prompt && hint.kind === 'ok' ? prompt : hint);
-        showHint(told.text, told.kind, now);
+        showHint(told.text, told.kind, now, hint.kind !== 'ok' || !lyingWorkout() ? null : isPosed(processed) ? 'down' : 'up');
         // 站位沒問題時才顯示動作錯誤（站位不對時先處理站位）
         // 智慧課表這一格剛換下一項（workout 換了）：這一格的錯誤是上一項的，不顯示
         showForm(hint.kind === 'ok' && !prompt && workout === counting ? tracked.form : null);

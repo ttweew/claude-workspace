@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { P } from '../js/skeleton/landmarks.js';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
-import { FormChecker, measure, unjudgedRules, FORM_RULES, bendDegrees, KNEEL, HEEL_MAX } from '../js/analysis/form.js';
+import { FormChecker, measure, unjudgedRules, FORM_RULES, bendDegrees, KNEEL, HEEL_MAX, HOLD_WAIT_MS } from '../js/analysis/form.js';
 import { demoLandmarks } from './helpers.mjs';
 import { WorkoutTracker } from '../js/analysis/tracker.js';
 import { WORKOUTS } from '../js/analysis/workouts.js';
@@ -85,6 +85,29 @@ test('深蹲：腳跟比站直時往上移超過 14%（小腿長）算腳跟離�
     assert.equal(two((k, d) => (Math.abs(k - 0.3) < 0.01 ? 0.9 : 0.3 * d), () => 0)[0], 'heel');
     // 以前的量法（腳跟比腳尖高）：腳尖往下移，看起來就像腳跟比較高；現在不看腳尖
     assert.deepEqual(run('squat', (lm, d) => move(lm, both('FOOT_INDEX'), 0, -up(0.4) * d)).seen, [], '腳尖往下移不算');
+});
+
+test('紅字什麼時候可以跳出來由外面決定（12/23）：沒有在做的時候不跳新的，但照樣記著錯多久；已經跳出來的等改好才收', () => {
+    const pipeline = new PosePipeline(), checker = new FormChecker('pushup'), sag = lm => move(lm, both('HIP'), 0, 0.05);
+    let t = 0;
+    const step = (wait, edit = sag) => checker.update(pipeline.process(edit(demoLandmarks('pushup', 0)), t += 33, W, H), t, wait), ids = list => list.map(e => e.id);
+    let out = null;
+    for (let i = 0; i < 40; i++) {
+        out = step(Infinity);
+        assert.deepEqual([ids(out.errors), out.red], [[], []], '準備的時候不跳');
+    }
+    assert.deepEqual(ids(out.bad), ['sag'], '錯多久照樣記著');
+    assert.ok(out.values.sag > 16);
+    out = step(0);
+    assert.deepEqual([ids(out.started), ids(out.errors)], [['sag'], ['sag']], '開始做：馬上跳出來，不用再等 0.4 秒');
+    assert.ok(out.red.length > 0);
+    assert.deepEqual(ids(step(Infinity).errors), ['sag'], '還沒改好：不會因為回到上面就收起來');
+    for (let i = 0; i < 40; i++) out = step(Infinity, lm => lm);
+    assert.deepEqual([ids(out.errors), ids(out.bad)], [[], []], '改好就收');
+    // 等固定的時間（棒式沒有在計時的時候等 HOLD_WAIT_MS）
+    const from = t;
+    while (!step(HOLD_WAIT_MS).started.length) assert.ok(t - from < HOLD_WAIT_MS + 300, '等太久');
+    assert.ok(t - from >= HOLD_WAIT_MS);
 });
 
 test('腳跟的基準：每一下用開始前站直的那 1 秒；人換了位置（整個人往上、往下）下一下重新量；一開始就蹲著不判斷', () => {
