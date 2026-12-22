@@ -7,6 +7,7 @@
 //     棒式一定要側面拍才計時，這一項不能略過（伏地挺身 12/22 起正面也數次數）
 // 每次開鏡頭只教一次：站好過之後，走出畫面、太近照舊只有上方的大字提示
 import { upright } from '../platform/tilt.js';
+import { LIE_DOWN } from './framing.js';
 
 export const PLACING = {
     waitMs: 800,     // 不到這麼久就站好的不出現（剛開鏡頭那一下、偵測跳一下）
@@ -19,7 +20,7 @@ const SAY = {
     down: '手機往下斜了，立直一點',
     up: '手機往上仰太多，立直一點',
     body: '站進框裡',
-    lie: '側面趴下，手撐好',
+    lie: LIE_DOWN,
     side: '側身站，才看得出蹲多深',
     sideLying: '轉成側面，才看得到姿勢',
     sideMust: '轉成側面，才數得到',

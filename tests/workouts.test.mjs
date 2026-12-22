@@ -2,6 +2,7 @@
 // 用示範動畫（js/ui/demo.js）的側面火柴人做成假的骨架，經過和網站相同的處理流程（平滑、擋鬼點、角度、拍攝方向）
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { HoldTimer } from '../js/analysis/reps.js';
 import { P } from '../js/skeleton/landmarks.js';
 import { demoLandmarks } from './helpers.mjs';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
@@ -284,4 +285,18 @@ test('棒式：趴好就算開始這一次、一直線才計時；整次都沒�
     assert.equal(holds.length, 1);
     assert.ok(Math.abs(holds[0].seconds - 10) < 0.6, '撐 ' + holds[0].seconds);
     assert.deepEqual(holds[0].errors, []);
+});
+
+test('棒式面對手機：人還站著時說怎麼開始，趴著才說「請側身」；看不出來時，這次已經撐過了就當作站起來了', () => {
+    const run = (up, done) => {
+        const timer = new HoldTimer({ position: () => '趴下撐好', good: () => false, frontPrompt: '請側身', upright: () => up }), pose = { view: { view: 'front' } };
+        if (done) timer.holds.push({ n: 1, seconds: 10 });
+        let out = null;
+        for (let t = 0; t <= 1000; t += 100) out = timer.update(pose, t);
+        return [out.prompt, out.promptKind];
+    };
+    assert.deepEqual(run(true, false), ['趴下撐好', '']);
+    assert.deepEqual(run(false, false), ['請側身', 'warn']);
+    assert.deepEqual(run(null, false), ['請側身', 'warn']);
+    assert.deepEqual(run(null, true), ['趴下撐好', '']);
 });

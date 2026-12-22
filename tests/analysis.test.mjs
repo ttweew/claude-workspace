@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { angleAt, computeAngles } from '../js/analysis/angles.js';
 import { depthOf } from '../js/analysis/squat.js';
-import { framingAdvice } from '../js/analysis/framing.js';
+import { framingAdvice, readyHint, HANDS_READY, LEGS_BLOCKED } from '../js/analysis/framing.js';
 import { P } from '../js/skeleton/landmarks.js';
 import { parseRecording, analyzeRecording } from '../js/data/replay-core.js';
 import { makeDemoRecording } from './helpers.mjs';
@@ -114,6 +114,16 @@ function sidePose(points) {
     return lm;
 }
 const STAND = { NOSE: [0.5, 0.15], SHOULDER: [0.5, 0.25], HIP: [0.5, 0.5], KNEE: [0.5, 0.7], ANKLE: [0.5, 0.9] };
+
+test('入鏡提示：伏地挺身手撐好時，腳被身體擋住（面對手機）當作站好了；其他的提示照舊', () => {
+    assert.equal(readyHint(LEGS_BLOCKED, true), HANDS_READY);
+    assert.equal(HANDS_READY.kind, 'ok');
+    assert.equal(readyHint(LEGS_BLOCKED, false), LEGS_BLOCKED, '還沒撐好：照樣說看不到腳');
+    for (const text of ['看不到腳，請再往後退一點', '太近了，請往後退，讓全身入鏡', '離太遠了，可以往前一點']) {
+        const hint = { text, kind: 'warn' };
+        assert.equal(readyHint(hint, true), hint, text);
+    }
+});
 
 test('入鏡提示：側面站好時「已偵測到全身」；腳真的出了畫面才叫人往後退', () => {
     assert.equal(framingAdvice(sidePose(STAND)).text, '已偵測到全身');

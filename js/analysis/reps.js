@@ -312,7 +312,8 @@ export const HOLD_DEFAULTS = {
     maxStepMs: 200   // 兩格之間最多算這麼久（中間漏掉的畫面不算秒數）
 };
 
-// config：{ position(pose)（不對時回傳提示文字）, good(pose)（姿勢對時回傳 true）, frontPrompt, front(pose)（太偏正面、看不出姿勢；可省略，照 view.js） }
+// config：{ position(pose)（不對時回傳提示文字）, good(pose)（姿勢對時回傳 true）, frontPrompt, front(pose)（太偏正面、看不出姿勢；可省略，照 view.js）,
+//   upright(pose)（正面拍時人還站著，看不出來是 null；可省略） }
 export class HoldTimer {
     constructor(config) {
         this.config = { ...HOLD_DEFAULTS, ...config };
@@ -345,8 +346,10 @@ export class HoldTimer {
         if (front) {
             if (this.frontSince === null) this.frontSince = timeMs;
             if (timeMs - this.frontSince >= c.frontMs) {
-                out.prompt = c.frontPrompt;
-                out.promptKind = 'warn';
+                // 看不出來時：這次已經撐過了，多半是做完站起來、走回手機
+                const up = (c.upright ? c.upright(pose) : false) ?? (!!this.current || this.holds.length > 0);
+                out.prompt = (up && c.position(pose)) || c.frontPrompt;
+                out.promptKind = up ? '' : 'warn';
             }
         } else {
             this.frontSince = null;

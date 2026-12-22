@@ -14,6 +14,11 @@ import { P, isVisible, poseSide } from '../skeleton/landmarks.js';
 import { bodyTilt } from './reps.js';
 
 export const FORM_HOLD = { showMs: 400, hideMs: 600 };
+// 紅字、紅線什麼時候可以開始出現（12/23，tracker.js 決定）：正在做這一下時馬上（showMs），準備、起身時不出現
+//   以前只看有沒有趴著：趴下去準備、做完起身時屁股本來就會翹高，MM-Fit 真人的伏地挺身 65 組裡
+//   MediaPipe 50 組、YOLO 57 組跳出總結裡沒有的「屁股太高」。只多等一下擋不住：起身時一半超過 1.2 秒，最長 2.5 秒
+//   棒式沒有在計時的時候（趴好了、還沒一直線，或撐到一半跑掉）還是要說，等久一點：準備、起身大多在這之前就結束了
+export const HOLD_WAIT_MS = 2500;
 
 const pt = (pose, id) => ({ x: pose.landmarks[P[id]].x * pose.width, y: pose.landmarks[P[id]].y * pose.height });
 const seen = (pose, ...ids) => ids.every(id => isVisible(pose.landmarks[P[id]]));
@@ -165,6 +170,10 @@ export function kneePastToe(pose, side, facing) {
     return (knee.x - pt(pose, side + '_FOOT_INDEX').x) * facing / shank;
 }
 
+// 趴著時身體朝著鏡頭（拍攝方向的比值超過這個，約斜 45° 以上，view.js）：肩、髖、腳踝在畫面上擠在一起，看不出直不直，不判斷塌腰、屁股太高
+//   12/23 模擬的人面對手機撐棒式，姿勢是對的，也會畫紅線說「屁股太高」「塌腰」；棒式一樣用這個決定計不計時（workouts.js）
+export const LINE_WIDE = 0.45;
+
 // 每一格先算好要用的數字，規則只要比門檻；phoneTilt：個人校正的手機傾斜角度
 // heel（腳跟往上移多少）要看前面的格子，由 FormChecker 的 HeelBase 填上；這裡先是 null
 export function measure(pose, phoneTilt = 0) {
@@ -174,14 +183,15 @@ export function measure(pose, phoneTilt = 0) {
     const knees = [pose.angles.LEFT_KNEE, pose.angles.RIGHT_KNEE].filter(a => a !== null && a !== undefined);
     const tilt = bodyTilt(pose.landmarks, pose.width, pose.height, side);
     const lying = tilt !== null && tilt <= 45;
+    const line = !(pose.view && pose.view.ratio > LINE_WIDE);
     return {
         side,
         lean: torsoLean(pose, side, phoneTilt),
         // 身體一直線的程度：標準的看肩到腳踝（sag）、跪姿看肩到膝蓋（sagKnee）
         //   跪不跪要看前面的格子：FormChecker 的 KneelState 決定之後，把 sag 換成要看的那一個（kneel 也由它填上）
         //   站著的動作不看（深蹲蹲下去膝蓋也是彎的）
-        sag: hipSag(pose, side),
-        sagKnee: lying ? hipSag(pose, side, 'KNEE') : null,
+        sag: line ? hipSag(pose, side) : null,
+        sagKnee: lying && line ? hipSag(pose, side, 'KNEE') : null,
         kneelNow: lying ? kneelingNow(pose) : null,
         kneel: false,
         heel: null,
@@ -293,7 +303,8 @@ export class FormChecker {
     // （10/24 安全複查找到：以前連手機傾斜一起清成 0，校正好之後 AI 漏掉一格，這次運動剩下的時間前傾都沒扣掉手機歪的角度；
     //  校正只做一次，不會再補回來）
     clear() {
-        this.states = new Map(this.rules.map(r => [r.id, { badSince: null, goodSince: null, shown: false }]));
+        // on：持續 showMs 了（記到這一下的錯誤看這個）；shown：畫面上正在顯示
+        this.states = new Map(this.rules.map(r => [r.id, { badSince: null, goodSince: null, on: false, shown: false }]));
         this.last = null;
         // 有腳跟離地這條規則的動作（深蹲）才記站直時腳跟的位置
         this.heel = this.rules.some(r => r.id === 'heel') ? new HeelBase() : null;
@@ -302,10 +313,11 @@ export class FormChecker {
     }
 
     // pose：pipeline.process 的結果（沒有人時為 null）
-    // 回傳 { errors（現在顯示中的規則）, started（這一格剛出現的規則，要唸出來）, red（要標紅的連線）, m（量到的數字），
-    //   values（顯示中的錯誤現在的數字，說出原因用：規則代號 → 度或 %） }
-    update(pose, timeMs) {
-        const out = { errors: [], started: [], red: [], m: null, values: {} };
+    // waitMs：錯誤要持續這麼久才開始顯示（至少 showMs）；Infinity 是不要顯示新的錯誤，已經顯示的照樣等改好才收起來
+    // 回傳 { errors（現在顯示中的規則）, started（這一格剛出現的規則）, red（要標紅的連線）, m（量到的數字），
+    //   bad（這一格真的做錯的規則，記到這一下用；和有沒有顯示無關）, values（這些錯誤現在的數字，說出原因用：規則代號 → 度或 %） }
+    update(pose, timeMs, waitMs = 0) {
+        const out = { errors: [], started: [], red: [], m: null, bad: [], values: {} };
         if (!pose || !this.rules.length) {
             if (!pose) this.clear();
             return out;
@@ -325,23 +337,26 @@ export class FormChecker {
             if (bad) {
                 st.goodSince = null;
                 if (st.badSince === null) st.badSince = timeMs;
-                if (!st.shown && timeMs - st.badSince >= FORM_HOLD.showMs) {
+                if (timeMs - st.badSince >= FORM_HOLD.showMs) st.on = true;
+                if (st.on && !st.shown && timeMs - st.badSince >= waitMs) {
                     st.shown = true;
                     out.started.push(rule);
                 }
             } else {
                 st.badSince = null;
-                if (st.shown) {
+                if (st.on) {
                     if (st.goodSince === null) st.goodSince = timeMs;
-                    if (timeMs - st.goodSince >= FORM_HOLD.hideMs) st.shown = false;
+                    if (timeMs - st.goodSince >= FORM_HOLD.hideMs) st.on = st.shown = false;
                 }
             }
+            // 紅字在姿勢改好之後還會多留 hideMs（免得一閃一閃），那段不算做錯
+            if (st.on && bad) out.bad.push(rule);
             if (st.shown) {
                 out.errors.push(rule);
                 out.red.push(...redPairs(rule.parts, m));
-                const v = rule.why ? rule.why.value(m) : null;
-                if (has(v)) out.values[rule.id] = v;
             }
+            const v = (st.shown || (st.on && bad)) && rule.why ? rule.why.value(m) : null;
+            if (has(v)) out.values[rule.id] = v;
         }
         return out;
     }

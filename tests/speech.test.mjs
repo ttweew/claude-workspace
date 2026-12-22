@@ -1,9 +1,9 @@
 // 說話規則（js/ui/speech-plan.js）、語音模式的記憶（js/ui/voice.js）、計次準確率（js/analysis/session.js）、複製手機資訊（js/ui/phone-info.js）
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SpeechPlan, ErrorStreak, LastingError, speaks, spokenHint, repLine, VOICE_MODES, KINDS, SCORE_PRAISE } from '../js/ui/speech-plan.js';
+import { SpeechPlan, ErrorStreak, LastingError, speaks, spokenHint, repLine, VOICE_MODES, KINDS, SCORE_PRAISE, framingWords } from '../js/ui/speech-plan.js';
 import { FORM_RULES } from '../js/analysis/form.js';
-import { NO_PERSON } from '../js/analysis/framing.js';
+import { HANDS_READY, hintCategory, LEGS_BLOCKED, LIE_DOWN, NO_PERSON } from '../js/analysis/framing.js';
 import { LUNGE_CONFIG, PUSHUP_CONFIG, PLANK_CONFIG } from '../js/analysis/workouts.js';
 import { SQUAT_CONFIG } from '../js/analysis/squat.js';
 import { phoneReport } from '../js/ui/phone-info.js';
@@ -99,6 +99,7 @@ test('棒式：錯誤持續 2 秒才講，沒改每 8 秒再提醒；收起來�
 test('運動中只講短句：站位提示換成短的；網站上每一句站位提示都講得出來', () => {
     assert.equal(spokenHint(NO_PERSON.text), '請站進畫面');
     assert.equal(spokenHint('已偵測到全身'), '站好了');
+    assert.equal(spokenHint(HANDS_READY.text), '站好了');
     for (const config of [SQUAT_CONFIG, LUNGE_CONFIG, PUSHUP_CONFIG, PLANK_CONFIG]) assert.equal(spokenHint(config.frontPrompt), '請側身');
     assert.equal(spokenHint('請側身對著鏡頭，正面拍膝蓋角度不準'), '請側身');
     assert.equal(spokenHint('看不到腳，請再往後退一點'), '看不到腳，請往後退');
@@ -209,4 +210,20 @@ test('每一下也唸 AI 分數（11/14）：完整語音才唸「3 下，92 分
         assert.deepEqual(repLine('full', 3, 'good', [], none), { kind: 'count', text: '3 下' }, String(none));
         assert.deepEqual(repLine('full', 5, 'good', [], none), { kind: 'count', text: '5 下，很好' }, String(none));
     }
+});
+
+test('站位要唸哪一句（12/23）：趴著的動作還站著時說「趴下」，趴好說「趴好了」；腳被擋住、偵測中不出聲', () => {
+    const say = (text, kind, floor, lying) => {
+        const name = hintCategory(text, kind, floor);
+        return name && framingWords(name, text, lying);
+    };
+    assert.equal(say('已偵測到全身', 'ok', null, false), '站好了');
+    assert.equal(say('已偵測到全身', 'ok', 'up', true), LIE_DOWN);
+    assert.equal(say('伏地挺身：趴下撐好、側面對著鏡頭就開始計算', '', 'up', true), LIE_DOWN);
+    assert.equal(say('已偵測到全身', 'ok', 'down', true), '趴好了');
+    assert.equal(say('這個方向只數次數，側身才看得到姿勢', '', 'down', true), '趴好了', '面對手機趴好也是趴好了');
+    assert.equal(say('這個方向只數次數，側身才看得到姿勢', '', null, false), null);
+    assert.equal(say('看不到腳，請再往後退一點', 'warn', null, true), '看不到腳，請往後退');
+    assert.equal(say(NO_PERSON.text, NO_PERSON.kind, null, true), '請站進畫面');
+    for (const [text, kind] of [[LEGS_BLOCKED.text, 'warn'], ['偵測中…', '']]) assert.equal(say(text, kind, null, false), null, text);
 });

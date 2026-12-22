@@ -109,8 +109,8 @@ import { FramingSound } from '../js/ui/sound.js';
 function makeSound() {
     const played = [];
     const s = new FramingSound(name => played.push(name));
-    // 模擬每 100 毫秒一格，從 from 到 to（毫秒）都是同一個狀況
-    const run = (category, text, from, to) => { for (let t = from; t <= to; t += 100) s.update(category, text, t); };
+    // 模擬每 100 毫秒一格，從 from 到 to（毫秒）都是同一個狀況；started：已經做過幾下了
+    const run = (category, text, from, to, started) => { for (let t = from; t <= to; t += 100) s.update(category, text, t, started); };
     return { s, played, run };
 }
 
@@ -148,6 +148,34 @@ test('提示音：站位不對「逼逼」；換成別的提示再響，但兩�
     run(null, '看不到腳，可能被擋住了', 5100, 6000);       // 蹲低時腳被擋住：不算狀況改變
     run('ok', '已偵測到全身', 6100, 7000);
     assert.deepEqual(played, ['wrong', 'wrong', 'ok']);   // 只有回到「站好了」那一次叮
+});
+
+// 以前：做完走回手機按「結束」，每一組都會被唸「看不到腳，請往後退」（12/23，用模擬的人走一遍聽到的）
+test('提示音：做過幾下之後，站位不對要持續 4 秒才說、走出畫面只說一次；沒說過就不用再說「站好了」', () => {
+    const { played, run } = makeSound();
+    run('ok', '已偵測到全身', 0, 1000);
+    played.length = 0;
+    run('wrong', '看不到腳，請再往後退一點', 1100, 4900, true);      // 走回來、按結束：不到 4 秒
+    run('ok', '已偵測到全身', 5000, 6000, true);
+    assert.deepEqual(played, []);
+    run('wrong', '看不到腳，請再往後退一點', 6100, 12000, true);     // 一直站太近：還想繼續做，說一次
+    assert.deepEqual(played, ['wrong']);
+    run('ok', '已偵測到全身', 12100, 13000, true);
+    assert.deepEqual(played, ['wrong', 'ok'], '說過站位不對，站好了要說');
+    run('away', '未偵測到人體', 13100, 40000, true);
+    assert.deepEqual(played, ['wrong', 'ok', 'away'], '休息：只說一次');
+});
+
+test('提示音：趴著做的動作，人還站著時說「趴下」一次；走路時忽然看不到人，8 秒內不再唸一次', () => {
+    const { played, run } = makeSound();
+    run('lie', '', 0, 1500);
+    run('away', '未偵測到人體', 1600, 2000);
+    run('lie', '', 2100, 4000);
+    assert.deepEqual(played, ['lie']);
+    run('ok', '已偵測到全身', 4100, 6000);
+    assert.deepEqual(played, ['lie', 'ok']);
+    run('lie', '', 20000, 24000, true);
+    assert.deepEqual(played, ['lie', 'ok'], '做完站起來不說');
 });
 
 test('每秒格數：滿一秒才更新；鏡頭兩次叫醒之間送來 2 格時算 2 格', () => {

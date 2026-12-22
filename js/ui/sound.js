@@ -86,6 +86,10 @@ const AWAY_FIRST_MS = 1000;   // 離開畫面多久後第一次響
 const AWAY_REPEAT_MS = 5000;  // 一直沒回來，每隔多久再提醒一次
 const AWAY_TIMES = 3;         // 最多提醒幾次（休息、走開時不要一直響）
 const WRONG_GAP_MS = 2000;    // 站位提示換來換去時，兩次「逼逼」至少隔這麼久
+// 已經做過幾下之後（12/23，用模擬的人走一遍聽到的）：站位不對多半是走回手機按「結束」，不是要繼續做，每一組都會被唸一次「看不到腳，請往後退」
+//   所以要持續這麼久才說；走出畫面（休息、喝水）也晚一點、只說一次。畫面上的字照舊馬上出現
+const LATER_MS = 4000;
+const LIE_GAP_MS = 8000;      // 「趴下，手撐好」兩次至少隔這麼久（走路時忽然看不到人，不要又唸一次）
 
 export class FramingSound {
     // play(name, text)：實際發出聲音的函式；name 是哪一種提示，text 是畫面上的提示文字（完整語音時改成唸出來，js/ui/speech-plan.js）
@@ -102,11 +106,15 @@ export class FramingSound {
         this.awaySince = 0;
         this.awayCount = 0;
         this.lastWrong = -Infinity;
+        this.due = null;       // 站位不對、還沒說的那一次從什麼時候開始
+        this.told = false;     // 說過「站位不對」「離開畫面」、還沒說「站好了」
+        this.lastLie = -Infinity;
     }
 
-    // category：'ok'、'wrong'、'away'，或 null（偵測中、腳被擋住這類不用使用者調整的提示，不算狀況改變）
-    // text：畫面上顯示的提示文字；now：毫秒
-    update(category, text, now) {
+    // category：'ok'、'wrong'、'away'、'lie'（趴著做的動作，全身入鏡了、人還站著），
+    //   或 null（偵測中、腳被擋住這類不用使用者調整的提示，不算狀況改變）
+    // text：畫面上顯示的提示文字；now：毫秒；started：這個動作已經做過幾下了
+    update(category, text, now, started = false) {
         if (!category) return;
         if (category === 'away') {
             if (this.state !== 'away') {
@@ -114,21 +122,34 @@ export class FramingSound {
                 this.awaySince = now;
                 this.awayCount = 0;
             }
-            if (this.seen && this.awayCount < AWAY_TIMES && now - this.awaySince >= AWAY_FIRST_MS + this.awayCount * AWAY_REPEAT_MS) {
+            if (this.seen && this.awayCount < (started ? 1 : AWAY_TIMES) && now - this.awaySince >= (started ? LATER_MS : AWAY_FIRST_MS) + this.awayCount * AWAY_REPEAT_MS) {
                 this.awayCount++;
+                this.told = true;
                 this.play('away', text);
             }
             return;
         }
         this.seen = true;
         if (category === 'wrong') {
-            if ((this.state !== 'wrong' || this.text !== text) && now - this.lastWrong >= WRONG_GAP_MS) {
-                this.lastWrong = now;
-                this.play('wrong', text);
+            if (this.state !== 'wrong' || this.text !== text) this.due = now;
+            if (this.due !== null && now - this.due >= (started ? LATER_MS : 0)) {
+                this.due = null;
+                if (now - this.lastWrong >= WRONG_GAP_MS) {
+                    this.lastWrong = now;
+                    this.told = true;
+                    this.play('wrong', text);
+                }
             }
             this.text = text;
-        } else if (category === 'ok' && this.state !== 'ok') {
-            this.play('ok', text);
+        } else if (category === 'lie') {
+            if (this.state !== 'lie' && !started && now - this.lastLie >= LIE_GAP_MS) {
+                this.lastLie = now;
+                this.play('lie', text);
+            }
+        } else if (category === 'ok') {
+            // 做過之後，剛才沒說過站位不對就不用說「站好了」（做完站起來、走回來的路上）
+            if (this.state !== 'ok' && (!started || this.told)) this.play('ok', text);
+            this.told = false;
         }
         this.state = category;
     }

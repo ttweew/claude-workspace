@@ -29,6 +29,10 @@ function legsInFrame(landmarks) {
 //   伏地挺身在 0.25 左右開始漏（50 下數到 43 下）、0.2 只剩一半。先提醒、不影響計次
 const FAR = 0.25;
 
+// 面對手機趴著時身體朝著鏡頭，畫面上只剩一點點長，人其實不遠：用肩寬估（身高約是肩寬的 4.7 倍，保守算 4 倍）
+//   12/23 模擬的人在 2.5 公尺外面對手機做伏地挺身，整組都說「離太遠了」；站著、側面時不影響（比身體短）
+const BODY_WIDTHS = 4;
+
 // 看得到的那一側「肩→髖→膝→踝」三段長度加起來（兩側都看得到取長的）；看不全就是 0
 function legChain(landmarks, kx, ky) {
     let best = 0;
@@ -40,6 +44,11 @@ function legChain(landmarks, kx, ky) {
         best = Math.max(best, len);
     }
     return best;
+}
+
+function shoulderWidth(landmarks, kx, ky) {
+    const [a, b] = [landmarks[P.LEFT_SHOULDER], landmarks[P.RIGHT_SHOULDER]];
+    return isVisible(a) && isVisible(b) ? Math.hypot((a.x - b.x) * kx, (a.y - b.y) * ky) : 0;
 }
 
 // 依照這一格的關鍵點，判斷入鏡狀況；回傳 { text, kind }，kind：'ok' 綠色、'warn' 橘色
@@ -67,11 +76,28 @@ export function framingAdvice(landmarks, aspect = 1) {
     // 蹲低時頭到腳的高度會少將近一半，但身體本身沒有變小：也量「肩→髖→膝→踝」沿著身體的長度，取大的
     // 站直時這段長度比頭到腳短，不影響原本的判斷（真實錄影：蹲到底時誤跳「離太遠了」約 2 秒）
     const kx = Math.min(1, aspect), ky = Math.min(1, 1 / aspect);
-    const size = Math.max((Math.max(...xs) - Math.min(...xs)) * kx, (Math.max(...ys) - Math.min(...ys)) * ky, legChain(landmarks, kx, ky));
+    const size = Math.max((Math.max(...xs) - Math.min(...xs)) * kx, (Math.max(...ys) - Math.min(...ys)) * ky, legChain(landmarks, kx, ky), shoulderWidth(landmarks, kx, ky) * BODY_WIDTHS);
     const centerX = (Math.max(...xs) + Math.min(...xs)) / 2;
     if (size < FAR) return { text: '離太遠了，可以往前一點', kind: 'warn' };
     if (centerX < 0.2 || centerX > 0.8) return { text: '請站到畫面中間一點', kind: 'warn' };
     return { text: '已偵測到全身', kind: 'ok' };
+}
+
+// 伏地挺身手已經撐好（posed，press-count.js）時，腳被身體擋住很正常：面對手機拍就是這樣，次數照樣數得到，當作站好了（12/23）
+//   Mendeley 面對手機的伏地挺身，做的時間有 91% 亮著橘色的「看不到腳，可能被擋住了」，開始前的引導也一直等不到「站好了」
+export const HANDS_READY = { text: '已偵測到肩膀和手', kind: 'ok' };
+export const readyHint = (hint, posed) => (posed && hint.text === LEGS_BLOCKED.text ? HANDS_READY : hint);
+
+// 趴著做的動作（伏地挺身、棒式），全身入鏡了、人還站著：這時候說「站好了」不對，要說的是這一句（站位引導、語音共用）
+export const LIE_DOWN = '側面趴下，手撐好';
+// 這個提示要不要出聲、出哪一種（js/ui/sound.js 的 FramingSound）
+//   floor：趴著做的動作、站位沒問題時，'up' 人還站著、'down' 趴好了；其他是 null
+// 「偵測中」「腳被擋住了」不是使用者站錯，不出聲
+export function hintCategory(text, kind, floor = null) {
+    if (text === NO_PERSON.text) return 'away';
+    if (kind === 'warn') return text === LEGS_BLOCKED.text ? null : 'wrong';
+    if (floor) return floor === 'up' ? 'lie' : 'ok';
+    return kind === 'ok' ? 'ok' : null;
 }
 
 // 讓提示穩定：新的提示要連續出現 HOLD_MS 才會換上去

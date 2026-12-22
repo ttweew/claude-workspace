@@ -3,13 +3,41 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyzeRecording, parseRecording, VIEW_CODES } from '../js/data/replay-core.js';
+import { framingAdvice, FramingHint, hintCategory, LEGS_BLOCKED, LIE_DOWN, NO_PERSON, readyHint } from '../js/analysis/framing.js';
+import { WorkoutTracker } from '../js/analysis/tracker.js';
 import { viewRatio } from '../js/analysis/view.js';
+import { PosePipeline } from '../js/skeleton/pipeline.js';
+import { FramingSound } from '../js/ui/sound.js';
+import { framingWords } from '../js/ui/speech-plan.js';
 import { film, FRAME, lunge, PHONES, pushup, session, shoot, squat } from './person.mjs';
 
 const NAMES = Object.keys(PHONES);
 async function use(workout, options = {}, phone = '桌上', fps = 30) {
     const parsed = parseRecording(JSON.stringify(film(session(workout, options), PHONES[phone], { workout, fps })));
     return analyzeRecording(parsed, FRAME.w, FRAME.h, { workout });
+}
+// 一格一格跑（和鏡頭畫面一樣）：做完的每一下、當下跳出來的紅字 { id, t（秒） }
+function live(workout, options, phone, fps = 15) {
+    const { frames } = parseRecording(JSON.stringify(film(session(workout, options), PHONES[phone], { workout, fps }))), pipeline = new PosePipeline(), tracker = new WorkoutTracker(workout), shown = [];
+    for (const f of frames) for (const e of tracker.update(pipeline.process(f.raw, f.t, FRAME.w, FRAME.h), f.t).form.started) shown.push({ id: e.id, t: f.t / 1000 });
+    return { items: tracker.items, shown };
+}
+// 整個流程網站會唸的站位提示（接法和 js/pages/main.js 的 showHint 一樣），和做那幾下的期間畫面上亮過的橘色警告
+function heard(workout, options, phone, fps = 15) {
+    const { frames } = parseRecording(JSON.stringify(film(session(workout, options), PHONES[phone], { workout, fps }))), pipeline = new PosePipeline(), tracker = new WorkoutTracker(workout);
+    const lying = !!tracker.counter.config.position, framing = new FramingHint(), said = [], warned = [];
+    const sound = new FramingSound((name, text) => said.push(framingWords(name, text, lying)));
+    for (const f of frames) {
+        const pose = pipeline.process(f.raw, f.t, FRAME.w, FRAME.h), { count } = tracker.update(pose, f.t), planted = tracker.counter.posed === true;
+        const hint = readyHint(framing.update(pose ? framingAdvice(pose.landmarks, FRAME.w / FRAME.h) : NO_PERSON, f.t), planted);
+        const told = count.prompt && hint.kind === 'ok' ? { text: count.prompt, kind: count.promptKind } : hint;
+        const down = !pose || planted || !lying || tracker.counter.config.position(pose) === null;
+        const started = tracker.items.length > 0 || (workout === 'plank' && tracker.counter.best >= 3);
+        sound.update(hintCategory(told.text, told.kind, hint.kind !== 'ok' || !lying ? null : down ? 'down' : 'up'), told.text, f.t, started);
+        if (told.kind === 'warn' && told.text !== LEGS_BLOCKED.text) warned.push({ t: f.t / 1000, text: told.text });
+    }
+    const items = tracker.items, during = items.length ? warned.filter(w => w.t >= items[0].start && w.t <= items.at(-1).end) : [];
+    return { said, during: [...new Set(during.map(w => w.text))] };
 }
 const errors = r => [...new Set(r.reps.flatMap(x => x.errors))].sort().join();
 const say = (r, workout) => (workout === 'plank' ? r.reps.map(h => Math.floor(h.seconds) + ' 秒').join('、') || '沒有計時' : r.reps.length + ' 下') + (errors(r) ? '，報 ' + errors(r) : '');
@@ -56,6 +84,48 @@ test('真的用法：做到最低時停 1.5 秒，次數照樣對', async () => 
     for (const workout of ['squat', 'lunge', 'pushup']) for (const phone of ['地上', '桌上']) for (const [d, yaw] of [[2.5, 0], [2.5, 45], [4, 45], [2.5, 315]]) {
         const r = await use(workout, { d, yaw, n: 3, hold: 1.5 }, phone, 15);
         if (r.reps.length !== 3 || errors(r)) wrong.push(`${workout} ${phone} ${d} 公尺 ${yaw}°：${say(r)}`);
+    }
+    assert.deepEqual(wrong, []);
+});
+
+// 以前：趴著就看塌腰、屁股太高。MM-Fit 真人的伏地挺身 65 組裡 50 組，趴下去準備或做完起身時跳出「屁股太高」，總結裡沒有
+test('真的用法：趴下去準備、做完起身時屁股抬高，不跳紅字；面對手機撐棒式也不跳', () => {
+    const wrong = [];
+    for (const workout of ['pushup', 'plank']) for (const phone of ['地上', '桌上']) for (const yaw of [0, 90]) {
+        const r = live(workout, { yaw, n: workout === 'plank' ? 1 : 3, bent: workout === 'plank' ? 0.6 : 1.5 }, phone);
+        if (r.shown.length || r.items.some(x => x.errors.length)) wrong.push(`${workout} ${phone} ${yaw}°：跳出 ${r.shown.map(e => e.id + ' ' + e.t.toFixed(1) + ' 秒').join('、') || '—'}`);
+    }
+    assert.deepEqual(wrong, []);
+});
+
+// 以前：伏地挺身、棒式還站著就說「站好了」；棒式還在走就說「請側身」；做完走回手機按結束，每一組都唸「看不到腳，請往後退」；
+//   面對手機趴著，整組都亮著「離太遠了」
+test('真的用法：站位提示只唸該唸的，做的時候畫面上沒有站位的警告', () => {
+    const near = ['看不到腳，請往後退'];   // 按開始時人還在手機旁邊（手機放地上時連屁股都看不到，那時候不說）
+    for (const [workout, options, phone, want] of [
+        ['squat', { d: 3 }, '桌上', [...near, '站好了']], ['squat', { d: 3, yaw: 90 }, '桌上', [...near, '站好了']],
+        ['lunge', { d: 4, yaw: 45 }, '桌上', [...near, '站好了']], ['pushup', {}, '地上', [LIE_DOWN, '趴好了']],
+        ['pushup', { yaw: 90 }, '桌上', [...near, LIE_DOWN, '趴好了']], ['plank', {}, '地上', [LIE_DOWN, '趴好了']]
+    ]) {
+        const r = heard(workout, { n: workout === 'plank' ? 1 : 3, ...options }, phone), name = [workout, phone, options.yaw || 0].join(' ');
+        assert.deepEqual(r.said, want, name);
+        assert.deepEqual(r.during, [], name);
+    }
+    // 面對手機撐棒式不計時：趴好了才說「請側身」，不是還在走就說
+    const plank = heard('plank', { n: 1, yaw: 90 }, '桌上').said;
+    assert.deepEqual(plank.slice(0, 3), [...near, LIE_DOWN, '請側身']);
+});
+
+// 以前：斜著拍、面對手機做伏地挺身時，當下跳出紅字，總結卻什麼都沒寫
+test('真的用法：當下跳出來的紅字，和總結記的是同一件事', () => {
+    const wrong = [];
+    for (const [workout, mistakes] of Object.entries({ squat: ['lean', 'heel'], lunge: ['lean', 'knee'], pushup: ['sag', 'pike'] })) {
+        for (const mistake of [null, ...mistakes]) for (const phone of ['地上', '椅子上']) for (const yaw of [0, 345, 45, 90]) {
+            const { items, shown } = live(workout, { yaw, mistake, n: 3 }, phone), name = `${workout} ${mistake || '做對'} ${phone} ${yaw}°`;
+            // 紅字還亮著時，下一下同一種錯誤不會再跳一次：只看第一次出現在哪一下
+            for (const e of shown) if (!items.some(r => e.t >= r.start && e.t <= r.end && r.errors.includes(e.id))) wrong.push(`${name}：${e.t.toFixed(1)} 秒跳出 ${e.id}，總結沒有`);
+            for (const id of new Set(items.flatMap(r => r.errors))) if (!shown.some(e => e.id === id)) wrong.push(`${name}：總結有 ${id}，當下沒說`);
+        }
     }
     assert.deepEqual(wrong, []);
 });

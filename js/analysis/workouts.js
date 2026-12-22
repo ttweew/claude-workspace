@@ -10,8 +10,8 @@
 import { RepCounter, HoldTimer, REP_DEFAULTS, SHALLOW_QUICK_MS, bodyTilt, clearerAngle } from './reps.js';
 import { SquatCounter, SQUAT, DEPTH_TEXT as SQUAT_DEPTH } from './squat.js';
 import { PushupCounter } from './pushup.js';
-import { poseSide } from '../skeleton/landmarks.js';
-import { hipSag, SAG, PIKE } from './form.js';
+import { P, isVisible, poseSide } from '../skeleton/landmarks.js';
+import { hipSag, SAG, PIKE, LINE_WIDE } from './form.js';
 import { HIP_RULES, FRONT_INFO, FRONT_REP_TEXT } from './front-count.js';
 import { PRESS } from './press-count.js';
 
@@ -20,6 +20,15 @@ const LYING = 45;
 const lying = pose => {
     const tilt = bodyTilt(pose.landmarks, pose.width, pose.height, poseSide(pose));
     return tilt !== null && tilt <= LYING;
+};
+
+// 正面拍時人還站著嗎（棒式用）：肩膀比屁股高出一個肩寬以上。站著約 1.4 倍；面對手機趴著時身體朝著鏡頭，撐直也只有約 0.5 倍
+//   不看腳踝：走回手機時腳常常在畫面外。肩膀、屁股有一個看不到時不知道（null）
+const UPRIGHT = 1;
+const upright = pose => {
+    const [ls, rs, lh, rh] = ['LEFT_SHOULDER', 'RIGHT_SHOULDER', 'LEFT_HIP', 'RIGHT_HIP'].map(key => pose.landmarks[P[key]]);
+    if (![ls, rs, lh, rh].every(isVisible)) return null;
+    return (lh.y + rh.y - ls.y - rs.y) / 2 * pose.height >= UPRIGHT * Math.abs(ls.x - rs.x) * pose.width;
 };
 
 // 弓箭步看兩腳的膝蓋，取彎得比較少（角度比較大）的那一腳：
@@ -65,7 +74,7 @@ export const PUSHUP_CONFIG = {
 // WIDE：肩寬＋髖寬是軀幹的這麼多以內都計時（側面約 45° 以內），不必等到 view.js 說的「斜側面」。
 //   直線從哪個方向拍都是直線；MediaPipe 真人伏地挺身 0.3～0.45 的 16 組，撐在上面被當成一直線的時間也是 100%。
 //   YOLO 斜著拍時屁股的點偏高，不放寬
-export const PLANK = { HIP: 160, KNEE: 150, WIDE: 0.45 };
+export const PLANK = { HIP: 160, KNEE: 150, WIDE: LINE_WIDE };
 export const PLANK_CONFIG = {
     position: pose => (lying(pose) ? null : '棒式：趴下撐好、側面對著鏡頭就開始計時'),
     front: pose => pose.view.view === 'front' && !(pose.view.ratio <= PLANK.WIDE && !pose.near && lying(pose)),
@@ -78,6 +87,8 @@ export const PLANK_CONFIG = {
         const hip = pose.angles[side + '_HIP'], knee = pose.angles[side + '_KNEE'];
         return hip !== null && hip !== undefined && hip >= PLANK.HIP && (knee === null || knee === undefined || knee >= PLANK.KNEE);
     },
+    // 還站著（剛走到定位、撐完起身在轉身）：先說怎麼開始，不要說「請側身」（12/23，語音也會跟著唸）
+    upright,
     frontPrompt: '請側身對著鏡頭，正面拍看不出身體有沒有一直線'
 };
 
