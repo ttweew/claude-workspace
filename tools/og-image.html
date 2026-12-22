@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- 分享網址時的預覽圖（icons/og.png，1200×630）：LINE、Facebook、Instagram 傳網址時跳出來的那張圖（第二輪打磨 0，12/22）
+     改了字或圖之後重新截一張：用瀏覽器打開這個檔案，畫面設成 1200×630 再截圖（或照 docs/architecture.md「分享預覽圖」的指令）
+     火柴人是示範動畫蹲到底的姿勢（js/ui/demo.js 的 squat(1)） -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>分享預覽圖</title>
+<style>
+body { margin: 0; }
+.card { position: relative; box-sizing: border-box; width: 1200px; height: 630px; overflow: hidden; background: #131416; color: #EDEBE6; font-family: system-ui, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+.words { position: absolute; left: 80px; top: 150px; width: 620px; }
+h1 { margin: 0; font-size: 84px; font-weight: 800; line-height: 1.18; }
+p { margin: 28px 0 0; color: #C3C5C9; font-size: 34px; line-height: 1.5; }
+.list { margin-top: 36px; color: #3DC98A; font-size: 30px; font-weight: 700; }
+svg { position: absolute; right: 40px; top: 40px; }
+</style>
+</head>
+<body>
+<div class="card">
+    <div class="words">
+        <h1>AI 智慧<br>運動分析系統</h1>
+        <p>用手機鏡頭，即時看見你的運動姿勢</p>
+        <div class="list">深蹲　伏地挺身　棒式　弓箭步</div>
+    </div>
+    <svg width="440" height="550" viewBox="46 14 140 175" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="46" y="14" width="140" height="175" rx="12" fill="#1B1D20"/>
+        <path d="M56 162H176" stroke="#4A4F56" stroke-width="2"/>
+        <g stroke="#EDEBE6" stroke-width="6"><path d="M104.8 65.2L81.8 105L121.5 118.7L104 158L120 158"/><path d="M104.8 65.2L134.7 67.8L162.6 68.8"/><circle cx="113.4" cy="48.4" r="9" stroke-width="5"/></g>
+        <path d="M108.3 114.1A14 14 0 0 0 115.8 131.5" stroke="#3DC98A" stroke-width="3"/>
+        <g fill="#3DC98A" stroke="#1B1D20" stroke-width="1.6"><circle cx="104.8" cy="65.2" r="4.4"/><circle cx="81.8" cy="105" r="4.4"/><circle cx="121.5" cy="118.7" r="5.4"/><circle cx="104" cy="158" r="4.4"/><circle cx="134.7" cy="67.8" r="3.8"/><circle cx="162.6" cy="68.8" r="3.8"/></g>
+        <rect x="130" y="109" width="38" height="19" rx="9.5" fill="#3DC98A"/><text x="150" y="122.8" text-anchor="middle" font-size="12.5" font-weight="800" fill="#062A1B">85°</text>
+    </svg>
+</div>
+</body>
+</html>

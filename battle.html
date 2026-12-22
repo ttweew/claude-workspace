@@ -8,6 +8,17 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://apis.google.com https://www.google.com/recaptcha/ 'sha256-iQEbWtFX42m3EIMX/PbE/O4/U22oWzjxnHeW3ZJKxSw=' 'sha256-hUz9vlIPhn29/M8dszu4kkysvLVNd1zHZc/JBEmGQ8U=' 'sha256-yT2XKdpb+SAGm4vquUYsabTlZ0gk85cZyn+VPZeaVEU='; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com https://www.gstatic.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://firebasevertexai.googleapis.com https://www.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/ http://127.0.0.1:* http://localhost:*; worker-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src https://ai-sport-analysis-bf82e.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="兩個人並排做同一個動作，AI 各數各的，誰先做到目標的下數誰贏">
+    <!-- 分享網址時的預覽（12/22，LINE、Facebook…）：標題、一句話、圖（icons/og.png，用 tools/og-image.html 截的）；圖的網址要寫完整 -->
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="zh_TW">
+    <meta property="og:title" content="雙人對戰 · AI 智慧運動分析系統">
+    <meta property="og:description" content="兩個人並排做同一個動作，AI 各數各的，誰先做到目標的下數誰贏">
+    <meta property="og:url" content="https://ttweew.github.io/claude-workspace/battle.html">
+    <meta property="og:image" content="https://ttweew.github.io/claude-workspace/icons/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="側身深蹲的骨架，膝蓋 85 度">
+    <meta name="twitter:card" content="summary_large_image">
     <meta name="theme-color" content="#131416">
     <!-- 加到手機主畫面（10/29）：manifest.webmanifest 寫名稱、圖示、從主畫面打開時沒有網址列；iPhone 的 Safari 看 apple- 開頭的設定 -->
     <link rel="manifest" href="manifest.webmanifest">
@@ -18,11 +29,14 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <title>雙人對戰 · AI 智慧運動分析系統</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23131416'/%3E%3Cg stroke='%23EDEBE6' stroke-width='2.6' stroke-linecap='round' fill='none'%3E%3Ccircle cx='16' cy='7.5' r='2.6'/%3E%3Cpath d='M16 11v8M9 14l7-2 7 2M16 19l-5 7M16 19l5 7'/%3E%3C/g%3E%3C/svg%3E">
+    <!-- 換頁時新的一頁淡入（12/22）：這一行要直接寫在每一頁裡。放在 css/style.css 時瀏覽器太早判斷「這一頁沒有開」，一次都不會淡入（量過） -->
+    <style>@view-transition { navigation: auto; }</style>
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/replay.css">
     <link rel="stylesheet" href="css/battle.css">
 </head>
 <body>
+    <a class="skip-link" href="#content">跳到主要內容</a>
     <nav class="site-nav" aria-label="網站導覽">
         <a class="nav-brand" href="./" aria-label="AI 運動分析（首頁）">
             <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
@@ -46,7 +60,7 @@
 
     <!-- 雙人對戰（12/1，大跳躍第 3 彈，js/pages/battle.js、js/analysis/battle.js）：YOLO 一次找到畫面裡每一個人，左右兩位各數各的，誰先做到目標誰贏
          導覽列標在「首頁」：和首頁一樣是開鏡頭運動 -->
-    <main class="page replay battle">
+    <main class="page replay battle" id="content" tabindex="-1">
         <header class="replay-head">
             <h1>雙人對戰</h1>
             <p class="intro">兩個人並排、<strong>側身</strong>對著手機做同一個動作，AI 各數各的，<strong>誰先做到目標的下數誰贏</strong>。用 YOLO 模型（一次找到畫面裡的每一個人），第一次要下載約 12 MB。影像只在這支手機裡處理，不會上傳。</p>
@@ -109,5 +123,7 @@
     <script nomodule>
         document.getElementById('loadStatus').textContent = '此瀏覽器版本太舊，請改用新版 Chrome、Safari 或 Edge';
     </script>
+    <!-- iPhone 的「按下去」反應（12/22，每一頁都有） -->
+    <script type="module" src="js/ui/touch.js"></script>
 </body>
 </html>

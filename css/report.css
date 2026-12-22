@@ -13,7 +13,7 @@
     padding-left: 1.2em;
     display: grid;
     gap: 4px;
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.6;
 }
 /* 每一組：字比較長，不強制同一行（手機上左右捲動也看得到全部） */
@@ -54,7 +54,7 @@
 }
 .bad-files h3 {
     margin: 16px 0 6px;
-    font-size: 15px;
+    font-size: 16px;
 }
 .bad-files ul {
     margin: 0;
@@ -72,7 +72,7 @@
    每一列的名字（動作、AI 模型、規則）靠左；合計那一列粗一點、上面多一條線，看得出是加起來的 */
 .metrics-title {
     margin: 14px 0 6px;
-    font-size: 15px;
+    font-size: 16px;
 }
 .metrics-title:first-child {
     margin-top: 4px;
