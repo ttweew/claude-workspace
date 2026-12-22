@@ -293,3 +293,16 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - `metrics.mjs <舊> <新> <錄製檔…>`：同一下的秒數、相似度、晃動、AI 判斷新舊差多少。`final.sh both`：新舊兩版把五份資料的報告都重算，**改到特徵的算法一定要跑**（12/22 弓箭步的 AI 就是這樣才發現壞掉的）。
   - `typical.mjs <錄製檔…>`：真人沒報錯的每一下，數字的第 10、50、90 百分位（`tests/ai-judge.test.mjs` 的真人典型數字）；`lunge_same.mjs <S>`：哪幾個動作的模型和 main 上的一樣。
   - `mut.py <暫存資料夾>`：故意改壞 10 個地方。`sim_doc.mjs`、`sim_shallow.mjs`、`demo_angles.mjs`、`alex_two.mjs`：註解裡引用的數字怎麼量的。
+- 12/22 第二輪打磨 1～6 之後的完整回歸（#184 起）：**改跑 `bash reg3.sh`**，和 `reg_r22.txt` 比對的方法一樣（11 行摘要、39 個 PASS、擋鬼點評估的 md5）。
+  - `reg3.sh`：和 `reg2.sh` 同一套，先載入 `newui/sitecustomize.py`：舊測試照原本的寫法按按鈕，它先把「更多」打開、把成績單和說明的小視窗收起來。
+  - `newui/` 放回 `$S/newui`。畫面又改位置時只改這一個檔，不用一支一支改測試。
+- 12/22 設計打磨的截圖、量測（`design_1222/`，放回 `$S/design_1222`）：都用專案的 `tests/browser/harness.mjs`（合成的火柴人），沒有真人。
+  - `audit.mjs`：按鈕大小、落單的字、左右超出（後來做成 `tests/browser/detail.test.mjs`）。
+  - `live.mjs`、`live_states.mjs`、`homes.mjs`、`settings.mjs`、`place.mjs`、`cards.mjs`、`share.mjs`、`states.mjs`、`ba.mjs`、`compose.mjs`：每一種畫面各種寬度截圖、改之前和之後並排。
+  - `heel_rate3.mjs`：假骨架墊腳在每秒 8～30 格都抓得到；`tiltcheck.mjs`：手機斜幾度，膝蓋少量幾度。
+  - `css_*.py`、`docs_p0.py`、`home_html.py`、`arch_docs.py`、`help_docs.py`、`vt_fix.py`：當時一次改很多地方用的，跑過就沒用了，留著看改了什麼。
+- 12/22 研究成果頁（#185，`docs/public-data.md`）：`results_run/` 放回 `$S/results_run`。
+  - `run_all.sh`：五份公開資料用現在的程式重算（資料要先照各自的文件下載好）。
+  - `parts.mjs`、`shot.mjs`、`side.mjs`、`pdf.mjs`、`replay_shot.mjs`：一段一段截圖、並排、存成 PDF 看列印的樣子。
+  - `mut.py`、`mut2.py`：故意改壞（15、8 個），看測試抓不抓得到。`build_page.py`：那一次怎麼把內容放進 `results.html`。
+  - `full.sh`：整套瀏覽器測試（三組同時）→ 完整回歸，一個接一個。
