@@ -27,7 +27,7 @@ export function reportReply(workout, items, names) {
     if (!list.length) return '還沒有做完一下，做完再問我';
     const hold = workout.kind === 'hold';
     const head = hold ? workout.name + '撐了 ' + list.length + ' 次' : workout.name + ' ' + list.length + ' 下';
-    // 正面數的那幾下（12/14 正面也數）只數次數：到位只看側面數的，另外說正面數了幾下
+    // 只數次數的那幾下（12/14 正面也數）：到位只看有判斷姿勢的，另外說幾下只數次數
     const front = hold ? 0 : list.filter(r => r.front === true).length;
     const judged = list.length - front;
     const good = hold || !judged ? null : list.filter(r => r.depth === DEPTH_GOOD).length;
@@ -37,8 +37,8 @@ export function reportReply(workout, items, names) {
     let worst = null;
     for (const [id, n] of tally) if (!worst || n > worst.n) worst = { id, n };
     const parts = [head];
-    if (good !== null) parts.push(good === judged ? (front ? '側面數的每一下都到位' : '每一下都到位') : '到位 ' + good + ' 下');
-    if (front) parts.push('正面數的 ' + front + ' 下只數次數');
+    if (good !== null) parts.push(good === judged ? (front ? '看得到姿勢的每一下都到位' : '每一下都到位') : '到位 ' + good + ' 下');
+    if (front) parts.push(judged ? front + ' 下只數次數' : '只數次數');
     parts.push(worst ? '最常出現的是' + names(worst.id) + ' ' + worst.n + (hold ? ' 次' : ' 下') : judged || hold ? '沒有動作錯誤' : '側身才看得到姿勢');
     return parts.join('，');
 }

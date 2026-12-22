@@ -123,7 +123,7 @@ test('Mendeley：找到人、拍攝角度、深蹲兩個模型和三支手機比
 
     const pu = pushupCountRows(VIDEOS);
     assert.deepEqual(pu.agree, { n: 1, same: 0, off1: 1, off2: 0, fewer: 0, more: 0 });
-    assert.deepEqual(pu.cams.find(r => r.side === 'A' && r.camera === 'front'), { side: 'A', camera: 'front', n: 1, zero: 1, median: 0 });
+    assert.deepEqual(pu.cams.find(r => r.side === 'A' && r.camera === 'front'), { side: 'A', camera: 'front', n: 1, zero: 1, median: 0, total: 0, front: 0 });
 
     const reps = repRows(VIDEOS);
     const badA = reps.find(r => r.side === 'A' && r.exercise === 'squat' && r.quality === 'bad');

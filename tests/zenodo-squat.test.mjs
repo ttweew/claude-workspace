@@ -114,7 +114,7 @@ test('Zenodo 深蹲：側面拍的深蹲數到 1 下、做對沒報錯；正面�
 });
 
 // 手寫的結果（網站算到的每一下）：不用跑算法，檢查報告怎麼數
-const item = (errors = [], depth = 'good', min = 50, aux = {}) => ({ errors, depth, min, features: null, ...aux });
+const item = (errors = [], depth = 'good', min = 50, aux = {}) => ({ errors, depth, min, features: { lean: 20, heel: 1 }, ...aux });
 const result = (folder, subject, items, view = 'side') => ({ folder, info: CLASSES.get(folder), subject, file: 'x.csv', view, items });
 
 test('Zenodo 深蹲：報告的每一段（拍攝角度、判對、深度、只比剛好數到 1 下的、只寫代號）', () => {

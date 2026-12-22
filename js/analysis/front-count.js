@@ -24,14 +24,16 @@ import { P, MIN_VISIBILITY } from '../skeleton/landmarks.js';
 export const HIP_RULES = { squat: { down: 0.75, up: 0.9, foot: 'low' }, lunge: { down: 0.8, up: 0.92, foot: 'mean' } };
 
 // 正面數的時候畫面上的說明（不是警告：使用者不用改，只是告訴他正面看不到姿勢）
-export const FRONT_INFO = '正面只數次數，側身才看得到姿勢';
+//   12/22 起不寫「正面」：伏地挺身斜前面拍也是只數次數
+export const FRONT_INFO = '這個方向只數次數，側身才看得到姿勢';
 // 記最近幾秒每一格是不是正面拍（js/analysis/reps.js 的 frontFrames）：一下最多約 8 秒，留 20 秒夠用（和 STAND_WINDOW_MS 一樣）
 export const VIEW_KEEP_MS = 20000;
 
-// 正面也數的動作（重播分析的說明、總結用）：有 HIP_RULES 的那幾個
-export const FRONT_WORKOUTS = Object.keys(HIP_RULES);
-// 正面數的那一下：提示、重播的表寫這個（和總結的「正面數的 N 下（只數次數）」同一個說法）
-export const FRONT_REP_TEXT = '正面（只數次數）';
+// 正面也數的動作（重播分析的說明用）：深蹲、弓箭步看屁股的高度，伏地挺身看肩膀的高度（12/22，press-count.js）
+export const FRONT_WORKOUTS = [...Object.keys(HIP_RULES), 'pushup'];
+// 只數次數的那一下（rep.front）：提示、重播的表寫這個，和總結「只數次數的 N 下」同一個說法
+//   12/22 以前寫「正面（只數次數）」：伏地挺身側面拍、手臂沒拍清楚時也只數次數，寫「正面」就不對了
+export const FRONT_REP_TEXT = '只數次數';
 
 export const SMOOTH = 5;                // 最近幾格平均：去掉偵測跳動
 export const STAND_WINDOW_MS = 20000;   // 站直的高度看最近 20 秒：兩下之間都會站直，20 秒內一定有站直的格子

@@ -5,7 +5,7 @@
 // 用法（在專案資料夾）：
 //   node tools/mmfit.mjs 標註資料夾 錄製檔資料夾 [--exercise pushups|squats|lunges] [--out 報告.md]
 //   標註資料夾：wXX_labels.csv；錄製檔：wXX_<動作>_<這一組開始的格數>_A.json（模型 A）、_B.json（模型 B），模型對照頁下載的
-// 報告：數次數（照拍攝角度分）→ 試算（伏地挺身：伸直的門檻；深蹲、弓箭步：正面看屁股的高度）→ 每一下報的錯 → 網站現在的 AI 模型 → 深度 → 每一組
+// 報告：數次數（照拍攝角度分）→ 選門檻用的錄影、沒看過的錄影分開看 → 試算（伏地挺身：以前只看手肘；深蹲、弓箭步：正面看屁股的高度）→ 每一下報的錯 → 網站現在的 AI 模型 → 深度 → 每一組
 import { readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -13,7 +13,8 @@ import { parseRecording, analyzeRecording, needsFrameSize, ANGLE_KEYS, VIEW_CODE
 import { keyOfFile, profileOf, hasFeet } from '../js/ai/models.js';
 import { judgeRep, modelSource } from '../js/analysis/ai-judge.js';
 import { errorShort, unjudgedRules } from '../js/analysis/form.js';
-import { PUSHUP_CONFIG, LUNGE_CONFIG } from '../js/analysis/workouts.js';
+import { WORKOUTS, PUSHUP_CONFIG, LUNGE_CONFIG } from '../js/analysis/workouts.js';
+import { RepCounter } from '../js/analysis/reps.js';
 import { SQUAT_CONFIG } from '../js/analysis/squat.js';
 import { VIEW_NAMES } from '../js/analysis/view.js';
 import { HIP_RULES, hipHeights, hipCount } from './hip-count.mjs';
@@ -71,7 +72,7 @@ export const postureOf = knee => (knee === null ? null : knee < KNEELING_BELOW ?
 export const POSTURE_NAMES = { kneel: '跪姿', full: '標準' };
 
 // 拍攝角度：看得到人的格子裡，網站判斷成側面、斜側面、正面的哪一種最多
-//（和網站一樣：伏地挺身正面不數、會請人側身；深蹲、弓箭步 12/14 起正面看屁股的高度數，見 js/analysis/front-count.js）
+//（和網站一樣：深蹲、弓箭步 12/14 起正面看屁股的高度數；伏地挺身 12/22 起不管哪個方向都看肩膀離手的高度，見 js/analysis/front-count.js、press-count.js）
 // MM-Fit 的鏡頭放在房間前面，每一組人趴的方向不一樣，有的從頭那一側斜斜地拍（12/9 看過畫面）
 export const VIEWS = ['side', 'oblique', 'front'];
 export function mainView(result) {
@@ -100,7 +101,7 @@ export function unseenShare(result, joint = 'ELBOW') {
 
 // 正面也數（12/9 試算、12/14 網站打開）：看屁股的高度（試算是 tools/hip-count.mjs 整組算完才數，網站是邊做邊數），
 // MM-Fit 的深蹲全部、弓箭步大多是正面拍的
-// 門檻是用這 9 段選的（HIP_PICKED），報告把選門檻用的段和選的時候沒看過的段分開列
+// 門檻是用這 9 段選的（HIP_PICKED；伏地挺身看肩膀的門檻 12/22 也是用這 9 段），報告把選門檻用的段和選的時候沒看過的段分開列
 export const HIP_PICKED = ['w00', 'w01', 'w02', 'w03', 'w04', 'w05', 'w06', 'w07', 'w08'];
 const hipRule = exercise => (Object.prototype.hasOwnProperty.call(HIP_RULES, TARGETS[exercise].workout) ? HIP_RULES[TARGETS[exercise].workout] : null);
 
@@ -125,19 +126,19 @@ export async function analyzeFile(text, exercise = 'pushups') {
     return out;
 }
 
-// 試算「伸直」的門檻（js/analysis/workouts.js 的 PUSHUP_CONFIG.up）換成別的數字：暫時改掉、算完一定改回來
-// 網站每次開始計次才照設定建立計次器（tracker.js），所以算的期間改掉就會用新的數字；只用在這個工具，不改網站
+// 對照：以前（12/22 之前）只看手肘的數法，「伸直」的門檻是 up 度；暫時換掉、算完一定改回來
+// 網站每次開始計次才建立計次器（tracker.js），所以算的期間換掉就會用舊的數法；只用在這個工具，不改網站
 // 12/9 MM-Fit 側面拍的組，很多人伸直時畫面上的手肘只有 135～148°，沒到 150° 就一下都不算（見 docs/mmfit.md）
-//   12/22 網站從 150° 改成 140°；其他的留著一起列出來比
+//   12/22 網站從 150° 改成 140°，同一天再加上看肩膀的高度（js/analysis/pushup.js），手肘沒伸直也數得到；這張表留著看差多少
 export const UP_TRIALS = [150, 145, 140, 135, 130];
-export async function withUp(up, fn) {
+export async function elbowOnly(up, fn) {
     if (!Number.isFinite(up) || up <= PUSHUP_CONFIG.down || up > 180) throw new Error('伸直的門檻要在 ' + PUSHUP_CONFIG.down + '° 和 180° 之間');
-    const before = PUSHUP_CONFIG.up;
-    PUSHUP_CONFIG.up = up;
+    const before = WORKOUTS.pushup.create;
+    WORKOUTS.pushup.create = () => new RepCounter({ ...PUSHUP_CONFIG, up, front: undefined });
     try {
         return await fn();
     } finally {
-        PUSHUP_CONFIG.up = before;
+        WORKOUTS.pushup.create = before;
     }
 }
 
@@ -239,7 +240,20 @@ export function hipRows(sets) {
     return rows;
 }
 
-// 2. 伸直的門檻：trials = [{ up, sets }]（每個門檻算一次）；只看網站會數的組（那個模型判斷成側面、斜側面）
+// 選門檻用的錄影、選的時候沒看過的錄影，網站各數對幾組（只有一種的時候不用分）
+export function pickedRows(sets) {
+    const rows = [];
+    for (const side of SIDES) {
+        const list = sets.filter(s => s.sides[side]);
+        const picked = list.filter(s => HIP_PICKED.includes(s.session)), unseen = list.filter(s => !HIP_PICKED.includes(s.session));
+        if (!picked.length || !unseen.length) continue;
+        rows.push({ side, which: '選門檻用的 ' + HIP_PICKED[0] + '～' + HIP_PICKED[HIP_PICKED.length - 1], ...tally(picked, s => s.sides[side].items.length) });
+        rows.push({ side, which: '選門檻時沒看過的', ...tally(unseen, s => s.sides[side].items.length) });
+    }
+    return rows;
+}
+
+// 只看手肘的對照：trials = [{ up, sets }]（每個門檻算一次）；只看以前會數的組（那個模型判斷成側面、斜側面）
 export function trialRows(trials) {
     const rows = [];
     for (const { up, sets } of trials) {
@@ -264,7 +278,7 @@ export function repRows(sets, exercise = 'pushups') {
         for (const posture of exercise === 'pushups' ? ['kneel', 'full'] : [null]) {
             const all = sets.filter(s => s.sides[side] && s.posture === posture).flatMap(s => s.sides[side].items);
             if (!all.length) continue;
-            // 正面數的那幾下（12/14 起）只數次數：沒判斷錯誤、AI 不判、沒有角度，下面只算看角度數的
+            // 只數次數的那幾下（12/14 起的正面、12/22 起伏地挺身看不到手肘時）：沒判斷錯誤、AI 不判、沒有角度，下面只算看角度數的
             const items = all.filter(it => !it.front);
             const errors = new Map();
             let clean = 0, aiGood = 0, aiN = 0;
@@ -309,22 +323,33 @@ export function reportLines({ sets, skipped, trials = [], exercise = 'pushups' }
         + sets.reduce((a, s) => a + s.truth, 0) + ' 下'
         + (skipped.length ? '；跳過 ' + skipped.length + ' 個（' + [...new Set(skipped.map(s => s.why))].join('、') + '）' : ''));
     lines.push('', '模型：' + SIDES.filter(s => s in models).map(s => s + ' ' + modelName(models[s])).join('、') + '（模型對照頁算的，每秒 30 格）。'
-        + '拍攝角度照每個模型自己判斷的（和網站一樣：' + (hipRule(exercise) ? '側面、斜側面看角度數，正面看屁股的高度、只數次數，12/14 起' : '側面、斜側面才數，正面會請人側身') + '）。'
+        + '拍攝角度照每個模型自己判斷的（和網站一樣：' + (hipRule(exercise) ? '側面、斜側面看角度數，正面看屁股的高度、只數次數，12/14 起' : '側面、斜側面看手肘的角度數，正面、看不到手肘時看肩膀離手多高、只數次數，12/22 起') + '）。'
         + (pushups ? '跪姿還是標準看膝蓋角度（中位數小於 ' + KNEELING_BELOW + '° 是跪姿）。' : ''), '');
 
     lines.push(head('數次數（每一組和標註比）'), '', '| 模型 | 拍攝角度 | 組數 | 剛好 | 差 1 下 | 差 2 下以上 | 標註的下數 | 網站數到 |', '|---|---|---|---|---|---|---|---|');
     for (const r of countRows(sets)) {
-        const view = r.view === null ? '全部' : r.view === 'front' ? (hipRule(exercise) ? '正面（只數次數）' : '正面（網站請人側身，照設計不數）') : VIEW_NAMES[r.view];
+        const view = r.view === null ? '全部' : r.view === 'front' ? '正面（只數次數）' : VIEW_NAMES[r.view];
         lines.push('| ' + r.side + ' ' + modelName(models[r.side]) + ' | ' + view + ' | ' + r.n + ' | ' + pct(r.exact, r.n)
             + ' | ' + r.off1 + ' | ' + r.off2 + ' | ' + r.truth + ' | ' + r.counted + ' |');
     }
 
+    const split = pushups ? pickedRows(sets) : [];
+    if (split.length) {
+        lines.push('', head('選門檻用的錄影、沒看過的錄影'), '',
+            '看肩膀的門檻（js/analysis/press-count.js 的 PRESS）是用 ' + HIP_PICKED[0] + '～' + HIP_PICKED[HIP_PICKED.length - 1] + ' 試的，其他錄影是選好才看的。', '',
+            '| 模型 | 錄影 | 組數 | 剛好 | 差 1 下 | 差 2 下以上 | 標註的下數 | 網站數到 |', '|---|---|---|---|---|---|---|---|');
+        for (const r of split) {
+            lines.push('| ' + who(r.side) + ' | ' + r.which + ' | ' + r.n + ' | ' + pct(r.exact, r.n) + ' | ' + r.off1 + ' | ' + r.off2 + ' | ' + r.truth + ' | ' + r.counted + ' |');
+        }
+    }
+
     if (trials.length) {
-        lines.push('', head('伸直的門檻改成幾度會怎樣（側面、斜側面的組）'), '',
-            '網站現在手肘 ' + PUSHUP_CONFIG.up + '° 以上才算伸直、這一下做完。其他的是試算。', '',
-            '| 伸直的門檻 | 模型 | 組數 | 剛好 | 少算的組 | 多算的組 | 標註的下數 | 網站數到 |', '|---|---|---|---|---|---|---|---|');
+        lines.push('', head('對照：以前只看手肘（側面、斜側面的組）'), '',
+            '12/22 起網站也看肩膀離手多高（上面那一段就是），手肘沒有完全伸直、從正面拍都數得到。這一段是只看手肘的數法，「伸直」的門檻換成幾度會怎樣，留著看差多少'
+            + '（12/21 以前是 150°，現在的門檻是 ' + PUSHUP_CONFIG.up + '°）。', '',
+            '| 伸直的門檻 | 模型 | 組數 | 剛好 | 少算的組 | 多算的組 | 標註的下數 | 數到 |', '|---|---|---|---|---|---|---|---|');
         for (const r of trialRows(trials)) {
-            lines.push('| ' + r.up + '°' + (r.up === PUSHUP_CONFIG.up ? '（現在）' : '') + ' | ' + r.side + ' ' + modelName(models[r.side]) + ' | ' + r.n + ' | ' + pct(r.exact, r.n)
+            lines.push('| ' + r.up + '°' + (r.up === PUSHUP_CONFIG.up ? '（現在的門檻）' : '') + ' | ' + r.side + ' ' + modelName(models[r.side]) + ' | ' + r.n + ' | ' + pct(r.exact, r.n)
                 + ' | ' + r.under + ' | ' + r.over + ' | ' + r.truth + ' | ' + r.counted + ' |');
         }
     }
@@ -344,12 +369,11 @@ export function reportLines({ sets, skipped, trials = [], exercise = 'pushups' }
     const reps = repRows(sets, exercise);
     // 一下都沒數到（例如每一組都是正面拍的）：不列空的表格
     const table = (top, line, rows) => (reps.length ? [top, line, ...rows] : ['網站一下都沒數到，沒有這一項。']);
-    // 深蹲、弓箭步（12/14 起正面也數）：正面數的那幾下另外一欄，不算進「沒報錯」
-    const fronts = Boolean(rule);
+    // 只數次數的那幾下（12/14 起的正面、12/22 起伏地挺身看不到手肘時）另外一欄，不算進「沒報錯」
     lines.push('', head('每一下報的錯'), '', 'MM-Fit 沒有標動作做得對不對（受測者照平常的方式做），所以報的錯不一定是誤報' + (pushups ? '；跪姿 12/14 起看肩、髖、膝是不是一直線（膝蓋著地時肩、髖、腳踝本來就不在一條線上）' : '')
-        + (fronts ? '；正面數的那幾下只數次數、沒判斷錯誤，下面三段都不算' : '') + '。', '',
-        ...table('| 模型 | 姿勢 | ' + (fronts ? '看角度數的下數 | 正面數的' : '數到的下數') + ' | 沒報錯 | 報的錯 |', '|---|---|---|---|---|' + (fronts ? '---|' : ''),
-            reps.map(r => '| ' + who(r.side) + ' | ' + postureCell(r.posture) + ' | ' + r.n + (fronts ? ' | ' + r.front : '') + ' | ' + pct(r.clean, r.n) + ' | ' + errorText(r.errors) + ' |')));
+        + '；只數次數的那幾下（正面拍，或看不到' + target.jointName + '）沒判斷錯誤，下面三段都不算。', '',
+        ...table('| 模型 | 姿勢 | 看角度數的下數 | 只數次數的 | 沒報錯 | 報的錯 |', '|---|---|---|---|---|---|',
+            reps.map(r => '| ' + who(r.side) + ' | ' + postureCell(r.posture) + ' | ' + r.n + ' | ' + r.front + ' | ' + pct(r.clean, r.n) + ' | ' + errorText(r.errors) + ' |')));
     // 沒有腳跟、腳尖的模型（YOLO）判斷不了要看腳的錯（form.js 標 feet 的規則）：寫出來，不然「沒報錯」看起來像真的沒錯
     for (const side of SIDES.filter(s => s in models && reps.some(r => r.side === s))) {
         const blind = unjudgedRules(target.workout, hasFeet(models[side]));
@@ -367,7 +391,7 @@ export function reportLines({ sets, skipped, trials = [], exercise = 'pushups' }
 
     const used = SIDES.filter(s => s in models);
     const j = target.jointName;
-    lines.push('', head('每一組'), '', '看不到' + j + '：看得到人的格子裡，兩邊' + j + '的角度都算不出來的比例（這時網站沒辦法計次）。', '',
+    lines.push('', head('每一組'), '', '看不到' + j + '：看得到人的格子裡，兩邊' + j + '的角度都算不出來的比例' + (pushups ? '（12/22 以前網站這時沒辦法計次，現在看肩膀）' : '（這時網站沒辦法計次）') + '。', '',
         '| 錄影 | 開始的格數 | 姿勢 | 標註 | ' + used.map(s => s + ' 數到（報的錯） | ' + s + ' 拍攝角度 | ' + s + ' 看不到' + j).join(' | ') + ' |',
         '|---|---|---|---|' + used.map(() => '---|---|---|').join(''));
     for (const s of sets) {
@@ -409,11 +433,11 @@ export async function main(args) {
         process.exitCode = 1;
         return;
     }
-    // 伏地挺身：每個伸直的門檻都重算一次（網站現在的門檻就用上面算好的）
+    // 伏地挺身：只看手肘的數法，每個伸直的門檻都算一次
     const trials = [];
     if (exercise === 'pushups') {
         for (const up of UP_TRIALS) {
-            trials.push({ up, sets: up === PUSHUP_CONFIG.up ? data.sets : (await withUp(up, () => collect(paths[0], paths[1], exercise))).sets });
+            trials.push({ up, sets: (await elbowOnly(up, () => collect(paths[0], paths[1], exercise))).sets });
         }
     }
     const text = reportLines({ ...data, trials, exercise }).join('\n') + '\n';

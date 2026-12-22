@@ -6,13 +6,13 @@ import { judgedCount, frontCount } from './session.js';
 import { validGoal } from './goal.js';
 
 // 每一下在圓環上的一格：一個字母（存進運動紀錄用，以前的紀錄也畫得出圓環）
-//   g 做對、c 再改一點（有錯誤，或再低一點就到位）、s 太淺、f 正面數的（只數次數）；棒式一次一格：g 做對、c 有錯誤
+//   g 做對、c 再改一點（有錯誤，或再低一點就到位）、s 太淺、f 只數次數（看不到姿勢）；棒式一次一格：g 做對、c 有錯誤
 // 顏色照畫面上每一下的提示（main.js 的 finishRep）：到位但有錯誤的也算「再改一點」
 export const MARKS = {
     g: { name: '做對', cls: 'good' },
     c: { name: '再改一點', cls: 'close' },
     s: { name: '太淺', cls: 'shallow' },
-    f: { name: '正面數的', cls: 'front' }
+    f: { name: '只數次數', cls: 'front' }
 };
 export function markOf(workoutId, item) {
     const wrong = Array.isArray(item.errors) && item.errors.length > 0;
@@ -68,8 +68,8 @@ export function tiles(s, score, sway = null) {
     }
     const judged = judgedCount(s);
     if (judged) out.push({ value: s.good + '／' + judged, label: s.workout === 'squat' ? '蹲到位' : '到位' });
-    // 全部都是正面數的：和大數字、圖例一樣，不再寫一次
-    if (frontCount(s) && judged) out.push({ value: frontCount(s) + ' 下', label: '正面數的' });
+    // 全部都只數次數：和大數字、圖例一樣，不再寫一次
+    if (frontCount(s) && judged) out.push({ value: frontCount(s) + ' 下', label: '只數次數' });
     out.push({ value: s.tempo + ' 秒', label: '每一下' });
     return out.slice(0, 3);
 }

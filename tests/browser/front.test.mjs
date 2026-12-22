@@ -1,4 +1,4 @@
-// 正面也數（12/14）：深蹲側面 2 下、轉身面對手機 3 下（瀏覽器端到端，假的 AI，合成的火柴人）
+// 正面也數（12/14 深蹲、弓箭步；12/22 伏地挺身）：深蹲側面 2 下、轉身面對手機 3 下（瀏覽器端到端，假的 AI，合成的火柴人）
 //   次數、每一下的提示、講的話、狀態列的說明、總結、每一下的表格、AI 判斷那一句、重播分析的表
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,6 +13,14 @@ const SQUAT = script([
     stand(45, 1), ...rep('squat', { yaw: 1 }), ...rep('squat', { yaw: 1 }), ...rep('squat', { yaw: 1 }), stand(60, 1)
 ]);
 
+// 伏地挺身：面對手機 3 下，再轉成側面 3 下；側面撐起來手肘只到約 133°（示範動畫的 0.25）就接著往下，累了的人常常這樣
+const wave = (i, n) => (1 - Math.cos(2 * Math.PI * i / n)) / 2;
+const press = (from, frames) => ({ id: 'pushup', depth: i => from + (1 - from) * wave(i, frames), frames });
+const PUSHUP = script([
+    { id: 'pushup', depth: 0, frames: 75, yaw: 1 }, ...Array.from({ length: 3 }, () => ({ ...press(0, 48), yaw: 1 })), { id: 'pushup', depth: 0, frames: 30, yaw: 1 },
+    { id: 'pushup', depth: 0.25, frames: 40 }, ...Array.from({ length: 3 }, () => press(0.25, 48)), { id: 'pushup', depth: 0.25, frames: 60 }
+]);
+
 let browser, site;
 test.before(async () => {
     site = await serve();
@@ -25,7 +33,7 @@ test.after(async () => {
 
 test('深蹲：側面 2 下、正面 3 下都數到；正面的只數次數（提示、講的話、總結、表格、AI 都分開寫）', async () => {
     const { context, page } = await open(browser, SQUAT);
-    // 狀態列出現過的字（正面時寫「正面只數次數…」，不是要使用者調整的黃色橫幅）
+    // 狀態列出現過的字（正面時寫「這個方向只數次數…」，不是要使用者調整的黃色橫幅）
     await context.addInitScript(() => {
         const seen = window.__status = [];
         document.addEventListener('DOMContentLoaded', () => {
@@ -35,7 +43,7 @@ test('深蹲：側面 2 下、正面 3 下都數到；正面的只數次數（�
     });
     await workout(page, site.base, 'squat', () => document.getElementById('hudReps').textContent === '5');
     assert.deepEqual(page.errors, []);
-    // 每一下的提示：前 2 下有角度、深度；後 3 下寫「正面（只數次數）」、沒有 AI 那一行
+    // 每一下的提示：前 2 下有角度、深度；後 3 下寫「只數次數」、沒有 AI 那一行
     const toasts = await page.evaluate(() => window.__toasts);
     const texts = toasts.map(t => t.text);
     assert.equal(texts.length, 5, texts.join('｜'));
@@ -52,22 +60,48 @@ test('深蹲：側面 2 下、正面 3 下都數到；正面的只數次數（�
     assert.ok(status.some(([text, kind]) => text === FRONT_INFO && kind === ''), JSON.stringify(status.slice(-5)));
     // 總結：正面數的另外寫；每一下的表格只有側面數的 2 下（沒有角度的畫不出來）
     const s = await summary(page);
-    assert.match(s.lines[0], /^深蹲 5 下：到位 \d+、再低一點 \d+、太淺 \d+；正面數的 3 下（只數次數）$/);
+    assert.match(s.lines[0], /^深蹲 5 下：到位 \d+、再低一點 \d+、太淺 \d+；只數次數的 3 下$/);
     assert.equal(s.rows.length, 2);
-    assert.match(s.ai, /；正面數的 3 下沒判斷/);
+    assert.match(s.ai, /；看不清楚姿勢的 3 下沒判斷/);
     // 運動紀錄：存下來的有 front，看得懂（validSession）
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('workoutHistory') || '[]').slice(-1)[0] || null);
     assert.deepEqual([saved.workout, saved.count, saved.front, saved.good + saved.close + saved.shallow], ['squat', 5, 3, 2]);
     await context.close();
 });
 
-test('重播分析：正面拍的深蹲（示範資料，拍攝角度 85°）只數次數：表格沒有角度、寫「正面（只數次數）」，AI 沒判；說明寫正面拍只數次數', async () => {
+test('伏地挺身（12/22）：面對手機做也數得到（只數次數，不再叫他趴下、側身）；側面手肘沒伸直就接著做，照樣數、有深度', async () => {
+    const { context, page } = await open(browser, PUSHUP);
+    await context.addInitScript(() => {
+        const seen = window.__status = [];
+        document.addEventListener('DOMContentLoaded', () => {
+            const el = document.getElementById('poseStatus');
+            new MutationObserver(() => seen.push([el.textContent, el.dataset.kind || '', document.getElementById('hudReps').textContent])).observe(el, { childList: true, characterData: true, subtree: true, attributes: true });
+        });
+    });
+    await workout(page, site.base, 'pushup', () => document.getElementById('hudReps').textContent === '6');
+    assert.deepEqual(page.errors, []);
+    const toasts = await page.evaluate(() => window.__toasts);
+    assert.deepEqual(toasts.slice(0, 3).map(t => t.text), [1, 2, 3].map(n => '第 ' + n + ' 下 · ' + FRONT_REP_TEXT));
+    toasts.slice(3).forEach((t, i) => assert.match(t.text, new RegExp('^第 ' + (i + 4) + ' 下 · 手肘 (8|9)\\d° 到位'), t.text));
+    assert.ok(toasts.slice(3).every(t => t.ai), '側面的有 AI 判斷');
+    // 數到第一下之後，狀態列不會叫他趴下、也不會用警告叫他側身
+    const status = await page.evaluate(() => window.__status);
+    assert.ok(status.some(([text, kind]) => text === FRONT_INFO && kind === ''), JSON.stringify(status.slice(0, 6)));
+    assert.ok(!status.some(([text, , n]) => Number(n) >= 1 && /趴下|請側身/.test(text)), JSON.stringify(status.filter(([text]) => /趴下|請側身/.test(text))));
+    const s = await summary(page);
+    assert.match(s.lines[0], /^伏地挺身 6 下：到位 3、再低一點 0、太淺 0；只數次數的 3 下$/);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('workoutHistory') || '[]').slice(-1)[0] || null);
+    assert.deepEqual([saved.workout, saved.count, saved.front, saved.good], ['pushup', 6, 3, 3]);
+    await context.close();
+});
+
+test('重播分析：正面拍的深蹲（示範資料，拍攝角度 85°）只數次數：表格沒有角度、寫「只數次數」，AI 沒判；說明寫正面拍只數次數', async () => {
     const rec = makeDemoRecording({ yaw: 85 });
     const { context, page } = await open(browser, []);
     await page.goto(site.base + 'replay.html?workout=squat');
     await page.setInputFiles('#fileInput', { name: 'front_squat.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(rec)) });
     await page.waitForFunction(() => !document.getElementById('squatCard').hidden && document.getElementById('squatTable').rows.length > 1, null, { timeout: 60000 });
-    assert.match(await page.textContent('#squatSummary'), /^深蹲 4 下：正面數的 4 下（只數次數）。/);
+    assert.match(await page.textContent('#squatSummary'), /^深蹲 4 下：只數次數的 4 下。/);
     assert.match(await page.textContent('#squatNote'), /正面拍時只數次數/);
     const rows = await page.evaluate(() => [...document.querySelectorAll('#squatTable tbody tr')].map(tr => [...tr.children].map(td => td.textContent)));
     assert.equal(rows.length, 4);

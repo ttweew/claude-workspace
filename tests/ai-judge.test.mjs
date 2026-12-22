@@ -16,7 +16,7 @@ import { readRowsTable } from '../tools/real-mix.mjs';
 // AI 判斷那一句的開頭（12/15：深蹲、伏地挺身另外用了 Mendeley 公開資料的真人，docs/real-mix.md；弓箭步、棒式只用火柴人）
 const DEMO = 'AI 判斷（示範：模型是用合成資料訓練的，不是真人）：';
 const SQUAT = 'AI 判斷（模型用火柴人和 23 位真人（公開資料）訓練）：';
-const PUSHUP = 'AI 判斷（模型用火柴人和 22 位真人（公開資料）訓練）：';
+const PUSHUP = 'AI 判斷（模型用火柴人和 23 位真人（公開資料）訓練）：';
 
 test('模型檔：四個動作各一個，特徵、標記照 features.js、form.js；寫明是合成資料訓練的、深蹲和伏地挺身另外用了幾位真人', () => {
     assert.equal(MODELS.version, 1);
@@ -32,9 +32,9 @@ test('模型檔：四個動作各一個，特徵、標記照 features.js、form.
     assert.equal(AI_MODEL.synthetic, true);
     assert.deepEqual(AI_MODEL.subjects, ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
     // 公開資料的真人（tools/train.mjs --real）：只記幾位，代號是資料集的（s001），和實測的代號分得開
-    assert.deepEqual(AI_MODEL.real, { squat: 23, pushup: 22 });
+    assert.deepEqual(AI_MODEL.real, { squat: 23, pushup: 23 });
     assert.ok(Object.values(MODELS.real).every(r => r.dataset === 'Mendeley' && r.subjects.every(s => /^s\d{3}$/.test(s))));
-    assert.deepEqual(['squat', 'pushup', 'lunge', 'plank'].map(modelSource), ['模型用火柴人和 23 位真人（公開資料）訓練', '模型用火柴人和 22 位真人（公開資料）訓練',
+    assert.deepEqual(['squat', 'pushup', 'lunge', 'plank'].map(modelSource), ['模型用火柴人和 23 位真人（公開資料）訓練', '模型用火柴人和 23 位真人（公開資料）訓練',
         '示範：模型是用合成資料訓練的，不是真人', '示範：模型是用合成資料訓練的，不是真人']);
     for (const id of ['free', 'constructor', '__proto__', '', null]) assert.equal(modelSource(id), '示範：模型是用合成資料訓練的，不是真人');
 });
@@ -123,8 +123,9 @@ test('一組的 AI 判斷（11/7：重播分析、運動中的提示、運動總
     assert.equal(judgeRep('constructor', r.items[0]), null);
     assert.equal(judgeReps('constructor', r.items), null);
     assert.equal(judgeReps('squat', 'x'), null);
-    // 被改壞的一下也有判斷（規則沒報錯就是做對）
-    assert.equal(judgeRep('squat', null).rule, 'good');
+    // 被改壞的一下：什麼都沒量到，不判（12/22；以前說做對）
+    assert.equal(judgeRep('squat', null), null);
+    assert.equal(judgeRep('squat', { n: 1, min: 80, errors: [], features: 'x' }), null);
     // 一下的寫法：判斷（把握，四捨五入的 %）
     assert.equal(judgeCell({ label: 'heel', confidence: 0.934 }), '腳跟離地（93%）');
     assert.equal(judgeCell({ label: 'good', confidence: 1 }), '做對（100%）');
@@ -271,16 +272,32 @@ test('量不到腳（11/22，用 YOLO 時）：哪些錯判斷不了；那一句
     assert.match(aiLine('squat', yolo, blind), /^AI 判斷（模型用火柴人和 23 位真人（公開資料）訓練）：做對 5 下；和規則一樣 5 下；每一下都量不到腳跟、腳尖，沒判斷「腳跟離地」$/);
 });
 
-test('正面也數（12/14）：正面數的那一下 AI 不判（null）；那一句只算判了的，最後寫正面數的幾下沒判；全部正面就沒有這一句', () => {
+test('正面也數（12/14）：正面數的那一下 AI 不判（null）；那一句只算判了的，最後寫看不清楚姿勢的幾下沒判；全部正面就沒有這一句', () => {
     const front = { n: 3, min: null, depth: null, errors: [], start: 6, end: 7.6, front: true };
     assert.equal(judgeRep('squat', front), null);
     const reps = [1, 2, 3, 4].map(n => ({ n }));
     const j = (ai, rule) => ({ ai: { label: ai, confidence: 0.9 }, rule });
     assert.equal(aiLine('squat', reps, [j('good', 'good'), j('heel', 'good'), null, null]),
-        SQUAT + '做對 1 下、腳跟離地 1 下；和規則一樣 1 下、不一樣 1 下（第 2 下）；正面數的 2 下沒判斷');
+        SQUAT + '做對 1 下、腳跟離地 1 下；和規則一樣 1 下、不一樣 1 下（第 2 下）；看不清楚姿勢的 2 下沒判斷');
     assert.equal(aiLine('squat', reps.slice(0, 2), [null, null]), '');
     // 評分、解釋跳過沒判的那幾下
     assert.equal(scoreLine('squat', [{ n: 1, similarity: 90 }, { n: 2 }], [{ ai: { label: 'good', confidence: 1, good: 1 }, rule: 'good' }, null]),
         'AI 評分（每一下 0～100 分：AI 覺得做對的把握 × 和示範動作有多像）：90 分');
     assert.equal(scoreAverage('squat', [{ n: 1 }, { n: 2 }], [null, null]), null);
+});
+
+test('沒量到的錯 AI 不能說（12/22）：伏地挺身沒拍到屁股時不說塌腰；每一種錯都沒量到的那一下不判', () => {
+    const sag = { min: 88, seconds: 1.3, similarity: 94, stalls: 0, sag: 25, pike: -25 };
+    assert.equal(aiJudgeFeatures('pushup', sag).label, 'sag');
+    for (const missing of [null, undefined, NaN, '25', Infinity]) {
+        const j = aiJudgeFeatures('pushup', { ...sag, sag: missing });
+        assert.notEqual(j.label, 'sag', String(missing));
+        assert.ok(j.confidence > 0 && j.confidence <= 1 && j.good >= 0 && j.good <= 1, JSON.stringify(j));
+    }
+    // 運動中的一下：兩種錯都沒量到 → 不判；只數次數的也不判；那一句寫看不清楚姿勢的幾下
+    const rep = (n, features) => ({ n, start: n, end: n + 1.3, min: 88, similarity: 94, stalls: 0, errors: [], features });
+    const reps = [rep(1, { sag: 1, pike: -1 }), rep(2, { sag: null, pike: null }), { ...rep(3, {}), front: true, min: null }];
+    const judged = judgeReps('pushup', reps);
+    assert.deepEqual(judged.map(j => j && j.ai.label), ['good', null, null]);
+    assert.equal(aiLine('pushup', reps, judged), PUSHUP + '做對 1 下；和規則一樣 1 下；看不清楚姿勢的 2 下沒判斷');
 });

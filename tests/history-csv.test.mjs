@@ -91,13 +91,13 @@ test('整份 CSV：Excel 打得開（BOM、\\r\\n）、一列一次運動、舊�
     store.clear();
 });
 
-test('正面也數（12/14）：「正面數的」一欄；到位＋再低一點＋太淺＋正面數的＝次數；全部是正面數的角度空著', () => {
+test('正面也數（12/14）：「只數次數的」一欄；到位＋再低一點＋太淺＋只數次數的＝次數；全部都是的話角度空著', () => {
     const front = { min: null, depth: null, errors: [], start: 9, end: 10.6, front: true };
     const s = summarize('squat', [...reps([[85, 'good'], [120, 'shallow']]), front, front], START, START + 60000);
     const row = historyRow(s);
-    assert.deepEqual([row[col('次數')], row[col('到位')], row[col('太淺')], row[col('正面數的')], row[col('最低角度')]], [4, 1, 1, 2, 85]);
+    assert.deepEqual([row[col('次數')], row[col('到位')], row[col('太淺')], row[col('只數次數的')], row[col('最低角度')]], [4, 1, 1, 2, 85]);
     const all = historyRow(summarize('lunge', [front, front], START, START + 60000));
-    assert.deepEqual([all[col('次數')], all[col('正面數的')], all[col('最低角度')], all[col('平均角度')], all[col('沒有錯誤的')]], [2, 2, '', '', 0]);
+    assert.deepEqual([all[col('次數')], all[col('只數次數的')], all[col('最低角度')], all[col('平均角度')], all[col('沒有錯誤的')]], [2, 2, '', '', 0]);
     // 棒式沒有這一欄的數字
-    assert.equal(historyRow(summarize('plank', [{ seconds: 30, errors: [] }], START, START + 60000))[col('正面數的')], '');
+    assert.equal(historyRow(summarize('plank', [{ seconds: 30, errors: [] }], START, START + 60000))[col('只數次數的')], '');
 });

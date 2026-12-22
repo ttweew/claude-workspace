@@ -4,7 +4,7 @@
 //   一次只說一件事，而且和語音講的同一句（main.js 把這一句也交給上方的大字和語音）
 //   不擋計次、不用倒數：本來就站好的人（第二組）完全看不到；已經開始做了也馬上收起來
 //   不勉強：全身入鏡後過了 giveUpMs，手機還是斜的、還是面對手機（正面也數次數的動作），就當作他想這樣做
-//     伏地挺身、棒式一定要側面拍才數得到，這一項不能略過
+//     棒式一定要側面拍才計時，這一項不能略過（伏地挺身 12/22 起正面也數次數）
 // 每次開鏡頭只教一次：站好過之後，走出畫面、太近照舊只有上方的大字提示
 import { upright } from '../platform/tilt.js';
 
@@ -21,6 +21,7 @@ const SAY = {
     body: '站進框裡',
     lie: '側面趴下，手撐好',
     side: '側身站，才看得出蹲多深',
+    sideLying: '轉成側面，才看得到姿勢',
     sideMust: '轉成側面，才數得到',
     ready: '站好了，開始吧',
     readyLying: '趴好了，開始吧'
@@ -30,7 +31,7 @@ export class Placing {
     constructor() {
         this.stop();
     }
-    // frontCounts：正面也數次數的動作（深蹲、弓箭步）；lying：趴著做的動作（伏地挺身、棒式）
+    // frontCounts：正面也數次數的動作（深蹲、弓箭步、伏地挺身）；lying：趴著做的動作（伏地挺身、棒式）
     start({ frontCounts = false, lying = false } = {}) {
         this.frontCounts = frontCounts;
         this.lying = lying;
@@ -76,7 +77,7 @@ export class Placing {
         const say = tilted ? (pitch < 0 ? SAY.down : SAY.up)
             : !seen ? tell || SAY.body
             : !posed ? SAY.lie
-            : view === 'front' && !ok ? (this.frontCounts ? SAY.side : SAY.sideMust) : '';
+            : view === 'front' && !ok ? (!this.frontCounts ? SAY.sideMust : this.lying ? SAY.sideLying : SAY.side) : '';
         return { state: this.state, checks, say, tilted: tilted && this.state === 'show' };
     }
 }

@@ -55,20 +55,26 @@ export function hasAiModel(workoutId) {
 // 回傳這一下判斷不了的錯誤代號（照規則的順序，例如 ['heel']）；腳的數字都有、這個動作沒有要看腳的錯、沒有模型時是空陣列
 export function blindErrors(workoutId, features) {
     if (!hasAiModel(workoutId) || !Object.prototype.hasOwnProperty.call(FORM_RULES, workoutId)) return [];
-    const f = features && typeof features === 'object' ? features : {};
-    return FORM_RULES[workoutId].filter(r => r.feet).map(r => r.id).filter(id => {
-        const v = Object.prototype.hasOwnProperty.call(f, id) ? f[id] : null;
-        return !(typeof v === 'number' && Number.isFinite(v));
-    });
+    return FORM_RULES[workoutId].filter(r => r.feet).map(r => r.id).filter(id => !measured(features, id));
+}
+
+// 這一下有沒有量到這種錯誤的數字（代號就是特徵的名字，見 features.js）
+function measured(features, id) {
+    const v = features && typeof features === 'object' && Object.prototype.hasOwnProperty.call(features, id) ? features[id] : null;
+    return typeof v === 'number' && Number.isFinite(v);
 }
 
 // 這一下的特徵（itemFeatures 或資料表的 features）→ { label（'good' 或錯誤代號）, confidence（投這一種的比例 0～1）,
 // good（投「做對」的比例 0～1，AI 動作評分用，11/10）, blind（量不到腳、判斷不了的錯，11/22：blindErrors） }；
 // 沒有這個動作的模型回傳 null
+// 沒量到的錯不能說（12/22）：量不到（null）在樹裡也是一種數字，MM-Fit 有兩下伏地挺身完全沒拍到屁股，AI 照樣說「塌腰」
+//   那一種的票拿掉，從剩下的裡面選；把握照剩下的票算
 export function aiJudgeFeatures(workoutId, features) {
     if (!hasAiModel(workoutId)) return null;
-    const { label, probs } = predictModel(BY_WORKOUT.get(workoutId), features);
-    return { label, confidence: Math.max(...probs), good: probs[0], blind: blindErrors(workoutId, features) };
+    const model = BY_WORKOUT.get(workoutId), { probs } = predictModel(model, features);
+    const votes = probs.map((p, i) => (i === 0 || measured(features, model.classes[i]) ? p : 0)), all = votes.reduce((a, b) => a + b, 0) || 1;
+    const top = votes.indexOf(Math.max(...votes));
+    return { label: model.classes[top], confidence: votes[top] / all, good: votes[0] / all, blind: blindErrors(workoutId, features) };
 }
 
 // 一下（tracker 的 item：重播分析、實測報表算的）→ AI 判斷
@@ -100,10 +106,12 @@ export function seenInTraining(subject, synthetic) {
 
 // 一下（tracker 的 item）：AI 模型和規則各判成什麼（做對，或哪一種錯）→ { ai: { label, confidence }, rule }；這個動作沒有模型時 null
 // 首頁運動中每一下的提示（11/7）用；特徵只算一次，兩邊看的是同一組數字
-// 正面數的那一下（12/14 正面也數）沒有角度、沒判斷姿勢：AI 也不判（回傳 null，和沒有模型一樣）
+// 看不清楚姿勢的那一下 AI 不判（回傳 null，和沒有模型一樣）：只數次數的（rep.front，12/14 正面也數）；
+//   數得到角度、但是每一種錯都沒量到的（例如伏地挺身屁股沒拍到，12/22）
 export function judgeRep(workoutId, rep) {
     if (!hasAiModel(workoutId) || (rep && rep.front)) return null;
     const features = itemFeatures(workoutId, rep);
+    if (!FORM_RULES[workoutId].some(r => measured(features, r.id))) return null;
     return { ai: aiJudgeFeatures(workoutId, features), rule: ruleJudge(workoutId, rep && rep.errors, features) };
 }
 
@@ -135,7 +143,7 @@ export function aiLine(workoutId, reps, judged) {
     return 'AI 判斷（' + modelSource(workoutId) + '）：' + counts + '；和規則一樣 ' + (done.length - differ.length) + ' ' + unit
         + (differ.length ? '、不一樣 ' + differ.length + ' ' + unit + '（第 ' + differ.join('、') + ' ' + unit + '）' : '')
         + blindNote(workoutId, reps, judged, unit)
-        + (skipped ? '；正面數的 ' + skipped + ' ' + unit + '沒判斷' : '');
+        + (skipped ? '；看不清楚姿勢的 ' + skipped + ' ' + unit + '沒判斷' : '');
 }
 
 // 量不到腳的那幾下（aiJudgeFeatures 的 blind）：「；每一下都量不到腳跟、腳尖，沒判斷「腳跟離地」」，都量得到時 ''

@@ -9,8 +9,10 @@
 
 import { RepCounter, HoldTimer, REP_DEFAULTS, SHALLOW_QUICK_MS, bodyTilt, clearerAngle } from './reps.js';
 import { SquatCounter, SQUAT, DEPTH_TEXT as SQUAT_DEPTH } from './squat.js';
+import { PushupCounter } from './pushup.js';
 import { poseSide } from '../skeleton/landmarks.js';
 import { HIP_RULES, FRONT_INFO, FRONT_REP_TEXT } from './front-count.js';
+import { PRESS } from './press-count.js';
 
 // 趴著：身體和地面的夾角在這個以內（伏地挺身最高點約 25°，棒式約 10°；站著約 90°）
 const LYING = 45;
@@ -47,7 +49,10 @@ export const PUSHUP_CONFIG = {
     up: 140, down: 120, good: 95, close: 110,
     metric: (pose, counter) => clearerAngle(pose, counter, 'ELBOW'),
     position: pose => (lying(pose) ? null : '伏地挺身：趴下撐好、側面對著鏡頭就開始計算'),
-    frontPrompt: '請側身對著鏡頭，正面拍手肘角度不準'
+    frontPrompt: '請側身對著鏡頭，正面拍手肘角度不準',
+    // 任何方向都數（12/22，press-count.js、pushup.js）：看不到手肘時看肩膀離手的高度，只數次數；這兩個數字只給深度計畫圈用
+    front: { down: 1 - PRESS.DROP, up: 1 - PRESS.TOP },
+    frontInfo: FRONT_INFO
 };
 
 // 棒式：趴著，而且肩、髖、膝一直線（髖部角度 ≥ 160°）、腳伸直（膝蓋 ≥ 150°）
@@ -65,7 +70,7 @@ export const PLANK_CONFIG = {
 };
 
 const DEPTH = { good: '到位', close: '再低一點', shallow: '太淺' };
-// 正面數的那一下（12/14）沒有角度：「第 3 下 · 正面（只數次數）」
+// 只數次數的那一下（12/14 正面也數、12/22 伏地挺身）沒有角度：「第 3 下 · 只數次數」
 const frontToast = (rep, angled) => (rep.front ? '第 ' + rep.n + ' 下 · ' + FRONT_REP_TEXT : angled(rep));
 
 // 每個模式：
@@ -91,9 +96,9 @@ export const WORKOUTS = {
         id: 'pushup', name: '伏地挺身', kind: 'reps', hud: ['ELBOW', 'HIP'], labels: ['ELBOW', 'HIP'],
         hint: '手肘彎到 ' + PUSHUP_CONFIG.good + '° 以下算到位',
         gauge: { off: '先趴下', ready: '先撐直', down: '往下', up: '撐直' },
-        create: () => new RepCounter(PUSHUP_CONFIG),
+        create: () => new PushupCounter(PUSHUP_CONFIG),
         // 跪姿（12/14）：提示寫出來，使用者知道網站看的是肩、髖、膝這條線
-        toast: rep => '第 ' + rep.n + ' 下 · 手肘 ' + Math.round(rep.min) + '° ' + DEPTH[rep.depth] + (rep.kneel ? '（跪姿）' : '')
+        toast: rep => frontToast(rep, r => '第 ' + r.n + ' 下 · 手肘 ' + Math.round(r.min) + '° ' + DEPTH[r.depth] + (r.kneel ? '（跪姿）' : ''))
     },
     plank: {
         id: 'plank', name: '棒式', kind: 'hold', hud: ['HIP', 'KNEE'], labels: ['HIP', 'KNEE'],

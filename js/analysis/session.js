@@ -131,10 +131,10 @@ export function describe(s) {
     if (w.kind === 'hold') {
         lines.push(w.name + ' ' + s.count + ' 次，最久 ' + formatSeconds(s.best) + '，總共 ' + formatSeconds(s.total));
     } else {
-        // 正面也數（12/14）：正面數的那幾下只數次數，另外寫；全部都是正面數的就沒有深度、角度
+        // 只數次數的那幾下（12/14 正面也數；12/22 伏地挺身看不到手肘時也是），另外寫；全部都是的話沒有深度、角度
         const front = frontCount(s), judged = judgedCount(s);
         lines.push(w.name + ' ' + s.count + ' 下：' + [judged ? '到位 ' + s.good + '、再低一點 ' + s.close + '、太淺 ' + s.shallow : '',
-            front ? '正面數的 ' + front + ' 下（只數次數）' : ''].filter(Boolean).join('；'));
+            front ? '只數次數的 ' + front + ' 下' : ''].filter(Boolean).join('；'));
         // 相似度是 0～100 的數字才寫（10/24 安全複查：存的紀錄被改過時，以前會寫出「相似 [object Object]%」）
         const sim = s.similarity;
         lines.push((isNum(s.best) && isNum(s.average) ? '最低 ' + s.best + '°、平均 ' + s.average + '°，' : '') + '每下約 ' + s.tempo + ' 秒'
@@ -149,12 +149,12 @@ export function describe(s) {
     if (goal) lines.push(goal);
     // 只寫認得的錯誤（舊版的代號、被改過的名字不寫；雲端上傳也一樣不收，見 js/cloud/sync.js）
     const errs = Object.entries(s.errors).filter(([id]) => errorRule(s.workout, id)).sort((a, b) => b[1] - a[1]);
-    // 正面數的那幾下沒判斷錯誤：全部都是正面數的寫「正面看不到姿勢」，有側面的寫「側面數的每一下」
+    // 只數次數的那幾下沒判斷錯誤：全部都是就寫「看不到姿勢」，有判斷的寫「看得到姿勢的每一下」
     const front = frontCount(s);
     lines.push(errs.length
         ? '要注意：' + errs.map(([id, n]) => errorName(id) + ' ' + n + ' ' + (w.kind === 'hold' ? '次' : '下')).join('、')
-        : front && front === s.count ? '正面看不到姿勢，沒有判斷錯誤'
-            : (front ? '側面數的' : '') + '每一' + (w.kind === 'hold' ? '次' : '下') + '都沒有偵測到錯誤');
+        : front && front === s.count ? '看不到姿勢，沒有判斷錯誤'
+            : (front ? '看得到姿勢的' : '') + '每一' + (w.kind === 'hold' ? '次' : '下') + '都沒有偵測到錯誤');
     // 說出原因（10/19）：每種錯誤最嚴重的時候量到多少、門檻多少，實測時看得出是門檻太嚴還是真的做錯
     // 舊的紀錄沒有 peaks、被改過的不是數字：那一種就不寫
     const peaks = s.peaks && typeof s.peaks === 'object' ? s.peaks : {};

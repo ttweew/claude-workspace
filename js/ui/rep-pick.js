@@ -30,7 +30,7 @@ const line = points => 'M' + points.map(p => p[0].toFixed(1) + ' ' + p[1].toFixe
 export function repText(workoutId, rep, score) {
     const good = DEPTH_LINES[workoutId].good;
     const errors = (rep.errors || []).map(id => errorRule(workoutId, id)).filter(Boolean);
-    if (rep.front) return { title: '第 ' + rep.n + ' 下，正面數的', note: '面對鏡頭只數得出次數，側身才看得到有沒有到位、有沒有做錯。' };
+    if (rep.front) return { title: '第 ' + rep.n + ' 下，只數次數', note: '這一下看不清楚姿勢。側身、手腳都拍到，才看得到有沒有到位、有沒有做錯。' };
     const angle = Math.round(rep.min);
     const depth = DEPTH[rep.depth][workoutId === 'squat' ? 'squat' : 'other'];
     const parts = [rep.depth === 'good' ? depth + '了' : '再低 ' + Math.max(1, angle - good) + '° 就到位'];

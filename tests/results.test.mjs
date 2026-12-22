@@ -28,7 +28,7 @@ const tables = [...section('public').matchAll(/<table class="result-table bar-ta
 const sum = rows => [rows.reduce((s, r) => s + r.n, 0), rows.reduce((s, r) => s + r.of, 0)];
 
 test('長條的長度和旁邊的幾分之幾一樣（改了數字忘了改長條會被抓到）', () => {
-    assert.deepEqual(tables.map(t => t.length), [8, 7, 4], '數次數、做對的、做錯的三張表都讀得到');
+    assert.deepEqual(tables.map(t => t.length), [9, 7, 4], '數次數、做對的、做錯的三張表都讀得到');
     for (const r of tables.flat()) {
         assert.ok(r.n <= r.of, r.name);
         assert.equal(r.bar, percent(r.n, r.of), r.name + ' ' + r.small);
@@ -43,8 +43,9 @@ test('最上面的四個大數字：百分比算得對，而且就是下面每�
     const [count, good, bad] = tables;
     const ec3d = count.filter(r => r.small.startsWith('EC3D'));
     assert.deepEqual([stats[0].n, stats[0].of], sum(ec3d), '側面剛好數到一下：EC3D 三個動作');
-    const front = count.find(r => r.name === '深蹲，面對手機');
-    assert.deepEqual([stats[1].n, stats[1].of], [front.n, front.of]);
+    const sets = count.filter(r => r.name === '深蹲，面對手機' || r.name.startsWith('伏地挺身'));
+    assert.equal(sets.length, 4);
+    assert.deepEqual([stats[1].n, stats[1].of], sum(sets), '整組次數全對：MM-Fit 的深蹲和三種方向的伏地挺身');
     assert.deepEqual([stats[2].n, stats[2].of], sum(bad), '做錯的抓得到');
     assert.deepEqual([stats[3].n, stats[3].of], sum(good), '做對的沒被說做錯');
 });
@@ -52,7 +53,7 @@ test('最上面的四個大數字：百分比算得對，而且就是下面每�
 test('頁面上的每一個「幾分之幾」，出處的總表都找得到', () => {
     const missing = [...new Set(tables.flat().map(r => r.n + '／' + r.of))].filter(x => !doc.includes(x + ' '));
     assert.deepEqual(missing, []);
-    for (const x of ['368／371', '740／855', '123／163']) assert.ok(doc.includes(x), x);
+    for (const x of ['368／371', '127／129', '760／875', '123／163']) assert.ok(doc.includes(x), x);
 });
 
 test('改之前、改之後：長條照同一個總數畫，數字和總表一樣', () => {
