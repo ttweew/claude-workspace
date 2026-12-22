@@ -315,4 +315,9 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
     - `rowcmp.py <新> <舊>`：AI 的資料表，規則抓到幾下、哪一段變了。
   - `depth_exp/`：`when.mjs <專案> <動作> <A|B> <資料夾::檔名規則>`：當下跳出來的紅字是什麼時候跳的、總結有沒有記（docs/mmfit.md「當下跳出來的紅字」）；`unseen.mjs`：總結有記、當下沒出現過的；`live.mjs`、`livep.mjs`：同樣的事用模擬的人看；`pairs.mjs`、`fit.py`、`cls.py`：肩膀下去幾成和手肘角度的關係。
   - `results_run/fulltest.sh <commit> <名字>`：整套瀏覽器測試（三組同時）→ 完整回歸（`reg3.sh`）。主資料夾要沒有沒存的東西。
-  - `deck_dec.py <deck.json> <輸出> <圖片網址 json>`：簡報 12 月的 6 頁；`slidecheck/dec.cjs`：截圖、檢查有沒有超出邊界。
+  - `deck_dec.py <deck.json> <輸出> <圖片網址 json>`：簡報 12 月的 8 頁；`slidecheck/shot2.cjs <輸出> <頁…>`：截圖、檢查有沒有超出邊界。
+  - `flow_exp/live_vs_replay2.mjs`：首頁當下算的和重播分析算的一不一樣（模擬很多次，#188 找到校正晚到的問題）；`flow_exp/tables.mjs`：320 寬時哪個表格超出去。
+- 12/23 AI 評分照真人改（#190，`docs/score.md`）：`score_exp/` 放回 `$S/score_exp`。`real.mjs`、`real2.mjs <專案> <輸出>`：真人每一下的分數；`loso.mjs`、`oof2.mjs`：沒看過的人；`sim_angle.mjs`：手機換位置分數差多少；`yolo3.mjs`、`lunge_ai.mjs`、`push_ai.mjs`：加哪一份資料比較好；`cmp.py`、`depth.py`、`calib.py`、`agree.py`、`sum.py`：整理成表。
+- 12/23 AI 自動辨識動作認得真人（#191，`docs/activity.md`）：`act_exp/` 放回 `$S/act_exp`。
+  - `evalall.sh <專案> <資料表> <代號>`：訓練四份＋全部，考全部（約 1 分鐘）；`auto.mjs`＋`auto.py`：打開 AI 全自動，真人錄影會不會自己開始數、休息時會不會亂換；`lead.mjs`：還在準備就認成別的；`pairs.mjs`：做完一個接著做另一個；`ext.mjs`：EC3D、ALEX-GYM-1；`sim_auto.mjs`：模擬的人從按開始走到按結束。
+  - `fastrows.sh`：四個一起跑、快一點做資料表（試的時候用）；`windows2.mjs`、`feat.mjs`、`cv3.mjs`、`extra.mjs`：一開始試特徵用的。

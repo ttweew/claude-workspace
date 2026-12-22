@@ -7,7 +7,7 @@ MONO = "font-family:'JetBrains Mono', 'Courier New', monospace"; NUM = "font-fam
 G, B, Y, R, MUTED, INK, SOFT = '#2EE6A6', '#4CC3FF', '#FFB547', '#FF5A5F', '#8299B2', '#F2F7FB', '#BFD0E0'
 SEC = "background:#070C16;color:#E8F0F7;font-family:'Noto Sans TC', Arial, sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;gap:40px"
 CARD = 'background:#0E1928;border:1px solid #1F3049;border-radius:20px'
-TOTAL = 6
+TOTAL = 8
 def foot(n):
     return ('<div style="position:absolute;left:128px;bottom:64px;width:1664px;display:flex;flex-direction:row;justify-content:space-between">'
             f'<p style="{MONO};font-size:24px;color:#5F7690">AI 智慧運動分析系統 · 12/23 新增（下次報告用）</p>'
@@ -78,31 +78,61 @@ slide(3, 'dec-walk', head('12 月 · 怎麼發現的', '照真的用法走一遍
 def model(name, rows):
     w = 470; out = ''
     for label, v, color in rows:
-        out += (f'<div style="display:flex;flex-direction:row;align-items:center;gap:20px"><p style="font-size:26px;color:{SOFT};width:190px">{label}</p>'
-                f'<div style="position:relative;width:{w}px;height:34px;background:#13243A;border-radius:4px"><div style="position:absolute;left:0px;top:0px;width:{round(w * v / 100)}px;height:34px;background:{color};border-radius:4px"></div></div>'
-                f'<p style="{NUM};font-size:36px;font-weight:700;color:{INK};width:90px">{v}%</p></div>')
-    return f'<div style="{CARD};padding:22px 32px;display:flex;flex-direction:column;gap:12px">{h3(name, 32)}{out}</div>'
+        out += (f'<div style="display:flex;flex-direction:row;align-items:center;gap:20px;height:34px"><p style="font-size:24px;color:{SOFT};width:190px;line-height:34px">{label}</p>'
+                f'<div style="position:relative;width:{w}px;height:24px;background:#13243A;border-radius:4px"><div style="position:absolute;left:0px;top:0px;width:{round(w * v / 100)}px;height:24px;background:{color};border-radius:4px"></div></div>'
+                f'<p style="{NUM};font-size:32px;font-weight:700;color:{INK};width:90px;line-height:34px">{v}%</p></div>')
+    return f'<div style="{CARD};padding:14px 28px;display:flex;flex-direction:column;gap:6px">{h3(name, 28)}{out}</div>'
 slide(4, 'dec-ai', head('12 月 · AI 判斷', 'AI 改看真人之後，比較準', '判斷每一下是做對，還是哪一種錯。每次都考訓練時沒看過的人')
-    + '<div style="display:flex;flex-direction:row;gap:48px;align-items:stretch"><div style="width:900px;display:flex;flex-direction:column;gap:24px">'
-    + model('深蹲：猜對的比例', [('只看過火柴人', 69, '#5F7690'), ('加上真人', 78, G), ('規則（門檻）', 77, B)]) + model('伏地挺身：猜對的比例', [('只看過火柴人', 95, '#5F7690'), ('加上真人', 98, G), ('規則（門檻）', 97, B)])
+    + '<div style="display:flex;flex-direction:row;gap:48px;align-items:stretch"><div style="width:900px;display:flex;flex-direction:column;gap:14px">'
+    + model('深蹲：猜對的比例', [('只看過火柴人', 69, '#5F7690'), ('加上真人', 79, G), ('規則（門檻）', 77, B)])
+    + model('伏地挺身：猜對的比例', [('只看過火柴人', 92, '#5F7690'), ('加上真人', 96, G), ('規則（門檻）', 92, B)])
+    + model('弓箭步：猜對的比例', [('只看過火柴人', 92, '#5F7690'), ('加上真人', 96, G), ('規則（門檻）', 89, B)])
     + '</div><div style="flex:1;display:flex;flex-direction:column;gap:20px">'
     + ''.join(f'<div style="{CARD};flex:1;padding:18px 28px;display:flex;flex-direction:column;gap:8px;justify-content:center">{h3(a, 32)}{p(b, 26)}</div>' for a, b in [
-        ('以前只看過火柴人', '電腦畫的動作太整齊，看到真人就常說錯。現在加上 23 位真人一起訓練。'),
-        ('多找幾個人，比多做幾下有用', '看過 1 位猜對 82%、2 位 84%、3 位 87%；同一群人每種做超過 4 下，就不再變準。'),
+        ('以前只看過火柴人', '電腦畫的動作太整齊，看到真人就常說錯。現在加上 61 段真人的影片一起訓練。'),
+        ('它說有幾成把握，可以相信', '說九成以上的，深蹲 94%、伏地挺身和弓箭步 99% 真的猜對；說五成多的，只有一半左右。'),
         ('還缺：真的做錯的例子', '現在做錯的是拿做對的動作改出來的。每一種錯都要組員故意做幾下，AI 才學得到。')]) + '</div></div>',
-    '網站的 AI 是 Random Forest，看每一下的數字，判斷是做對還是哪一種錯。以前只用電腦畫的火柴人訓練，看到真人常常說錯。十二月加上二十三位真人一起訓練，考試的時候只考訓練時沒看過的人：深蹲從百分之六十九變成七十八，伏地挺身從九十五變成九十八，都比我們自己訂的規則準一點。右邊是另外兩個發現。第一，多找幾個不同的人，比同一個人多做幾下有用。第二，現在做錯的例子，是拿真人做對的動作改出來的，不是真的有人做錯，所以下一步要請組員每一種錯都故意做幾下。')
+    '網站的 AI 是 Random Forest，看每一下的數字，判斷是做對還是哪一種錯。以前只用電腦畫的火柴人訓練，看到真人常常說錯。十二月加上公開資料的真人影片一起訓練，考試的時候只考訓練時沒看過的人：深蹲從百分之六十九變成七十九，伏地挺身和弓箭步都從九十二變成九十六，三個動作都比我們自己訂的規則準一點。另外我們也檢查了 AI 說的把握能不能相信：它說九成以上有把握的時候，真的有九成四到九成九是對的。還缺的是真的做錯的例子，現在做錯的是拿做對的動作改出來的，之後要請組員每一種錯故意做幾下。')
 
-# 5 新畫面
+# 5 AI 評分
+def points(name, small, a, b, good=True):
+    w = 620
+    def bar(v, color, label):
+        return (f'<div style="display:flex;flex-direction:row;align-items:center;gap:20px"><p style="font-size:24px;color:{MUTED};width:64px">{label}</p>'
+                f'<div style="position:relative;width:{w}px;height:26px;background:#13243A;border-radius:4px"><div style="position:absolute;left:0px;top:0px;width:{max(4, round(w * v / 100))}px;height:26px;background:{color};border-radius:4px"></div></div>'
+                f'<p style="{NUM};font-size:32px;font-weight:700;color:{INK};width:170px">{v}<span style="color:{MUTED}"> 分</span></p></div>')
+    return (f'<div style="display:flex;flex-direction:row;align-items:center;gap:40px;border-top:1px solid #1F3049;padding:18px 0 0">'
+            f'<div style="width:560px;display:flex;flex-direction:column;gap:2px">{h3(name, 34)}{p(small, 24, MUTED)}</div>'
+            f'<div style="flex:1;display:flex;flex-direction:column;gap:10px">{bar(a, "#5F7690", "以前")}{bar(b, G if good else R, "現在")}</div></div>')
+slide(5, 'dec-score', head('12 月 · AI 評分', '做對的有高分，做錯的還是低分', '成績單上最大的數字。拿 AI 沒看過的真人來量，看一半的人拿到幾分以上')
+    + '<div style="display:flex;flex-direction:column;gap:18px">'
+    + points('做對的深蹲', 'EC3D，41 下', 66, 97) + points('做對的伏地挺身', 'Mendeley，267 下', 89, 95)
+    + points('做對的弓箭步', 'EC3D，46 下', 53, 93) + points('做錯的弓箭步，膝蓋超過腳尖', 'EC3D，41 下', 16, 5, False) + '</div>'
+    + p('以前蹲得越深分數越低，因為和示範不像就扣分。現在分數是三樣相乘：AI 有多確定做對、和示範有多像、夠不夠深。', 26, MUTED),
+    '做完一組，成績單上最大的數字就是 AI 評分。這個數字以前我們只用火柴人試過，十二月拿真人來量才發現不合理：真的做對的深蹲，一半的人只有六十六分，弓箭步更低，只有五十三分，而且蹲得越深，分數反而越低。原因有三個，第一個是示範只蹲到八十五度，蹲得更深就被當成不像示範；第二個是真人的腳跟會抖，AI 再有把握也只有八成多，直接乘上去就不可能高分；第三個是弓箭步的 AI 從來沒看過真人。三個都修好以後，做對的都在九十分以上，做錯的，例如膝蓋超過腳尖，還是只有五分。')
+
+# 6 AI 全自動
+slide(6, 'dec-auto', head('12 月 · AI 全自動', '不用選動作，真人也認得了', '打開 AI 全自動，把真人的錄影從頭放一次，看 AI 會不會自己開始數。都是它沒看過的人')
+    + '<div style="display:flex;flex-direction:column;gap:22px">'
+    + row('深蹲', 'MM-Fit，自己開始數的組數', 0, 63, 64, '組') + row('弓箭步', 'MM-Fit，自己開始數的組數', 0, 62, 62, '組') + row('伏地挺身', 'MM-Fit，自己開始數的組數', 48, 65, 65, '組') + '</div>'
+    + '<div style="display:flex;flex-direction:row;gap:28px">'
+    + ''.join(f'<div style="{CARD};flex:1;padding:18px 28px;display:flex;flex-direction:column;gap:8px">{h3(a, 30)}{p(b, 24)}</div>' for a, b in [
+        ('為什麼以前不行', '只看過電腦畫的火柴人，都是側面、每一下都一樣。真人它只有四、五成把握，就一直不敢認。'),
+        ('怎麼改', '用真人的動作和休息重新訓練，再看從哪個方向拍都看得到的，例如屁股離腳踝多高。'),
+        ('休息時也不會亂換', '組和組之間走動、坐著、趴著的 209 段，以前有 35 段會自己換成別的動作，現在 4 段。')]) + '</div>',
+    'AI 全自動是不用先選動作，AI 看最近三秒的骨架，認出你在做什麼就自己開始數。這個功能十一月就做好了，但是那時候只用電腦畫的火柴人測，都是一百分。十二月第一次拿真人的錄影來考，深蹲六十四組、弓箭步六十二組，一組都不會自己開始數。原因是火柴人每一下都一樣，而且都從側面拍，看到真人它只有四、五成把握，就一直說還不確定。我們用公開資料裡真人的動作，還有真人休息的樣子重新訓練，再加上從哪個方向拍都看得到的數字，例如屁股離腳踝多高、膝蓋的高低差變了多少。現在沒看過的人，深蹲六十四組有六十三組會自己開始數，弓箭步和伏地挺身全部都會，休息的時候也不會亂換成別的動作。棒式還沒有真人的資料可以訓練，這個要請組員錄。')
+
+# 7 新畫面
 def shot(key, title, note):
     return (f'<div style="width:372px;display:flex;flex-direction:column;gap:12px"><img src="{IMG[key]}" alt="{title}：{note}" style="width:240px;height:520px;object-fit:cover;border-radius:24px;border:2px solid #24405E">'
             f'{h3(title, 30)}{p(note, 24)}</div>')
-slide(5, 'dec-ui', head('12 月 · 新的畫面', '從開鏡頭到做完，都知道下一步')
+slide(7, 'dec-ui', head('12 月 · 新的畫面', '從開鏡頭到做完，都知道下一步')
     + '<div style="display:flex;flex-direction:row;justify-content:space-between">'
     + shot('place', '教人站好', '一次只說一件事，站好就變綠') + shot('live', '還差多少', '圈跟著往下蹲填滿，到位變綠')
     + shot('done', '做完先看成績', '幾下、幾分、下次先改哪一件') + shot('share', '分享一張圖', '只有數字和骨架，沒有影像') + '</div>',
     '十二月也把畫面整個重新設計過，目標是跟市面上的運動分析 App 一樣好用。第一張，開鏡頭之後一步一步教你站好，一次只說一件事，手機斜了、人太近、沒有側身都會說。第二張，運動的時候，次數外面有一圈，跟著你往下蹲慢慢填滿，蹲到位就變綠，站在三公尺外也看得到還差多少；紅色只留給做錯。第三張，按結束就直接看到成績單，做了幾下、AI 給幾分、下次先改哪一件事。第四張，可以把成績做成一張圖分享，上面只有數字和骨架線條，沒有自己的影像。這些畫面是用合成的火柴人截的。')
 
-# 6 問老師
+# 8 問老師
 def deg(name, n, lo, mid, hi, good):
     w = 760; x = lambda d: round((d - 40) / 70 * w); c = G if good else Y
     return (f'<div style="display:flex;flex-direction:row;align-items:center;gap:24px"><p style="font-size:26px;color:{INK};width:250px">{name}<span style="color:{MUTED}">　{n} 下</span></p>'
@@ -112,7 +142,7 @@ def deg(name, n, lo, mid, hi, good):
             f'<div style="position:absolute;left:{x(mid) - 13}px;top:3px;width:26px;height:26px;background:{c};border-radius:13px"></div></div>'
             f'<p style="{NUM};font-size:32px;font-weight:700;color:{c};width:80px">{mid}°</p></div>')
 grp = lambda t: p(t, 24, MUTED)
-slide(6, 'dec-ask', head('要請老師決定', '深蹲要蹲多深，才算到位？', '網站現在膝蓋 90° 以下算到位（紅線）。三份資料裡，做對的都蹲得更深，太淺的反而在 90° 附近', Y)
+slide(8, 'dec-ask', head('要請老師決定', '深蹲要蹲多深，才算到位？', '網站現在膝蓋 90° 以下算到位（紅線）。三份資料裡，做對的都蹲得更深，太淺的反而在 90° 附近', Y)
     + '<div style="display:flex;flex-direction:row;gap:48px;align-items:stretch">'
     + f'<div style="{CARD};padding:28px 32px;display:flex;flex-direction:column;gap:12px">'
     + grp('EC3D（4 位）') + deg('做對', 41, 50, 57, 65, True) + deg('太淺', 19, 72, 93, 98, False)
@@ -124,7 +154,7 @@ slide(6, 'dec-ask', head('要請老師決定', '深蹲要蹲多深，才算到�
         ('維持 90°', '做對的幾乎都到位，太淺的也有一半算到位'), ('改成 70°', '太淺的少很多，做對的也有一些要再低'), ('分兩級', '90° 入門、70° 標準')]) + '</div></div>',
     '最後這一頁想請老師幫我們決定。網站現在的標準是膝蓋彎到九十度以下就算到位，這是老師十月十二號訂的，圖上是紅色的線。我們用三份有標深度的真人資料來看，綠色是標做對的，黃色是標太淺的。做對的人，中間值在四十七到六十四度，蹲得比九十度深很多；標太淺的人，反而就在九十度附近。教練多半說大腿要和地面平行，用我們量的角度大約是六十到七十度。所以有三個選擇：第一，維持九十度，做對的幾乎都會算到位，但是太淺的也有一半會算到位；第二，改成七十度，太淺的會少很多，但是做對的人也有一些會變成再低一點；第三，分成兩級，九十度是入門，七十度是標準。要用哪一個，想聽老師的意見。')
 
-d = json.load(open(OLD, encoding='utf-8')); ids = ['dec', 'dec-fix', 'dec-walk', 'dec-ai', 'dec-ui', 'dec-ask']
+d = json.load(open(OLD, encoding='utf-8')); ids = ['dec', 'dec-fix', 'dec-walk', 'dec-ai', 'dec-score', 'dec-auto', 'dec-ui', 'dec-ask']
 assert not any(i in d['order'] for i in ids); d['order'] += ids
-d['sections']['s9'] = {'description': '12/23 新增（下次報告用）：五份真人資料的準確率、面對手機也數得準、照真的使用的流程才發現的問題、AI 加上真人訓練、新的畫面、要請老師決定的深蹲深度', 'start': 'dec'}
+d['sections']['s9'] = {'description': '12/23 新增（下次報告用）：五份真人資料的準確率、面對手機也數得準、照真的使用的流程才發現的問題、AI 加上真人訓練、AI 評分照真人改、AI 全自動認得真人、新的畫面、要請老師決定的深蹲深度', 'start': 'dec'}
 json.dump(d, open(OUT + '/project/deck.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2); print(len(d['order']), '頁')

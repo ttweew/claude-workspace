@@ -1,0 +1,7 @@
+// 同一個人做同樣的動作，手機放不同地方，分數差多少：node sim_angle.mjs <專案>
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
+const W = process.argv[2], P = process.argv[3] || W, imp = (p, b = W) => import(pathToFileURL(join(b, p)).href);
+const { session, film, PHONES } = await imp('tests/person.mjs', P), { parseRecording, analyzeRecording } = await imp('js/data/replay-core.js'), { judgeReps, repScore } = await imp('js/analysis/ai-judge.js');
+for (const w of ['squat', 'lunge', 'pushup']) for (const mistake of [null, ...({ squat: ['lean', 'heel'], lunge: ['lean', 'knee'], pushup: ['sag', 'pike'] })[w]]) { const cells = {};
+    for (const [phone, cam] of Object.entries(PHONES)) for (const d of [2, 3, 4]) for (const yaw of [0, 15, 30, 45, 150, 165, 180, 210, 330, 345]) { const rec = parseRecording(JSON.stringify(film(session(w, { d, yaw, n: 5, mistake }), cam, { workout: w }))), r = await analyzeRecording(rec, rec.meta.videoWidth, rec.meta.videoHeight, { workout: w }), j = judgeReps(w, r.reps), v = r.reps.map((x, i) => repScore(w, x, j[i] && j[i].ai)).filter(x => x !== null); if (!v.length) continue; const off = Math.min(yaw % 180, 180 - yaw % 180); (cells[off] ||= []).push(v.reduce((a, b) => a + b, 0) / v.length); }
+    console.log(w, mistake || '做對', Object.entries(cells).map(([k, v]) => { v.sort((a, b) => a - b); return `斜 ${k}°：${v.length} 種 最低 ${Math.round(v[0])} 中位 ${Math.round(v[v.length >> 1])} 最高 ${Math.round(v.at(-1))}`; }).join('｜')); }

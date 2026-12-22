@@ -1,0 +1,12 @@
+// YOLO 自己的 AI（資料表版）：每次留一段當測試：node yolo3.mjs <專案>
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { readFileSync } from 'node:fs';
+const W = process.argv[2], imp = p => import(pathToFileURL(join(W, p)).href);
+const { trainModel, predictModel } = await imp('js/analysis/forest.js'), { readRowsTable } = await imp('tools/real-mix.mjs'), { buildDataset } = await imp('tools/dataset.mjs'), { syntheticSubject } = await imp('tests/synthetic-sets.mjs'), { rulePrediction } = await imp('tools/evaluate.mjs');
+const tab = f => readRowsTable(readFileSync(join(W, 'tools/data', f), 'utf8')), FEET = ['heel', 'knee'], FE = { squat: 'heel', lunge: 'knee' };
+const syn = (await buildDataset([...'ABCDEFGH'].flatMap(s => syntheticSubject(s)))).rows, realA = [...tab('mendeley-rows.json'), ...tab('mmfit-rows.json')], Y = tab('yolo-rows.json');
+const blank = syn.filter(r => !FEET.includes(r.condition)).map(r => (FE[r.workout] ? { ...r, features: { ...r.features, [FE[r.workout]]: null } } : r));
+const has = r => ['sag', 'pike', 'lean'].some(k => typeof r.features[k] === 'number');
+for (const w of ['squat', 'pushup', 'lunge']) { const B = Y.filter(r => r.workout === w && has(r)), who = [...new Set(B.map(r => r.subject))]; console.log(w, B.length, '下', who.length, '段');
+    const run = (name, train) => { const per = {}, g = []; for (const x of who) { const m = trainModel(w, train.filter(r => r.subject !== x)); for (const r of B.filter(r => r.subject === x)) { const y = predictModel(m, r.features), k = (r.condition === 'good' ? { s: 'Mendeley ', m: 'MM-Fit ' }[r.subject[0]] : '') + r.condition, o = per[k] ||= [0, 0]; o[1]++; if (y.label === r.condition) o[0]++; if (r.condition === 'good') g.push(y.probs[0]); } } g.sort((a, b) => a - b); console.log('  ' + name, Object.entries(per).map(([k, [a, b]]) => `${k} ${a}/${b}(${Math.round(100 * a / b)}%)`).join('  '), '把握', g[g.length >> 2].toFixed(2), g[g.length >> 1].toFixed(2)); };
+    run('以前（只有火柴人）', syn.filter(r => r.workout === w)); run('MediaPipe 的真人', syn.concat(realA).filter(r => r.workout === w)); run('YOLO 自己的', blank.filter(r => r.workout === w).concat(B)); run('YOLO 自己的，不加火柴人', B);
+    const o = {}; for (const r of B) { const k = (r.condition === 'good' ? { s: 'Mendeley ', m: 'MM-Fit ' }[r.subject[0]] : '') + r.condition, q = o[k] ||= [0, 0]; q[1]++; if (rulePrediction(r) === r.condition) q[0]++; } console.log('  規則', Object.entries(o).map(([k, [a, b]]) => `${k} ${a}/${b}(${Math.round(100 * a / b)}%)`).join('  ')); }
