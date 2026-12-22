@@ -1228,7 +1228,7 @@ aiAutoToggle.addEventListener('change', () => {
     try { localStorage.setItem(AI_AUTO_KEY, aiAutoOn ? '1' : '0'); } catch (err) { /* 不能存就這次有效 */ }
     resetActivity();
 });
-// 智慧課表進行中也不用：課表已經知道現在做哪一個，不用猜（真人的棒式、弓箭步 AI 還認不太出來，照課表換比較穩）
+// 智慧課表進行中也不用：課表已經知道現在做哪一個，不用猜（真人的棒式還沒有資料可以訓練，照課表換比較穩）
 const aiAutoAllowed = () => aiAutoOn && hasActivityModel() && !testMode.on && !plan;
 let workoutLocked = false;   // 錄製中（setWorkoutLocked）：不能換動作
 let aiAutoNote = null;         // 剛自動換過去：{ text, until }，卡片上留 3 秒
@@ -1264,9 +1264,9 @@ function showActivity(processed, now) {
         return;
     }
     const label = shown.label;
-    const text = label === null ? '還在看你在做什麼…' : label === 'stand' ? '你現在站著；開始做動作，AI 會猜是哪一個' : '你在做' + ACTIVITY_NAMES[label];
+    const text = label === null ? '還在看你在做什麼…' : label === 'stand' ? '現在沒在做動作；開始做，AI 會猜是哪一個' : '你在做' + ACTIVITY_NAMES[label];
     const sure = label === null ? '' : '（把握 ' + Math.round(shown.confidence * 100) + '%）';
-    // 猜到在做動作（不是站著）才有「切換到深蹲」：按了就和首頁選深蹲一樣（開始計次、判斷錯誤）
+    // 猜到在做動作（不是休息）才有「切換到深蹲」：按了就和首頁選深蹲一樣（開始計次、判斷錯誤）
     setActivityCard('AI 自動辨識動作', text, sure, label !== null && label !== 'stand' ? label : null);
 }
 // 卡片：標題、猜的動作那段字、把握幾 %、「切換到…」的按鈕（null：沒有按鈕）
@@ -1294,7 +1294,7 @@ function aiAutoText(shown, now) {
     if (pending) return '你在做' + ACTIVITY_NAMES[pending] + '，馬上' + (workout.id === 'free' ? startWord(WORKOUTS[pending]) : '換過去');
     if (workout.id !== 'free') return doing + '；換別的動作，AI 會跟著換';
     if (!shown || shown.label === null) return '還在看你在做什麼…';
-    return '你現在站著；開始做動作，AI 認出來就自動開始數';
+    return '現在沒在做動作；開始做，AI 認出來就自動開始數';
 }
 // 自動換過去：和按「切換到深蹲」一樣換動作，再把最近幾秒的骨架交給新的動作重算（AI 認出來之前做的那幾下也算）
 // 重算出來的那幾下不一下一下跳提示、不一下一下講（會一下子跳好幾個），卡片上寫一句、講一句「開始數深蹲」

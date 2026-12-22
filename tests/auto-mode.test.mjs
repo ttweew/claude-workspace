@@ -109,7 +109,8 @@ test('換動作的那幾秒同一下不能兩個動作都算（11/8 保養）：
         assert.deepEqual(r.counts.map(c => c[0]), [a, b], what);
         assert.equal(r.counts[0][1], 6, what);
         assert.ok(r.counts[1][1] >= least && r.counts[1][1] <= 6, what + '：' + r.counts[1][1]);
-        assert.equal(r.switches[1].dropped, 2, what);
+        // 12/23 起 AI 認得比較快：弓箭步換深蹲時，原本的動作有時只來得及多數 1 下
+        assert.ok(r.switches[1].dropped === 1 || r.switches[1].dropped === 2, what + '：拿掉 ' + r.switches[1].dropped);
     }
 });
 
@@ -171,22 +172,22 @@ test('什麼時候換：站著、還不確定、同一個動作都不換；自�
     assert.equal(feed(new AutoSwitch(), every(0, 20000, undefined)), null);
     assert.equal(feed(new AutoSwitch(), every(0, 20000, 'squat'), 'squat'), null);
     for (const bad of ['free', 'constructor', '__proto__']) assert.equal(feed(new AutoSwitch(), every(0, 20000, bad)), null, bad);
-    // 自由模式：3 秒開始猜深蹲，1.5 秒後換；從 3.5 秒前開始重算（AI 看的是前 3 秒）
+    // 自由模式：3 秒開始猜深蹲，1.5 秒後換；從 4 秒前開始重算（AI 看的是前 3 秒，再多留 1 秒，12/23）
     const a = new AutoSwitch();
     const r = feed(a, [...every(0, 2500, 'stand'), ...every(3000, 4500, 'squat')]);
     assert.equal(r.at, 3000 + AUTO_HOLD_MS);
     assert.equal(r.workout, 'squat');
-    assert.equal(r.from, 3000 - 3500);
+    assert.equal(r.from, 3000 - 4000);
     assert.deepEqual(r.frames.map(f => f.now), every(0, 4500).map(([t]) => t));
     assert.equal(a.pending, null);
     // 等的時候 pending 是哪一個
     const b = new AutoSwitch();
     feed(b, every(0, 1000, 'lunge'), 'free');
     assert.equal(b.pending, 'lunge');
-    // 在數深蹲時猜成弓箭步：3 秒才換；一樣從 3.5 秒前開始重算（深蹲在這之後才開始的那幾下由 dropRecounted 拿掉）
+    // 在數深蹲時猜成弓箭步：3 秒才換；一樣從 4 秒前開始重算（深蹲在這之後才開始的那幾下由 dropRecounted 拿掉）
     const c = feed(new AutoSwitch(), [...every(0, 9000, 'squat'), ...every(9500, 14000, 'lunge')], 'squat');
     assert.equal(c.at, 9500 + SWITCH_HOLD_MS);
-    assert.equal(c.from, 9500 - 3500);
+    assert.equal(c.from, 9500 - 4000);
     // 中間猜回原本的動作就重新等
     const e = feed(new AutoSwitch(), [...every(0, 2000, 'lunge'), [2500, 'squat'], ...every(3000, 6000, 'lunge')], 'squat');
     assert.equal(e.at, 3000 + SWITCH_HOLD_MS);

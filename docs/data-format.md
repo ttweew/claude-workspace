@@ -224,16 +224,17 @@ MediaPipe 另外推估一組以**公尺**為單位的 3D 座標，原點是**髖
 
 ## AI 自動辨識動作的模型（11/8，`js/analysis/activity-model.js`）
 
-看最近 3 秒的骨架猜在做哪個動作的模型（首頁自由模式、重播分析；`js/analysis/activity.js`）。**自動產生，不要手改**：`node tools/train-activity.mjs --synthetic A,B,C,D,E,F,G,H --test I,J,K --module js/analysis/activity-model.js`（開頭三行註解寫產生的指令、訓練的受測者、沒看過的受測者猜對幾段）。
+看最近 3 秒的骨架猜在做哪個動作的模型（首頁自由模式、重播分析；`js/analysis/activity.js`）。**自動產生，不要手改**：`node tools/train-activity.mjs --synthetic A,B,C,D,E,F,G,H --test I,J,K --real tools/data/activity-rows.json --module js/analysis/activity-model.js`（開頭三行註解寫產生的指令、訓練的受測者、沒看過的受測者猜對幾段）。
 
 ```
 { type: 'random-forest', version: 1, task: 'activity',
-  features: ['tilt', 'tiltRange', 'knee', …]（一段 3 秒的特徵，順序照 activity.js 的 ACTIVITY_FEATURES）,
+  features: ['tilt', 'tiltRange', 'tiltEnd', …]（一段 3 秒的特徵，順序照 activity.js 的 ACTIVITY_FEATURES）,
   classes: ['stand', 'squat', 'pushup', 'plank', 'lunge'],
-  trees: [和上面的 AI 模型一樣], synthetic: true, subjects: ['A', …] }
+  trees: [和上面的 AI 模型一樣], synthetic: true, real: { people: 25, sessions: 21 }, subjects: ['A', …] }
 ```
 
 - 訓練資料：每位合成受測者四個動作的每一組，加上站著、弓箭步的站姿、手撐的棒式各撐一段；每 0.5 秒取一段（最近 3 秒），標記是那一段每一格都在做的（`tests/synthetic-sets.mjs` 的 `activity`：開始前、結束後站著是 `stand`，做動作的那段是動作的名字）；一段裡換了動作的不用。
+- 12/23 起再加真人和模擬的人（`tools/data/activity-rows.json`，`tools/real-activity.mjs` 存的；怎麼做、多準見 [activity.md](activity.md)）：`{ source（出處、授權）, version: 1, features（和 activity.js 一樣，不一樣就要重做）, rows: [[誰（Mendeley 的人 s001、MM-Fit 的錄影 m00、模擬的人 z）, 0 MediaPipe／1 YOLO, 哪一種題目（0 做動作、1 休息、2 定住、3 模擬）, 答案（classes 的第幾個）, 特徵…]] }`。`stand` 現在是「休息」：站著、走動、坐著、趴著都算。模型檔的 `real` 是用了幾位、幾段真人（畫面上寫出來）。
 - 特徵、標記和網站猜的時候用同一個 `ActivityMeter` 取，訓練和使用不會不一樣。
 
 ## 為什麼這樣設計（給後端 AI 的考量）

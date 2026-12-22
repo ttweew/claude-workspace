@@ -1,28 +1,47 @@
 // AI 自動辨識動作（11/8）：看最近 3 秒的骨架猜在做哪個動作（js/analysis/activity.js、tools/train-activity.mjs）
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import MODEL from '../js/analysis/activity-model.js';
 import { ACTIVITIES, ACTIVITY_FEATURES, ACTIVITY_NAMES, ActivityMeter, ActivityDisplay, activitySummary, frameValues, windowFeatures,
-    guessActivity, hasActivityModel, ACTIVITY_MODEL, WINDOW_MS, STEP_MS } from '../js/analysis/activity.js';
-import { subjectWindows, trainActivity, scoreActivity } from '../tools/train-activity.mjs';
+    guessActivity, hasActivityModel, activitySource, WINDOW_MS, STEP_MS } from '../js/analysis/activity.js';
+import { subjectWindows, trainActivity, scoreActivity, realRowsOf, realCount, foldOf, FOLDS, TREE } from '../tools/train-activity.mjs';
+import { readRowsTable, countRows } from '../tools/real-activity.mjs';
 import { syntheticSet, syntheticHold } from './synthetic-sets.mjs';
 import { parseRecording, analyzeRecording } from '../js/data/replay-core.js';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
 
-test('模型檔：站著和四個動作、特徵照 activity.js；寫明是合成資料訓練的', () => {
+const REAL = readRowsTable(readFileSync(new URL('../tools/data/activity-rows.json', import.meta.url), 'utf8'));
+
+test('模型檔：休息和四個動作、特徵照 activity.js；寫出用了幾位真人', () => {
     assert.ok(hasActivityModel());
     assert.equal(MODEL.task, 'activity');
     assert.deepEqual(MODEL.classes, ACTIVITIES);
     assert.deepEqual(MODEL.features, ACTIVITY_FEATURES);
-    assert.equal(MODEL.synthetic, true);
-    assert.equal(ACTIVITY_MODEL.synthetic, true);
+    assert.equal(MODEL.trees.length, TREE.trees);
+    assert.deepEqual(MODEL.real, realCount(REAL));
+    assert.equal(activitySource(), '模型用公開資料的真人（' + MODEL.real.people + ' 位，加上 ' + MODEL.real.sessions + ' 段錄影）和火柴人訓練');
+    for (const real of [undefined, null, {}, { people: 0, sessions: 21 }, { people: '25', sessions: 21 }]) assert.match(activitySource({ ...MODEL, real }), /^示範/, JSON.stringify(real));
     assert.deepEqual(MODEL.subjects, ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
-    assert.deepEqual(ACTIVITIES.map(a => ACTIVITY_NAMES[a]), ['站著', '深蹲', '伏地挺身', '棒式', '弓箭步']);
+    assert.deepEqual(ACTIVITIES.map(a => ACTIVITY_NAMES[a]), ['休息', '深蹲', '伏地挺身', '棒式', '弓箭步']);
 });
 
-test('網站裡的模型就是這套程式訓練出來的（不一樣就要重新產生：node tools/train-activity.mjs --synthetic A,B,C,D,E,F,G,H --test I,J,K --module js/analysis/activity-model.js）', async () => {
-    const rows = (await Promise.all(MODEL.subjects.map(subjectWindows))).flat();
-    assert.equal(JSON.stringify({ ...trainActivity(rows), synthetic: true, subjects: MODEL.subjects }), JSON.stringify(MODEL));
+// 樹是一棵接一棵種的（同一串亂數）：前 3 棵一樣，就是同一份資料、同一套程式訓練出來的（全部重種要 10 幾秒）
+test('網站裡的模型就是這套程式、這份資料表訓練出來的（不一樣就要重新產生：指令在 js/analysis/activity-model.js 第一行）', async () => {
+    const fire = (await Promise.all(MODEL.subjects.map(subjectWindows))).flat();
+    const model = trainActivity([...fire, ...realRowsOf(REAL)], { trees: 3 });
+    assert.equal(JSON.stringify(model), JSON.stringify({ type: MODEL.type, version: MODEL.version, task: MODEL.task, features: MODEL.features, classes: MODEL.classes, trees: MODEL.trees.slice(0, 3) }));
+});
+
+test('沒看過的真人（作者留著考的 5 段錄影）：不拿他們訓練，三個動作都認得、休息時不會亂認', () => {
+    const seen = REAL.filter(r => foldOf(r.s) !== 0), exam = REAL.filter(r => FOLDS[0].includes(r.s));
+    const model = trainActivity(realRowsOf(seen), { trees: 12 });
+    const score = kind => scoreActivity(model, exam.filter(r => r.k === kind).map(r => ({ features: r.x, label: r.l })));
+    const doing = score('set'), resting = score('rest');
+    for (const a of ['squat', 'pushup', 'lunge']) assert.ok(doing.by[a].n >= 100 && doing.by[a].hit >= doing.by[a].n * 0.95, a + ' ' + JSON.stringify(doing.by[a]));
+    assert.ok(resting.by.stand.n >= 300 && resting.by.stand.hit >= resting.by.stand.n * 0.85, JSON.stringify(resting.by.stand));
+    const c = countRows(REAL);
+    for (const [kind, label] of [['set', 'squat'], ['set', 'pushup'], ['set', 'lunge'], ['rest', 'stand'], ['hold', 'plank'], ['hold', 'stand'], ['sim', 'plank'], ['sim', 'lunge']]) assert.ok(c[kind][label] > 0, kind + ' ' + label);
 });
 
 test('訓練時沒看過的合成受測者（K）：每一種都猜得準', async () => {
@@ -52,6 +71,7 @@ test('一格的數字、一段的特徵：站著身體直、趴著身體斜；�
     }
     // 角度被改壞（不是數字）：當成看不到
     const v = frameValues({ ...stand, angles: { LEFT_KNEE: '170', RIGHT_KNEE: NaN, LEFT_HIP: null } });
+    assert.ok(frameValues(stand).legs > 0 && frameValues(plank).legs < frameValues(stand).legs / 2, '趴著時髖部離腳踝近');
     assert.equal(v.knee, null);
     assert.equal(v.hip, null);
     // 一段：不到 2.7 秒、看得到人的格子不到 7 成 → 不猜

@@ -63,7 +63,7 @@ test('改之前、改之後：長條照同一個總數畫，數字和總表一�
         const of = small.match(/(\d+) [組下]/);
         return { small, rows, of: of ? Number(of[1]) : null };
     });
-    assert.equal(cards.length, 10);
+    assert.equal(cards.length, 11);
     for (const c of cards) {
         assert.equal(c.rows.length, 2, c.small);
         // 沒寫總數的（休息時多算幾下）：以比較多的那次當 100%；分數（AI 評分，12/23）滿分就是 100

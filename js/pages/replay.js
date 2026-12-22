@@ -29,7 +29,7 @@ import { setupOffline } from '../platform/offline.js';
 import { testInfo } from '../data/test-mode.js';
 import { judgeReps, aiLine, judgeCell, seenInTraining, repScore, scoreLine, scoreAverage, explainLine, explainRep, judgeText, worstIndex } from '../analysis/ai-judge.js';
 import { userFigure, renderCompare } from '../ui/pose-compare.js';
-import { ACTIVITY_NAMES, ACTIVITY_MODEL } from '../analysis/activity.js';
+import { ACTIVITY_NAMES, activitySource } from '../analysis/activity.js';
 import { listRecordings, getRecordingFile, itemTitle, itemDetail } from '../data/library.js';
 
 const $ = id => document.getElementById(id);
@@ -73,7 +73,7 @@ function showActivity(id) {
     if (activityRow.hidden) return;
     const name = label => ACTIVITY_NAMES[label];
     const top = list.some(x => x.label === sum.top) ? sum.top : null;
-    activityBox.textContent = 'AI 自動辨識動作（' + (ACTIVITY_MODEL.synthetic ? '示範：模型是用合成資料訓練的，不是真人' : '模型用實測資料訓練') + '）：'
+    activityBox.textContent = 'AI 自動辨識動作（' + activitySource() + '）：'
         + list.map(x => name(x.label) + ' ' + Math.floor(x.seconds) + ' 秒').join('、')
         + (top ? '；大部分在做' + name(top) + (id ? (top === id ? '，和現在分析的動作一樣' : '，和現在分析的「' + WORKOUTS[id].name + '」不一樣') : '') : '；沒有看到在做動作')
         + '。';
