@@ -139,3 +139,24 @@ test('公開資料的報告：AI 用什麼訓練照網站現在的模型寫，�
     // Mendeley 是拿來訓練網站 AI 的那一份：報告要提醒「這些人它看過，數字會偏高」
     assert.match(read('tools/mendeley.mjs'), /這些人它看過，數字會偏高/);
 });
+
+test('慢的手機也數得準（每秒 5 格）：和 docs/mmfit.md 的表同一個數字', () => {
+    const row = text(section('speed').match(/<tr><th scope="row">慢的手機也數得準<\/th>[\s\S]*?<\/tr>/)[0]);
+    const cells = read('docs/mmfit.md').match(/^\| 5 \| (.+) \|$/m)[1].split('|').map(s => s.trim().replace(/\*/g, ''));
+    const now = cells.map(c => Number(c.match(/(\d+) 組$/)[1]));      // 伏地挺身（MediaPipe、YOLO）、深蹲、弓箭步
+    assert.deepEqual([...row.matchAll(/(深蹲|弓箭步|伏地挺身) (\d+)／(\d+) 組/g)].map(m => [m[1], +m[2], +m[3]]),
+        [['深蹲', now[2], 64], ['弓箭步', now[3], 62], ['伏地挺身', now[0], 65]]);
+});
+
+// 期末報告素材（docs/final-report.md，12/23）：組員直接複製到書面報告，數字要和研究成果頁一樣（改了一邊忘了另一邊會被抓到）
+test('期末報告素材的每一個數字，研究成果頁都有', () => {
+    const page = text(html).replace(/\s+/g, ''), report = read('docs/final-report.md');
+    const numbers = [...new Set(report.match(/\d+／\d+|\d+(?:\.\d+)?[%°]/g))];
+    assert.ok(numbers.length > 30, '讀得到 ' + numbers.length + ' 個');
+    assert.deepEqual(numbers.filter(n => !page.includes(n)), []);
+    // 改之前、改之後的表：同一個項目在研究成果頁寫的是同樣的兩個數字
+    const pairs = [...text(section('public') + html.slice(html.indexOf('</section>', html.indexOf('<section id="public"')))).replace(/\s+/g, '').matchAll(/以前(\d+)(組|分|下)現在(\d+)(?:組|分|下)/g)].map(m => m[1] + m[2] + '→' + m[3]);
+    const rows = [...report.matchAll(/^\| [^|]+ \| [^|]+ \| (\d+) (組|分) \| (\d+) (?:組|分) \|$/gm)].map(m => m[1] + m[2] + '→' + m[3]);
+    assert.equal(rows.length, 6);
+    assert.deepEqual(rows.filter(r => !pairs.includes(r)), []);
+});

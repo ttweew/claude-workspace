@@ -68,6 +68,9 @@ test('打開「AI 全自動」、自由模式開鏡頭：認出深蹲就自己�
     await page.click('#stopBtn');
     await page.waitForFunction(() => !document.getElementById('summary').hidden, null, { timeout: 10000 });
     assert.match((await summary(page)).lines[0], /^深蹲 8 下/);
+    // 回到首頁：剛做完深蹲，按鈕還是「直接開始」（下次不一定做深蹲），最下面沒有另一行
+    await closeCard(page);
+    assert.deepEqual(await page.evaluate(() => [document.getElementById('startBtn').textContent, document.getElementById('quickLine').hidden, document.getElementById('freeBtn').hidden]), ['直接開始 · AI 認動作', false, true]);
     assert.deepEqual(page.errors, []);
     await context.close();
 });
