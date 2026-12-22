@@ -17,7 +17,11 @@ import { P, MIN_VISIBILITY } from '../skeleton/landmarks.js';
 // 門檻（站直的高度當作 1）；鍵是網站的動作代號
 //   12/9 在 MM-Fit w00～w08 各試了 4 組：深蹲 27 組，兩個模型（MediaPipe lite、YOLO26n）都 26 組剛好；
 //   弓箭步 26 組，MediaPipe 25 組、YOLO 26 組剛好。弓箭步蹲得比較淺（後腳膝蓋往下，屁股降得少），門檻比較高
-export const HIP_RULES = { squat: { down: 0.75, up: 0.9 }, lunge: { down: 0.8, up: 0.92 } };
+// foot：屁股的高度從哪裡量起。'low' 是比較低的那隻腳踝（踩在地上的），'mean' 是兩隻的平均
+//   深蹲 12/22 改成 'low'：休息時踢腿、把腳往後拉，抬起來的那隻腳踝往上，平均的高度就變短，被當成蹲下去
+//   MM-Fit 休息的片段（29 分鐘）多數的 MediaPipe 14 → 4 下、YOLO 15 → 2 下（剩下的是真的蹲下去撿東西）；深蹲 64 組數對 62 → 63 組
+//   弓箭步照舊看平均：前後腳本來就一高一低，只看低的那隻，62 組數對的 MediaPipe 51 → 45 組、YOLO 55 → 50 組
+export const HIP_RULES = { squat: { down: 0.75, up: 0.9, foot: 'low' }, lunge: { down: 0.8, up: 0.92, foot: 'mean' } };
 
 // 正面數的時候畫面上的說明（不是警告：使用者不用改，只是告訴他正面看不到姿勢）
 export const FRONT_INFO = '正面只數次數，側身才看得到姿勢';
@@ -43,13 +47,14 @@ function seen(q) {
         && q.x >= 0 && q.x <= 1 && q.y >= 0 && q.y <= 1;
 }
 
-// 一格的點（33 點，網站的 pose.landmarks 或錄製檔的原始點）→ 屁股離腳踝多高（兩邊腳踝的 y 平均 − 兩邊屁股的 y 平均，
-// 畫面高度的比例）；四個點都要量得到（seen），不然是 null
-export function hipHeight(landmarks) {
+// 一格的點（33 點，網站的 pose.landmarks 或錄製檔的原始點）→ 屁股離腳踝多高（腳踝的 y − 兩邊屁股的 y 平均，
+// 畫面高度的比例；腳踝看 foot：兩隻的平均，或比較低的那隻）；四個點都要量得到（seen），不然是 null
+export function hipHeight(landmarks, foot = 'mean') {
     if (!Array.isArray(landmarks)) return null;
     const pts = [landmarks[P.LEFT_HIP], landmarks[P.RIGHT_HIP], landmarks[P.LEFT_ANKLE], landmarks[P.RIGHT_ANKLE]];
     if (!pts.every(seen)) return null;
-    return (pts[2].y + pts[3].y) / 2 - (pts[0].y + pts[1].y) / 2;
+    const ankle = foot === 'low' ? Math.max(pts[2].y, pts[3].y) : (pts[2].y + pts[3].y) / 2;   // 畫面座標往下是正的
+    return ankle - (pts[0].y + pts[1].y) / 2;
 }
 
 // 第 p 百分位（已排序的陣列，和試算一樣取 floor(n × p)）
@@ -90,7 +95,7 @@ export class FrontCounter {
 
     update(landmarks, timeMs) {
         const out = { ratio: null, rep: null };
-        const h = landmarks ? hipHeight(landmarks) : null;
+        const h = landmarks ? hipHeight(landmarks, this.rule.foot) : null;
         if (h === null) return out;
         this.recent.push(h);
         if (this.recent.length > SMOOTH) this.recent.shift();

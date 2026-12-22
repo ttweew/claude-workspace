@@ -35,6 +35,8 @@ test('正面也數：屁股離腳踝多高＝兩邊腳踝的 y 平均 − 兩邊
     const one = points(0.4);
     one[27].y = 0.9;   // 兩邊腳踝取平均：(0.9 + 0.8) / 2 − 0.4
     assert.ok(Math.abs(hipHeight(one) - 0.45) < 1e-9);
+    // 深蹲（12/22）：看比較低的那隻，踩在地上的
+    assert.ok(Math.abs(hipHeight(one, 'low') - 0.5) < 1e-9);
     assert.equal(hipHeight(points(0.4, { vis: 0.6 })), null, '可信度不到 0.65');
     assert.equal(hipHeight(points(0.7)), null, '腳踝在畫面外（y = 1.1）：鏡頭太近時模型腦補的腳');
     const hidden = points(0.4);
@@ -49,7 +51,28 @@ test('正面也數：屁股離腳踝多高＝兩邊腳踝的 y 平均 − 兩邊
 
 test('正面也數：門檻和試算工具同一份（tools/hip-count.mjs 從網站匯入）', () => {
     assert.equal(TOOL_RULES, HIP_RULES);
-    assert.deepEqual(HIP_RULES, { squat: { down: 0.75, up: 0.9 }, lunge: { down: 0.8, up: 0.92 } });
+    assert.deepEqual(HIP_RULES, { squat: { down: 0.75, up: 0.9, foot: 'low' }, lunge: { down: 0.8, up: 0.92, foot: 'mean' } });
+});
+
+// 12/22 MM-Fit 休息的片段：一位先生面對鏡頭踢腿、把腳往後拉，29 分鐘被算了 14 下深蹲
+test('正面也數的深蹲：站著把一隻腳抬起來（踢腿、把腳往後拉）、原地踏步都不算；抬完腳再蹲照樣算', () => {
+    const c = new FrontCounter(HIP_RULES.squat), s = { t: 0 };
+    feed(c, s, 0.4, 0.4, 1000);
+    // 一隻腳踝抬到膝蓋的高度（屁股到地的一半多一點）：兩腳平均的高度是站直的 72%，以前會被當成蹲下去
+    const kick = (foot, ms = 800) => {
+        const reps = [], n = Math.round(ms / 33);
+        for (let k = 0; k <= n; k++) {
+            const lm = points(0.4), up = 0.22 * Math.sin(Math.PI * k / n);
+            lm[foot].y -= up;
+            const r = c.update(lm, s.t += 33);
+            if (r.rep) reps.push(r.rep);
+        }
+        return reps;
+    };
+    const kicks = [];
+    for (let i = 0; i < 6; i++) kicks.push(...kick(i % 2 ? 27 : 28), ...feed(c, s, 0.4, 0.4, 200));
+    assert.deepEqual(kicks, [], '踢腿、踏步不算');
+    assert.equal([...feed(c, s, 0.4, 0.24, 600), ...feed(c, s, 0.24, 0.4, 600), ...feed(c, s, 0.4, 0.4, 300)].length, 1, '蹲下去照樣算');
 });
 
 test('正面也數：站直 → 蹲到 6 成 → 站直算一下；記下離開站直、最低、回到站直的時間和最低的比例', () => {
