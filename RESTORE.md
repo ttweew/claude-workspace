@@ -323,6 +323,8 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - `fastrows.sh`：四個一起跑、快一點做資料表（試的時候用）；`windows2.mjs`、`feat.mjs`、`cv3.mjs`、`extra.mjs`：一開始試特徵用的。
 - 12/23 重播分析先看結論（#192）、慢的手機（#193，`docs/mmfit.md`「手機慢的時候」）：都在 `act_exp/`。
   - `bash act_exp/bt.sh <專案> <名字…>`：一次跑幾個瀏覽器測試檔，寫每一檔幾項、幾秒。
+  - `bash act_exp/btf.sh <專案> <名字…>`：一樣，但是字型換成 GitHub 那台電腦的（比較寬的 DejaVu Sans）。本機過、GitHub 沒過，而且說畫面寬出去時用這個。
+  - `node act_exp/sim_auto_fps.mjs`：模擬的人整套走一遍，每秒只有 6 格時「AI 全自動」認不認得出動作。
   - 截圖：`shot_replay.mjs`、`shot_full.mjs`（重播分析）、`shot_report.mjs`（實測報表）、`shot_try.mjs`（首頁開著 AI 全自動、使用說明的「先自己試」）、`shot_auto.mjs`（AI 全自動從開鏡頭到成績單）、`shot_pages.mjs`（其他頁）；`tile.mjs` 把幾張排成一排。
   - 慢的手機：`lowfps.mjs <專案> <每秒幾格> <pushups|squats|lunges> [A|B]`（MM-Fit 抽格重數）、`lowfps_rest.mjs`（休息時）、`lowfps_score.mjs`（AI 評分、錯誤）、`auto_fps.mjs`（AI 全自動，環境變數 `FPS`、`SIDE`、`SRC`）、`flow_exp/matrix_fps.mjs`（模擬的人整套走一遍）。
   - `loadperf.mjs <專案…>`：首頁打開多久能按（CPU 放慢 4 倍）。

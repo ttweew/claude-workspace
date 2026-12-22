@@ -1,0 +1,2 @@
+import { createRequire } from 'node:module'; const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
+const [, , FILE, OUT, w, full] = process.argv, b = await chromium.launch(), p = await b.newPage({ viewport: { width: +w, height: +w < 500 ? 844 : 900 } }); await p.goto('file://' + FILE); await p.waitForTimeout(600); await p.screenshot({ path: OUT, fullPage: !!full }); console.log(await p.evaluate(() => [document.documentElement.scrollHeight, document.documentElement.scrollWidth])); await b.close();
