@@ -42,8 +42,9 @@ export class PosePipeline {
 
     // raw：MediaPipe 這一格的 33 點原始比例座標（沒偵測到人時為 null）；timeMs：這一格的時間
     // width、height：鏡頭畫面的像素大小
-    // 回傳 { landmarks（平滑後）, derived（髖部中心等）, angles, view, near, width, height }；沒有人或是鬼骨架時回傳 null
+    // 回傳 { landmarks（平滑後）, derived（髖部中心等）, angles, view, near, family, width, height }；沒有人或是鬼骨架時回傳 null
     //   near：靠近鏡頭的那一側（nearByFacing 時才有，不然 null：各處照可信度挑，見 landmarks.js 的 poseSide）
+    //   family：用 YOLO 時是 'yolo'（12/23：YOLO 量的數字和 MediaPipe 有點不一樣，AI 判斷要用 YOLO 自己的模型，js/analysis/ai-judge.js），不然 null
     // width、height 一起傳回去：動作判斷算身體傾斜時要換算成像素（畫面不是正方形）
     process(raw, timeMs, width, height) {
         // 時間倒退（例如兩份錄製檔接在一起）：全部重新開始，不要拿「之後」的紀錄來判斷現在
@@ -87,6 +88,7 @@ export class PosePipeline {
             // 拍攝方向（側面／正面）與面向
             view: this.views.update(landmarks, timeMs, width, height),
             near: this.near,
+            family: this.nearByFacing ? 'yolo' : null,
             width: width,
             height: height
         };

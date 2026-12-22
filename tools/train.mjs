@@ -10,15 +10,18 @@
 // --module js/analysis/ai-model.js（要加 --cv，11/4）：存成網站用的模型（JS 模組，重播分析、實測報表的「AI 判斷」）：
 //   node tools/train.mjs --synthetic A,B,C,D,E,F,G,H --cv --module js/analysis/ai-model.js
 //   真人的實測檔來了：node tools/train.mjs 實測檔資料夾 --cv --module js/analysis/ai-model.js
-// --real 資料表（12/15，④）：深蹲、伏地挺身另外加 Mendeley 公開資料（CC BY 4.0）做對的動作，和用他們的動作做出來的錯誤
-//   資料表是 tools/real-mix.mjs --rows 存的（每一下量到的數字，tools/data/mendeley-rows.json）；為什麼、比過的結果見 docs/real-mix.md。網站現在的模型：
-//   node tools/train.mjs --synthetic A,B,C,D,E,F,G,H --real tools/data/mendeley-rows.json --cv --module js/analysis/ai-model.js
+// --real 資料表（12/15，④；12/23 可以好幾份，用逗號分開）：另外加公開資料的真人做對的動作，和用他們的動作做出來的錯誤
+//   Mendeley（CC BY 4.0）的深蹲、伏地挺身，MM-Fit（CC BY 4.0，12/23）的弓箭步、伏地挺身
+//   資料表是 tools/real-mix.mjs --rows 存的（每一下量到的數字，tools/data/）；為什麼、比過的結果見 docs/real-mix.md、docs/score.md。網站現在的模型：
+//   node tools/train.mjs --synthetic A,B,C,D,E,F,G,H --real tools/data/mendeley-rows.json,tools/data/mmfit-rows.json --yolo tools/data/yolo-rows.json --cv --module js/analysis/ai-model.js
+// --yolo 資料表（12/23，要加 --real、--cv）：YOLO 量的同一批影片，另外訓練一組「選 YOLO 時用的」模型（模型檔的 yolo；為什麼見 docs/score.md）
+//   YOLO 沒有腳跟、腳尖：火柴人的「腳跟離地」「膝超過腳尖」不學，腳的數字當作量不到
 // 12/5 起資料夾裡也可以放模型對照頁「下載標好的錄製檔」（教練、示範影片一下一下標好答案的；tools/dataset.mjs 讀）
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { buildDataset, readSources, labelLines } from './dataset.mjs';
 import { splitBySubject, checkSplit, splitLine } from './split.mjs';
-import { rulePrediction, fitSimilarity, similarityPrediction, score, addScores, ratio, learnedLimit } from './evaluate.mjs';
+import { rulePrediction, fitSimilarity, similarityPrediction, score, addScores, ratio, learnedLimit, SOURCES } from './evaluate.mjs';
 import { curveLines } from './curve.mjs';
 import { trainModel, predictModel, featureUse } from '../js/analysis/forest.js';
 import { featureColumns } from '../js/analysis/features.js';
@@ -132,29 +135,40 @@ export function cvLines(folds) {
     return lines;
 }
 
-// 公開資料的真人（--real）：每個動作用了幾位 → { 動作: { dataset: 'Mendeley', subjects: [代號] } }（模型檔的 real，畫面上寫出來）
+// 公開資料的真人（--real）：每個動作用了幾段錄影 → { 動作: { dataset: 'Mendeley、MM-Fit', subjects: [代號] } }（模型檔的 real，畫面上寫出來）
+//   Mendeley 一位一段（s001）；MM-Fit 一段是一個人一整次的運動（m00），作者沒寫哪幾段是同一個人，所以說「幾段」不說「幾位」
 export function realSources(realRows) {
     const out = {};
     for (const w of WORKOUT_ORDER) {
         const subjects = [...new Set(realRows.filter(r => r.workout === w).map(r => r.subject))].sort();
-        if (subjects.length) out[w] = { dataset: 'Mendeley', subjects };
+        const datasets = Object.keys(SOURCES).filter(k => subjects.some(s => s.startsWith(k))).map(k => SOURCES[k]);
+        if (subjects.length) out[w] = { dataset: datasets.join('、'), subjects };
     }
     return out;
 }
 
+// 選 YOLO 時用的模型要學的火柴人（12/23）：要看腳的錯（form.js 標 feet 的規則）YOLO 量不到，那幾組不學；其他的把腳的數字拿掉
+export function withoutFeet(rows) {
+    const feet = w => (Object.prototype.hasOwnProperty.call(FORM_RULES, w) ? FORM_RULES[w].filter(r => r.feet).map(r => r.id) : []);
+    return rows.filter(r => !feet(r.workout).includes(r.condition))
+        .map(r => ({ ...r, features: { ...r.features, ...Object.fromEntries(feet(r.workout).map(id => [id, null])) } }));
+}
+
 // 網站用的模型檔（JS 模組）：開頭寫怎麼產生的、交叉驗證的成績，內容是一行 JSON
 export function moduleText(file, command, cvSummary) {
-    const real = Object.entries(file.real || {});
+    const real = Object.entries(file.real || {}), yolo = Object.entries((file.yolo && file.yolo.real) || {});
+    const counts = list => list.map(([w, r]) => WORKOUTS[w].name + ' ' + r.subjects.length + ' 段（' + r.dataset + '）').join('、');
     return '// AI 模型（自動產生，不要手改；js/analysis/ai-judge.js 用）：' + command + '\n'
         + (file.synthetic ? '// 用合成資料（示範動畫的火柴人，不是真人）訓練的示範模型：真人的實測檔來了要重新訓練（docs/architecture.md「AI 模型」）\n' : '')
-        + (real.length ? '// ' + real.map(([w, r]) => WORKOUTS[w].name + ' ' + r.subjects.length + ' 位').join('、')
-            + '另外用公開資料 Mendeley（CC BY 4.0）的真人做對的例子，和用他們的動作做出來的錯誤（docs/real-mix.md）\n' : '')
+        + (real.length ? '// 另外用公開資料（CC BY 4.0）的真人做對的例子，和用他們的動作做出來的錯誤（docs/real-mix.md、docs/score.md）：'
+            + counts(real) + '\n' : '')
+        + (yolo.length ? '// yolo：選 YOLO 時用的，同一批影片用 YOLO 量的數字訓練（docs/score.md）：' + counts(yolo) + '\n' : '')
         + '// 受測者：' + file.subjects.join('、') + '；交叉驗證（每一位輪流當測試）：' + cvSummary + '\n'
         + 'export default ' + JSON.stringify(file) + ';\n';
 }
 
 async function main(args) {
-    let out = null, synthetic = null, testSubjects = null, cv = false, moduleOut = null, curve = false, realFile = null;
+    let out = null, synthetic = null, testSubjects = null, cv = false, moduleOut = null, curve = false, realFile = null, yoloFile = null;
     const paths = [];
     const codes = text => String(text || '').split(',').map(c => c.trim()).filter(Boolean);
     for (let i = 0; i < args.length; i++) {
@@ -165,13 +179,16 @@ async function main(args) {
         else if (args[i] === '--curve') curve = true;
         else if (args[i] === '--module') moduleOut = args[++i];
         else if (args[i] === '--real') realFile = args[++i];
+        else if (args[i] === '--yolo') yoloFile = args[++i];
         else paths.push(args[i]);
     }
-    if ((!paths.length && !synthetic) || (!cv && !curve && (!testSubjects || !testSubjects.length)) || (moduleOut && !cv) || realFile === undefined) {
+    if ((!paths.length && !synthetic) || (!cv && !curve && (!testSubjects || !testSubjects.length)) || (moduleOut && !cv) || realFile === undefined || yoloFile === undefined || (yoloFile && !cv)) {
         console.error('用法：node tools/train.mjs 實測檔或資料夾… --test C（或 --cv、--curve）[--out models.json]，或 node tools/train.mjs --synthetic A,B,C,D --test D（或 --cv、--curve）；--module 要和 --cv 一起用');
         process.exitCode = 1;
         return;
     }
+    // 用到才載入：real-mix.mjs 會載入 ec3d.mjs，ec3d.mjs 又載入這個檔案，寫在最上面的話跑 real-mix.mjs 時會互相等
+    const { readRowsTable } = realFile || yoloFile ? await import('./real-mix.mjs') : {};
     const sources = await readSources(paths);
     if (synthetic) {
         const { syntheticSubject } = await import('../tests/synthetic-sets.mjs');
@@ -183,16 +200,31 @@ async function main(args) {
     // 接在後面（森林照列的順序抽樣：順序一樣，訓練出來的模型才一模一樣，tests/ai-judge.test.mjs 核對）
     const real = [];
     if (realFile) {
-        const { readRowsTable } = await import('./real-mix.mjs');
+        for (const file of realFile.split(',')) {
+            try {
+                real.push(...readRowsTable(await readFile(file, 'utf8')));
+            } catch (err) {
+                console.log('不訓練：' + file + ' 讀不到（' + err.message + '）');
+                process.exitCode = 1;
+                return;
+            }
+        }
+        rows.push(...real);
+        console.log('公開資料的真人：' + Object.entries(realSources(real)).map(([w, r]) => WORKOUTS[w].name + ' ' + r.subjects.length + ' 段').join('、') + '，共 ' + real.length + ' 列（含做出來的錯誤）');
+    }
+    // 選 YOLO 時用的（--yolo）：火柴人（不看腳的）＋YOLO 量的真人
+    let yoloRows = null, yoloReal = null;
+    if (yoloFile) {
         try {
-            real.push(...readRowsTable(await readFile(realFile, 'utf8')));
+            yoloReal = readRowsTable(await readFile(yoloFile, 'utf8'));
         } catch (err) {
-            console.log('不訓練：' + realFile + ' 讀不到（' + err.message + '）');
+            console.log('不訓練：' + yoloFile + ' 讀不到（' + err.message + '）');
             process.exitCode = 1;
             return;
         }
-        rows.push(...real);
-        console.log('公開資料的真人：' + Object.entries(realSources(real)).map(([w, r]) => WORKOUTS[w].name + ' ' + r.subjects.length + ' 位').join('、') + '，共 ' + real.length + ' 列（含做出來的錯誤）');
+        const used = new Set(yoloReal.map(r => r.workout));
+        yoloRows = withoutFeet(rows.filter(r => !real.includes(r) && used.has(r.workout))).concat(yoloReal);
+        console.log('YOLO 量的真人：' + Object.entries(realSources(yoloReal)).map(([w, r]) => WORKOUTS[w].name + ' ' + r.subjects.length + ' 段').join('、') + '，共 ' + yoloReal.length + ' 列（含做出來的錯誤）');
     }
     for (const line of labelLines(labels)) console.log(line);
     const synth = rows.filter(r => r.synthetic).length;
@@ -207,6 +239,7 @@ async function main(args) {
         try {
             folds = crossValidate(rows);
             console.log(cvLines(folds).join('\n'));
+            if (yoloRows) console.log('---------- 選 YOLO 時用的模型 ----------\n' + cvLines(crossValidate(yoloRows)).join('\n'));
         } catch (err) {
             console.log('不訓練：' + err.message);
             process.exitCode = 1;
@@ -217,6 +250,9 @@ async function main(args) {
             // subjects：實測、合成的受測者（判斷「訓練時看過」用）；公開資料的真人另外記在 real（畫面上寫出來）
             const file = { version: 1, synthetic: synth > 0, subjects: [...new Set(rows.filter(r => !real.includes(r)).map(r => r.subject))].sort(), models };
             if (real.length) file.real = realSources(real);
+            if (yoloRows) {
+                file.yolo = { models: WORKOUT_ORDER.filter(w => yoloReal.some(r => r.workout === w)).map(w => trainModel(w, yoloRows)), real: realSources(yoloReal) };
+            }
             if (out) {
                 await writeFile(out, JSON.stringify(file));
                 console.log('模型（全部受測者訓練）存到 ' + out);

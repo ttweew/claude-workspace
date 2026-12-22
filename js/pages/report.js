@@ -115,7 +115,7 @@ async function analyzeAll(sources, bad) {
             const row = setResult(r.info, r.items, r.kind, r.startedAt, s.name, r.model);
             // AI 模型的資料：這一組的每一下（重錄的組下載時不放進去，見 dataset()）
             // blind：錄的模型判斷不了這組要做的錯誤（YOLO 沒有腳）：AI 模型猜對幾列、四個指標都不算（下載的 CSV 照樣有，CSV 只寫 DATASET_HEAD 那幾欄）
-            row.dataset = datasetRows(r.info, r.items, { file: s.name, synthetic: r.synthetic }).map(d => Object.assign(d, { blind: row.blind }));
+            row.dataset = datasetRows(r.info, r.items, { file: s.name, synthetic: r.synthetic }).map(d => Object.assign(d, { blind: row.blind, family: row.family }));
             rows.push(row);
         } catch (err) {
             failed.push({ name: s.name, why: err instanceof SyntaxError || /JSON/.test(err.message) ? '檔案內容不完整或格式不正確' : err.message });
@@ -323,7 +323,7 @@ function showDataset(li) {
     const aiPairs = [], rulePairs = [];
     if (judged.length) {
         for (const r of judged) {
-            aiPairs.push({ truth: r.condition, guess: aiJudgeFeatures(r.workout, r.features).label });
+            aiPairs.push({ truth: r.condition, guess: aiJudgeFeatures(r.workout, r.features, r.family).label });
             rulePairs.push({ truth: r.condition, guess: ruleJudge(r.workout, r.ruleErrors, r.features) });
         }
         const ai = aiPairs.filter(p => p.guess === p.truth).length;

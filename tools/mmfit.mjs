@@ -380,7 +380,10 @@ export function reportLines({ sets, skipped, trials = [], exercise = 'pushups' }
         if (blind.length) lines.push('', who(side) + ' 沒有腳跟、腳尖的點，判斷不了' + blind.map(b => '「' + b + '」').join('') + '：上面的「沒報錯」和下面 AI 說的「做對」都沒有看這一項。');
     }
 
-    lines.push('', head('網站現在的 AI 模型'), '', modelSource(target.workout) + '。', '',
+    // 12/23 起網站的 AI 也用這份的伏地挺身、弓箭步訓練（深蹲都面對鏡頭，沒有姿勢的數字）
+    const trained = target.workout !== 'squat';
+    lines.push('', head('網站現在的 AI 模型'), '', modelSource(target.workout) + '。',
+        ...(trained ? ['', '- 12/23 起網站的 AI 也用這份資料訓練（規則沒報錯的那幾下）：這些人它看過，數字會偏高，不能拿來說 AI 有多準；沒看過的人考幾分見 docs/score.md。'] : []), '',
         ...table('| 模型 | 姿勢 | AI 說做對 |', '|---|---|---|', reps.map(r => '| ' + who(r.side) + ' | ' + postureCell(r.posture) + ' | ' + pct(r.aiGood, r.aiN) + ' |')));
 
     const deepest = exercise === 'lunges' ? '兩腳裡彎得比較少的膝蓋' : target.jointName;

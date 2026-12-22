@@ -8,6 +8,9 @@ import { errorRule } from '../js/analysis/form.js';
 import { predictModel } from '../js/analysis/forest.js';
 import { ruleJudge } from '../js/analysis/ai-judge.js';
 
+// 公開資料的真人從哪一份來（資料表裡受測者代號的第一個字，tools/real-mix.mjs 存的）
+export const SOURCES = { s: 'Mendeley', m: 'MM-Fit' };
+
 // 規則的判斷：'good' 或錯誤代號（和網站的「AI 判斷」並排時同一套：js/analysis/ai-judge.js 的 ruleJudge）
 export function rulePrediction(row) {
     return ruleJudge(row.workout, row.ruleErrors, row.features);

@@ -128,7 +128,7 @@ test('實測報表：老師的四個指標（MediaPipe、YOLO 錄的分開算；
     const count = guess => labelCounts(data.map(r => ({ truth: r.condition, guess: guess(r) })));
     const line = (label, c) => ({ label, counts: c, ...scoresOf(c) });
     const expectedAi = metricRows([
-        line('AI 模型', count(r => aiJudgeFeatures(r.workout, r.features).label)),
+        line('AI 模型', count(r => aiJudgeFeatures(r.workout, r.features, r.family).label)),
         line('規則', count(r => ruleJudge(r.workout, r.ruleErrors, r.features)))
     ]);
     assert.deepEqual(await readTables(page, '#aiMetrics'), [expectedAi]);
