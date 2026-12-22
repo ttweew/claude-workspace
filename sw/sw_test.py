@@ -43,6 +43,7 @@ with sync_playwright() as p:
     pg.click('#startBtn'); pg.wait_for_timeout(4000)
     ok('斷網：網頁、AI 都能用，偵測得到人', '已就緒' in st and pg.inner_text('#poseStatus') == '已偵測到全身', f"{t:.1f}s {st} | {pg.inner_text('#poseStatus')} | 背景執行緒 {len(pg.workers)}")
     pg.click('#stopBtn')
+    pg.wait_for_timeout(800)   # 按結束後網站會退掉「上一頁」多記的那一層（history.go），馬上換頁會互相打斷（12/23：新舊兩版都會碰到）
     ctx.set_offline(False)
     # 網站更新：有網路時一定拿到新版
     p_html = os.path.join(COPY, 'index.html')
