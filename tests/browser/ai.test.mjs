@@ -40,7 +40,7 @@ test('重播分析：每一下的 AI 判斷和 node 算的一樣、和規則不�
     assert.equal(head[head.length - 3], '錯誤');
     // AI 動作評分（11/10）：每一下的分數、上面一句（平均、最好、最差）和 node 算的一樣
     const scores = await page.$$eval('#squatTable tbody tr', trs => trs.map(tr => tr.children[tr.children.length - 2].textContent));
-    assert.deepEqual(scores, expected.items.map((it, i) => repScore(it, judged[i].ai) + ' 分'));
+    assert.deepEqual(scores, expected.items.map((it, i) => repScore('squat', it, judged[i].ai) + ' 分'));
     assert.equal(await page.textContent('#scoreBox'), scoreLine('squat', expected.items, judged) + '。');
     // AI 解釋（11/11）：最差的那一下那一句、打開「每一下 AI 為什麼這樣判」每一下的，和 node 算的一樣
     assert.equal(await page.textContent('#explainBox'), explainLine('squat', expected.items, judged) + '。');
@@ -54,7 +54,7 @@ test('重播分析：每一下的 AI 判斷和 node 算的一樣、和規則不�
     // AI 判成哪幾種各幾下（11/7 加的，照模型的標記順序：做對、上身前傾、腳跟離地；0 下的不寫）
     const counts = ['good', 'lean', 'heel'].map(l => [l, judged.filter(j => j.ai.label === l).length]).filter(([, n]) => n > 0)
         .map(([l, n]) => judgeText(l) + ' ' + n + ' 下').join('、');
-    assert.equal(await page.textContent('#aiBox'), 'AI 判斷（模型用火柴人和 23 位真人（公開資料）訓練）：' + counts + '；和規則一樣 ' + (5 - differ.length) + ' 下'
+    assert.equal(await page.textContent('#aiBox'), 'AI 判斷（模型用火柴人和 24 段真人錄影（公開資料）訓練）：' + counts + '；和規則一樣 ' + (5 - differ.length) + ' 下'
         + (differ.length ? '、不一樣 ' + differ.length + ' 下（第 ' + differ.join('、') + ' 下）' : '')
         + '。這組要做的是「故意腳跟離地」：AI 猜對 ' + hit(j => j.ai.label) + '／5 下、規則 ' + hit(j => j.rule) + '／5 下。');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
@@ -78,7 +78,7 @@ test('實測報表：訓練時沒看過的受測者，AI 模型和規則各猜�
     const ai = rows.filter(r => aiJudgeFeatures(r.workout, r.features).label === r.condition).length;
     const rule = rows.filter(r => ruleJudge(r.workout, r.ruleErrors, r.features) === r.condition).length;
     const lines = await page.$$eval('#aiDataSummary li', els => els.map(el => el.textContent));
-    assert.ok(lines.includes('AI 模型（示範：用合成資料訓練的；深蹲、伏地挺身另外用了公開資料的真人）猜對 ' + ratioText(ai, 63) + ' 列，規則 ' + ratioText(rule, 63) + ' 列（猜每一下是做對，還是哪一種錯）'), lines.join('\n'));
+    assert.ok(lines.includes('AI 模型（示範：用合成資料訓練的；深蹲、弓箭步、伏地挺身另外用了公開資料的真人）猜對 ' + ratioText(ai, 63) + ' 列，規則 ' + ratioText(rule, 63) + ' 列（猜每一下是做對，還是哪一種錯）'), lines.join('\n'));
     assert.ok(!lines.some(l => l.includes('訓練 AI 模型時看過')));
     assert.deepEqual(page.errors, []);
     await context.close();

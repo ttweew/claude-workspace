@@ -1568,7 +1568,7 @@ function finishRep(rep, depth) {
     attachPose(rep, recentPoses);
     // AI 動作評分（11/10）：同一行後面寫這一下幾分（0～100，和重播分析的「AI 評分」一樣）
     const judged = judgeRep(workout.id, rep);
-    const score = judged ? repScore(rep, judged.ai) : null;
+    const score = judged ? repScore(workout.id, rep, judged.ai) : null;
     const ai = judged ? { text: 'AI：' + judgeCell(judged.ai) + (score === null ? '' : ' · ' + score + ' 分'), differ: judged.ai.label !== judged.rule } : null;
     // 影子跟練（12/1）：這一下和影子同步幾分（提示多一行；總結寫平均、最好、最差）；影子這一下沒在帶就沒有
     const synced = shadowCoach ? shadowCoach.scoreRep(rep.start * 1000, rep.end * 1000) : null;
@@ -1751,7 +1751,7 @@ function finishSession() {
     // AI 解釋（11/11）：分數最差的那一下 AI 為什麼這樣判（explainLine，和重播分析那一句一字不差）
     const explain = s ? explainLine(workout.id, tracker.items, judged) : '';
     // 你這一下 vs 標準動作（11/12）：同一下（分數最差的）最低點的骨架
-    const k = s ? worstIndex(tracker.items, judged) : -1;
+    const k = s ? worstIndex(workout.id, tracker.items, judged) : -1;
     const posed = k >= 0 ? tracker.items[k].pose : null;
     const compare = posed ? { pose: userFigure(workout.id, posed.landmarks, posed.width, posed.height, posed.facing), n: tracker.items[k].n } : null;
     // 影子跟練（12/1）：這次每一下的同步分（resetCounter 會清掉，先算好）
@@ -1766,7 +1766,7 @@ function finishSession() {
         s.marks = marksOf(workout.id, items);
         if (average !== null) s.score = average;
     }
-    const card = s ? { items, scores: items.map((r, i) => (judged && judged[i] ? repScore(r, judged[i].ai) : null)), judged, worst: k, earlier: loadHistory() } : null;
+    const card = s ? { items, scores: items.map((r, i) => (judged && judged[i] ? repScore(workout.id, r, judged[i].ai) : null)), judged, worst: k, earlier: loadHistory() } : null;
     sessionStart = Date.now();
     resetCounter();
     if (!s) return;

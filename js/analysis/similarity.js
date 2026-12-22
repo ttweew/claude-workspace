@@ -91,11 +91,22 @@ const CURVES = {
 //   MM-Fit 真人的弓箭步 208 下，說做對的從 181 下變成 8 下。有真人的弓箭步可以訓練時再一起改
 const CLIPPED = ['squat', 'pushup'];
 
+// 做得比示範深（12/23）：把標準曲線往下拉到一樣深，只比形狀（快慢、順不順），深不扣分；比示範淺的不動，照樣扣分
+//   量過才知道（docs/score.md）：示範的深蹲最低 85°，公開資料裡做對的深蹲蹲到 45° 只有 70～80 分，比 80° 的 96 分低，
+//   伏地挺身手肘彎到 50° 的 77 分也比沒到位的 100°（87 分）低：蹲得越深、分數越低，方向反了
+function deeper(curve, deepest) {
+    const low = Math.min(...curve), top = Math.max(...curve);
+    if (!(deepest < low) || !(deepest > 0)) return curve;
+    const k = (top - deepest) / (top - low);
+    return curve.map(v => top - (top - v) * k);
+}
+
 // 標準曲線剪頭尾：開頭從 from 度以下開始、結尾到 to 度為止，再取樣成 40 點
 //   剪掉的只有比「使用者這一下的頭尾」還直的部分；使用者的頭尾一定在門檻以上（reps.js），所以蹲得淺、沒伸直不會因為剪了而加分
-export function templateFor(workoutId, from = Infinity, to = Infinity) {
-    const curve = Object.prototype.hasOwnProperty.call(CURVES, workoutId) ? CURVES[workoutId] : null;
+export function templateFor(workoutId, from = Infinity, to = Infinity, deepest = Infinity) {
+    let curve = Object.prototype.hasOwnProperty.call(CURVES, workoutId) ? CURVES[workoutId] : null;
     if (!curve) return null;
+    if (CLIPPED.includes(workoutId)) curve = deeper(curve, deepest);
     const bottom = curve.indexOf(Math.min(...curve));
     let a = 0, b = curve.length - 1;
     if (CLIPPED.includes(workoutId)) {
@@ -106,9 +117,15 @@ export function templateFor(workoutId, from = Infinity, to = Infinity) {
 }
 export const TEMPLATES = Object.fromEntries(Object.keys(CURVES).map(id => [id, templateFor(id)]));
 
+// 這一下最深的角度：最低的那幾格的中間值，單獨一格跳到很低不算（不然標準曲線會跟著雜訊拉下去）
+function lowest(samples) {
+    const v = samples.map(s => s.v).sort((a, b) => a - b);
+    return v[Math.min(v.length - 1, 1)];
+}
+
 // 一下的相似度（0～100），沒有標準曲線（例如棒式）或點太少時回傳 null
 export function repSimilarity(workoutId, samples) {
     if (!samples || samples.length < 5) return null;
-    const template = templateFor(workoutId, samples[0].v, samples[samples.length - 1].v);
+    const template = templateFor(workoutId, samples[0].v, samples[samples.length - 1].v, lowest(samples));
     return template ? score(dtw(resample(samples), template)) : null;
 }

@@ -59,16 +59,17 @@ test('頁面上的每一個「幾分之幾」，出處的總表都找得到', ()
 test('改之前、改之後：長條照同一個總數畫，數字和總表一樣', () => {
     const cards = [...section('fixed').matchAll(/<li class="ba">[\s\S]*?<\/li>/g)].map(m => {
         const small = m[0].match(/<small>([^<]+)<\/small>/)[1];
-        const rows = [...m[0].matchAll(/--v:([\d.]+)"><\/span><\/span><span class="ratio">(\d+) ([組下])</g)].map(r => ({ bar: r[1], n: Number(r[2]), unit: r[3] }));
+        const rows = [...m[0].matchAll(/--v:([\d.]+)"><\/span><\/span><span class="ratio">(\d+) ([組下分])</g)].map(r => ({ bar: r[1], n: Number(r[2]), unit: r[3] }));
         const of = small.match(/(\d+) [組下]/);
         return { small, rows, of: of ? Number(of[1]) : null };
     });
-    assert.equal(cards.length, 8);
+    assert.equal(cards.length, 10);
     for (const c of cards) {
         assert.equal(c.rows.length, 2, c.small);
-        const of = c.of ?? Math.max(...c.rows.map(r => r.n));   // 沒寫總數的（休息時多算幾下）：以比較多的那次當 100%
+        // 沒寫總數的（休息時多算幾下）：以比較多的那次當 100%；分數（AI 評分，12/23）滿分就是 100
+        const points = c.rows[0].unit === '分', of = points ? 100 : c.of ?? Math.max(...c.rows.map(r => r.n));
         for (const r of c.rows) assert.equal(r.bar, percent(r.n, of), c.small);
-        const cell = r => (c.of === null ? r.n + ' ' + r.unit : r.n + '／' + of + ' ' + r.unit);
+        const cell = r => (c.of === null || points ? r.n + ' ' + r.unit : r.n + '／' + of + ' ' + r.unit);
         assert.ok(doc.includes('| ' + cell(c.rows[0]) + ' | ' + cell(c.rows[1]) + ' |'), '總表有「以前 | 現在」：' + c.small);
     }
 });

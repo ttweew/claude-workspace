@@ -36,6 +36,7 @@ docs/                 文件：architecture.md（程式架構）、data-format.m
                       zenodo-squat.md（公開資料集 Zenodo 深蹲：17 位真人的 MediaPipe 骨架）、
                       mmfit.md（公開資料集 MM-Fit：21 段真人錄影的伏地挺身、深蹲、弓箭步，網站數得準不準、正面也數的試算）、
                       alexgym.md（公開資料集 ALEX-GYM-1：45 人的深蹲、弓箭步，教練評分對網站的規則）、
+                      score.md（AI 評分在真人身上準不準：做對的有沒有比較高分）、
                       mendeley.md（公開資料集 Mendeley：三支手機同時拍的深蹲、伏地挺身，拍攝角度、站直的門檻試算）
 .github/workflows/    自動化：deploy.yml（發布網站）、test.yml（每次推送都跑測試）
 ```

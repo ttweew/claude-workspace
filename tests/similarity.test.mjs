@@ -42,6 +42,23 @@ test('每一下的相似度：標準的深蹲 ≥ 90、慢慢蹲也 ≥ 90、只
     assert.equal(repSimilarity('squat', curve(86, 0.1)), null, '點太少');
 });
 
+test('做得比示範深不扣分（12/23）：深蹲蹲到 45°、伏地挺身手肘彎到 50° 和剛好到位的一樣；沒到位的照樣扣；深但不順的還是扣', () => {
+    for (const [id, ok, deep, shallow] of [['squat', 85, 45, 110], ['pushup', 89, 50, 110]]) {
+        const at = min => repSimilarity(id, curve(min, 2.4)), base = at(ok);
+        assert.ok(at(deep) >= base - 3 && at(deep) >= 90, id + ' 深的 ' + at(deep) + '、剛好的 ' + base);
+        assert.ok(at(shallow) <= base - 10, id + ' 太淺的 ' + at(shallow));
+        // 只有一格跳到很低（點看錯）：標準曲線不跟著拉下去
+        const jump = curve(ok, 2.4).map((s, i, all) => (i === all.length >> 1 ? { ...s, v: 10 } : s));
+        assert.ok(at(ok) - repSimilarity(id, jump) <= 8, id + ' 跳一格 ' + repSimilarity(id, jump));
+        // 深、但是一路抖：形狀不像，照樣扣
+        const shaky = curve(deep, 2.4).map((s, i) => ({ ...s, v: Math.min(170, s.v + (i % 6 < 3 ? 0 : 35)) }));
+        assert.ok(repSimilarity(id, shaky) <= base - 10, id + ' 抖的 ' + repSimilarity(id, shaky));
+    }
+    // 弓箭步照以前的算法（門檻、模型都沒改）
+    assert.deepEqual(templateFor('lunge', Infinity, Infinity, 60), TEMPLATES.lunge);
+    for (const bad of [NaN, -5, 0, null, undefined]) assert.deepEqual(templateFor('squat', Infinity, Infinity, bad), TEMPLATES.squat, String(bad));
+});
+
 test('只比同一段（12/22）：計次的一下從門檻開始、到門檻結束，標準曲線也剪成一樣的頭尾；剪了不會讓蹲得淺的加分', () => {
     const cut = (samples, up) => {
         const a = samples.findIndex(s => s.v < up), b = samples.length - [...samples].reverse().findIndex(s => s.v < up);

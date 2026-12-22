@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import MODELS from '../js/analysis/ai-model.js';
-import { hasAiModel, aiJudge, aiJudgeFeatures, blindErrors, ruleJudge, judgeText, AI_MODEL, seenInTraining, judgeRep, judgeReps, judgeCell, aiLine, repScore, scoreLine, scoreAverage, aiLimit, explainRep, explainLine, modelSource } from '../js/analysis/ai-judge.js';
+import { SURE, hasAiModel, aiJudge, aiJudgeFeatures, blindErrors, ruleJudge, judgeText, AI_MODEL, seenInTraining, judgeRep, judgeReps, judgeCell, aiLine, repScore, scoreLine, scoreAverage, aiLimit, explainRep, explainLine, modelSource } from '../js/analysis/ai-judge.js';
 import { featureColumns, itemFeatures } from '../js/analysis/features.js';
 import { trainModel, modelClasses, predictModel } from '../js/analysis/forest.js';
 import { analyzeOne } from '../js/data/report-core.js';
@@ -12,13 +12,16 @@ import { buildDataset } from '../tools/dataset.mjs';
 import { syntheticSet, syntheticSubject } from './synthetic-sets.mjs';
 import { readFile } from 'node:fs/promises';
 import { readRowsTable } from '../tools/real-mix.mjs';
+import { withoutFeet } from '../tools/train.mjs';
 
-// AI 判斷那一句的開頭（12/15：深蹲、伏地挺身另外用了 Mendeley 公開資料的真人，docs/real-mix.md；弓箭步、棒式只用火柴人）
+// AI 判斷那一句的開頭（12/15：深蹲、伏地挺身另外用了 Mendeley 公開資料的真人；12/23：伏地挺身、弓箭步再加 MM-Fit 的；棒式只用火柴人）
 const DEMO = 'AI 判斷（示範：模型是用合成資料訓練的，不是真人）：';
-const SQUAT = 'AI 判斷（模型用火柴人和 23 位真人（公開資料）訓練）：';
-const PUSHUP = 'AI 判斷（模型用火柴人和 23 位真人（公開資料）訓練）：';
+const SQUAT = 'AI 判斷（模型用火柴人和 24 段真人錄影（公開資料）訓練）：';
+const PUSHUP = 'AI 判斷（模型用火柴人和 37 段真人錄影（公開資料）訓練）：';
+const LUNGE = 'AI 判斷（模型用火柴人和 14 段真人錄影（公開資料）訓練）：';
+const table = async name => readRowsTable(await readFile(new URL('../tools/data/' + name, import.meta.url), 'utf8'));
 
-test('模型檔：四個動作各一個，特徵、標記照 features.js、form.js；寫明是合成資料訓練的、深蹲和伏地挺身另外用了幾位真人', () => {
+test('模型檔：四個動作各一個，特徵、標記照 features.js、form.js；寫明是合成資料訓練的、另外用了幾段真人的錄影；選 YOLO 時用的另外一組', () => {
     assert.equal(MODELS.version, 1);
     assert.deepEqual(MODELS.models.map(m => m.workout), ['squat', 'lunge', 'pushup', 'plank']);
     for (const m of MODELS.models) {
@@ -31,24 +34,35 @@ test('模型檔：四個動作各一個，特徵、標記照 features.js、form.
     for (const id of ['free', 'constructor', '__proto__', '', null]) assert.equal(hasAiModel(id), false);
     assert.equal(AI_MODEL.synthetic, true);
     assert.deepEqual(AI_MODEL.subjects, ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
-    // 公開資料的真人（tools/train.mjs --real）：只記幾位，代號是資料集的（s001），和實測的代號分得開
-    assert.deepEqual(AI_MODEL.real, { squat: 23, pushup: 23 });
-    assert.ok(Object.values(MODELS.real).every(r => r.dataset === 'Mendeley' && r.subjects.every(s => /^s\d{3}$/.test(s))));
-    assert.deepEqual(['squat', 'pushup', 'lunge', 'plank'].map(modelSource), ['模型用火柴人和 23 位真人（公開資料）訓練', '模型用火柴人和 23 位真人（公開資料）訓練',
-        '示範：模型是用合成資料訓練的，不是真人', '示範：模型是用合成資料訓練的，不是真人']);
-    for (const id of ['free', 'constructor', '__proto__', '', null]) assert.equal(modelSource(id), '示範：模型是用合成資料訓練的，不是真人');
+    // 公開資料的真人（tools/train.mjs --real）：只記幾段，代號是資料集的（s001、m00），和實測的代號分得開
+    assert.deepEqual(AI_MODEL.real, { squat: 24, pushup: 37, lunge: 14 });
+    assert.deepEqual(Object.fromEntries(Object.entries(MODELS.real).map(([w, r]) => [w, r.dataset])), { squat: 'Mendeley', pushup: 'Mendeley、MM-Fit', lunge: 'MM-Fit' });
+    assert.ok([MODELS.real, MODELS.yolo.real].every(o => Object.values(o).every(r => r.subjects.every(s => /^(s\d{3}|m\d{2})$/.test(s)))));
+    const said = n => '模型用火柴人和 ' + n + ' 段真人錄影（公開資料）訓練', demo = '示範：模型是用合成資料訓練的，不是真人';
+    assert.deepEqual(['squat', 'pushup', 'lunge', 'plank'].map(w => modelSource(w)), [said(24), said(37), said(14), demo]);
+    for (const id of ['free', 'constructor', '__proto__', '', null]) for (const f of [undefined, 'yolo']) assert.equal(modelSource(id, f), demo);
+    // 選 YOLO 時用的（12/23）：三個動作各一個，標記一樣（要看腳的那種 YOLO 永遠不會說）；棒式沒有真人的，和 MediaPipe 用同一個
+    assert.deepEqual(MODELS.yolo.models.map(m => m.workout), ['squat', 'lunge', 'pushup']);
+    for (const m of MODELS.yolo.models) {
+        assert.deepEqual([m.features, m.classes, m.trees.length], [featureColumns(m.workout).map(c => c.key), modelClasses(m.workout), 100]);
+    }
+    assert.deepEqual(AI_MODEL.yolo, { squat: 24, lunge: 11, pushup: 35 });
+    assert.deepEqual(['squat', 'pushup', 'lunge', 'plank'].map(w => modelSource(w, 'yolo')), [said(24), said(35), said(11), demo]);
 });
 
 // 改了特徵、合成資料或訓練的程式卻沒重新產生 ai-model.js，網站上的 AI 判斷就和訓練時比的不一樣：這裡重新訓練一次比對
-test('網站裡的模型就是這套程式訓練出來的（不一樣就要重新產生：node tools/train.mjs --synthetic A,B,C,D,E,F,G,H --real tools/data/mendeley-rows.json --cv --module js/analysis/ai-model.js）', async () => {
+test('網站裡的模型就是這套程式訓練出來的（不一樣就要重新產生：node tools/train.mjs --synthetic A,B,C,D,E,F,G,H --real tools/data/mendeley-rows.json,tools/data/mmfit-rows.json --yolo tools/data/yolo-rows.json --cv --module js/analysis/ai-model.js）', async () => {
     const { rows } = await buildDataset(MODELS.subjects.flatMap(s => syntheticSubject(s)));
     // 真人的資料表接在火柴人後面（和 tools/train.mjs 一樣的順序，森林照列的順序抽樣）
-    const real = readRowsTable(await readFile(new URL('../tools/data/mendeley-rows.json', import.meta.url), 'utf8'));
-    assert.deepEqual([...new Set(real.map(r => r.workout))].sort(), ['pushup', 'squat']);
-    const all = rows.concat(real);
+    const real = [...await table('mendeley-rows.json'), ...await table('mmfit-rows.json')], yolo = await table('yolo-rows.json');
+    assert.deepEqual([...new Set(real.map(r => r.workout))].sort(), ['lunge', 'pushup', 'squat']);
+    const all = rows.concat(real), byYolo = withoutFeet(rows).concat(yolo);
     for (const m of MODELS.models) assert.equal(JSON.stringify(trainModel(m.workout, all)), JSON.stringify(m), m.workout);
+    for (const m of MODELS.yolo.models) assert.equal(JSON.stringify(trainModel(m.workout, byYolo)), JSON.stringify(m), 'YOLO ' + m.workout);
     // 資料表的人數和模型檔寫的一樣
-    for (const [w, r] of Object.entries(MODELS.real)) assert.deepEqual(r.subjects, [...new Set(real.filter(x => x.workout === w).map(x => x.subject))].sort(), w);
+    for (const [list, file] of [[real, MODELS.real], [yolo, MODELS.yolo.real]]) {
+        for (const [w, r] of Object.entries(file)) assert.deepEqual(r.subjects, [...new Set(list.filter(x => x.workout === w).map(x => x.subject))].sort(), w);
+    }
 });
 
 // 12/22：改相似度的算法時，只用火柴人訓練的弓箭步模型學成「分數沒那麼高就是做錯」（火柴人做對的接近 100 分，真人多半 80～95 分），
@@ -62,6 +76,46 @@ test('真人沒做錯的典型數字（MM-Fit 弓箭步、Mendeley 深蹲和伏�
     for (const [id, f] of Object.entries(real)) {
         for (const similarity of [80, 85, 90, 95]) assert.equal(aiJudgeFeatures(id, { ...f, similarity }).label, 'good', id + ' 相似度 ' + similarity);
     }
+});
+
+// 12/23 量過（docs/score.md）：真人做對的一下，分數以前多半只有 50～75 分（弓箭步的 AI 沒看過真人、深蹲再好也只有八成多的把握、蹲得深反而扣分）
+//   數字是五份公開資料裡做對的中位數（MediaPipe 三個動作、YOLO 三個動作；YOLO 量不到腳）
+test('真人做對的典型數字，AI 評分要在 85 分以上；蹲得比示範深（膝蓋 45°）也一樣；真的做錯的在 30 分以下', () => {
+    const at = (id, f, family) => repScore(id, { min: f.min, similarity: f.similarity }, aiJudgeFeatures(id, f, family));
+    const good = {
+        squat: { min: 75, seconds: 1.3, similarity: 96, sway: 5, stalls: 0, lean: 36.8, heel: -1.6 },
+        lunge: { min: 78, seconds: 1.2, similarity: 88, sway: 13.7, lean: 3.5, knee: -7.5 },
+        pushup: { min: 86, seconds: 0.9, similarity: 96, stalls: 0, sag: -0.4, pike: -1 }
+    };
+    const yolo = {
+        squat: { min: 74, seconds: 1.3, similarity: 96, sway: 2.5, stalls: 0, lean: 29.4, heel: null },
+        lunge: { min: 90, seconds: 1.2, similarity: 94, sway: 9.2, lean: 5.5, knee: null },
+        pushup: { min: 79, seconds: 1.1, similarity: 94, stalls: 0, sag: -5.5, pike: 4.2 }
+    };
+    for (const [id, f] of Object.entries(good)) assert.ok(at(id, f) >= 85, id + ' ' + at(id, f));
+    for (const [id, f] of Object.entries(yolo)) assert.ok(at(id, f, 'yolo') >= 85, 'YOLO ' + id + ' ' + at(id, f, 'yolo'));
+    const deep = { ...good.squat, min: 45, lean: 40 };
+    assert.ok(at('squat', deep) >= 85, '蹲得深 ' + at('squat', deep));
+    for (const [id, wrong] of [['squat', { heel: 30 }], ['squat', { lean: 65 }], ['lunge', { knee: 25 }], ['lunge', { lean: 42 }], ['pushup', { sag: 27, pike: -27 }]]) {
+        assert.ok(at(id, { ...good[id], ...wrong }) <= 30, id + ' ' + JSON.stringify(wrong) + ' ' + at(id, { ...good[id], ...wrong }));
+    }
+});
+
+// 選 YOLO 時（12/23）：每一下寫著是 YOLO 量的（tracker.js 的 family），AI 判斷、解釋、那一句都用 YOLO 自己的模型
+test('YOLO 量的那幾下用 YOLO 自己的模型；棒式沒有，用一樣的；不認得的 family 當作 MediaPipe', () => {
+    const f = { min: 95, seconds: 1.1, similarity: 93, sway: 12, lean: 12, knee: null };
+    const rep = family => ({ n: 1, start: 0, end: 1.1, min: 95, similarity: 93, sway: 12, errors: [], features: { lean: 12, knee: null }, ...(family ? { family } : {}) });
+    const mine = judgeRep('lunge', rep('yolo')).ai, other = judgeRep('lunge', rep()).ai;
+    assert.deepEqual(mine, aiJudgeFeatures('lunge', f, 'yolo'));
+    assert.deepEqual(other, aiJudgeFeatures('lunge', f));
+    assert.notDeepEqual(mine, other, '兩個模型不一樣');
+    for (const family of ['constructor', '__proto__', 'mediapipe', null]) assert.deepEqual(aiJudgeFeatures('lunge', f, family), other, String(family));
+    const hold = { holdSway: 1, sag: 2, pike: -2 };
+    assert.deepEqual(aiJudgeFeatures('plank', hold, 'yolo'), aiJudgeFeatures('plank', hold));
+    const line = aiLine('lunge', [rep('yolo')], [judgeRep('lunge', rep('yolo'))]);
+    assert.ok(line.startsWith('AI 判斷（模型用火柴人和 11 段真人錄影（公開資料）訓練）：'), line);
+    assert.notEqual(aiLimit('lunge', f, 'lean', 'yolo'), null);
+    assert.match(explainRep('lunge', rep('yolo'), mine), /^上身前傾 12°/);
 });
 
 test('訓練時沒看過的合成受測者（K）：AI 判斷猜得準；和直接用特徵猜的一樣', async () => {
@@ -149,20 +203,28 @@ test('AI 判斷那一句（11/7）：各判成幾下照模型的標記順序、�
     assert.equal(aiLine('free', reps.slice(0, 1), [j('good', 'good')]), '');
 });
 
-test('AI 動作評分（11/10）：每一下 = AI 覺得做對的把握 × 相似度（棒式、算不出相似度只看把握）；一組的那一句；合成受測者 K 做對的高、故意做錯的低', async () => {
-    assert.equal(repScore({ similarity: 96 }, { good: 0.98 }), 94);
-    assert.equal(repScore({ similarity: 90 }, { good: 0.03 }), 3);
-    assert.equal(repScore({}, { good: 0.876 }), 88);
-    assert.equal(repScore({ similarity: null }, { good: 0.5 }), 50);
-    assert.equal(repScore({ similarity: 150 }, { good: 2 }), 100, '被改壞的數字夾在範圍裡');
-    assert.equal(repScore(null, { good: 0.5 }), 50);
-    for (const bad of [null, {}, { good: NaN }, { good: '1' }, { good: Infinity }]) assert.equal(repScore({ similarity: 90 }, bad), null);
+test('AI 動作評分（11/10）：每一下 = AI 覺得做對的把握（7 成以上算滿，12/23）× 相似度（棒式、算不出相似度只看把握）；一組的那一句；合成受測者 K 做對的高、故意做錯的低', async () => {
+    assert.equal(SURE, 0.7);
+    assert.equal(repScore('squat', { similarity: 96 }, { good: 0.98 }), 96);
+    assert.equal(repScore('squat', { similarity: 96 }, { good: 0.7 }), 96, '7 成就算滿');
+    assert.equal(repScore('squat', { similarity: 96 }, { good: 0.35 }), 48, '一半的一半');
+    assert.equal(repScore('squat', { similarity: 90 }, { good: 0.03 }), 4);
+    assert.equal(repScore('squat', {}, { good: 0.63 }), 90);
+    assert.equal(repScore('squat', { similarity: null }, { good: 0.5 }), 71);
+    assert.equal(repScore('squat', { similarity: 150 }, { good: 2 }), 100, '被改壞的數字夾在範圍裡');
+    assert.equal(repScore('squat', { similarity: -5 }, { good: -1 }), 0);
+    assert.equal(repScore('squat', null, { good: 0.5 }), 71);
+    // 夠不夠深（12/23）：到位的不扣，沒到位的每差 1° 少 1.5%；棒式、沒有角度的不看
+    assert.deepEqual([80, 90, 91, 100, 160].map(min => repScore('squat', { similarity: 100, min }, { good: 1 })), [100, 100, 99, 85, 0]);
+    assert.deepEqual(['pushup', 'lunge', 'plank', 'free', 'constructor'].map(w => repScore(w, { similarity: 100, min: 105 }, { good: 1 })), [85, 93, 100, 100, 100]);
+    assert.equal(repScore('squat', { similarity: 90, min: NaN }, { good: 1 }), 90);
+    for (const bad of [null, {}, { good: NaN }, { good: '1' }, { good: Infinity }]) assert.equal(repScore('squat', { similarity: 90 }, bad), null);
     const reps = [{ n: 1, similarity: 96 }, { n: 2, similarity: 90 }, { n: 3, similarity: 95 }];
     const judged = [{ ai: { good: 0.98 } }, { ai: { good: 0.03 } }, { ai: { good: 1 } }];
-    assert.equal(scoreLine('squat', reps, judged), 'AI 評分（每一下 0～100 分：AI 覺得做對的把握 × 和示範動作有多像）：平均 64 分；最好第 3 下 95 分、最差第 2 下 3 分');
-    assert.equal(scoreLine('plank', [{ n: 1 }], [{ ai: { good: 0.9 } }]), 'AI 評分（每一次 0～100 分：AI 覺得做對的把握）：90 分');
+    assert.equal(scoreLine('squat', reps, judged), 'AI 評分（每一下 0～100 分：AI 覺得做對的把握 × 和示範動作有多像 × 夠不夠深）：平均 65 分；最好第 1 下 96 分、最差第 2 下 4 分');
+    assert.equal(scoreLine('plank', [{ n: 1 }], [{ ai: { good: 0.63 } }]), 'AI 評分（每一次 0～100 分：AI 覺得做對的把握）：90 分');
     assert.equal(scoreLine('squat', [{ n: 4, similarity: 90 }, { n: 5, similarity: 90 }], [{ ai: { good: 1 } }, { ai: { good: 1 } }]),
-        'AI 評分（每一下 0～100 分：AI 覺得做對的把握 × 和示範動作有多像）：每一下都是 90 分');
+        'AI 評分（每一下 0～100 分：AI 覺得做對的把握 × 和示範動作有多像 × 夠不夠深）：每一下都是 90 分');
     // 沒有編號的（實測報表的資料）照順序
     assert.match(scoreLine('squat', [{ similarity: 90 }, { similarity: 50 }], [{ ai: { good: 1 } }, { ai: { good: 1 } }]), /最好第 1 下 90 分、最差第 2 下 50 分$/);
     // 沒有模型的動作、對不上、空的、不認得的動作
@@ -171,19 +233,19 @@ test('AI 動作評分（11/10）：每一下 = AI 覺得做對的把握 × 相�
         assert.equal(scoreAverage(id, r, j), null);
     }
     // 平均幾分（11/8 追加 2：AI 全自動換動作時講出來）：和那一句的平均一樣；算不出分數的那一下不算
-    assert.equal(scoreAverage('squat', reps, judged), 64);
-    assert.equal(scoreAverage('plank', [{ n: 1 }], [{ ai: { good: 0.9 } }]), 90);
+    assert.equal(scoreAverage('squat', reps, judged), 65);
+    assert.equal(scoreAverage('plank', [{ n: 1 }], [{ ai: { good: 0.63 } }]), 90);
     assert.equal(scoreAverage('squat', [{ similarity: 90 }, { similarity: 50 }], [{ ai: { good: 1 } }, { ai: null }]), 90);
     assert.equal(scoreAverage('squat', [{ similarity: 90 }], [{ ai: { good: NaN } }]), null);
     // 合成受測者 K（訓練時沒看過）：做對的那組平均比故意腳跟離地的那組高很多
     const avg = async (id, condition) => {
         const r = await analyzeOne(syntheticSet('K', id, condition, 1).text);
         const j = judgeReps(id, r.items);
-        const v = r.items.map((it, i) => repScore(it, j[i].ai));
+        const v = r.items.map((it, i) => repScore(id, it, j[i].ai));
         return v.reduce((a, b) => a + b, 0) / v.length;
     };
     const good = await avg('squat', 'good'), heel = await avg('squat', 'heel');
-    assert.ok(good >= 60 && heel <= 20, good + ' / ' + heel);
+    assert.ok(good >= 90 && heel <= 30, good + ' / ' + heel);
     assert.ok(await avg('pushup', 'good') >= 90 && await avg('pushup', 'sag') <= 10);
 });
 
@@ -229,7 +291,7 @@ test('AI 解釋（11/11）：AI 的界線和一格一格試的一樣；判成錯
     // 一組：分數最差的那一下（合成受測者 K 故意腳跟離地）
     const r = await analyzeOne(syntheticSet('K', 'squat', 'heel', 1).text);
     const judged = judgeReps('squat', r.items);
-    const scores = r.items.map((it, i) => repScore(it, judged[i].ai));
+    const scores = r.items.map((it, i) => repScore('squat', it, judged[i].ai));
     const worst = scores.indexOf(Math.min(...scores));
     assert.equal(explainLine('squat', r.items, judged), 'AI 解釋（最差的第 ' + (worst + 1) + ' 下，判成' + judgeText(judged[worst].ai.label) + '）：' + explainRep('squat', r.items[worst], judged[worst].ai));
     assert.match(explainLine('plank', [{ n: 1, features: { sag: 0, pike: 1 } }], [{ ai: { label: 'good', good: 1 } }]), /^AI 解釋（第 1 次，判成做對）：/);
@@ -256,7 +318,7 @@ test('量不到腳（11/22，用 YOLO 時）：哪些錯判斷不了；那一句
     assert.equal(aiLine('squat', reps, [j('good', ['heel']), j('good', ['heel']), j('good', ['heel'])]),
         SQUAT + '做對 3 下；和規則一樣 3 下；每一下都量不到腳跟、腳尖，沒判斷「腳跟離地」');
     assert.equal(aiLine('lunge', reps, [j('good', []), j('lean', ['knee']), j('good', [])]),
-        DEMO + '做對 2 下、上身前傾 1 下；和規則一樣 2 下、不一樣 1 下（第 2 下）；第 2 下量不到腳跟、腳尖，沒判斷「膝超過腳尖」');
+        LUNGE + '做對 2 下、上身前傾 1 下；和規則一樣 2 下、不一樣 1 下（第 2 下）；第 2 下量不到腳跟、腳尖，沒判斷「膝超過腳尖」');
     assert.equal(aiLine('squat', reps.slice(0, 1), [j('good', ['heel'])]), SQUAT + '做對 1 下；和規則一樣 1 下；這一下量不到腳跟、腳尖，沒判斷「腳跟離地」');
     assert.equal(aiLine('squat', reps.slice(0, 1), [j('good', [])]), SQUAT + '做對 1 下；和規則一樣 1 下');
     // 合成受測者 K（訓練時沒看過）故意墊腳跟的深蹲：腳的數字在時照常判成腳跟離地、不寫；
@@ -269,7 +331,7 @@ test('量不到腳（11/22，用 YOLO 時）：哪些錯判斷不了；那一句
     const yolo = r.items.map(it => ({ ...it, errors: (it.errors || []).filter(e => e !== 'heel'), features: { ...it.features, heel: null } }));
     const blind = judgeReps('squat', yolo);
     assert.ok(blind.every(x => x.ai.label === 'good' && x.ai.blind.join() === 'heel'), JSON.stringify(blind.map(x => x.ai)));
-    assert.match(aiLine('squat', yolo, blind), /^AI 判斷（模型用火柴人和 23 位真人（公開資料）訓練）：做對 5 下；和規則一樣 5 下；每一下都量不到腳跟、腳尖，沒判斷「腳跟離地」$/);
+    assert.equal(aiLine('squat', yolo, blind), SQUAT + '做對 5 下；和規則一樣 5 下；每一下都量不到腳跟、腳尖，沒判斷「腳跟離地」');
 });
 
 test('正面也數（12/14）：正面數的那一下 AI 不判（null）；那一句只算判了的，最後寫看不清楚姿勢的幾下沒判；全部正面就沒有這一句', () => {
@@ -282,7 +344,7 @@ test('正面也數（12/14）：正面數的那一下 AI 不判（null）；那�
     assert.equal(aiLine('squat', reps.slice(0, 2), [null, null]), '');
     // 評分、解釋跳過沒判的那幾下
     assert.equal(scoreLine('squat', [{ n: 1, similarity: 90 }, { n: 2 }], [{ ai: { label: 'good', confidence: 1, good: 1 }, rule: 'good' }, null]),
-        'AI 評分（每一下 0～100 分：AI 覺得做對的把握 × 和示範動作有多像）：90 分');
+        'AI 評分（每一下 0～100 分：AI 覺得做對的把握 × 和示範動作有多像 × 夠不夠深）：90 分');
     assert.equal(scoreAverage('squat', [{ n: 1 }, { n: 2 }], [null, null]), null);
 });
 

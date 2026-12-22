@@ -134,7 +134,7 @@ function showAi(id, reps, judged) {
         return li;
     }) : []));
     // 你這一下 vs 標準動作（11/12）：分數最差的那一下最低點那一格的骨架（和首頁的運動總結同一下）
-    const k = explain ? worstIndex(reps, judged) : -1;
+    const k = explain ? worstIndex(id, reps, judged) : -1;
     poseCompareBox.hidden = !(k >= 0 && renderCompare(poseCompareBox, id, replayPose(id, reps[k]), '你（第 ' + reps[k].n + ' ' + each + '）', ''));
     // 只看 AI 判了的（正面數的那幾下沒判）；全部是正面數的就沒有這一段
     const done = judged ? judged.filter(Boolean) : [];
@@ -496,7 +496,7 @@ function showSquats() {
         // 正面數的那一下 AI 沒判（judged[k] 是 null）
         const jk = judged ? judged[k] : null;
         if (judged) {
-            const score = jk ? repScore(r, jk.ai) : null;
+            const score = jk ? repScore(id, r, jk.ai) : null;
             cells.push(score === null ? '—' : score + ' 分', jk ? judgeCell(jk.ai) : '—');
         }
         cells.forEach((c, i) => {

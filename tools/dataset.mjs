@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 import { analyzeParsed } from '../js/data/report-core.js';
 import { parseRecording, needsFrameSize, analyzeRecording } from '../js/data/replay-core.js';
 import { hasLabels, labelInfo, labeledItems } from '../js/data/labels.js';
-import { keyOfFile, hasFeet } from '../js/ai/models.js';
+import { keyOfFile, hasFeet, familyOf } from '../js/ai/models.js';
 import { errorRule } from '../js/analysis/form.js';
 import { setResult, markRedos, sortReport } from '../js/data/test-report.js';
 import { datasetRows, datasetCsv, datasetSummary } from '../js/data/dataset.js';
@@ -24,19 +24,19 @@ import { splitBySubject, checkSplit, splitLine } from './split.mjs';
 // 標好答案的錄製檔（12/5，模型對照頁「下載標好的錄製檔」，js/data/labels.js）→ { rows（資料表的列）, missed（標了但重算時沒配到的下數）,
 //   key（同一段影片的指紋）, startedAt（下載的時間，毫秒）}
 // 用重播分析同一套算法重算一次，網站算到的每一下照時間配到標好的那一下（沒配到的不算）；每一下的標記就是標的答案
-// blind：錄的模型判斷不了這一下的錯誤（YOLO 沒有腳；和實測檔一樣標，四個指標不算這些列）
+// blind：錄的模型判斷不了這一下的錯誤（YOLO 沒有腳；和實測檔一樣標，四個指標不算這些列）；family：哪一家的模型錄的（AI 模型分 MediaPipe、YOLO，要用對的那一個判斷）
 export async function labeledSet(parsed, file) {
     const info = labelInfo(parsed.meta);
     if (!info) throw new Error('標好的答案對不上（動作、代號、每一下的標記或時間不對），檔案可能被修改或損壞');
     if (needsFrameSize(parsed.meta)) throw new Error('檔案沒有記錄畫面大小');
     const r = await analyzeRecording(parsed, parsed.meta.videoWidth, parsed.meta.videoHeight, { workout: info.workout });
-    const feet = hasFeet(keyOfFile(parsed.meta.model));
+    const model = keyOfFile(parsed.meta.model), feet = hasFeet(model), family = familyOf(model) || 'mediapipe';
     const synthetic = parsed.meta.synthetic === true;
     const matched = labeledItems(info, r.reps);
     const rows = matched.map(({ item, condition, name }, i) => {
         const [row] = datasetRows({ subject: info.subject, workout: info.workout, condition, name }, [item], { file, synthetic });
         const rule = errorRule(info.workout, condition);
-        return Object.assign(row, { n: i + 1, blind: !!(rule && rule.feet) && !feet });
+        return Object.assign(row, { n: i + 1, blind: !!(rule && rule.feet) && !feet, family });
     });
     const started = Date.parse(parsed.meta.startedAt);
     return { rows, missed: info.reps.length - matched.length, key: skeletonKey(parsed.frames), startedAt: Number.isFinite(started) ? started : 0 };
@@ -76,8 +76,8 @@ export async function buildDataset(sources) {
             }
             const r = await analyzeParsed(parsed);
             const set = setResult(r.info, r.items, r.kind, r.startedAt, s.name, r.model);
-            // blind：錄的模型判斷不了這組要做的錯誤（YOLO 沒有腳；實測報表一樣標，四個指標不算這些列；CSV 只寫 DATASET_HEAD 那幾欄）
-            set.dataset = datasetRows(r.info, r.items, { file: s.name, synthetic: r.synthetic }).map(d => Object.assign(d, { blind: set.blind }));
+            // blind：錄的模型判斷不了這組要做的錯誤（YOLO 沒有腳；實測報表一樣標，四個指標不算這些列；CSV 只寫 DATASET_HEAD 那幾欄）；family：哪一家的模型錄的
+            set.dataset = datasetRows(r.info, r.items, { file: s.name, synthetic: r.synthetic }).map(d => Object.assign(d, { blind: set.blind, family: set.family }));
             sets.push(set);
         } catch (err) {
             failed.push({ name: s.name, why: err instanceof SyntaxError ? '檔案內容不完整或格式不正確' : err.message });

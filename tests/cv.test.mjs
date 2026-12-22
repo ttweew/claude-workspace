@@ -87,7 +87,7 @@ test('命令列 --cv：交叉驗證，--out 存的是全部受測者訓練的模
 });
 
 // 12/15：--real 讀公開資料的真人的資料表（tools/real-mix.mjs --rows 存的），接在後面訓練；模型檔的 real 記用了哪幾位，subjects 只有實測、合成的
-test('命令列 --real：公開資料的真人接在後面訓練，模型檔記幾位、檔頭寫出來；資料表不對就不訓練', async () => {
+test('命令列 --real（可以好幾份）：公開資料的真人接在後面訓練，模型檔記幾段、檔頭寫出來；--yolo 另外訓練一組不看腳的；資料表不對就不訓練', async () => {
     const run = promisify(execFile);
     const tool = fileURLToPath(new URL('../tools/train.mjs', import.meta.url));
     const dir = await mkdtemp(join(tmpdir(), 'cv-real-'));
@@ -95,20 +95,36 @@ test('命令列 --real：公開資料的真人接在後面訓練，模型檔記�
         const row = (s, c, lean, heel) => ({ s, w: 'squat', c, f: 'subject_' + s.slice(1) + '_squat' + (c === 'good' ? '' : '+' + c), n: 1,
             x: { min: 85, seconds: 2, similarity: 90, sway: 2, stalls: 0, lean, heel }, e: c === 'good' ? [] : [c] });
         const table = { source: '測試', version: 1, rows: ['s001', 's002'].flatMap(s => [row(s, 'good', 30, 2), row(s, 'lean', 70, 2), row(s, 'heel', 30, 30)]) };
-        const real = join(dir, 'rows.json'), mod = join(dir, 'model.js');
+        const real = join(dir, 'rows.json'), more = join(dir, 'mmfit.json'), byYolo = join(dir, 'yolo.json'), mod = join(dir, 'model.js');
         await writeFile(real, JSON.stringify(table));
-        const { stdout } = await run(process.execPath, [tool, '--synthetic', 'A,B', '--real', real, '--cv', '--module', mod], { maxBuffer: 1 << 24 });
-        assert.match(stdout, /公開資料的真人：深蹲 2 位，共 6 列（含做出來的錯誤）/);
-        assert.match(stdout, /共 4 次/, '交叉驗證：A、B、s001、s002 各當一次測試');
+        const lunge = (c, lean, knee) => ({ s: 'm07', w: 'lunge', c, f: 'w07_lunges_1' + (c === 'good' ? '' : '+' + c), n: 1,
+            x: { min: 80, seconds: 1.3, similarity: 88, sway: 12, lean, knee }, e: c === 'good' ? [] : [c] });
+        await writeFile(more, JSON.stringify({ source: '測試', version: 1, rows: [lunge('good', 4, -8), lunge('lean', 40, -8), lunge('knee', 4, 25)] }));
+        await writeFile(byYolo, JSON.stringify({ source: '測試', version: 1, rows: ['s001', 's002'].flatMap(s => [row(s, 'good', 30, null), row(s, 'lean', 70, null)]) }));
+        const { stdout } = await run(process.execPath, [tool, '--synthetic', 'A,B', '--real', real + ',' + more, '--yolo', byYolo, '--cv', '--module', mod], { maxBuffer: 1 << 24 });
+        assert.match(stdout, /公開資料的真人：深蹲 2 段、弓箭步 1 段，共 9 列（含做出來的錯誤）/);
+        assert.match(stdout, /YOLO 量的真人：深蹲 2 段，共 4 列（含做出來的錯誤）/);
+        assert.match(stdout, /共 5 次/, '交叉驗證：A、B、s001、s002、m07 各當一次測試');
+        const second = stdout.slice(stdout.indexOf('選 YOLO 時用的模型'));
+        assert.match(second, /共 4 次/, 'YOLO 的：A、B、s001、s002');
+        assert.doesNotMatch(second, /弓箭步（|伏地挺身（|棒式（/, 'YOLO 沒有量的動作不另外訓練');
         const text = await readFile(mod, 'utf8');
-        assert.match(text, /\n\/\/ 深蹲 2 位另外用公開資料 Mendeley（CC BY 4.0）的真人做對的例子，和用他們的動作做出來的錯誤（docs\/real-mix.md）\n/);
+        assert.match(text, /\n\/\/ 另外用公開資料（CC BY 4.0）的真人做對的例子，和用他們的動作做出來的錯誤（docs\/real-mix.md、docs\/score.md）：深蹲 2 段（Mendeley）、弓箭步 1 段（MM-Fit）\n/);
+        assert.match(text, /\n\/\/ yolo：選 YOLO 時用的，同一批影片用 YOLO 量的數字訓練（docs\/score.md）：深蹲 2 段（Mendeley）\n/);
         const file = JSON.parse(text.slice(text.indexOf('export default ') + 15, text.lastIndexOf(';')));
         assert.deepEqual(file.subjects, ['A', 'B']);
-        assert.deepEqual(file.real, { squat: { dataset: 'Mendeley', subjects: ['s001', 's002'] } });
+        assert.deepEqual(file.real, { squat: { dataset: 'Mendeley', subjects: ['s001', 's002'] }, lunge: { dataset: 'MM-Fit', subjects: ['m07'] } });
+        assert.deepEqual([file.yolo.models.map(m => m.workout), file.yolo.real], [['squat'], { squat: { dataset: 'Mendeley', subjects: ['s001', 's002'] } }]);
+        // YOLO 的那一個：從來沒看過腳的數字，樹裡不會用腳跟來分
+        const heel = file.yolo.models[0].features.indexOf('heel'), uses = n => !n.p && (n.f === heel || uses(n.l) || uses(n.r));
+        assert.ok(!file.yolo.models[0].trees.some(uses));
         // 資料表不對：不訓練
         await writeFile(real, JSON.stringify({ ...table, rows: [{ ...table.rows[0], w: 'constructor' }] }));
         await assert.rejects(run(process.execPath, [tool, '--synthetic', 'A,B', '--real', real, '--cv'], { maxBuffer: 1 << 24 }),
             e => e.code === 1 && /不訓練：.*rows\.json 讀不到（第 1 筆的動作不認得）/.test(e.stdout));
+        await assert.rejects(run(process.execPath, [tool, '--synthetic', 'A,B', '--yolo', real, '--cv'], { maxBuffer: 1 << 24 }),
+            e => e.code === 1 && /不訓練：.*rows\.json 讀不到（第 1 筆的動作不認得）/.test(e.stdout));
+        await assert.rejects(run(process.execPath, [tool, '--synthetic', 'A,B', '--test', 'B', '--yolo', byYolo], { maxBuffer: 1 << 24 }), e => e.code === 1 && /用法/.test(e.stderr), '--yolo 要一起用 --cv');
     } finally {
         await rm(dir, { recursive: true, force: true });
     }

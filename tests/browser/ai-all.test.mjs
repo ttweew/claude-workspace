@@ -122,7 +122,7 @@ test('全部 AI 功能一起用：320 寬的手機、斷網；AI 全自動、手
     await page.waitForFunction(() => !document.getElementById('coachStatus').textContent.includes('想一下'), null, { timeout: 15000 });
     const home = await summary(page);
     assert.match(home.lines[0], /^深蹲 7 下/);
-    assert.match(home.ai, /^AI 判斷（模型用火柴人和 23 位真人（公開資料）訓練）：/);
+    assert.match(home.ai, /^AI 判斷（模型用火柴人和 24 段真人錄影（公開資料）訓練）：/);
     const read = await page.evaluate(() => ({
         score: document.getElementById('scoreSummaryBox').hidden ? '' : document.getElementById('scoreSummaryBox').textContent,
         explain: document.getElementById('explainSummaryBox').hidden ? '' : document.getElementById('explainSummaryBox').textContent,
@@ -132,7 +132,7 @@ test('全部 AI 功能一起用：320 寬的手機、斷網；AI 全自動、手
     }));
     // 7 下是同樣的火柴人：網站拿到的格子剛好每一下都一樣時，分數也一樣（「每一下都是 92 分」，12/14 本機跑到過），
     //   這時最差的是最前面那一下（js/analysis/ai-judge.js 的 worstIndex），也就是第 1 下
-    const score = read.score.match(/^AI 評分（每一下 0～100 分：AI 覺得做對的把握 × 和示範動作有多像）：(?:平均 \d+ 分；最好第 \d 下 \d+ 分、最差第 (\d) 下 \d+ 分|每一下都是 \d+ 分)。$/);
+    const score = read.score.match(/^AI 評分（每一下 0～100 分：AI 覺得做對的把握 × 和示範動作有多像 × 夠不夠深）：(?:平均 \d+ 分；最好第 \d 下 \d+ 分、最差第 (\d) 下 \d+ 分|每一下都是 \d+ 分)。$/);
     assert.ok(score, read.score);
     const worst = [score[0], score[1] || '1'];
     assert.match(read.explain, new RegExp('^AI 解釋（最差的第 ' + worst[1] + ' 下，判成'));
@@ -162,7 +162,7 @@ test('全部 AI 功能一起用：320 寬的手機、斷網；AI 全自動、手
     assert.ok(replay.ai.startsWith(aiLine('squat', node.reps, judged)), replay.ai);
     assert.equal(replay.score, scoreLine('squat', node.reps, judged) + '。');
     assert.equal(replay.explain, explainLine('squat', node.reps, judged) + '。');
-    assert.deepEqual(replay.labels, ['你（第 ' + node.reps[worstIndex(node.reps, judged)].n + ' 下）', '標準動作']);
+    assert.deepEqual(replay.labels, ['你（第 ' + node.reps[worstIndex('squat', node.reps, judged)].n + ' 下）', '標準動作']);
     assert.equal(replay.figures, 2);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     await context.setOffline(false);

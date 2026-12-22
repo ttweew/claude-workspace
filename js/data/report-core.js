@@ -30,7 +30,8 @@ export async function analyzeParsed(parsed) {
         // front：正面數的那一下（12/14 正面也數）：沒有角度、沒判斷錯誤（報表另外算、AI 模型的資料不放）
         items: r.reps.map(it => ({
             errors: Array.isArray(it.errors) ? it.errors : [], seconds: it.seconds, front: it.front === true,
-            start: it.start, end: it.end, min: it.min, similarity: it.similarity, stalls: it.stalls, sway: it.sway, features: it.features
+            start: it.start, end: it.end, min: it.min, similarity: it.similarity, stalls: it.stalls, sway: it.sway, features: it.features,
+            ...(it.family ? { family: it.family } : {})
         }))
     };
 }

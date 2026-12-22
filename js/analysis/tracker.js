@@ -111,6 +111,7 @@ export class WorkoutTracker {
         const calibrated = this.calibrator && !this.waiting ? this.calibrator.update(pose, timeMs) : null;
         if (calibrated) this.applyBaseline(calibrated);
         if (!this.counter) return { form: this.form.update(pose, timeMs), count: null, done: null, calibrated };
+        if (pose) this.family = pose.family || null;
         const count = this.counter.update(pose, timeMs);
         // 做這一下的期間：彎下去到站起來；棒式是這一次（趴好開始到起身結束）
         const hold = this.workout.kind === 'hold';
@@ -201,6 +202,8 @@ export class WorkoutTracker {
         item.peaks = {};
         for (const id of item.errors) if (this.peaks.has(id)) item.peaks[id] = Math.round(this.peaks.get(id));
         Object.assign(item, this.stability.take(), this.featureMeter.take());
+        // YOLO 量的（12/23）：AI 判斷用 YOLO 自己的模型（ai-judge.js）；MediaPipe 的不寫，格式和以前一樣
+        if (this.family) item.family = this.family;
         // 一半以上的格子跪著：這一下（這一次）是跪姿，提示寫出來（身體的直線看肩到膝蓋，見 form.js）
         if (this.posture.all && this.posture.kneel * 2 >= this.posture.all) item.kneel = true;
         this.clearErrors();
