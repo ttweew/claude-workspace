@@ -1,4 +1,4 @@
-// 正面也數（12/14 深蹲、弓箭步；12/22 伏地挺身）：深蹲側面 2 下、轉身面對手機 3 下（瀏覽器端到端，假的 AI，合成的火柴人）
+// 正面也數（12/14 深蹲、弓箭步；12/22 伏地挺身、走到定位再做）：深蹲側面 2 下、轉身面對手機 3 下（瀏覽器端到端，假的 AI，合成的火柴人）
 //   次數、每一下的提示、講的話、狀態列的說明、總結、每一下的表格、AI 判斷那一句、重播分析的表
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,6 +19,14 @@ const press = (from, frames) => ({ id: 'pushup', depth: i => from + (1 - from) *
 const PUSHUP = script([
     { id: 'pushup', depth: 0, frames: 75, yaw: 1 }, ...Array.from({ length: 3 }, () => ({ ...press(0, 48), yaw: 1 })), { id: 'pushup', depth: 0, frames: 30, yaw: 1 },
     { id: 'pushup', depth: 0.25, frames: 40 }, ...Array.from({ length: 3 }, () => press(0.25, 48)), { id: 'pushup', depth: 0.25, frames: 60 }
+]);
+
+// 按了「開始」從手機旁邊走到定位再做（12/22）：人在畫面上從 1 倍縮到 0.6 倍，再面對手機做 3 下弓箭步
+const zoom = k => lm => lm.map(p => ({ ...p, x: 0.5 + (p.x - 0.5) * k, y: 0.5 + (p.y - 0.5) * k }));
+const far = { yaw: 1, edit: zoom(0.6) };
+const WALK = script([
+    { id: 'lunge', depth: 0, frames: 45, yaw: 1 }, { id: 'lunge', depth: 0, frames: 60, yaw: 1, edit: (lm, i) => zoom(1 - 0.4 * i / 60)(lm) }, { id: 'lunge', depth: 0, frames: 20, ...far },
+    ...rep('lunge', far), ...rep('lunge', far), ...rep('lunge', far), { id: 'lunge', depth: 0, frames: 45, ...far }
 ]);
 
 let browser, site;
@@ -66,6 +74,18 @@ test('深蹲：側面 2 下、正面 3 下都數到；正面的只數次數（�
     // 運動紀錄：存下來的有 front，看得懂（validSession）
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('workoutHistory') || '[]').slice(-1)[0] || null);
     assert.deepEqual([saved.workout, saved.count, saved.front, saved.good + saved.close + saved.shallow], ['squat', 5, 3, 2]);
+    await context.close();
+});
+
+// 12/22 以前站直的高度記最近 20 秒：走遠以後永遠「還沒站直」，前 20 秒一下都數不到
+test('弓箭步（12/22）：按了開始從手機旁邊走到定位，面對手機做 3 下，第一下就數得到；走過去的時候不算', async () => {
+    const { context, page } = await open(browser, WALK);
+    await workout(page, site.base, 'lunge', () => document.getElementById('hudReps').textContent === '3');
+    assert.deepEqual(page.errors, []);
+    const texts = await page.evaluate(() => window.__toasts.map(t => t.text));
+    assert.deepEqual(texts, [1, 2, 3].map(n => '第 ' + n + ' 下 · ' + FRONT_REP_TEXT));
+    const s = await summary(page);
+    assert.match(s.lines[0], /^弓箭步 3 下/);
     await context.close();
 });
 

@@ -226,7 +226,7 @@ export function reportLines({ results, skipped }, { aspect = ASPECT, fps = 30 } 
         + (skipped.length ? '；跳過 ' + skipped.length + ' 個（' + [...new Set(skipped.map(s => s.why))].join('、') + '）' : ''));
     lines.push('', '骨架是資料集作者用 MediaPipe 從影片算的（和網站同一種 AI），沒有附影片。', '');
 
-    lines.push('## 1. 拍攝角度（網站看成哪一種，js/analysis/view.js）', '', '側面、斜側面看膝蓋的角度數；正面拍時角度不準，12/14 起改看屁股的高度、只數次數（沒有角度、不判斷錯誤）。', '',
+    lines.push('## 1. 拍攝角度（網站看成哪一種，js/analysis/view.js）', '', '側面、斜側面看膝蓋的角度數；正面拍時角度不準，12/14 起改看屁股、只數次數（沒有角度、不判斷錯誤）。', '',
         '| 受測者 | 下數 | ' + VIEW_NAMES.side + ' | ' + VIEW_NAMES.oblique + ' | ' + VIEW_NAMES.front + ' | 看不出來 | 網站數到 |', '|---|---|---|---|---|---|---|');
     for (const r of viewRows(results)) lines.push('| ' + r.subject + ' | ' + r.n + ' | ' + r.views.side + ' | ' + r.views.oblique + ' | ' + r.views.front + ' | ' + r.views.none + ' | ' + r.counted + ' |');
 
@@ -249,8 +249,8 @@ export function reportLines({ results, skipped }, { aspect = ASPECT, fps = 30 } 
     for (const r of ai) lines.push('| ' + r.info.name + ' | ' + r.n + ' | ' + frac(r.ai, r.n) + ' | ' + frac(r.rule, r.n) + ' |');
 
     lines.push('', '## 5. 正面也數：網站（邊做邊數）和試算（整組算完）', '',
-        '看「屁股離腳踝多高」：站直時當作 1，低於 ' + HIP.down + ' 算蹲下、回到 ' + HIP.up + ' 以上算一下。網站 12/14 起正面拍時這樣數（邊做邊數，js/analysis/front-count.js），'
-        + '試算是整組算完才數（tools/hip-count.mjs）。門檻是用 MM-Fit 選的，選的時候沒看過這份資料。一個檔是一下，應該剛好數到 1 下。', '',
+        '網站：正面拍時看屁股往下多少，邊做邊數（12/22 起，js/analysis/front-count.js）。試算：12/9 的算法，看「屁股離腳踝多高」，站直時當作 1，低於 ' + HIP.down + ' 算蹲下、回到 ' + HIP.up + ' 以上算一下，'
+        + '整組算完才數（tools/hip-count.mjs）。門檻是用 MM-Fit 選的，選的時候沒看過這份資料。一個檔是一下，應該剛好數到 1 下。', '',
         '| 資料集的標籤 | 下數 | 網站剛好 1 下 | 試算剛好 1 下 | 試算 0 下 | 試算 2 下以上 | 試算量不到（屁股、腳踝看不清楚） |', '|---|---|---|---|---|---|---|');
     for (const r of hipRows(results)) {
         lines.push('| ' + r.info.name + ' | ' + r.n + ' | ' + frac(r.site, r.n) + ' | ' + frac(r.one, r.n) + ' | ' + r.zero + ' | ' + r.many + ' | ' + r.none + ' |');

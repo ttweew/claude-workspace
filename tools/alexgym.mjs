@@ -159,13 +159,17 @@ export function countDist(results) {
     return out;
 }
 
-// 2. 評分表的一項 ↔ 網站的規則（只看網站有數到的那幾下；那一下裡任何一下報了這個錯就算報了）
+// 這一列有沒有看到姿勢：網站數到的裡面至少有一下看角度數的。只數次數的（判成正面，12/14 起）沒有角度、不判斷錯誤，
+// 算進來會變成「沒報錯」「不夠深」（12/22 發現：295 列裡有 5 列）
+const judged = r => r.items.some(it => !it.front);
+
+// 2. 評分表的一項 ↔ 網站的規則（只看看得到姿勢的那幾列；那一下裡任何一下報了這個錯就算報了）
 //   bad：評分「沒做到」幾下、網站抓到幾下；ok：評分「做到」幾下、網站誤報幾下
 export function checkRows(set) {
     return set.ex.checks.map(c => {
         const row = { rule: c.rule, name: c.name, bad: 0, caught: 0, ok: 0, false: 0 };
         for (const r of set.results) {
-            if (!r.items.length || !r.labels[c.rule]) continue;
+            if (!judged(r) || !r.labels[c.rule]) continue;
             const flagged = r.items.some(it => (it.errors || []).includes(c.rule));
             if (r.labels[c.rule] === 'bad') {
                 row.bad++;
@@ -184,7 +188,7 @@ export function checkRows(set) {
 export const HEEL_LIMIT = Math.round(FORM_RULES.squat.find(r => r.id === 'heel').why.limit);
 export const HEEL_TRIALS = [HEEL_LIMIT, 20, 25, 30];
 export function heelTrials(set) {
-    const list = set.results.filter(r => r.items.length && r.labels.heel);
+    const list = set.results.filter(r => judged(r) && r.labels.heel);
     const peak = r => Math.max(-Infinity, ...r.items.map(it => (it.features && Number.isFinite(it.features.heel) ? it.features.heel : -Infinity)));
     return HEEL_TRIALS.map(limit => {
         const row = { limit, bad: 0, caught: 0, ok: 0, false: 0 };
@@ -211,7 +215,7 @@ export const quantile = (sorted, p) => (sorted.length ? Math.round(sorted[Math.m
 // 3. 深度：評分「夠深」和「不夠深」的兩群，網站量的最低角度、網站判到位的有幾下
 export function depthRows(set) {
     return [true, false].map(deep => {
-        const list = set.results.filter(r => r.items.length && r.depth === deep);
+        const list = set.results.filter(r => judged(r) && r.depth === deep);
         const mins = list.map(lowest).filter(Number.isFinite).sort((a, b) => a - b);
         return {
             deep, n: list.length, p25: quantile(mins, 0.25), median: quantile(mins, 0.5), p75: quantile(mins, 0.75),
@@ -233,7 +237,7 @@ export function depthTrials(rows) {
 // 4. 網站現在的 AI 模型：評分表那一項「做到」和「沒做到」的兩群，每一下 AI 說什麼
 export function aiRows(set) {
     return set.ex.checks.flatMap(c => ['bad', 'ok'].map(label => {
-        const items = set.results.filter(r => r.labels[c.rule] === label).flatMap(r => r.items);
+        const items = set.results.filter(r => r.labels[c.rule] === label).flatMap(r => r.items.filter(it => !it.front));
         const said = new Map();
         for (const it of items) {
             const j = judgeRep(set.ex.id, it);
@@ -260,7 +264,7 @@ export function reportLines(sets, { seconds }) {
         const d = countDist(s.results);
         lines.push('| ' + s.ex.name + ' | ' + s.results.length + ' ' + s.ex.unit + ' | ' + d[0] + ' | ' + d[1] + ' | ' + d[2] + ' | ' + d['3+'] + ' |');
     }
-    lines.push('', '## 2. 評分表 ↔ 網站的規則（網站有數到的那幾列；一段裡任何一下報了就算報了）', '',
+    lines.push('', '## 2. 評分表 ↔ 網站的規則（看得到姿勢的那幾列；一段裡任何一下報了就算報了）', '',
         '| 動作 | 評分表 | 網站的規則 | 評分「沒做到」：網站抓到 | 評分「做到」：網站誤報 |', '|---|---|---|---|---|');
     for (const s of sets) {
         for (const r of checkRows(s)) lines.push('| ' + s.ex.name + ' | ' + r.name + ' | ' + errorShort(r.rule) + ' | ' + pct(r.caught, r.bad) + ' | ' + pct(r.false, r.ok) + ' |');

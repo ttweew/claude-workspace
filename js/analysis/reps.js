@@ -5,7 +5,7 @@
 //   深蹲、弓箭步太淺又太快（不到 0.8 秒）的也不算：通常是換姿勢（轉身、兩下之間很快的小蹲）
 //   每一下記錄最小的角度，判斷深度：≤ good 到位、≤ close 再低一點、更大是太淺
 //   只在側面、斜側面拍時計算：正面拍的角度誤差太大（見 view.js），會提示使用者側身
-//   有設 config.front 的動作（12/14 起，見 front-count.js）：正面拍時改看屁股的高度數，只數次數（rep.front，沒有角度、深度）
+//   有設 config.front 的動作（12/14 起，見 front-count.js）：正面拍時改看屁股往下多少，只數次數（rep.front，沒有角度、深度）
 // HoldTimer：趴好就算開始這一次（棒式），姿勢對（一直線）的時候才計時；姿勢跑掉時暫停，起身就結束這一次
 
 import { P, isVisible, clearerSide, poseSide } from '../skeleton/landmarks.js';
@@ -54,7 +54,7 @@ export class RepCounter {
         this.reset();
     }
 
-    // 不看角度的那一種數法：深蹲、弓箭步看屁股的高度；伏地挺身看肩膀（pushup.js 換掉這個）；沒有的動作是 null
+    // 不看角度的那一種數法：深蹲、弓箭步看屁股往下多少；伏地挺身看肩膀（pushup.js 換掉這個）；沒有的動作是 null
     createFront() {
         return this.config.front ? new FrontCounter(this.config.front) : null;
     }
@@ -76,12 +76,12 @@ export class RepCounter {
     // 回傳 { reps（次數）, state, value（現在的角度）, prompt（要提醒的話）, promptKind（'warn' 要使用者調整、'' 只是說明）, rep（這一格剛完成的一下）,
     //   low、hip、off：深度計用（depth-gauge.js） }
     update(pose, timeMs) {
-        // 正面也數：每一格都量屁股的高度（側面拍時也一路量站直的高度，轉成正面時馬上能數）
+        // 正面也數：每一格都看屁股的位置（側面拍時也一路記站直的地方，轉成正面時馬上能數）
         const fr = this.front ? this.front.update(pose ? pose.landmarks : null, timeMs) : null;
         if (this.front) this.noteView(pose, timeMs);
         const out = this.angleUpdate(pose, timeMs);
         // 深度計（12/22，depth-gauge.js）要的：這一下到目前最低的角度（還沒開始彎是 null）；
-        // 正面拍（持續 frontMs 才算）時看屁股的高度 { ratio, low（蹲下去、等站起來）}，不是正面拍是 null
+        // 正面拍（持續 frontMs 才算）時看屁股往下多少 { ratio, low（蹲下去、等站起來）}，不是正面拍是 null
         out.low = this.current ? this.current.min : null;
         out.hip = fr && this.frontSince !== null && timeMs - this.frontSince >= this.config.frontMs
             ? { ratio: fr.ratio, low: !!this.front.low } : null;
@@ -94,6 +94,8 @@ export class RepCounter {
         // 不重複數：角度那邊這一格剛數了、或蹲到底的那一下還在進行（等它數），正面這邊就不數；角度那邊數了的那一下 finish 會 clearLow
         if (fr && fr.rep && !out.rep && !(this.current && this.current.reachedDown) && this.frontFrames(fr.rep) > 0) {
             out.rep = this.finishFront(fr.rep);
+            // 屁股回來一大半就算了，膝蓋可能還沒伸直：角度那邊要先看到伸直，才能開始下一下（不然同一次站起來會再算一次）
+            if (out.value === null || out.value < this.config.up) this.state = 'wait';
             out.reps = this.reps.length;
             out.state = this.state;
         }

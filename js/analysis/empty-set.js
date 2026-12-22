@@ -64,7 +64,7 @@ export function whyEmpty(watch, workoutId, config = {}, hintText = t => t) {
         id: 'stand', title: '沒有看到你趴下', text: '趴下撐好之後才開始' + (hold ? '計時' : '數') + '。',
         steps: ['側面對著鏡頭趴下，手撐好', '手機放低一點，整個身體都要拍到']
     };
-    // 面對鏡頭也會數（config.front）：深蹲、弓箭步看屁股的高度，要蹲得明顯；伏地挺身看肩膀離手的高度，兩隻手要拍到
+    // 面對鏡頭也會數（config.front）：深蹲、弓箭步看屁股往下多少，要蹲得明顯；伏地挺身看肩膀離手的高度，兩隻手要拍到
     if (angled < posed * LITTLE) return {
         id: 'front', title: config.front ? '面對鏡頭比較難數到' : '要側面對著鏡頭',
         text: config.front ? (lying ? '面對鏡頭要拍得到兩邊肩膀和撐在地上的手，側身比較準。' : '面對鏡頭要蹲得更低才看得出來，側身比較準。') : '面對鏡頭時看不出' + (hold ? '身體有沒有一直線' : '彎了多少') + '。',

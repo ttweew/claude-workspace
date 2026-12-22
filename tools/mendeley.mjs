@@ -307,7 +307,7 @@ export function reportLines({ videos, skipped, trials = [] }) {
     }
 
     lines.push('', '## 2. 拍攝角度：資料集寫的手機 → 網站看成哪一種', '', '每一段取看得到人的格子裡最多的那種。網站在側面、斜側面看角度數次數；'
-        + '深蹲 12/14 起正面拍時看屁股的高度、只數次數；伏地挺身 12/22 起不管哪個方向都看肩膀離手的高度，看不到手肘時只數次數。', '',
+        + '深蹲 12/14 起正面拍時看屁股、只數次數；伏地挺身 12/22 起不管哪個方向都看肩膀離手的高度，看不到手肘時只數次數。', '',
         '| 模型 | 資料集寫的 | 段數 | ' + VIEW_NAMES.side + ' | ' + VIEW_NAMES.oblique + ' | ' + VIEW_NAMES.front + ' | 看不出來 |', '|---|---|---|---|---|---|---|');
     for (const r of viewRows(videos)) {
         lines.push('| ' + who(r.side) + ' | ' + CAMERA_NAMES[r.camera] + ' | ' + r.n + ' | ' + r.count.side + ' | ' + r.count.oblique + ' | ' + r.count.front + ' | ' + r.count.none + ' |');
@@ -315,7 +315,7 @@ export function reportLines({ videos, skipped, trials = [] }) {
 
     const sq = squatCountRows(videos);
     lines.push('', '## 3. 深蹲數次數（資料集沒有標做了幾下）', '',
-        '看屁股的高度：tools/hip-count.mjs（門檻是用 MM-Fit 選的）。', '',
+        '看屁股的高度：tools/hip-count.mjs，12/9 的算法（門檻是用 MM-Fit 選的）；網站 12/22 起改看屁股往下多少（js/analysis/front-count.js）。', '',
         '兩個模型看屁股的高度數到的（同一段影片，B 減 A）：', '', '| 手機 | 段數 | 一樣 | 差 1 下 | 差 2 下以上 |', '|---|---|---|---|---|');
     for (const r of sq.agree) lines.push('| ' + CAMERA_NAMES[r.camera] + ' | ' + r.n + ' | ' + pct(r.same, r.n) + ' | ' + r.off1 + ' | ' + r.off2 + ' |');
     const stand = standRows(videos, trials);

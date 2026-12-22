@@ -72,7 +72,7 @@ export const postureOf = knee => (knee === null ? null : knee < KNEELING_BELOW ?
 export const POSTURE_NAMES = { kneel: '跪姿', full: '標準' };
 
 // 拍攝角度：看得到人的格子裡，網站判斷成側面、斜側面、正面的哪一種最多
-//（和網站一樣：深蹲、弓箭步 12/14 起正面看屁股的高度數；伏地挺身 12/22 起不管哪個方向都看肩膀離手的高度，見 js/analysis/front-count.js、press-count.js）
+//（和網站一樣：深蹲、弓箭步 12/14 起正面看屁股數；伏地挺身 12/22 起不管哪個方向都看肩膀離手的高度，見 js/analysis/front-count.js、press-count.js）
 // MM-Fit 的鏡頭放在房間前面，每一組人趴的方向不一樣，有的從頭那一側斜斜地拍（12/9 看過畫面）
 export const VIEWS = ['side', 'oblique', 'front'];
 export function mainView(result) {
@@ -323,7 +323,7 @@ export function reportLines({ sets, skipped, trials = [], exercise = 'pushups' }
         + sets.reduce((a, s) => a + s.truth, 0) + ' 下'
         + (skipped.length ? '；跳過 ' + skipped.length + ' 個（' + [...new Set(skipped.map(s => s.why))].join('、') + '）' : ''));
     lines.push('', '模型：' + SIDES.filter(s => s in models).map(s => s + ' ' + modelName(models[s])).join('、') + '（模型對照頁算的，每秒 30 格）。'
-        + '拍攝角度照每個模型自己判斷的（和網站一樣：' + (hipRule(exercise) ? '側面、斜側面看角度數，正面看屁股的高度、只數次數，12/14 起' : '側面、斜側面看手肘的角度數，正面、看不到手肘時看肩膀離手多高、只數次數，12/22 起') + '）。'
+        + '拍攝角度照每個模型自己判斷的（和網站一樣：' + (hipRule(exercise) ? '側面、斜側面看角度數，正面看屁股、只數次數，12/14 起' : '側面、斜側面看手肘的角度數，正面、看不到手肘時看肩膀離手多高、只數次數，12/22 起') + '）。'
         + (pushups ? '跪姿還是標準看膝蓋角度（中位數小於 ' + KNEELING_BELOW + '° 是跪姿）。' : ''), '');
 
     lines.push(head('數次數（每一組和標註比）'), '', '| 模型 | 拍攝角度 | 組數 | 剛好 | 差 1 下 | 差 2 下以上 | 標註的下數 | 網站數到 |', '|---|---|---|---|---|---|---|---|');
@@ -357,8 +357,8 @@ export function reportLines({ sets, skipped, trials = [], exercise = 'pushups' }
     const rule = hipRule(exercise);
     if (rule) {
         lines.push('', head('正面也數：網站（邊做邊數）和試算（整組算完）'), '',
-            '膝蓋的角度正面拍時量不準，12/14 起網站正面拍時改看「屁股離腳踝多高」：站直時當作 1，低於 ' + rule.down + ' 算蹲下、回到 ' + rule.up
-            + ' 以上算一下（只數次數）。網站邊做邊數（站直的高度看最近 20 秒），試算整組算完才數（站直的高度看整組）。'
+            '膝蓋的角度正面拍時量不準，網站正面拍時改看屁股、只數次數（12/14 起；12/22 起看屁股往下多少，js/analysis/front-count.js，邊做邊數）。'
+            + '試算是 12/9 的算法，看「屁股離腳踝多高」：站直時當作 1，低於 ' + rule.down + ' 算蹲下、回到 ' + rule.up + ' 以上算一下，整組算完才數（tools/hip-count.mjs）。'
             + '門檻是用 ' + HIP_PICKED[0] + '～' + HIP_PICKED[HIP_PICKED.length - 1] + ' 選的，其他錄影選的時候沒看過。', '',
             '| 模型 | 怎麼數 | 組數 | 剛好 | 差 1 下 | 差 2 下以上 | 標註的下數 | 數到 |', '|---|---|---|---|---|---|---|---|');
         for (const r of hipRows(sets)) {
