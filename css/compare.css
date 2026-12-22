@@ -34,7 +34,7 @@
     width: 0;
     height: 100%;
     background: var(--info);
-    transition: width 0.2s;
+    transition: width var(--t-fast) var(--ease);
 }
 /* 兩個模型並排（手機上一個在上、一個在下）；左邊的色條是那個模型的線的顏色，標題另外寫「藍線」「橘線」 */
 .compare-cols {
@@ -47,7 +47,7 @@
     padding: 10px 12px;
     border: 1px solid var(--line);
     border-left: 4px solid var(--model-color);
-    border-radius: 10px;
+    border-radius: 12px;
 }
 .model-card h3 {
     margin: 0 0 6px;
@@ -127,10 +127,10 @@
 .label-download input {
     width: 8em;
     max-width: 100%;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 10px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 12px;
     background: #24272B;
     color: #FFFFFF;
     font: inherit;

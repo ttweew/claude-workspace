@@ -42,9 +42,11 @@
     cursor: pointer;
     text-align: center;
 }
-.drop:hover, .drop.over, .drop:focus-within {
-    border-color: var(--accent);
-    background: rgba(61, 201, 138, 0.06);
+@media (hover: hover) {
+    .drop:hover, .drop.over, .drop:focus-within {
+        border-color: var(--accent);
+        background: rgba(61, 201, 138, 0.06);
+    }
 }
 .drop input {
     position: absolute;
@@ -53,7 +55,7 @@
     opacity: 0;
 }
 .drop-main {
-    font-size: 17px;
+    font-size: 18px;
     font-weight: 700;
     color: var(--accent);
 }
@@ -84,7 +86,7 @@
     gap: 8px;
     padding: 8px 10px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--surface);
 }
 .phone-files strong {
@@ -108,18 +110,20 @@
     font-size: 14px;
 }
 .replay button, .replay select {
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 14px;
     border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--surface-2);
     color: var(--text);
     font: inherit;
     font-size: 14px;
     cursor: pointer;
 }
-.replay button:hover, .replay select:hover {
-    border-color: rgba(255, 255, 255, 0.4);
+@media (hover: hover) {
+    .replay button:hover, .replay select:hover {
+        border-color: rgba(255, 255, 255, 0.4);
+    }
 }
 .replay button:focus-visible, .replay select:focus-visible, #chart:focus-visible {
     outline: 2px solid var(--info);
@@ -127,14 +131,14 @@
 }
 .replay .primary-btn {
     border-color: transparent;
-    background: var(--accent);
-    color: var(--accent-ink);
+    background: var(--chalk);
+    color: var(--chalk-ink);
     font-weight: 700;
 }
 /* 到實測報表的連結（10/21） */
 .report-link {
     margin: 12px 0 0;
-    font-size: 15px;
+    font-size: 16px;
 }
 .report-link a {
     color: var(--info);
@@ -142,7 +146,7 @@
 /* 實測報表、照片量角器上面「回重播分析／回使用說明」的連結 */
 .back-link {
     margin: 8px 0 0;
-    font-size: 15px;
+    font-size: 16px;
 }
 .back-link a {
     color: var(--info);
@@ -158,7 +162,7 @@
 .synth-note {
     margin: 0 0 12px;
     padding: 8px 12px;
-    border-radius: 10px;
+    border-radius: 12px;
     background: rgba(255, 200, 87, 0.12);
     color: #FFC857;
 }
@@ -170,12 +174,12 @@
 }
 .summary div {
     padding: 10px 12px;
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--surface-2);
 }
 .summary dt {
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
 }
 .summary dd {
     margin: 2px 0 0;
@@ -205,10 +209,10 @@
     gap: 6px;
 }
 .replay .toggle {
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 10px;
     border-radius: 999px;
-    font-size: 13px;
+    font-size: 14px;
     /* 沒選的變淡：0.5 時橘色、灰色的字對比只有 3.2～4.4（10/20 axe-core 找到，要 4.5 以上）；0.7 時最暗的橘色是 5.2 */
     opacity: 0.7;
 }
@@ -233,7 +237,7 @@
     display: block;
     width: 100%;
     height: 280px;
-    border-radius: 10px;
+    border-radius: 12px;
     background: #17191B;
     cursor: crosshair;
     touch-action: pan-y;
@@ -241,7 +245,7 @@
 .legend {
     margin: 6px 0 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
 }
 .sw {
     display: inline-block;
@@ -268,7 +272,7 @@
     display: block;
     width: 100%;
     max-width: 320px;
-    border-radius: 10px;
+    border-radius: 12px;
     background: #17191B;
 }
 .player {
@@ -294,10 +298,10 @@
     margin-bottom: 8px;
 }
 .replay .lab-views button {
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 12px;
     border-radius: 999px;
-    font-size: 13px;
+    font-size: 14px;
 }
 .replay .lab-views button[aria-pressed="true"] {
     border-color: var(--info);
@@ -308,7 +312,7 @@
     display: block;
     width: 100%;
     height: min(75vw, 420px);
-    border-radius: 10px;
+    border-radius: 12px;
     background: #17191B;
     cursor: grab;
     touch-action: pan-y;
@@ -375,7 +379,7 @@
         padding: 12px;
     }
     .stats {
-        font-size: 13px;
+        font-size: 14px;
     }
     .stats th, .stats td {
         padding: 6px 4px;
@@ -410,7 +414,7 @@
     font-size: 14px;
 }
 .workout-pick select {
-    min-height: 36px;
+    min-height: 44px;
     padding: 0 8px;
     border: 1px solid var(--line);
     border-radius: 8px;
@@ -439,10 +443,12 @@
 .jump-row {
     cursor: pointer;
 }
-.jump-row:hover, .jump-row:focus-visible {
-    background: var(--surface-2);
-    outline: 2px solid var(--info);
-    outline-offset: -2px;
+@media (hover: hover) {
+    .jump-row:hover, .jump-row:focus-visible {
+        background: var(--surface-2);
+        outline: 2px solid var(--info);
+        outline-offset: -2px;
+    }
 }
 .depth-good { color: var(--accent); }
 .depth-close { color: #FFC857; }
@@ -468,10 +474,10 @@
 }
 .tape-row input {
     width: 5.5em;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 10px;
     border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--surface-2);
     color: var(--text);
     font: inherit;

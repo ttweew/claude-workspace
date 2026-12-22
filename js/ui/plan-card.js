@@ -2,6 +2,7 @@
 // 一顆「開始課表」；點開「怎麼排的」看每一項的理由（上次做了幾下、做得好不好、弱點），勾選要做哪幾項（會記住）
 // 運動紀錄、目標變了（做完一次運動、改了「目標」卡片）就重新排一次
 import { PLAN_ORDER, suggestPlan, stepText, planLine, focusText, loadPlanPicks, savePlanPicks } from '../analysis/plan.js';
+import { noBreak } from './nowrap.js';
 
 // els：{ line（那一行課表）, list（每一項的清單）, start（開始課表）, hint（下面的說明）}
 // getHistory()、getGoals()：這台裝置上的運動紀錄、目標；onStart(steps)：按「開始課表」
@@ -15,7 +16,8 @@ export function setupPlanCard(els, { getHistory, getGoals, onStart }) {
         // 四項都排出來（沒勾的也寫，勾了就知道會排多少）；steps 只有勾選的
         const all = suggestPlan(getHistory(), getGoals(), PLAN_ORDER);
         steps = all.filter(s => picks.includes(s.workout));
-        els.line.textContent = planLine(steps);
+        // 每一項（「棒式 20 秒」）不拆成兩行，只在箭頭的地方換行
+        els.line.replaceChildren(...planLine(steps).split(' → ').flatMap((s, i) => (i ? [' → ', noBreak(s)] : [noBreak(s)])));
         els.list.replaceChildren(...all.map(step => {
             const li = document.createElement('li');
             const label = document.createElement('label');

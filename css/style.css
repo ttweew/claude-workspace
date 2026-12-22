@@ -20,8 +20,17 @@
     --attn: #FFC857;            /* 提醒：重要但不容易發現的地方（進階設定、實測模式開著、錄製檔還沒下載）；一個畫面最多兩、三個，全部都亮就等於都不亮 */
     --muted-2: #C3C5C9;         /* 設定卡片裡的說明字：比 --muted 亮一點（10/21 使用者回饋：灰字在黑底上不顯眼） */
     --glass: rgba(19, 20, 22, 0.72);  /* 鏡頭畫面上的半透明底 */
-    --radius: 16px;             /* 卡片；按鈕 12px、標籤全圓（大小不同的東西圓角不同，看得出層級） */
+    --radius: 16px;             /* 卡片；按鈕 12px、小標籤 8px、從下面浮上來的面板 24px、全圓（大小不同的東西圓角不同，看得出層級） */
     --shadow: 0 12px 32px rgba(0, 0, 0, 0.4);   /* 只給浮在畫面上的東西（鏡頭畫面上的面板、跳出來的視窗）；頁面上的卡片不加 */
+    /* 動畫時間只用這四種、同一條曲線（第二輪打磨 0，12/22；以前有 6 種時間、4 種曲線，同一個畫面有的快有的慢）
+       按下去 0.12 秒：人覺得「馬上」的上限大約 0.1 秒；進場 0.4 秒：再長就覺得在等 */
+    --t-press: 0.12s;           /* 按下去、放開 */
+    --t-fast: 0.18s;            /* 顏色、開關 */
+    --t-move: 0.28s;            /* 面板打開、收起來 */
+    --t-enter: 0.4s;            /* 整個畫面進場 */
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);   /* 一開始快、最後慢慢停：像東西滑到定位 */
+    /* 瀏覽器自己畫的東西（下拉選單、勾選框、捲軸）也用深色：以前沒設，深色的網站跳出白色的選單 */
+    color-scheme: dark;
     --font: system-ui, -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
 }
 
@@ -42,6 +51,73 @@ body {
     font-family: var(--font);
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- 手感：全站一樣（第二輪打磨 0，12/22；標準在 docs/design-plan.md，tests/design.test.mjs 會檢查） ---------- */
+/* 按得到的東西：手指點下去不等「是不是要點兩下放大」（少等 0.3 秒），也不閃瀏覽器的藍色方塊 */
+a, button, select, summary, label, input {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+/* 按下去縮 3%、放開彈回來：不看文字也知道有按到。用 scale 不用 transform：有些按鈕的 transform 拿來置中，兩個會打架
+   iPhone 的 Safari 要有人聽 touchstart 才會有「按下去」的樣子（js/ui/touch.js） */
+button, .nav-links a, .nav-brand, .toc a, .exercises .start-workout {
+    transition: scale var(--t-press) var(--ease), background-color var(--t-fast) ease, border-color var(--t-fast) ease, color var(--t-fast) ease;
+}
+button:active:not(:disabled), .nav-links a:active, .nav-brand:active, .toc a:active {
+    scale: 0.97;
+}
+/* 換行：標題每一行差不多長；內文最後一行不留一兩個字（瀏覽器不支援就照原本的換） */
+h1, h2, h3, h4, legend, .stat-label {
+    text-wrap: balance;
+}
+p, li, dd, dt, small, td, th, figcaption, summary, label {
+    text-wrap: pretty;
+}
+/* 數字和單位（「10 下」「85°」）不拆成兩行（js/ui/nowrap.js） */
+.nb {
+    white-space: nowrap;
+}
+/* 反白文字：網站的綠色，不是瀏覽器的藍色 */
+::selection {
+    background: rgba(61, 201, 138, 0.35);
+}
+/* 用鍵盤、螢幕閱讀器的人：按一次 Tab 就能跳過導覽列（平常看不到，輪到它才出現） */
+.skip-link {
+    position: fixed;
+    top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    z-index: 100;
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: var(--chalk);
+    color: var(--chalk-ink);
+    font-weight: 700;
+}
+.skip-link:not(:focus) {
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+/* 跳過去之後焦點在整塊內容上：不用畫框（下一次 Tab 會到裡面第一個按鈕） */
+#content:focus {
+    outline: none;
+}
+/* 換頁時新的一頁淡入，導覽列留在原位：以前整個畫面閃一下黑（瀏覽器不支援就照原本的換；開關那一行寫在每一頁的 <head>） */
+.site-nav {
+    view-transition-name: site-nav;
+}
+::view-transition-old(root), ::view-transition-new(root), ::view-transition-group(site-nav) {
+    animation-duration: 0.18s;
+}
+/* 系統設定「減少動態效果」：直接換，不淡入 */
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+        animation: none !important;
+    }
 }
 
 /* 首頁內容寬度：手機滿版、電腦最寬 1040px 置中
@@ -171,7 +247,7 @@ h1 .accent {
     max-width: 560px;
     margin: 0;
     color: var(--muted);
-    font-size: clamp(15px, 2.2vw, 18px);
+    font-size: clamp(16px, 2.2vw, 18px);
 }
 
 /* 開啟鏡頭與 AI 載入狀態 */
@@ -195,6 +271,13 @@ h1 .accent {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
 }
+/* 四個按鈕、課表那一行是程式放進來的：還沒放之前先留好位置，下面的東西才不會往下跳（12/22 量到手機首頁跳 0.25、電腦 0.05） */
+.workout-grid:empty {
+    min-height: 162px;   /* 兩排 76 像素＋中間 10 */
+}
+.plan-line:empty {
+    min-height: 3em;
+}
 .workout-btn {
     position: relative;
     display: flex;
@@ -212,23 +295,21 @@ h1 .accent {
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease;
 }
-.workout-btn:hover {
-    border-color: rgba(255, 255, 255, 0.28);
-    background: #2B2E33;
-}
-.workout-btn:active {
-    transform: translateY(0);
+@media (hover: hover) {
+    .workout-btn:hover {
+        border-color: rgba(255, 255, 255, 0.28);
+        background: #2B2E33;
+    }
 }
 .wb-name {
-    font-size: 19px;
+    font-size: 18px;
     font-weight: 700;
     line-height: 1.3;
 }
 .wb-sub {
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.4;
 }
 /* 選了的動作：白框（2 像素）、右上角白底打勾（不只靠顏色：有勾、框線變粗） */
@@ -236,8 +317,10 @@ h1 .accent {
     border-color: var(--chalk);
     box-shadow: inset 0 0 0 1px var(--chalk);
 }
-.workout-btn.current:hover {
-    border-color: #FFFFFF;
+@media (hover: hover) {
+    .workout-btn.current:hover {
+        border-color: #FFFFFF;
+    }
 }
 .wb-tag {
     position: absolute;
@@ -248,7 +331,7 @@ h1 .accent {
     border-radius: 50%;
     background: var(--chalk);
     color: var(--chalk-ink);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     line-height: 22px;
     text-align: center;
@@ -273,9 +356,11 @@ h1 .accent {
     text-align: center;
     cursor: pointer;
 }
-.quick-start:hover {
-    border-color: var(--chalk);
-    background: rgba(255, 255, 255, 0.04);
+@media (hover: hover) {
+    .quick-start:hover {
+        border-color: var(--chalk);
+        background: rgba(255, 255, 255, 0.04);
+    }
 }
 /* 選 AI 的轉場畫面裡（11/24，js/ui/model-pick.js）：「用哪一個 AI 看你做深蹲？」兩張卡片（單選） */
 .model-pick {
@@ -308,8 +393,10 @@ h1 .accent {
     background: var(--surface-2);
     cursor: pointer;
 }
-.model-opt:hover {
-    border-color: rgba(255, 255, 255, 0.28);
+@media (hover: hover) {
+    .model-opt:hover {
+        border-color: rgba(255, 255, 255, 0.28);
+    }
 }
 /* 選了的那張：白框（圓點本來就看得到選了哪一個；iOS 15.3 以前不支援 :has，只是沒有白框） */
 .model-opt:has(input:checked) {
@@ -392,9 +479,11 @@ h1 .accent {
     font-weight: 700;
     cursor: pointer;
 }
-.start-go:hover {
-    border-color: #FFFFFF;
-    background: #FFFFFF;
+@media (hover: hover) {
+    .start-go:hover {
+        border-color: #FFFFFF;
+        background: #FFFFFF;
+    }
 }
 .free-line {
     display: flex;
@@ -412,12 +501,14 @@ h1 .accent {
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 15px;
+    font-size: 16px;
     text-align: center;
     cursor: pointer;
 }
-.free-start:hover {
-    border-color: rgba(255, 255, 255, 0.25);
+@media (hover: hover) {
+    .free-start:hover {
+        border-color: rgba(255, 255, 255, 0.25);
+    }
 }
 .workout-btn:disabled, .free-start:disabled, .quick-start:disabled, .start-go:disabled {
     opacity: 0.5;
@@ -437,14 +528,14 @@ h1 .accent {
     overscroll-behavior: contain;
     background: var(--surface-2);
     clip-path: var(--ms-from, inset(50% round 12px));
-    transition: clip-path 0.38s cubic-bezier(0.3, 0, 0.2, 1), background-color 0.38s ease;
+    transition: clip-path var(--t-enter) var(--ease), background-color var(--t-enter) ease;
 }
 .model-screen.open {
     clip-path: inset(0 round 0);
     background: var(--bg);
 }
 .model-screen.closing {
-    transition-duration: 0.3s;
+    transition-duration: var(--t-move);
 }
 /* 內容：手機滿版（左右留 16px），電腦最寬 520px 置中；「開始」固定在最下面（小手機要捲動時也一直看得到） */
 .ms-inner {
@@ -468,11 +559,13 @@ h1 .accent {
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 15px;
+    font-size: 16px;
     cursor: pointer;
 }
-.ms-back:hover {
-    border-color: rgba(255, 255, 255, 0.25);
+@media (hover: hover) {
+    .ms-back:hover {
+        border-color: rgba(255, 255, 255, 0.25);
+    }
 }
 .ms-back svg {
     width: 20px;
@@ -500,7 +593,7 @@ h1 .accent {
 .ms-title {
     margin: 0;
     color: var(--text);
-    font-size: 26px;
+    font-size: 28px;
     line-height: 1.25;
 }
 /* 矮的手機（320×640 這種）：動畫小一點、間隔小一點，兩張卡片和「開始」才一次看得到，不用捲（11/24 截圖：不縮要多捲 44 像素） */
@@ -513,7 +606,7 @@ h1 .accent {
     }
 }
 .model-screen .model-pick legend {
-    font-size: 17px;
+    font-size: 18px;
 }
 .ms-foot {
     position: sticky;
@@ -535,12 +628,12 @@ h1 .accent {
 .ms-step {
     opacity: 0;
     transform: translateY(16px);
-    transition: opacity 0.15s ease, transform 0.15s ease;
+    transition: opacity var(--t-fast) ease, transform var(--t-fast) var(--ease);
 }
 .model-screen.open .ms-step {
     opacity: 1;
     transform: none;
-    transition: opacity 0.3s ease var(--ms-delay, 0s), transform 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) var(--ms-delay, 0s);
+    transition: opacity var(--t-move) ease var(--ms-delay, 0s), transform var(--t-enter) var(--ease) var(--ms-delay, 0s);
 }
 .ms-step:nth-child(1) { --ms-delay: 0.12s; }
 .ms-step:nth-child(2) { --ms-delay: 0.17s; }
@@ -571,7 +664,7 @@ h1 .accent {
 .plan-title small {
     display: block;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 400;
     line-height: 1.5;
 }
@@ -580,11 +673,11 @@ h1 .accent {
     min-height: 44px;
     padding: 0 16px;
     border: 1px solid var(--chalk);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--chalk);
     color: var(--chalk-ink);
     font: inherit;
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
     cursor: pointer;
 }
@@ -595,7 +688,7 @@ h1 .accent {
 .plan-line {
     margin: 8px 0 0;
     color: var(--text);
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
     line-height: 1.5;
 }
@@ -605,13 +698,13 @@ h1 .accent {
     font-size: 14px;
 }
 .plan-more > summary {
-    min-height: 32px;
+    min-height: 44px;
     padding: 4px 0;
     cursor: pointer;
 }
 .plan-steps {
     display: grid;
-    gap: 8px;
+    gap: 4px;
     margin: 6px 0 0;
     padding: 0;
     list-style: none;
@@ -620,8 +713,9 @@ h1 .accent {
     display: flex;
     align-items: center;
     gap: 8px;
+    min-height: 44px;
     color: var(--text);
-    font-size: 15px;
+    font-size: 16px;
 }
 .plan-steps input {
     flex: none;
@@ -633,13 +727,13 @@ h1 .accent {
     display: block;
     margin: 2px 0 0 28px;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
 }
 .plan-note, .plan-hint {
     margin: 8px 0 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.6;
 }
 .plan-hint {
@@ -654,10 +748,10 @@ h1 .accent {
     margin: 8px 0 0;
 }
 .share-row button {
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 14px;
     border: 1px solid rgba(61, 201, 138, 0.5);
-    border-radius: 10px;
+    border-radius: 12px;
     background: transparent;
     color: var(--text);
     font: inherit;
@@ -666,7 +760,7 @@ h1 .accent {
 }
 .share-note {
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
 }
 .share-row .copy-fallback {
     flex: 1 1 100%;
@@ -702,7 +796,7 @@ button:focus-visible, select:focus-visible {
     justify-content: space-between;
     gap: 12px;
     color: var(--text);
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
     line-height: 1.4;
     cursor: pointer;
@@ -711,7 +805,7 @@ button:focus-visible, select:focus-visible {
     display: block;
     margin-top: 2px;
     color: var(--muted-2);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 400;
 }
 .switch-pick input {
@@ -723,10 +817,10 @@ button:focus-visible, select:focus-visible {
     height: 28px;
     margin: 0;
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: 12px;
     background: var(--surface-2);
     cursor: pointer;
-    transition: background 0.15s ease;
+    transition: background-color var(--t-fast) ease;
 }
 .switch-pick input::before {
     content: "";
@@ -737,7 +831,7 @@ button:focus-visible, select:focus-visible {
     height: 20px;
     border-radius: 50%;
     background: var(--muted);
-    transition: transform 0.15s ease;
+    transition: transform var(--t-fast) var(--ease);
 }
 .switch-pick input:checked {
     border-color: var(--accent);
@@ -767,7 +861,7 @@ button:focus-visible, select:focus-visible {
     padding: 0;
     margin-bottom: 8px;
     color: var(--text);
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
     line-height: 1.4;
 }
@@ -775,7 +869,7 @@ button:focus-visible, select:focus-visible {
     display: block;
     margin-top: 2px;
     color: var(--muted-2);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 400;
 }
 .voice-modes {
@@ -801,10 +895,10 @@ button:focus-visible, select:focus-visible {
     min-height: 44px;
     padding: 10px 12px;
     border: 1px solid var(--line);
-    border-radius: 22px;
+    border-radius: 24px;
     background: var(--bg);
     color: var(--text);
-    font-size: 15px;
+    font-size: 16px;
     line-height: 22px;
 }
 /* 小手機：自由模式的按鈕字也小一點，320 寬才不會斷成兩行 */
@@ -819,7 +913,7 @@ button:focus-visible, select:focus-visible {
     }
     .quick-start {
         padding: 8px 10px;
-        font-size: 15px;
+        font-size: 16px;
     }
 }
 .voice-modes input:checked + span {
@@ -839,17 +933,22 @@ button:focus-visible, select:focus-visible {
 /* 開關下面的說明連結、狀態：和左邊的標題對齊（10/21 開關移到右邊） */
 .switch-more {
     margin: 4px 0 0;
-    font-size: 13px;
+    font-size: 14px;
 }
 .switch-more a {
     color: var(--info);
+}
+/* 自己一行的連結：上下留白撐到手指點得準的高度（44 像素） */
+.switch-more a, .report-link a, .back-link a {
+    display: inline-block;
+    padding: 11px 0;
 }
 /* 總結下面：問一次要不要打開雲端同步 */
 .cloud-ask {
     margin: 10px 0 2px;
     padding: 10px 12px;
     border: 1px solid rgba(76, 195, 255, 0.45);
-    border-radius: 10px;
+    border-radius: 12px;
     background: rgba(76, 195, 255, 0.08);
 }
 .cloud-ask p {
@@ -865,27 +964,28 @@ button:focus-visible, select:focus-visible {
     margin-top: 8px;
 }
 .cloud-ask-btns button {
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 14px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 12px;
     background: transparent;
     color: var(--muted);
     font: inherit;
     font-size: 14px;
     cursor: pointer;
 }
+/* 最重要的那顆按鈕全站都是粉筆白（12/22：以前白、綠、藍三種；綠色留給「做對、完成」） */
 .cloud-ask-btns #cloudAskYes {
-    border-color: var(--info);
-    background: var(--info);
-    color: #04202E;
+    border-color: var(--chalk);
+    background: var(--chalk);
+    color: var(--chalk-ink);
     font-weight: 700;
 }
 /* 進階設定：收起來的一張卡片，點開才看到每秒格數、AI 模型
    10/21 使用者回饋：以前是灰色小字，在黑底上看不到 → 整列可以點、「進階設定」黃色粗體、前面有 ▸（打開時轉向下） */
 .advanced {
     color: var(--text);
-    font-size: 15px;
+    font-size: 16px;
     border-color: rgba(255, 200, 87, 0.45);
 }
 /* 不用 flex：標題和說明是同一行的文字（螢幕閱讀器、innerText 讀起來和以前一樣是一句），太長自己換行 */
@@ -907,7 +1007,7 @@ button:focus-visible, select:focus-visible {
     content: "▸";
     display: inline-block;
     width: 1em;
-    transition: transform 0.15s ease;
+    transition: transform var(--t-fast) var(--ease);
 }
 .advanced[open] > summary::before, .row-card[open] > summary::before {
     transform: rotate(90deg);
@@ -918,7 +1018,7 @@ button:focus-visible, select:focus-visible {
 }
 .adv-note {
     color: var(--muted-2);
-    font-size: 13px;
+    font-size: 14px;
 }
 .advanced > summary::before {
     color: var(--attn);
@@ -926,12 +1026,14 @@ button:focus-visible, select:focus-visible {
 .check-pick {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-top: 12px;
+    gap: 10px;
+    min-height: 44px;
+    margin-top: 8px;
     color: var(--text);
-    font-size: 15px;
+    font-size: 16px;
 }
 .check-pick input {
+    flex: none;   /* 旁邊的字很長時也不會被擠小 */
     width: 20px;
     height: 20px;
     accent-color: var(--accent);
@@ -944,7 +1046,7 @@ button:focus-visible, select:focus-visible {
     gap: 12px;
     margin-top: 12px;
     color: var(--text);
-    font-size: 15px;
+    font-size: 16px;
 }
 /* 選單佔剩下的寬度（最多 240px）：選項文字變長（「鏡頭最多 60」）時不會把整頁撐寬
    width: 0 讓選單不用自己的寬度去撐開首頁 */
@@ -953,10 +1055,10 @@ button:focus-visible, select:focus-visible {
     width: 0;
     min-width: 0;
     max-width: 240px;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 10px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 12px;
     background: #24272B;
     color: #FFFFFF;
     font: inherit;
@@ -965,7 +1067,7 @@ button:focus-visible, select:focus-visible {
 .fps-hint {
     margin: 8px 0 0;
     color: #FFC857;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
 }
 .fps-hint[hidden] {
@@ -984,7 +1086,7 @@ button:focus-visible, select:focus-visible {
     align-items: center;
     gap: 6px 10px;
     color: var(--text);
-    font-size: 15px;
+    font-size: 16px;
 }
 .goal-row label {
     flex: 0 0 4.4em;
@@ -995,10 +1097,10 @@ button:focus-visible, select:focus-visible {
     width: 0;
     min-width: 7.5em;   /* 「自己填…」看得到；小手機放不下時，自己填的框換到下一行 */
     max-width: 180px;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 10px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 12px;
     background: #24272B;
     color: #FFFFFF;
     font: inherit;
@@ -1015,10 +1117,10 @@ button:focus-visible, select:focus-visible {
 }
 .goal-custom input {
     width: 4.2em;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 8px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 12px;
     background: #24272B;
     color: #FFFFFF;
     font: inherit;
@@ -1032,7 +1134,7 @@ button:focus-visible, select:focus-visible {
     flex-basis: 100%;
     margin: 0;
     color: #FFC857;
-    font-size: 13px;
+    font-size: 14px;
 }
 .goal-note:empty {
     display: none;
@@ -1047,10 +1149,10 @@ button:focus-visible, select:focus-visible {
     width: 0;
     min-width: 0;
     max-width: 240px;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 10px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 12px;
     background: #24272B;
     color: #FFFFFF;
     font: inherit;
@@ -1060,14 +1162,14 @@ button:focus-visible, select:focus-visible {
 .test-hint {
     margin: 8px 0 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
     overflow-wrap: anywhere;
 }
 #status, #modelStatus {
     margin: 12px 0 0;
     color: var(--muted);
-    font-size: 15px;
+    font-size: 16px;
 }
 #status {
     color: var(--text);
@@ -1089,7 +1191,7 @@ button:focus-visible, select:focus-visible {
     overflow: hidden;
     border-radius: inherit;
     background: var(--accent);
-    transition: width 0.4s ease;
+    transition: width var(--t-enter) ease;
 }
 #modelProgress .fill::after {
     content: "";
@@ -1111,12 +1213,12 @@ button:focus-visible, select:focus-visible {
 }
 #modelProgress.hide {
     opacity: 0;
-    transition: opacity 0.6s ease 0.6s;
+    transition: opacity var(--t-enter) ease 0.6s;
 }
 #modelHint {
     margin: 8px 0 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
 }
 
 /* ---------- 首頁：介紹區塊 ---------- */
@@ -1126,7 +1228,7 @@ main section {
 }
 h2 {
     margin: 0 0 16px;
-    font-size: 20px;
+    font-size: 22px;
 }
 .features {
     display: grid;
@@ -1143,7 +1245,7 @@ h2 {
     width: 36px;
     height: 36px;
     padding: 6px;
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--surface-2);
     fill: none;
     stroke: var(--text);
@@ -1175,10 +1277,10 @@ h2 {
     }
     .feature h3 {
         margin: 10px 0 4px;
-        font-size: 15px;
+        font-size: 16px;
     }
     .feature p {
-        font-size: 13px;
+        font-size: 14px;
         line-height: 1.5;
     }
 }
@@ -1198,7 +1300,7 @@ h2 {
     white-space: nowrap;
 }
 .val-table select, .val-table input {
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 6px;
     border: 1px solid var(--line);
     border-radius: 8px;
@@ -1231,10 +1333,10 @@ h2 {
     margin-top: 8px;
 }
 .val-actions button {
-    min-height: 36px;
+    min-height: 44px;
     padding: 0 14px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--surface-2);
     color: var(--text);
     font: inherit;
@@ -1290,7 +1392,7 @@ h2 {
 .summary h2 {
     margin: 0 0 4px;
     color: var(--accent);
-    font-size: 15px;
+    font-size: 16px;
 }
 .summary ul, .history ul {
     margin: 0;
@@ -1325,7 +1427,7 @@ h2 {
     flex-wrap: wrap;
     gap: 2px 10px;
     color: var(--muted-2);
-    font-size: 13px;
+    font-size: 14px;
 }
 .rep-key {
     display: inline-flex;
@@ -1355,7 +1457,9 @@ h2 {
 .rep-peak { fill: var(--text); font-size: 12px; font-weight: 600; }
 /* 摸得到的範圍是整個欄位（看不到）；滑鼠移上去，那一條加白框 */
 .rep-hit { fill: transparent; }
-.rep-bar:hover .rep-mark { stroke: var(--text); stroke-width: 1.5; }
+@media (hover: hover) {
+    .rep-bar:hover .rep-mark { stroke: var(--text); stroke-width: 1.5; }
+}
 .rep-table summary {
     cursor: pointer;
     color: var(--muted-2);
@@ -1400,7 +1504,7 @@ h2 {
 .fatigue-range, .fatigue-note {
     margin: 2px 0 0;
     color: var(--muted-2);
-    font-size: 13px;
+    font-size: 14px;
 }
 .summary .fatigue-list {
     margin: 2px 0 0;
@@ -1429,7 +1533,7 @@ h2 {
     margin: 10px 0 0;
     padding: 8px 12px;
     border-left: 3px solid var(--info);
-    border-radius: 6px;
+    border-radius: 8px;
     background: var(--surface-2);
 }
 .coach-title {
@@ -1440,7 +1544,7 @@ h2 {
 .coach-source {
     margin-left: 4px;
     color: var(--muted-2);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 400;
 }
 .coach-lines {
@@ -1453,7 +1557,7 @@ h2 {
 .coach-status {
     margin: 4px 0 0;
     color: var(--muted-2);
-    font-size: 13px;
+    font-size: 14px;
 }
 .coach-status:empty { display: none; }
 .fluency {
@@ -1474,20 +1578,20 @@ h2 {
 }
 .actual-form input {
     width: 4.5em;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 10px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--surface-2);
     color: var(--text);
     font: inherit;
     font-size: 16px;
 }
 .actual-form button {
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 14px;
     border: 1px solid var(--accent);
-    border-radius: 10px;
+    border-radius: 12px;
     background: transparent;
     color: var(--accent);
     font: inherit;
@@ -1502,7 +1606,7 @@ h2 {
     flex-basis: 100%;
     margin: 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
 }
 .actual-note:empty {
     display: none;
@@ -1533,7 +1637,7 @@ h2 {
     margin: 0 -14px;
     padding: 6px 14px;
     color: var(--text);
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
     list-style: none;
 }
@@ -1545,7 +1649,7 @@ h2 {
 .row-card > summary small {
     display: block;
     color: var(--muted-2);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 400;
 }
 /* 成長曲線（11/1，js/ui/growth-chart.js）：兩個選單同一列（窄的手機上各一列）、一條線（資訊藍，和「每一下花幾秒」同色）、
@@ -1561,7 +1665,9 @@ h2 {
 }
 .growth-line { fill: none; stroke: var(--info); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .growth-dot { fill: var(--info); stroke: var(--surface-2); stroke-width: 2; }
-.growth-day:hover .growth-dot { stroke: var(--text); }
+@media (hover: hover) {
+    .growth-day:hover .growth-dot { stroke: var(--text); }
+}
 .growth-grid { stroke: rgba(255, 255, 255, 0.12); stroke-width: 1; }
 .growth-line-text {
     margin: 0 0 6px;
@@ -1572,7 +1678,7 @@ h2 {
 .growth-note {
     margin: 8px 0 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
 }
 .growth-note:empty {
@@ -1590,7 +1696,7 @@ h2 {
     margin: 0 0 12px;
     padding: 8px 12px;
     border: 1px solid var(--attn);
-    border-radius: 10px;
+    border-radius: 12px;
     background: rgba(255, 200, 87, 0.12);
     color: var(--attn);
     font-size: 14px;
@@ -1606,7 +1712,7 @@ h2 {
 .cloud-status {
     margin: 6px 0 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
 }
 .cloud-status:empty {
@@ -1617,7 +1723,7 @@ h2 {
 }
 .history button, .cloud-delete {
     margin-top: 6px;
-    min-height: 32px;
+    min-height: 44px;
     padding: 0 12px;
     border: 1px solid var(--line);
     border-radius: 8px;
@@ -1630,7 +1736,7 @@ h2 {
 .lib-note {
     margin: 8px 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.6;
 }
 .lib-tools {
@@ -1662,7 +1768,7 @@ h2 {
     gap: 8px;
     padding: 8px 10px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--surface-2);
 }
 .lib-items label {
@@ -1697,11 +1803,11 @@ h2 {
 }
 .library .lib-items button, .library .lib-actions button {
     flex: none;
-    min-height: 40px;
+    min-height: 44px;
     margin: 0;
     padding: 0 12px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 12px;
     background: transparent;
     color: var(--text);
     font: inherit;
@@ -1725,7 +1831,7 @@ h2 {
 .lib-status {
     margin: 8px 0 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
 }
 .lib-status:empty {
     display: none;
@@ -1762,19 +1868,21 @@ h2 {
 .exercises .start-workout {
     order: 3;
     margin-top: auto;
-    min-height: 40px;
+    min-height: 44px;
     padding: 6px 10px;
     border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 10px;
+    border-radius: 12px;
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 600;
     cursor: pointer;
 }
-.exercises .start-workout:hover {
-    background: rgba(255, 255, 255, 0.06);
+@media (hover: hover) {
+    .exercises .start-workout:hover {
+        background: rgba(255, 255, 255, 0.06);
+    }
 }
 .exercises > li.selected {
     border-color: rgba(61, 201, 138, 0.6);
@@ -1788,7 +1896,7 @@ h2 {
         padding: 10px 10px 12px;
     }
     .exercises h3 {
-        font-size: 15px;
+        font-size: 16px;
     }
 }
 /* 示範動畫（js/ui/demo.js）：側面火柴人、地面、角度弧線和數字 */
@@ -1799,7 +1907,7 @@ h2 {
     display: block;
     width: 100%;
     height: auto;
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--surface-2);
 }
 .demo-floor {
@@ -1848,19 +1956,19 @@ h2 {
 @media (max-width: 560px) {
     .demo-cues {
         padding-left: 16px;
-        font-size: 13px;
+        font-size: 14px;
     }
 }
 .note {
     margin: 12px 0 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
 }
 footer {
     padding-top: 24px;
     border-top: 1px solid var(--line);
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
 }
 /* 文字裡的連結：深色底上用亮藍色（瀏覽器預設的深藍色在深色底上幾乎看不到，10/19 無障礙檢查 axe-core 找到：對比 1.8，要 4.5 以上）
    11/17 改成所有連結的預設：研究成果頁表格裡的「模型說明」漏掉了（對比 1.96）——以前背景是漸層，axe-core 判斷不了對比才沒抓到；
@@ -1902,6 +2010,7 @@ a {
     display: inline-flex;
     align-items: center;
     gap: 12px;
+    min-width: 44px;
     min-height: 52px;
     color: var(--text);
     font-size: 22px;
@@ -1931,9 +2040,11 @@ a {
     text-decoration: none;
     white-space: nowrap;
 }
-.nav-links a:hover {
-    color: var(--text);
-    background: rgba(255, 255, 255, 0.05);
+@media (hover: hover) {
+    .nav-links a:hover {
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.05);
+    }
 }
 .nav-links svg {
     width: 24px;
@@ -2041,7 +2152,7 @@ a {
 .toc a {
     display: inline-flex;
     align-items: center;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 14px;
     border: 1px solid var(--line);
     border-radius: 999px;
@@ -2051,8 +2162,10 @@ a {
     font-weight: 600;
     text-decoration: none;
 }
-.toc a:hover {
-    border-color: var(--accent);
+@media (hover: hover) {
+    .toc a:hover {
+        border-color: var(--accent);
+    }
 }
 /* 檢查這支手機 */
 .check-card {
@@ -2067,8 +2180,8 @@ a {
     padding: 0 18px;
     border: 0;
     border-radius: 12px;
-    background: var(--accent);
-    color: var(--accent-ink);
+    background: var(--chalk);
+    color: var(--chalk-ink);
     font: inherit;
     font-weight: 700;
     cursor: pointer;
@@ -2128,7 +2241,7 @@ a {
     display: block;
     width: 100%;
     margin-top: 10px;
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--surface-2);
     color: var(--text);
     font-size: 12px;
@@ -2174,7 +2287,7 @@ a {
 .swatch {
     width: 22px;
     height: 6px;
-    border-radius: 3px;
+    border-radius: 2px;
 }
 /* 說明用的小樣本：和鏡頭畫面上的標籤長得一樣 */
 .chip-demo {
@@ -2183,7 +2296,7 @@ a {
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.92);
     color: var(--bg);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 800;
 }
 .chip-demo.big {
@@ -2246,7 +2359,7 @@ a {
 }
 code {
     padding: 1px 6px;
-    border-radius: 6px;
+    border-radius: 8px;
     background: var(--surface-2);
     color: var(--text);
     font-size: 0.92em;
@@ -2301,7 +2414,7 @@ code {
     border-radius: 999px;
     background: rgba(19, 20, 22, 0.8);
     color: #FFFFFF;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.4;
     white-space: nowrap;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
@@ -2311,7 +2424,7 @@ code {
     padding: 0 5px;
     border-radius: 999px;
     background: #1E90FF;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     text-align: center;
 }
@@ -2370,16 +2483,17 @@ code {
     min-height: 36px;
     padding: 0 12px;
     border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 10px;
+    border-radius: 12px;
     background: rgba(255, 255, 255, 0.08);
     color: #FFFFFF;
     font: inherit;
     white-space: nowrap;
     cursor: pointer;
-    transition: background 0.15s ease;
 }
-#toolbar button:hover, #toolbar select:hover {
-    background: rgba(255, 255, 255, 0.16);
+@media (hover: hover) {
+    #toolbar button:hover, #toolbar select:hover {
+        background: rgba(255, 255, 255, 0.16);
+    }
 }
 /* 關閉鏡頭：最常用的按鈕，用實心強調 */
 #toolbar .primary {
@@ -2388,8 +2502,10 @@ code {
     color: var(--bg);
     font-weight: 600;
 }
-#toolbar .primary:hover {
-    background: #FFFFFF;
+@media (hover: hover) {
+    #toolbar .primary:hover {
+        background: #FFFFFF;
+    }
 }
 /* 下拉選單佔剩下的寬度；字級 16px 以上，iPhone 點選時才不會自動放大畫面 */
 #toolbar select {
@@ -2566,7 +2682,7 @@ code {
     min-width: 36px;
     min-height: 36px;
     border: none;
-    border-radius: 10px;
+    border-radius: 12px;
     background: transparent;
     color: #FFFFFF;
     font: inherit;
@@ -2587,7 +2703,7 @@ code {
     background: rgba(255, 255, 255, 0.08);
     color: #FFFFFF;
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     white-space: nowrap;
     cursor: pointer;
 }
@@ -2598,7 +2714,7 @@ code {
 .demo-lock {
     margin: 0 0 8px;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
 }
 .demo-tabs button[aria-pressed="true"] {
     border-color: rgba(61, 201, 138, 0.7);
@@ -2661,7 +2777,7 @@ code {
     flex-basis: 100%;
     margin: 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
 }
 /* 點開運算標籤時出現的每秒格數、AI 模型選單 */
@@ -2763,9 +2879,9 @@ code {
     font-size: 0.9em;
 }
 #adviceYes, #activitySwitch {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--accent-ink);
+    border-color: var(--chalk);
+    background: var(--chalk);
+    color: var(--chalk-ink);
     font-weight: 600;
 }
 /* 橫拿：左右兩邊是大字儀表板（每組約 8 個字寬），建議改放下方中間、兩組之間；
@@ -2876,7 +2992,7 @@ code {
 #speedCopyStatus:not(:empty) {
     display: block;
     margin-top: 6px;
-    font-size: 13px;
+    font-size: 14px;
 }
 #stage:has(#speedTest:not([hidden])) :is(#advice, #activity) {
     display: none;
@@ -2895,7 +3011,7 @@ code {
     width: max-content;
     max-width: calc(100% - 16px);
     padding: 8px 16px;
-    border-radius: 28px;
+    border-radius: 24px;
     background: rgba(19, 20, 22, 0.78);
     color: #FFFFFF;
 }
@@ -2926,12 +3042,12 @@ code {
     inset: 5px;
     border-radius: 50%;
     background: #FF3B30;
-    transition: inset 0.15s ease, border-radius 0.15s ease;
+    transition: inset var(--t-fast) var(--ease), border-radius var(--t-fast) var(--ease);
 }
 /* 錄的時候變成紅色方塊（按了就結束），和手機一樣 */
 .rec-main[data-state="recording"] span, .rec-main[data-state="paused"] span {
     inset: 17px;
-    border-radius: 6px;
+    border-radius: 8px;
 }
 /* 倒數中：按了取消 */
 .rec-main[data-state="counting"] span {
@@ -2946,7 +3062,7 @@ code {
     display: grid;
     place-items: center;
     color: #FFFFFF;
-    font-size: 26px;
+    font-size: 28px;
     line-height: 1;
 }
 .rec-pause, .rec-gallery, .rec-timer {
@@ -2995,7 +3111,7 @@ code {
     background: rgba(255, 255, 255, 0.1);
     color: #FFFFFF;
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.2;
     cursor: pointer;
 }
@@ -3012,7 +3128,7 @@ code {
     flex-direction: column;
     align-items: center;
     gap: 2px;
-    font-size: 11px;
+    font-size: 12px;
 }
 .rec-timer select {
     width: 100%;
@@ -3023,7 +3139,7 @@ code {
     background: #24272B;
     color: #FFFFFF;
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
 }
 #recBar[data-state="recording"] .rec-timer, #recBar[data-state="paused"] .rec-timer, #recBar[data-state="counting"] .rec-timer {
     display: none;
@@ -3044,7 +3160,7 @@ code {
 }
 #recNote {
     margin: 0;
-    font-size: 13px;
+    font-size: 14px;
 }
 #recNote:empty {
     display: none;
@@ -3121,7 +3237,7 @@ code {
     min-height: 40px;
     padding: 0 14px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: 12px;
     background: transparent;
     color: var(--text);
     font: inherit;
@@ -3176,7 +3292,7 @@ code {
     background: rgba(255, 255, 255, 0.08);
     color: #FFFFFF;
     font: inherit;
-    font-size: 15px;
+    font-size: 16px;
     cursor: pointer;
 }
 /* 錄過的組：綠框打勾，還沒錄的一眼就看得出來 */
@@ -3218,7 +3334,7 @@ code {
     padding: 0.35em 0.9em;
     transform: translateX(-50%);
     border: 2px solid rgba(255, 210, 120, 0.75);
-    border-radius: 18px;
+    border-radius: 16px;
     background: rgba(150, 85, 0, 0.9);
     color: #FFFFFF;
     font-size: clamp(20px, 4.6vmin, 46px);
@@ -3241,7 +3357,7 @@ code {
     padding: 0.35em 0.9em;
     transform: translateX(-50%);
     border: 2px solid rgba(255, 140, 140, 0.85);
-    border-radius: 18px;
+    border-radius: 16px;
     background: rgba(180, 30, 30, 0.9);
     color: #FFFFFF;
     font-size: clamp(20px, 4.6vmin, 46px);
@@ -3292,7 +3408,7 @@ code {
 }
 /* 側面拍時，離鏡頭遠、被身體擋住的那一側數字比較不可靠：變淡，但不藏起來（深蹲次數不分左右，不跟著變淡） */
 .hud-side .metric {
-    transition: opacity 0.3s;
+    transition: opacity var(--t-move);
 }
 .hud-side.dim .metric:not(#hudRepsBox) {
     opacity: 0.4;
@@ -3328,7 +3444,7 @@ code {
     min-width: 4.4em;
     padding: 0.35em 0.8em 0.3em;
     border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 18px;
+    border-radius: 16px;
     background: var(--glass);
     box-shadow: var(--shadow);
     /* 字體隨螢幕短邊放大：手機約 21px（數字 52px）、筆電 34px（數字 82px），站在 2～3 公尺外也看得清楚 */
@@ -3364,7 +3480,7 @@ code {
     padding: 0.3em 0.9em;
     transform: translateX(-50%);
     border: 2px solid currentColor;
-    border-radius: 18px;
+    border-radius: 16px;
     background: var(--glass);
     font-size: clamp(20px, 5vmin, 44px);
     font-weight: 800;
@@ -3474,7 +3590,7 @@ code {
     background: rgba(255, 255, 255, 0.1);
     color: #FFFFFF;
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     cursor: pointer;
 }
 #recordBtn.recording {
@@ -3506,7 +3622,7 @@ code {
     background: #24272B;
     color: #FFFFFF;
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
 }
 #recordBtn.counting {
     border-color: #FFC857;
@@ -3600,7 +3716,7 @@ code {
     background: transparent;
     color: #FFFFFF;
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     cursor: pointer;
 }
 .panel-mode button + button {
@@ -3705,7 +3821,7 @@ code {
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    padding: 6px 0;
+    padding: 10px 0;
     line-height: 1.6;
     cursor: pointer;
 }
@@ -3724,7 +3840,7 @@ code {
 .help .task-card h4 {
     margin: 16px 0 4px;
     color: var(--text);
-    font-size: 15px;
+    font-size: 16px;
 }
 .task-sub {
     margin: 0 0 4px;
@@ -3751,7 +3867,7 @@ code {
 }
 .task-reset {
     margin-top: 8px;
-    min-height: 36px;
+    min-height: 44px;
     padding: 0 12px;
     border: 1px solid var(--line);
     border-radius: 8px;
@@ -3778,7 +3894,7 @@ code {
 .result-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.6;
 }
 .result-table th, .result-table td {
@@ -3844,7 +3960,7 @@ code {
     width: 100%;
     max-width: 480px;
     height: auto;
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--surface-2);
 }
 .pose-you .demo-bones, .pose-you .demo-head {
@@ -3852,11 +3968,11 @@ code {
 }
 .pose-compare-label {
     fill: var(--muted);
-    font-size: 15px;
+    font-size: 16px;
     text-anchor: middle;
 }
 .pose-compare-note {
     margin: 4px 0 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
 }
