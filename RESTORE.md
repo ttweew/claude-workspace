@@ -327,3 +327,4 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - 慢的手機：`lowfps.mjs <專案> <每秒幾格> <pushups|squats|lunges> [A|B]`（MM-Fit 抽格重數）、`lowfps_rest.mjs`（休息時）、`lowfps_score.mjs`（AI 評分、錯誤）、`auto_fps.mjs`（AI 全自動，環境變數 `FPS`、`SIDE`、`SRC`）、`flow_exp/matrix_fps.mjs`（模擬的人整套走一遍）。
   - `loadperf.mjs <專案…>`：首頁打開多久能按（CPU 放慢 4 倍）。
   - `sw/sw_test.py`：按「結束」後多等 0.8 秒再換頁。網站會退掉「上一頁」多記的那一層，馬上換頁會互相打斷，離線的後三項就沒結果（新舊兩版都會）。
+  - `press_depth.mjs <專案>`：面對手機時肩膀下去多少能不能代替手肘角度（docs/mendeley.md「試過沒用的」）。

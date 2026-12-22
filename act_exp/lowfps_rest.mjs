@@ -9,7 +9,7 @@ for (const f of readdirSync(dir).sort()) {
     const m = /^((w\d\d)_(pushups|squats)_(\w+)_\d+)_([AB])\.json$/.exec(f), c = m && clips.get(m[1]); if (!c || m[5] !== SIDE || m[3] !== 'pushups') continue;
     const p = parseRecording(readFileSync(join(dir, f), 'utf8')), pipe = new PosePipeline(), t = new WorkoutTracker('pushup'); let next = -1, k = 0;
     for (const fr of p.frames) { if (fps < 30) { if (fr.t < next) continue; next = fr.t + 1000 / fps * (0.7 + 0.6 * rnd()) - 5; } t.update(pipe.process(fr.raw, fr.t, p.meta.videoWidth, p.meta.videoHeight), fr.t); }
-    n++; const span = c.rest || c.span || null; k = t.items.filter(x => { const at = c.a + (x.bottom ?? x.end) / 1000; return !span || (at >= span[0] && at <= span[1]); }).length;
+    n++; const span = c.rest || c.span || null; k = t.items.filter(x => { const at = c.a + (x.bottom ?? x.end) /* 秒 */; return !span || (at >= span[0] && at <= span[1]); }).length;
     extra += k; if (k) { segs++; who.push(m[1] + ':' + k); }
 }
 console.log(W.split('/').pop(), 'fps', fps, SIDE, '休息', n, '段，多數', extra, '下，在', segs, '段', who.slice(0, 8).join(' '));
