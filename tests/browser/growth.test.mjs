@@ -181,7 +181,7 @@ test('重播分析：疲勞分析、動作流暢度、動作穩定度和 node �
     await page.setInputFiles('#fileInput', { name: 'synthetic_squat.json', mimeType: 'application/json', buffer: Buffer.from(text) });
     await page.waitForFunction(() => !document.getElementById('squatCard').hidden && document.getElementById('squatSummary').textContent.startsWith('深蹲'), null, { timeout: 60000 });
     const got = await page.evaluate(() => ({
-        summary: document.getElementById('squatSummary').textContent,
+        summary: document.getElementById('squatSummary').textContent.replace(/。$/, ''),
         fatigue: document.querySelector('#fatigueBox .fatigue-line').textContent,
         fluency: document.getElementById('fluencyBox').textContent,
         stability: document.getElementById('stabilityBox').textContent
@@ -189,7 +189,7 @@ test('重播分析：疲勞分析、動作流暢度、動作穩定度和 node �
     assert.deepEqual(got, expected);
     // 換成棒式：沒有疲勞分析、流暢度（收起來），也沒有程式錯誤
     await page.selectOption('#workoutPick', 'plank');
-    await page.waitForFunction(() => document.getElementById('squatSummary').textContent.includes('棒式'), null, { timeout: 60000 });
+    await page.waitForFunction(() => document.getElementById('squatEmpty').textContent.includes('棒式'), null, { timeout: 60000 });
     assert.deepEqual(await page.evaluate(() => [document.getElementById('fatigueBox').hidden, document.getElementById('fluencyBox').hidden]), [true, true]);
     assert.deepEqual(page.errors, []);
     await context.close();

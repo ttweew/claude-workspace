@@ -37,6 +37,11 @@ test('打開「AI 全自動」、自由模式開鏡頭：認出深蹲就自己�
     assert.equal(await page.isChecked('#aiAutoToggle'), false, '預設關');
     await settings(page, () => page.click('#aiAutoToggle'));
     assert.equal(await page.evaluate(() => localStorage.getItem('aiAuto')), '1');
+    // 首頁四個大按鈕下面變成「直接開始 · AI 認動作」（12/23；以前要到最下面按「只看骨架（自由模式，不計次）」）
+    assert.deepEqual(await page.evaluate(() => {
+        const button = document.getElementById('startBtn');
+        return [button.textContent, button.className, document.getElementById('quickLine').hidden, document.getElementById('freeBtn').hidden];
+    }), ['直接開始 · AI 認動作', 'quick-start', false, true]);
     await page.click('#startBtn');
     await page.waitForFunction(() => !document.getElementById('stage').hidden, null, { timeout: 10000 });
     await page.waitForFunction(() => /^現在沒在做動作/.test(document.getElementById('activityText').textContent), null, { timeout: 20000 });

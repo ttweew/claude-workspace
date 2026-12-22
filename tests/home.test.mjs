@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PICKS, SUB, startLook, lastText, FREE_TEXT } from '../js/ui/start-pick.js';
+import { PICKS, SUB, startLook, lastText, FREE_TEXT, AUTO_TEXT } from '../js/ui/start-pick.js';
 import { POSES } from '../js/ui/demo.js';
 import { pickTexts, choiceLabel } from '../js/ui/model-pick.js';
 import { insetFrom } from '../js/ui/model-screen.js';
@@ -47,6 +47,10 @@ test('「用目前的動作開鏡頭」的按鈕（#startBtn）：選過動作�
     }
     assert.equal(startLook('squat', 'YOLO26n').text, '開始深蹲 · YOLO26n');
     assert.deepEqual(startLook('free', 'MediaPipe lite'), { place: 'free', text: FREE_TEXT });
+    // 「AI 全自動」開著（12/23）：自由模式會自己計次，不能寫「不計次」；選了動作的照舊
+    assert.deepEqual(startLook('free', 'MediaPipe lite', true), { place: 'auto', text: AUTO_TEXT });
+    assert.ok(!AUTO_TEXT.includes('不計次') && FREE_TEXT.includes('不計次'));
+    assert.deepEqual(startLook('squat', 'MediaPipe lite', true), startLook('squat', 'MediaPipe lite'));
     // 認不得的代號（網址、存的資料被改過）：當作自由模式，不會拿去查物件
     for (const bad of ['constructor', 'toString', '', undefined, null, 42]) assert.equal(startLook(bad).place, 'free', String(bad));
 });
@@ -104,6 +108,8 @@ test('實測任務卡：進度的說明', () => {
     assert.equal(progressText(0, 20), '還沒開始：共 20 項');
     assert.equal(progressText(7, 20), '做完 7／20 項');
     assert.match(progressText(20, 20), /全部做完/);
+    assert.equal(progressText(6, 6, '全部試完了'), '全部試完了');
+    assert.equal(progressText(5, 6, '全部試完了'), '做完 5／6 項');
 });
 
 // 11/24：選好動作之後「用哪一個 AI 看你做深蹲？」兩張卡片（js/ui/model-pick.js）

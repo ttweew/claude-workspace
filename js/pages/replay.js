@@ -29,6 +29,10 @@ import { setupOffline } from '../platform/offline.js';
 import { testInfo } from '../data/test-mode.js';
 import { judgeReps, aiLine, judgeCell, seenInTraining, repScore, scoreLine, scoreAverage, explainLine, explainRep, judgeText, worstIndex } from '../analysis/ai-judge.js';
 import { userFigure, renderCompare } from '../ui/pose-compare.js';
+import { coachFacts, topFix } from '../analysis/coach.js';
+import { marksOf, shortFatigue, shortFluency, shortStability, shortAi, whenText } from '../analysis/score-card.js';
+import { setupScoreCard, setRow } from '../ui/score-card.js';
+import { renderRepPick } from '../ui/rep-pick.js';
 import { ACTIVITY_NAMES, activitySource } from '../analysis/activity.js';
 import { listRecordings, getRecordingFile, itemTitle, itemDetail } from '../data/library.js';
 
@@ -38,7 +42,7 @@ const aspectRow = $('aspectRow'), aspectSelect = $('aspect');
 const result = $('result'), summary = $('summary'), synthNote = $('synthNote');
 const toggles = $('toggles'), chart = $('chart'), skeleton = $('skeleton'), readout = $('readout');
 const playBtn = $('playBtn'), mirrorBtn = $('mirrorBtn'), stats = $('stats'), csvOut = $('csvOut');
-const squatCard = $('squatCard'), squatSummary = $('squatSummary'), squatTable = $('squatTable'), workoutPick = $('workoutPick'), squatNote = $('squatNote');
+const squatCard = $('squatCard'), squatEmpty = $('squatEmpty'), squatSummary = $('squatSummary'), squatTable = $('squatTable'), workoutPick = $('workoutPick'), squatNote = $('squatNote');
 const repChart = $('repChart');   // 每一下的圖表（10/27，和首頁的運動總結同一套：js/ui/rep-chart.js）
 const LATE_START_S = 0.5;   // 棒式第 1 次離檔案開頭（最後一次離檔案結尾）不到這麼久：錄製開始（停止）時還在撐（見 showSquats）
 // 疲勞分析、動作流暢度、動作穩定度（11/1）：和首頁的運動總結同一套
@@ -49,16 +53,57 @@ const explainBox = $('explainBox'), explainMore = $('explainMore'), explainList 
 const poseCompareBox = $('poseCompareBox');   // 你這一下 vs 標準動作（11/12）
 const activityRow = $('activityRow'), activityBox = $('activityBox'), activityUse = $('activityUse');   // AI 自動辨識動作（11/8）
 const autoSegBox = $('autoSegBox');   // AI 全自動分段（11/8 追加 3）
+// 成績（12/23）：和首頁的成績單同一個元件（圓環、三格數字、下次先改哪一件事）
+const scoreTop = $('scoreTop'), analysisRows = $('analysisRows');
+const scoreCard = setupScoreCard({
+    name: $('rsName'), when: $('rsWhen'), ring: $('rsRing'), big: scoreTop.querySelector('.rs-big'), count: $('rsCount'), unit: $('rsUnit'), goal: $('rsGoal'), goalText: $('rsGoalText'),
+    legend: $('rsLegend'), tiles: $('rsTiles'), news: $('rsNews'), newsText: $('rsNewsText'), fix: $('rsFix'), fixHead: $('rsFixHead'), fixTitle: $('rsFixTitle'), fixWhy: $('rsFixWhy')
+});
+// 圖要量得到寬度才畫得準：收著的那一列打開時再畫一次
+$('rowReps').addEventListener('toggle', () => {
+    if ($('rowReps').open && analysis && analysis.series) renderRepChart(repChart, analysis.series, { table: false });
+});
+// 錄製檔是什麼時候錄的、多長（合成示範資料沒有時間）
+function recordedText(seconds) {
+    const at = data && data.meta && !data.meta.synthetic ? Date.parse(data.meta.startedAt) : NaN;
+    return (Number.isFinite(at) ? whenText(at) + '，' : '') + '錄了 ' + (seconds < 60 ? '' : Math.floor(seconds / 60) + ' 分 ') + Math.floor(seconds % 60) + ' 秒';
+}
 
 // 疲勞分析、流暢度、穩定度：series 是 repSeries() 的結果（null：收起來）；寫法和首頁 main.js 的 showSummary 一樣
 function showAnalysis(series, workoutId) {
-    renderFatigue(fatigueBox, fatigueOf(series));
+    const fatigue = fatigueOf(series);
+    renderFatigue(fatigueBox, fatigue);
+    setRow($('rowFatigue'), shortFatigue(fatigue));
     const fluency = fluencyOf(series);
+    setRow($('rowFluency'), shortFluency(fluency));
     fluencyBox.hidden = !fluency;
     fluencyBox.textContent = fluencyLine(fluency);
     const stability = stabilityOf(series, workoutId);
     stabilityBox.hidden = !stability;
     stabilityBox.textContent = stabilityLine(stability);
+    setRow($('rowStability'), shortStability(stability));
+}
+// 成績（12/23 打磨 7）：和首頁按「結束」看到的同一張；s 是 null（沒選動作、沒數到）時收起來，message 寫原因
+function showScore(id, reps, judged, series, s, message) {
+    squatEmpty.hidden = !message;
+    squatEmpty.textContent = message;
+    scoreTop.hidden = analysisRows.hidden = !s;
+    if (!s) {
+        $('repPick').hidden = true;
+        squatSummary.textContent = '';      // 不留著上一個動作的那一句
+        return;
+    }
+    const unit = WORKOUTS[id].kind === 'hold' ? '次' : '下';
+    scoreCard.show({ s, marks: marksOf(id, reps), score: scoreAverage(id, reps, judged), fix: topFix(coachFacts(s, series), reps),
+        sway: shortStability(stabilityOf(series, id)), when: recordedText(analysis.times[analysis.times.length - 1] || 0) });
+    // 點長條看那一下的姿勢：先選分數最差的那一下；換一下時曲線圖跟著跳過去
+    renderRepPick($('repPick'), { workout: id, items: reps.map(r => ({ ...r, pose: replayFrame(r) })), scores: reps.map((r, k) => (judged && judged[k] ? repScore(id, r, judged[k].ai) : null)),
+        start: Math.max(0, worstIndex(id, reps, judged)), onPick: k => { stopPlaying(); selectTime(reps[k].bottom); } });
+    squatSummary.textContent = describe(s).join('。') + '。';
+    $('rowRepsName').textContent = '每一' + unit + '的圖表';
+    setRow($('rowReps'), unit === '下' ? '每下 ' + s.tempo + ' 秒' : s.count + ' 次');
+    setRow($('rowNumbers'), Number.isFinite(s.best) && unit === '下' ? '最低 ' + s.best + '°' : '');
+    setRow($('rowAi'), judged && judged.some(Boolean) ? shortAi(judged, unit) : null);
 }
 // AI 判斷（11/4，js/analysis/ai-judge.js）：每一下 AI 模型和規則各判成什麼（judgeReps，首頁的運動總結也用同一個）
 // 表格上面一句：AI 判成哪幾種各幾下、和規則一樣幾下、不一樣的是第幾下（aiLine，和首頁的運動總結一字不差）；
@@ -104,7 +149,7 @@ activityUse.addEventListener('click', () => {
 
 // 這一下最低點（rep.bottom，秒）前後 0.2 秒內最近的那一格平滑後的骨架 → 你這一下 vs 標準動作的圖（js/ui/pose-compare.js）
 // （重算的結果在 analysis.data：每一格的時間 t（秒）、平滑後的點 smooth、看不看得到 smoothVis、面向 facing）
-function replayPose(id, rep) {
+function replayFrame(rep) {
     const r = analysis && analysis.data;
     if (!r || !rep || typeof rep.bottom !== 'number' || !r.t || !r.t.length) return null;
     let i = 0;
@@ -114,7 +159,11 @@ function replayPose(id, rep) {
     const points = Array.from({ length: POINTS }, (_, j) => ({
         x: r.smooth[(i * POINTS + j) * 2], y: r.smooth[(i * POINTS + j) * 2 + 1], visibility: r.smoothVis[i * POINTS + j] ? 1 : 0
     }));
-    return userFigure(id, points, analysis.width, analysis.height, r.facing[i]);
+    return { landmarks: points, width: analysis.width, height: analysis.height, facing: r.facing[i] };
+}
+function replayPose(id, rep) {
+    const p = replayFrame(rep);
+    return p ? userFigure(id, p.landmarks, p.width, p.height, p.facing) : null;
 }
 
 function showAi(id, reps, judged) {
@@ -162,6 +211,8 @@ const tapeThigh = $('tapeThigh'), tapeShank = $('tapeShank');
 // 網址 ?workout=pushup 或以前的 ?lab=squat 可以直接指定
 const URL_PARAMS = new URLSearchParams(location.search);
 let jumped = false;   // 網址帶 #labCard 的，已經捲過去了
+let toResult = false;   // 剛選了檔案：算好之後捲到結果，第一眼就是做了幾下、對不對（換動作重算不捲）
+const glide = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 const URL_WORKOUT = isWorkout(URL_PARAMS.get('workout')) ? URL_PARAMS.get('workout') : URL_PARAMS.get('lab') === 'squat' ? 'squat' : '';
 const POINTS = 33;
 
@@ -274,6 +325,7 @@ async function load(name, source) {
     const id = ++requestId;
     setStatus('讀取中…');
     loadedSource = source;
+    toResult = true;
     parsedOnMain = null;
     try {
         let meta = null;
@@ -369,8 +421,11 @@ async function analyze() {
     // 首頁「3D 動作實驗室」連到 replay.html?demo#labCard（12/22）：內容出來之後才捲得到；只捲一次，之後選別的檔案不會又跳下去
     if (location.hash === '#labCard' && !jumped) {
         jumped = true;
+        toResult = false;
         requestAnimationFrame(() => $('labCard').scrollIntoView());
     }
+    if (toResult) requestAnimationFrame(() => squatCard.scrollIntoView({ behavior: glide() }));
+    toResult = false;
     setStatus('已讀取「' + data.name + '」，共 ' + rows.length + ' 格');
     showSummary();
     showStats();
@@ -440,18 +495,18 @@ function showSquats() {
     showActivity(w ? id : null);
     showAutoSegments();
     if (!w) {
-        squatSummary.textContent = '這個檔案錄製時沒有選動作（或選了「自由」）：在上面選一個動作，就能算次數、深度和錯誤';
         squatTable.replaceChildren();
         squatNote.textContent = '';
         renderRepChart(repChart, null);
         showAnalysis(null, null);
         showAi(null, [], null);
+        showScore(null, [], null, null, null, '這個檔案錄製時沒有選動作（或選了「自由」）：在上面選一個動作，就能算次數、深度和錯誤');
         return;
     }
     const s = summarize(id, reps, 0, 0);
     // 正面也數的動作（12/14 深蹲、弓箭步，12/22 伏地挺身）：正面拍也數得到次數
     const frontOk = FRONT_WORKOUTS.includes(id);
-    squatSummary.textContent = s ? describe(s).join('。') : '沒有偵測到完整的' + w.name + '（' + (frontOk ? '側面拍最好，正面拍只數次數' : '要側面拍')
+    const missing = s ? '' : '沒有偵測到完整的' + w.name + '（' + (frontOk ? '側面拍最好，正面拍只數次數' : '要側面拍')
         + '；每一下都要伸直再彎下去' + (id === 'pushup' || id === 'plank' ? '，而且要趴著' : '') + '）';
     // 棒式：錄製開始時已經在撐了（11/1 保養，資料一致性）：第 1 次是從檔案的第一格開始（差不到 0.5 秒，AI 要一兩格才認得出趴好），
     // 按錄製前撐的秒數沒錄到，這一次的秒數、晃動會比運動完首頁的總結少一點；寫出來才知道為什麼和首頁不一樣
@@ -468,10 +523,12 @@ function showSquats() {
         + '；斜側面角度誤差約 10°，僅供參考。曲線圖上的虛線是每一下最低（棒式是開始）的時間點。';
     // 每一下的圖表：和首頁的運動總結同一套數字和畫法；下面的表格比較詳細，圖表就不再附表格
     const series = s ? repSeries(id, reps) : null;
+    analysis.series = series;
     renderRepChart(repChart, series, { table: false });
     showAnalysis(series, id);
     const judged = judgeReps(id, reps);
     showAi(id, reps, judged);
+    showScore(id, reps, judged, series, s, missing);
     // 深蹲（重心算的動作）多一欄「重心（最低時）」，放在錯誤前面；有 AI 模型的動作最後多一欄「AI 判斷（把握）」（11/4），
     // 前面一欄「AI 評分」（11/10，0～100 分，和首頁運動中提示的分數一樣）
     const balanced = BALANCE.workouts.includes(id);
@@ -510,7 +567,11 @@ function showSquats() {
         });
         // 點一列（或用鍵盤選到後按 Enter）跳到那一下最低的時間（棒式跳到開始）
         const at = hold ? r.start : r.bottom;
-        const jump = () => { stopPlaying(); selectTime(at); };
+        const jump = () => {
+            stopPlaying();
+            selectTime(at);
+            chart.scrollIntoView({ block: 'center', behavior: glide() });   // 曲線在表格下面，看不到的話按了像沒反應
+        };
         tr.addEventListener('click', jump);
         tr.addEventListener('keydown', e => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -1104,8 +1165,14 @@ drop.addEventListener('drop', e => {
     drop.classList.remove('over');
     readFile(e.dataTransfer.files[0]);
 });
-$('demoSide').addEventListener('click', () => load('合成示範_側面深蹲.json', JSON.stringify(makeDemoRecording({ yaw: 8 }))));
-$('demoFront').addEventListener('click', () => load('合成示範_正面深蹲.json', JSON.stringify(makeDemoRecording({ yaw: 85 }))));
+// 合成示範是深蹲：寫好動作，按了就看得到結果，不用再選一次（12/23）
+const demoFile = yaw => {
+    const rec = makeDemoRecording({ yaw });
+    rec.meta.workout = 'squat';
+    return JSON.stringify(rec);
+};
+$('demoSide').addEventListener('click', () => load('合成示範_側面深蹲.json', demoFile(8)));
+$('demoFront').addEventListener('click', () => load('合成示範_正面深蹲.json', demoFile(85)));
 aspectSelect.addEventListener('change', () => { if (data) analyze(); });  // 只重算，不用重新讀檔
 
 // 捲尺長度：改了就重算表格；記在這個瀏覽器裡（同一個人錄好幾段不用重填），讀寫失敗（無痕模式等）就算了

@@ -88,7 +88,7 @@ test('重播分析：錄製時沒選動作的檔案寫 AI 猜的（和 node 算�
         await page.waitForFunction(() => !document.getElementById('squatCard').hidden && !document.getElementById('activityRow').hidden, null, { timeout: 60000 });
         assert.equal(await page.textContent('#activityBox'), await expectedLine(text, null));
         assert.equal(await page.textContent('#activityUse'), '用弓箭步分析');
-        assert.match(await page.textContent('#squatSummary'), /^這個檔案錄製時沒有選動作/);
+        assert.match(await page.textContent('#squatEmpty'), /^這個檔案錄製時沒有選動作/);
         assert.equal(await page.evaluate(() => document.getElementById('autoSegBox').hidden), true, '只做一個動作：不寫 AI 全自動分段');
         await page.click('#activityUse');
         await page.waitForFunction(() => document.getElementById('squatSummary').textContent.startsWith('弓箭步'), null, { timeout: 60000 });
@@ -97,7 +97,7 @@ test('重播分析：錄製時沒選動作的檔案寫 AI 猜的（和 node 算�
         assert.equal(await page.evaluate(() => document.getElementById('activityUse').hidden), true, '和分析的動作一樣：沒有按鈕');
         // 選了別的動作：寫不一樣，按鈕再出現
         await page.selectOption('#workoutPick', 'squat');
-        await page.waitForFunction(() => document.getElementById('squatSummary').textContent.startsWith('深蹲') || document.getElementById('squatSummary').textContent.startsWith('沒有偵測到完整的深蹲'), null, { timeout: 60000 });
+        await page.waitForFunction(() => document.getElementById('squatSummary').textContent.startsWith('深蹲') || document.getElementById('squatEmpty').textContent.startsWith('沒有偵測到完整的深蹲'), null, { timeout: 60000 });
         assert.equal(await page.textContent('#activityBox'), await expectedLine(text, 'squat'));
         assert.equal(await page.textContent('#activityUse'), '用弓箭步分析');
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));

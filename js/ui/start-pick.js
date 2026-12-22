@@ -9,6 +9,8 @@
 //   自由模式：最下面那一行小字「只看骨架」（按了直接開，模型用進階設定選的；首次打開沒選過動作時也是這樣，
 //   大按鈕要先選動作，第一眼就不會只看到一個「開始」而進了不計次的自由模式）
 // 選的是某個動作時，最下面另外一行小字（#freeBtn）可以改用自由模式（按了直接開，和以前一樣）
+// 「AI 全自動」打開時（12/23）：自由模式不是「不計次」，AI 認出動作就自己開始數。按鈕放到四個大按鈕下面、寫「直接開始」，
+// 打開這個功能的人不用再去最下面找一行寫著「不計次」的小字
 import { WORKOUTS, getWorkout, setWorkout, onWorkoutChange, formatSeconds } from '../analysis/workouts.js';
 
 export const PICKS = ['squat', 'pushup', 'plank', 'lunge'];
@@ -16,11 +18,13 @@ export const PICKS = ['squat', 'pushup', 'plank', 'lunge'];
 // 手機 320 寬時按鈕裡大約放得下 7 個字：太長會擠成兩行
 export const SUB = { squat: '計次 · 看膝蓋', pushup: '計次 · 看手肘', plank: '計時 · 一直線', lunge: '計次 · 看膝蓋' };
 export const FREE_TEXT = '只看骨架（自由模式，不計次）';
+export const AUTO_TEXT = '直接開始 · AI 認動作';
 
 // 目前選的動作 → #startBtn 放哪裡、寫什麼（認不得的代號當作自由模式）
 // model：會用哪一個 AI（js/ui/model-pick.js 的 choiceLabel，例如「MediaPipe lite」）；空的就只寫「開始深蹲」
-export function startLook(id, model) {
-    if (!PICKS.includes(id)) return { place: 'free', text: FREE_TEXT };
+// auto：「AI 全自動」開著
+export function startLook(id, model, auto = false) {
+    if (!PICKS.includes(id)) return auto ? { place: 'auto', text: AUTO_TEXT } : { place: 'free', text: FREE_TEXT };
     const name = '開始' + WORKOUTS[id].name;
     return { place: id, text: typeof model === 'string' && model ? name + ' · ' + model : name };
 }
@@ -34,9 +38,9 @@ export function lastText(history, id) {
 }
 
 // grid：四個大按鈕（index.html 裡就有，12/22 起不用程式放進來，載入時下面的東西才不會往下跳）；quick：四個大按鈕下面那一行（「開始深蹲 · MediaPipe lite」）；freeLine：最下面那一行小字的框
-// modelText()：現在選的 AI 的名字；history()：這台裝置的運動紀錄（按鈕上寫「上次 10 下」）；onPick(button)：按了某個動作（main.js 從這顆按鈕轉場到選 AI 的畫面）
-// 回傳 { setDisabled(on), refresh() }：setDisabled 是這個瀏覽器不能開鏡頭時，全部的按鈕一起變灰；refresh 是換了 AI 時重寫按鈕上的字
-export function setupStartPick({ grid, quick, freeLine, startBtn, freeBtn, modelText, history, onPick }) {
+// modelText()：現在選的 AI 的名字；auto()：「AI 全自動」有沒有開著；history()：這台裝置的運動紀錄（按鈕上寫「上次 10 下」）；onPick(button)：按了某個動作（main.js 從這顆按鈕轉場到選 AI 的畫面）
+// 回傳 { setDisabled(on), refresh() }：setDisabled 是這個瀏覽器不能開鏡頭時，全部的按鈕一起變灰；refresh 是換了 AI、開關「AI 全自動」時重寫按鈕上的字
+export function setupStartPick({ grid, quick, freeLine, startBtn, freeBtn, modelText, auto, history, onPick }) {
     const buttons = new Map();
     for (const id of PICKS) {
         const button = grid.querySelector('[data-workout="' + id + '"]');
@@ -53,7 +57,7 @@ export function setupStartPick({ grid, quick, freeLine, startBtn, freeBtn, model
     });
 
     function render() {
-        const look = startLook(getWorkout().id, modelText ? modelText() : '');
+        const autoOn = !!(auto && auto()), look = startLook(getWorkout().id, modelText ? modelText() : '', autoOn);
         // 上次選的那個：白框、右上角打勾（css/style.css 的 .current::after，只給看的；螢幕閱讀器念 aria-current 的「目前的項目」）
         for (const [id, button] of buttons) {
             const on = id === look.place;
@@ -72,7 +76,11 @@ export function setupStartPick({ grid, quick, freeLine, startBtn, freeBtn, model
             if (startBtn.parentNode !== quick) quick.append(startBtn);
         }
         quick.hidden = look.place === 'free';
-        freeBtn.hidden = look.place === 'free';
+        // 主程式接手了：不用再留位置（js/ui/first-paint.js；以前改用自由模式後，四個大按鈕下面會留一塊空白）
+        document.documentElement.classList.remove('has-pick');
+        freeBtn.hidden = look.place === 'free' || look.place === 'auto';
+        const free = autoOn ? AUTO_TEXT : FREE_TEXT;
+        if (freeBtn.textContent !== free) freeBtn.textContent = free;
     }
     onWorkoutChange(render);
     render();

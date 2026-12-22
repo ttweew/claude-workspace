@@ -2,7 +2,7 @@
 // 只用合成資料：受測者的真人錄製檔不放進專案
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setResult, markRedos, summarizeReport, ratioText, countedText, verdictText, reportCsv, ruleTables, labelCounts, modelText } from '../js/data/test-report.js';
+import { setResult, markRedos, summarizeReport, headline, ratioText, countedText, verdictText, reportCsv, ruleTables, labelCounts, modelText } from '../js/data/test-report.js';
 import { scores, percentText, addCounts, cleanCounts } from '../js/data/metrics.js';
 import { readFileSync } from 'node:fs';
 import { readZip } from '../js/data/unzip.js';
@@ -60,7 +60,31 @@ test('重錄的組以最後一次為準；整體統計不算重錄的；比例�
     assert.deepEqual([sag.caught, sag.total, sag.kind], [1, 1, 'hold']);
     assert.deepEqual(s.falseAlarms, { reps: 1, of: 20, holds: 0, holdSets: 1 });
     assert.equal(ratioText(9, 10), '9／10（90%）');
+    assert.equal(ratioText(33, 40, '下'), '33／40 下（82.5%）');
     assert.equal(ratioText(0, 0), '—');
+    // 三個大數字：都是越高越好；棒式的單位是一組，不加進來
+    assert.deepEqual(headline(s).map(h => [h.label, h.rate, h.of]),
+        [['次數剛好', 1, '4／4 組'], ['做錯的，有抓到', .9, '9／10 下'], ['做對的，沒被說錯', .95, '19／20 下']]);
+    // 整批都是棒式：用組算；沒有「次數剛好」。沒有資料：一個都沒有
+    assert.deepEqual(headline(summarizeReport(rows.filter(r => r.workout === 'plank'))).map(h => [h.label, h.rate, h.of]),
+        [['做錯的，有抓到', 1, '1／1 組'], ['做對的，沒被說錯', 1, '1／1 組']]);
+    assert.deepEqual(headline(summarizeReport([])), []);
+});
+
+test('YOLO 沒有腳的點：故意腳跟離地的組寫「判斷不了」，不算沒抓到（清單、大數字、每一組、CSV 都一樣）', () => {
+    const heel = setResult(info('squat', 'heel'), reps('', '', '', '', ''), 'reps', 1, 'a.json', 'yolo-n');
+    const lean = setResult(info('squat', 'lean'), reps('lean', 'lean', 'lean', '', 'lean'), 'reps', 2, 'b.json', 'yolo-n');
+    assert.equal(heel.blind, true);
+    assert.equal(verdictText(heel), 'YOLO 判斷不了');
+    assert.equal(verdictText(lean), '抓到 4／5 下');
+    const s = summarizeReport([heel, lean]);
+    assert.deepEqual(s.errors.map(e => [e.condition, e.caught, e.total]), [['lean', 4, 5]]);
+    assert.deepEqual(s.skipped, [{ workout: 'squat', condition: 'heel', name: heel.conditionName, sets: 1 }]);
+    assert.deepEqual(headline(s).map(h => h.of), ['2／2 組', '4／5 下']);
+    assert.ok(reportCsv([heel]).split('\r\n')[1].includes(',對,判斷不了,,'), reportCsv([heel]));
+    // 同一種錯用 MediaPipe 錄的照樣算
+    const seen = setResult(info('squat', 'heel'), reps('heel', '', '', '', ''), 'reps', 3, 'c.json', 'lite');
+    assert.deepEqual(summarizeReport([seen]).errors.map(e => [e.caught, e.total]), [[1, 5]]);
 });
 
 test('報表 CSV：Excel 打得開（BOM）；檔名開頭是 = 時不會被當成公式；有逗號的加引號', () => {

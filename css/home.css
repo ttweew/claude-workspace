@@ -28,7 +28,7 @@
 .home .intro {
     max-width: none;
     font-size: 16px;
-    text-wrap: balance;
+    text-wrap-style: balance;
 }
 .hero-art {
     display: none;   /* 手機不放：四個動作的按鈕上就有火柴人 */

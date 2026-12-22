@@ -70,7 +70,7 @@ test('被改壞的錄製檔丟進重播分析：AI 的幾段不會出錯、不�
                 await page.selectOption('#workoutPick', pick);
                 // 用深蹲重新分析完了（總結不再是「錄製時沒有選動作」）
                 await page.waitForFunction(() => /^已讀取/.test(document.getElementById('loadStatus').textContent)
-                    && !/沒有選動作/.test(document.getElementById('squatSummary').textContent), null, { timeout: 60000 });
+                    && !/沒有選動作/.test(document.getElementById('squatEmpty').textContent), null, { timeout: 60000 });
                 await page.waitForTimeout(300);
             }
             const text = await page.evaluate(() => {

@@ -6,6 +6,6 @@
         var root = document.documentElement, picked = new URLSearchParams(location.search).get('workout') || localStorage.getItem('workout');
         var list = JSON.parse(localStorage.getItem('workoutHistory') || '[]');
         if (Array.isArray(list) && list.length) root.classList.add('has-last');
-        if (['squat', 'pushup', 'plank', 'lunge'].indexOf(picked) >= 0) root.classList.add('has-pick');
+        if (['squat', 'pushup', 'plank', 'lunge'].indexOf(picked) >= 0 || localStorage.getItem('aiAuto') === '1') root.classList.add('has-pick');
     } catch (e) { /* 當作第一次來 */ }
 })();

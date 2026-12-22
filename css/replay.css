@@ -31,6 +31,73 @@
     font-size: 18px;
 }
 
+/* 標題和右邊的選單排一行，窄的時候換行 */
+.card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-bottom: 12px;
+}
+.card-head h2 {
+    margin: 0;
+}
+
+/* ---------- 成績（12/23 打磨 7）：和首頁的成績單同一套，樣式在 score.css；這裡只管放在卡片裡的樣子 ---------- */
+/* 卡片本身就是 --surface：裡面的小塊用亮一階的 --surface-2 才看得出是一塊 */
+.score-top .rs-tiles, .replay .rep-pick, .replay .rs-rows {
+    background: var(--surface-2);
+}
+.replay .rp-line span {
+    background: var(--surface-2);
+}
+.score-top[hidden], .replay .rs-rows[hidden] {
+    display: none;
+}
+.score-top {
+    display: grid;
+    gap: 16px;
+    margin-top: 16px;
+}
+.score-side {
+    align-self: center;
+}
+.score-side .rs-tiles {
+    margin-top: 0;
+}
+@media (min-width: 760px) {
+    .score-top {
+        grid-template-columns: 280px minmax(0, 1fr);
+        gap: 32px;
+    }
+}
+/* 電腦：長條在左、姿勢在右，不用留一大片空白 */
+@media (min-width: 760px) {
+    .replay .rep-pick:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        grid-template-rows: auto 1fr auto;
+        column-gap: 28px;
+    }
+    .replay .rp-words { grid-row: 2 / span 2; min-height: 0; }
+    .replay .rp-art { grid-area: 1 / 2 / span 2 / 3; max-height: none; margin-top: 0; }
+    .replay .rp-key { grid-area: 3 / 2; }
+}
+/* 每一下的表格欄位多，手機上左右捲；第一欄「第幾下」留在左邊，捲到後面還知道是哪一下 */
+#squatTable th:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--surface);
+}
+/* 表格、詳細分析之間的距離 */
+#squatCard .table-wrap {
+    margin-top: 16px;
+}
+.replay .rs-row > summary {
+    font-weight: 400;
+}
+
 /* 選擇檔案：整塊都可以點，也可以把檔案拖進來 */
 .drop {
     display: grid;
@@ -161,6 +228,7 @@
 .load-status {
     margin: 10px 0 0;
     color: var(--muted);
+    overflow-wrap: anywhere;      /* 檔名很長、中間沒有空格：小手機上會把整頁撐寬 */
 }
 .load-status.error {
     color: var(--danger);
@@ -173,11 +241,15 @@
     background: rgba(255, 200, 87, 0.12);
     color: #FFC857;
 }
+/* 首頁舊的總結用同一個名字（style.css 的綠框、綠底）：綠色只留給做對，這裡拿掉 */
 .summary {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: 10px;
     margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
 }
 .summary div {
     padding: 10px 12px;
@@ -356,6 +428,11 @@
 .table-wrap {
     overflow-x: auto;
 }
+/* 表格的框可以用鍵盤捲動（手機上表格比畫面寬，axe-core 的 scrollable-region-focusable）：按 Tab 到這裡時看得出來 */
+.table-wrap:focus-visible {
+    outline: 3px solid var(--info);
+    outline-offset: 2px;
+}
 .stats {
     width: 100%;
     border-collapse: collapse;
@@ -446,6 +523,7 @@
 .activity-row .activity-line {
     flex: 1 1 240px;
     margin: 0;
+    color: var(--muted);     /* 參考用的：和分析的動作不一樣時，右邊的按鈕才是重點 */
 }
 .jump-row {
     cursor: pointer;

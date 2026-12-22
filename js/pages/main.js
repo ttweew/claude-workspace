@@ -39,7 +39,7 @@ import { setupGrowth } from '../ui/growth-chart.js';
 import { setupCoach } from '../ui/coach-view.js';
 import { coachFacts, topFix } from '../analysis/coach.js';
 import { marksOf, savedMarks, savedScore, shortFatigue, shortFluency, shortStability, shortAi } from '../analysis/score-card.js';
-import { setupScoreCard, setupLastCard } from '../ui/score-card.js';
+import { setupScoreCard, setupLastCard, setRow as setRowOf } from '../ui/score-card.js';
 import { renderRepPick } from '../ui/rep-pick.js';
 import { setupResultScreen } from '../ui/result-screen.js';
 import { setupStartPick } from '../ui/start-pick.js';
@@ -1218,7 +1218,7 @@ const aiAutoToggle = document.getElementById('aiAutoToggle');
 const activityMeter = new ActivityMeter();
 const activityDisplay = new ActivityDisplay();
 const aiAutoSwitch = new AutoSwitch();
-// 首頁「AI 全自動」開關：預設關（AI 是用合成的火柴人訓練的示範，可能認錯），會記住；實測模式不用（每一組由主持人選）
+// 首頁「AI 全自動」開關：預設關（12/23 起用公開資料的真人訓練，還沒在真的手機上試過；棒式有時認不出來），會記住；實測模式不用（每一組由主持人選）
 const AI_AUTO_KEY = 'aiAuto';
 let aiAutoOn = false;
 try { aiAutoOn = localStorage.getItem(AI_AUTO_KEY) === '1'; } catch (err) { /* 不能讀就用預設（關） */ }
@@ -1227,6 +1227,7 @@ aiAutoToggle.addEventListener('change', () => {
     aiAutoOn = aiAutoToggle.checked;
     try { localStorage.setItem(AI_AUTO_KEY, aiAutoOn ? '1' : '0'); } catch (err) { /* 不能存就這次有效 */ }
     resetActivity();
+    if (startPick) startPick.refresh();      // 首頁的「直接開始 · AI 認動作」
 });
 // 智慧課表進行中也不用：課表已經知道現在做哪一個，不用猜（真人的棒式還沒有資料可以訓練，照課表換比較穩）
 const aiAutoAllowed = () => aiAutoOn && hasActivityModel() && !testMode.on && !plan;
@@ -1927,13 +1928,8 @@ function showSummary(s, previous, { fromDemo = false, series = null, goal = null
     showHistory();
 }
 
-// 成績單的一列：value 是右邊短短的結果；null 表示這次沒有這一項，整列不出現。換了一次成績單，打開的列都收起來
-function setRow(id, value) {
-    const row = document.getElementById(id);
-    row.hidden = value === null;
-    row.open = false;
-    row.querySelector('.rs-val').textContent = value || '';
-}
+// 成績單的一列（js/ui/score-card.js，重播分析也用）
+const setRow = (id, value) => setRowOf(document.getElementById(id), value);
 // 要量寬度才畫得準的圖：成績單打開之後（量得到寬度）再畫一次
 function drawCharts() {
     const { s, series, goal, card } = shownSummary;
@@ -2578,6 +2574,7 @@ setupTestCard(testMode, mode => {
     testMode = mode;
     showTestBar();
     showPlanBlock();
+    if (startPick) startPick.refresh();      // 實測模式不用 AI 全自動
 });
 
 // ---------- 錄影（10/20 使用者要求：像手機相機一樣開始、暫停、結束；每一段自動存進錄製檔） ----------
@@ -3305,6 +3302,7 @@ startPick = setupStartPick({
     startBtn,
     freeBtn: document.getElementById('freeBtn'),
     modelText: () => choiceLabel(getModelChoice()),
+    auto: () => aiAutoAllowed(),
     history: loadHistory,
     onPick: button => modelScreen.open(button)
 });

@@ -22,6 +22,7 @@ window.addEventListener('hashchange', openFromHash);
 openFromHash();
 
 // 實測任務卡：做完的項目打勾（只存在這台裝置上）
+setupTaskCard({ root: $('tryCard'), progress: $('tryProgress'), reset: $('tryReset'), key: 'tryTasks', finished: '全部試完了！把截圖和想法傳到群組' });
 setupTaskCard({ root: $('taskCard'), progress: $('taskProgress'), reset: $('taskReset') });
 const MARK = { true: '✓', false: '✕' };
 let report = '';

@@ -32,6 +32,7 @@
     <!-- 換頁時新的一頁淡入（12/22）：這一行要直接寫在每一頁裡。放在 css/style.css 時瀏覽器太早判斷「這一頁沒有開」，一次都不會淡入（量過） -->
     <style>@view-transition { navigation: auto; }</style>
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/score.css">
     <link rel="stylesheet" href="css/replay.css">
 </head>
 <body>
@@ -103,10 +104,83 @@
         </section>
 
         <div id="result" hidden>
-            <section class="card" aria-labelledby="summaryTitle">
-                <h2 id="summaryTitle">摘要</h2>
+            <!-- 動作分析（12/23 第二輪打磨 7 搬到最上面）：打開檔案第一眼要看到的是做了幾下、對不對；曲線、統計、檔案資訊排在後面。
+                 用錄製時選的運動模式算次數、深度、錯誤（和鏡頭畫面同一套），也可以自己選 -->
+            <section id="squatCard" class="card" aria-labelledby="squatTitle" hidden>
+                <div class="card-head">
+                    <h2 id="squatTitle">動作分析</h2>
+                    <label class="workout-pick">分析哪個動作
+                        <select id="workoutPick">
+                            <option value="auto">錄製時選的</option>
+                            <option value="squat">深蹲</option>
+                            <option value="pushup">伏地挺身</option>
+                            <option value="plank">棒式</option>
+                            <option value="lunge">弓箭步</option>
+                        </select>
+                    </label>
+                </div>
                 <p id="synthNote" class="synth-note" hidden></p>
-                <dl id="summary" class="summary"></dl>
+                <!-- AI 自動辨識動作（11/8，js/analysis/activity.js）：AI 猜這段錄影在做什麼（各猜了幾秒）；和分析的動作不一樣時一鍵改用 AI 猜的 -->
+                <div id="activityRow" class="activity-row" hidden>
+                    <p id="activityBox" class="fluency activity-line"></p>
+                    <button id="activityUse" type="button" hidden></button>
+                </div>
+                <!-- AI 全自動分段（11/8 追加 3，js/analysis/auto-segments.js）：自由模式錄的影片做了好幾個動作，照首頁 AI 全自動的做法分段 -->
+                <p id="autoSegBox" class="fluency activity-line" hidden></p>
+                <!-- 沒有選動作、沒有數到任何一下時寫在這裡 -->
+                <p id="squatEmpty" class="squat-summary" hidden></p>
+                <!-- 成績：和首頁的成績單同一套（js/ui/score-card.js、css/score.css），同一次運動兩邊的圓環、分數、下次先改哪一件事都一樣 -->
+                <div id="scoreTop" class="score-top" hidden>
+                    <div class="score-ring">
+                        <div class="rs-head">
+                            <h3 id="rsName"></h3>
+                            <p id="rsWhen"></p>
+                        </div>
+                        <div class="rs-ring">
+                            <svg id="rsRing" class="ring" viewBox="0 0 240 240" role="img"></svg>
+                            <div class="rs-big">
+                                <p class="rs-count"><span id="rsCount">0</span><span id="rsUnit" class="rs-unit"></span></p>
+                                <p id="rsGoal" class="rs-goal" hidden><span id="rsGoalText"></span></p>
+                            </div>
+                        </div>
+                        <ul id="rsLegend" class="rs-legend"></ul>
+                    </div>
+                    <div class="score-side">
+                        <dl id="rsTiles" class="rs-tiles"></dl>
+                        <p id="rsNews" class="rs-news" hidden><span id="rsNewsText"></span></p>
+                        <section id="rsFix" class="rs-fix" aria-labelledby="rsFixHead" hidden>
+                            <h4 id="rsFixHead"></h4>
+                            <p id="rsFixTitle" class="rs-fix-title"></p>
+                            <p id="rsFixWhy" class="rs-fix-why"></p>
+                        </section>
+                    </div>
+                </div>
+                <!-- 點長條看那一下的姿勢（js/ui/rep-pick.js，和首頁的成績單同一個）；下面的曲線圖也跟著跳到那一下 -->
+                <section id="repPick" class="rep-pick" aria-label="每一下" hidden></section>
+                <div class="table-wrap" tabindex="0" role="region" aria-label="每一下的數字（表格，可以左右捲動）">
+                    <table id="squatTable" class="stats"></table>
+                </div>
+                <!-- 詳細分析：和首頁的成績單一樣，一列一種，右邊是短短的結果，點開看完整的一句（同一個錄製檔兩邊寫的一字不差） -->
+                <div id="analysisRows" class="rs-rows" hidden>
+                    <details class="rs-row" id="rowNumbers"><summary><span>這次的數字</span><span class="rs-val"></span></summary><p id="squatSummary" class="fluency"></p></details>
+                    <!-- 每一下的圖表（10/27，js/ui/rep-chart.js）：每下幾秒、棒式每一次撐幾秒；和首頁的運動總結同一套 -->
+                    <details class="rs-row" id="rowReps"><summary><span id="rowRepsName">每一下的圖表</span><span class="rs-val"></span></summary><div id="repChart" class="rep-chart" hidden></div></details>
+                    <!-- 動作流暢度（10/29）、疲勞分析（10/28）、動作穩定度（10/30） -->
+                    <details class="rs-row" id="rowFluency"><summary><span>節奏</span><span class="rs-val"></span></summary><p id="fluencyBox" class="fluency" hidden></p></details>
+                    <details class="rs-row" id="rowFatigue"><summary><span>後半段</span><span class="rs-val"></span></summary><div id="fatigueBox" class="fatigue" hidden></div></details>
+                    <details class="rs-row" id="rowStability"><summary><span>身體晃動</span><span class="rs-val"></span></summary><p id="stabilityBox" class="fluency" hidden></p></details>
+                    <!-- AI 判斷（11/4，js/analysis/ai-judge.js）：AI 模型和規則各判成什麼、一樣幾下；實測模式錄的再寫各猜對幾下
+                         AI 評分（11/10）、AI 解釋（11/11，每一下的平常收起來）；
+                         你這一下 vs 標準動作（11/12，js/ui/pose-compare.js）：分數最差的那一下最低點的骨架和示範動畫並排（和首頁的運動總結同一下） -->
+                    <details class="rs-row" id="rowAi"><summary><span>AI 怎麼判的</span><span class="rs-val"></span></summary>
+                        <p id="aiBox" class="fluency ai-line" hidden></p>
+                        <p id="scoreBox" class="fluency ai-line" hidden></p>
+                        <p id="explainBox" class="fluency ai-line" hidden></p>
+                        <details id="explainMore" class="explain-more" hidden><summary>每一下 AI 為什麼這樣判</summary><ol id="explainList"></ol></details>
+                        <div id="poseCompareBox" class="pose-compare" hidden></div>
+                    </details>
+                </div>
+                <p id="squatNote" class="note"></p>
             </section>
 
             <section class="card" aria-labelledby="chartTitle">
@@ -151,50 +225,9 @@
                 </div>
             </section>
 
-            <!-- 動作分析：用錄製時選的運動模式算次數、深度、錯誤（和鏡頭畫面同一套），也可以自己選 -->
-            <section id="squatCard" class="card" aria-labelledby="squatTitle" hidden>
-                <h2 id="squatTitle">動作分析</h2>
-                <label class="workout-pick">分析哪個動作
-                    <select id="workoutPick">
-                        <option value="auto">錄製時選的</option>
-                        <option value="squat">深蹲</option>
-                        <option value="pushup">伏地挺身</option>
-                        <option value="plank">棒式</option>
-                        <option value="lunge">弓箭步</option>
-                    </select>
-                </label>
-                <!-- AI 自動辨識動作（11/8，js/analysis/activity.js）：AI 猜這段錄影在做什麼（各猜了幾秒）；和分析的動作不一樣時一鍵改用 AI 猜的 -->
-                <div id="activityRow" class="activity-row" hidden>
-                    <p id="activityBox" class="fluency activity-line"></p>
-                    <button id="activityUse" type="button" hidden></button>
-                </div>
-                <!-- AI 全自動分段（11/8 追加 3，js/analysis/auto-segments.js）：自由模式錄的影片做了好幾個動作，照首頁 AI 全自動的做法分段 -->
-                <p id="autoSegBox" class="fluency activity-line" hidden></p>
-                <p id="squatSummary" class="squat-summary"></p>
-                <!-- 疲勞分析、動作流暢度、動作穩定度（11/1）：和首頁的運動總結同一套（js/ui/fatigue-view.js、js/analysis/fluency.js、stability.js），
-                     同一個錄製檔兩邊寫的一樣 -->
-                <div id="fatigueBox" class="fatigue" hidden></div>
-                <p id="fluencyBox" class="fluency" hidden></p>
-                <p id="stabilityBox" class="fluency" hidden></p>
-                <!-- AI 判斷（11/4，js/analysis/ai-judge.js）：AI 模型和規則各判成什麼、一樣幾下；實測模式錄的再寫各猜對幾下 -->
-                <p id="aiBox" class="fluency ai-line" hidden></p>
-                <p id="scoreBox" class="fluency ai-line" hidden></p>
-                <p id="explainBox" class="fluency ai-line" hidden></p>
-                <!-- AI 解釋（11/11）：每一下 AI 為什麼這樣判（平常收起來，表格旁邊放不下這麼長的字） -->
-                <details id="explainMore" class="explain-more" hidden><summary>每一下 AI 為什麼這樣判</summary><ol id="explainList"></ol></details>
-                <!-- 你這一下 vs 標準動作（11/12，js/ui/pose-compare.js）：分數最差的那一下最低點的骨架和示範動畫並排（和首頁的運動總結同一下） -->
-                <div id="poseCompareBox" class="pose-compare" hidden></div>
-                <!-- 每一下的圖表（10/27，js/ui/rep-chart.js）：和首頁的運動總結同一套 -->
-                <div id="repChart" class="rep-chart" hidden></div>
-                <div class="table-wrap">
-                    <table id="squatTable" class="stats"></table>
-                </div>
-                <p id="squatNote" class="note"></p>
-            </section>
-
             <section class="card" aria-labelledby="statsTitle">
                 <h2 id="statsTitle">統計</h2>
-                <div class="table-wrap">
+                <div class="table-wrap" tabindex="0" role="region" aria-label="每個關節的統計（表格，可以左右捲動）">
                     <table id="stats" class="stats"></table>
                 </div>
                 <p class="note">「抖動」＝相鄰兩格角度平均差幾度，越小越穩。「原始」是 MediaPipe 直接輸出、沒經過平滑的點算出來的，用來和畫面上的（平滑後）比較。</p>
@@ -209,14 +242,19 @@
                     <label>大腿（髖到膝）<input id="tapeThigh" type="number" inputmode="decimal" min="10" max="100" step="0.5" placeholder="—"></label>
                     <label>小腿（膝到踝）<input id="tapeShank" type="number" inputmode="decimal" min="10" max="100" step="0.5" placeholder="—"></label>
                 </div>
-                <div class="table-wrap">
+                <div class="table-wrap" tabindex="0" role="region" aria-label="骨頭長度（表格，可以左右捲動）">
                     <table id="boneTable" class="stats"></table>
                 </div>
                 <p class="note">單位是公分。每一格上面是長度（整段錄影的中間值），下面「±」是變動（中間 8 成的格子上下差多少，越小越穩）；綠色＝比較好的那一份。<strong>變動小不代表準</strong>：填了捲尺長度，下面就改成「和捲尺差幾公分」，這才知道準不準（實驗 D）。</p>
-                <div class="table-wrap">
+                <div class="table-wrap" tabindex="0" role="region" aria-label="膝蓋角度（表格，可以左右捲動）">
                     <table id="kneeTable" class="stats"></table>
                 </div>
                 <p id="kneeNote" class="note"></p>
+            </section>
+
+            <section class="card" aria-labelledby="summaryTitle">
+                <h2 id="summaryTitle">這個檔案</h2>
+                <dl id="summary" class="summary"></dl>
             </section>
 
             <section class="card" aria-labelledby="exportTitle">

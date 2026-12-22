@@ -191,6 +191,7 @@ test('網址指定的動作不自動跳出；進階設定選的大小跟著寫�
     await page.click('#freeBtn');
     await page.waitForFunction(() => !document.getElementById('stage').hidden, null, { timeout: 10000 });
     assert.deepEqual(await home(page), { quick: false, start: '只看骨架（自由模式，不計次）', current: [] });
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('quickLine')).display), 'none', '不留一塊空白');
     assert.deepEqual(page.errors, []);
     await context.close();
 });

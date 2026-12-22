@@ -6,7 +6,7 @@
 import { WORKOUTS, isWorkout } from '../analysis/workouts.js';
 import { errorShort, errorRule } from '../analysis/form.js';
 import { isModelKey, familyOf, hasFeet, profileOf } from '../ai/models.js';
-import { addCounts, scores } from './metrics.js';
+import { addCounts, scores, percentText } from './metrics.js';
 
 // 一組的結果
 // info：testInfo(meta)；items：analyzeRecording 的 reps（棒式是每一次撐的 { seconds, errors }）；kind：'reps' 或 'hold'
@@ -75,16 +75,22 @@ const judgedExpected = r => Math.max(r.caught, r.expected - frontOf(r));
 // 整體統計（不算重錄的）
 //   count：計次的組，次數完全正確幾組／幾組
 //   errors：每一種錯誤（故意做錯的組）抓到幾下／應該幾下；棒式是抓到幾組／幾組
+//   skipped：這個模型判斷不了的組（setResult 的 blind，例如用 YOLO 錄的故意腳跟離地）：不算抓到、也不算漏掉，另外列出幾組
+//     （12/23 以前算成「抓到 0／5」，和下面四個指標寫的「沒有算進來」對不起來）
 //   falseAlarms：做對的組，被報錯的下數／網站算到的下數；棒式是被報錯的組數／組數
 //   people：受測者代號
 export function summarizeReport(rows) {
     const used = rows.filter(r => !r.redo);
     const reps = used.filter(r => r.kind === 'reps');
     const holds = used.filter(r => r.kind === 'hold');
-    const errors = {};
+    const errors = {}, skipped = {};
     for (const r of used) {
         if (r.caught === null) continue;
         const key = r.workout + '|' + r.condition;
+        if (r.blind) {
+            (skipped[key] ||= { workout: r.workout, condition: r.condition, name: r.conditionName, sets: 0 }).sets++;
+            continue;
+        }
         const e = errors[key] || (errors[key] = { workout: r.workout, condition: r.condition, name: r.conditionName, kind: r.kind, caught: 0, total: 0 });
         e.caught += r.caught;
         e.total += r.kind === 'hold' ? 1 : judgedExpected(r);
@@ -97,11 +103,26 @@ export function summarizeReport(rows) {
         people: [...new Set(used.map(r => r.subject))].sort(),
         count: { ok: reps.filter(r => r.countOk).length, total: reps.length },
         errors: Object.values(errors),
+        skipped: Object.values(skipped),
         falseAlarms: {
             reps: goodReps.reduce((s, r) => s + r.falseAlarms, 0), of: goodReps.reduce((s, r) => s + r.counted - frontOf(r), 0),
             holds: goodHolds.reduce((s, r) => s + r.falseAlarms, 0), holdSets: goodHolds.length
         }
     };
+}
+
+// 最上面的三個大數字（12/23）：次數、做錯的、做對的，三個都是越高越好，一眼就看得出好不好；和研究成果頁的「一眼看完」同一種
+// 以一下為單位（棒式的單位是一組，不加進來，寫在下面的清單）；整批都是棒式時才用組算。沒有那種組就沒有那一格
+// s：summarizeReport 的結果。回傳 [{ rate：0～1, label, of：「33／40 下」 }]
+export function headline(s) {
+    const stat = (n, of, label, unit) => (of ? { rate: n / of, label, of: n + '／' + of + ' ' + unit } : null);
+    const caught = kind => s.errors.filter(e => e.kind === kind).reduce((a, e) => [a[0] + e.caught, a[1] + e.total], [0, 0]);
+    const f = s.falseAlarms;
+    return [
+        stat(s.count.ok, s.count.total, '次數剛好', '組'),
+        stat(...caught('reps'), '做錯的，有抓到', '下') || stat(...caught('hold'), '做錯的，有抓到', '組'),
+        stat(f.of - f.reps, f.of, '做對的，沒被說錯', '下') || stat(f.holdSets - f.holds, f.holdSets, '做對的，沒被說錯', '組')
+    ].filter(Boolean);
 }
 
 // 老師的四個指標（11/18）：規則判斷動作錯誤的四格，每一家模型（錄的時候用 MediaPipe 還是 YOLO）各一張表，不算重錄的
@@ -168,9 +189,10 @@ export function labelCounts(pairs) {
 export const modelText = key => (isModelKey(key) ? profileOf(key).label : '');
 export const FAMILY_NAME = { mediapipe: 'MediaPipe', yolo: 'YOLO' };
 
-// 比例的文字：「8／10（80%）」；分母是 0 時「—」
-export function ratioText(a, b) {
-    return b ? a + '／' + b + '（' + Math.round(a / b * 100) + '%）' : '—';
+// 比例的文字：「8／10 下（80%）」（unit 不給就沒有單位）；分母是 0 時「—」
+// 幾 % 和大數字、四個指標同一種寫法（percentText，到小數一位）：以前這裡取整數，同一個比例會一邊 82.5%、一邊 83%
+export function ratioText(a, b, unit = '') {
+    return b ? a + '／' + b + (unit && ' ' + unit) + '（' + percentText(a / b) + '）' : '—';
 }
 
 // 每一組的錯誤明細：「上身前傾 5、腳跟離地 1」（沒有就是空字串）
@@ -191,6 +213,8 @@ export function verdictText(r) {
         if (r.kind === 'hold') return r.falseAlarms ? '誤報：' + errs : '沒有誤報';
         return r.falseAlarms ? '誤報 ' + r.falseAlarms + ' 下（' + errs + '）' : '沒有誤報';
     }
+    // 錄的模型判斷不了這種錯（YOLO 沒有腳的點）：不是沒抓到
+    if (r.blind) return FAMILY_NAME[r.family] + ' 判斷不了' + (errs ? '（報了：' + errs + '）' : '');
     if (r.kind === 'hold') return r.caught ? '抓到' : '沒抓到' + (errs ? '（報了：' + errs + '）' : '');
     const others = Object.entries(r.errorCounts).filter(([id]) => id !== r.condition).map(([id, n]) => errorShort(id) + ' ' + n).join('、');
     return '抓到 ' + r.caught + '／' + r.expected + ' 下' + (others ? '（另外報了 ' + others + '）' : '');
@@ -210,7 +234,7 @@ export function reportCsv(rows) {
     const body = rows.map(r => [
         r.subject, isWorkout(r.workout) ? WORKOUTS[r.workout].name : r.workout, r.conditionName, r.expected, r.unit,
         r.kind === 'hold' ? Math.floor(r.seconds) : r.counted, r.kind === 'hold' ? '' : frontOf(r), r.kind === 'hold' ? '' : (r.countOk ? '對' : '不對'),
-        r.caught, r.falseAlarms, r.otherErrors ?? '', errorText(r.errorCounts), r.redo ? '是' : '', modelText(r.model), r.name,
+        r.blind ? '判斷不了' : r.caught, r.falseAlarms, r.otherErrors ?? '', errorText(r.errorCounts), r.redo ? '是' : '', modelText(r.model), r.name,
         r.startedAt ? new Date(r.startedAt).toLocaleString('zh-TW', { hour12: false }) : ''
     ].map(cell).join(','));
     return '﻿' + [head.join(','), ...body].join('\r\n') + '\r\n';
