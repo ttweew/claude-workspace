@@ -44,6 +44,7 @@ test('重播分析：每一下的 AI 判斷和 node 算的一樣、和規則不�
     assert.equal(await page.textContent('#scoreBox'), scoreLine('squat', expected.items, judged) + '。');
     // AI 解釋（11/11）：最差的那一下那一句、打開「每一下 AI 為什麼這樣判」每一下的，和 node 算的一樣
     assert.equal(await page.textContent('#explainBox'), explainLine('squat', expected.items, judged) + '。');
+    await page.click('#rowAi > summary');      // 12/23 起收在「AI 怎麼判的」裡（和首頁的成績單一樣）
     await page.click('#explainMore summary');
     assert.deepEqual(await page.$$eval('#explainList li', lis => lis.map(li => li.textContent)),
         expected.items.map((it, i) => '第 ' + (i + 1) + ' 下 ' + judgeText(judged[i].ai.label) + '：' + explainRep('squat', it, judged[i].ai)));
@@ -78,7 +79,7 @@ test('實測報表：訓練時沒看過的受測者，AI 模型和規則各猜�
     const ai = rows.filter(r => aiJudgeFeatures(r.workout, r.features).label === r.condition).length;
     const rule = rows.filter(r => ruleJudge(r.workout, r.ruleErrors, r.features) === r.condition).length;
     const lines = await page.$$eval('#aiDataSummary li', els => els.map(el => el.textContent));
-    assert.ok(lines.includes('AI 模型（示範：用合成資料訓練的；深蹲、弓箭步、伏地挺身另外用了公開資料的真人）猜對 ' + ratioText(ai, 63) + ' 列，規則 ' + ratioText(rule, 63) + ' 列（猜每一下是做對，還是哪一種錯）'), lines.join('\n'));
+    assert.ok(lines.includes('AI 模型（示範：用合成資料訓練的；深蹲、弓箭步、伏地挺身另外用了公開資料的真人）猜對 ' + ratioText(ai, 63, '列') + '，規則 ' + ratioText(rule, 63, '列') + '（猜每一下是做對，還是哪一種錯）'), lines.join('\n'));
     assert.ok(!lines.some(l => l.includes('訓練 AI 模型時看過')));
     assert.deepEqual(page.errors, []);
     await context.close();

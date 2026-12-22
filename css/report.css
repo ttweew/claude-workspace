@@ -8,6 +8,24 @@
     color: var(--muted);
     font-size: 14px;
 }
+/* 整體的三個大數字（12/23）：手機上也三個一排，才能一眼比；320 寬時字小一點，「82.5%」才放得下 */
+.report .stat-grid {
+    grid-template-columns: none;
+    grid-auto-flow: column;      /* 有幾個就幾欄（只錄棒式時沒有「次數剛好」） */
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin: 0 0 14px;
+}
+.report .stat {
+    padding: 12px 6px 10px;
+    text-align: center;
+}
+.report .stat-value {
+    font-size: clamp(20px, 6.4vw, 30px);
+}
+.report .stat-of {
+    white-space: nowrap;
+}
 .report-summary {
     margin: 0 0 8px;
     padding-left: 1.2em;
@@ -62,11 +80,6 @@
     color: var(--muted);
     font-size: 14px;
     word-break: break-all;
-}
-/* 表格的框可以用鍵盤捲動（手機上表格比畫面寬）：按 Tab 到這裡時看得出來 */
-.table-wrap:focus-visible {
-    outline: 3px solid var(--info);
-    outline-offset: 2px;
 }
 /* 老師的四個指標（11/25，js/pages/report.js 的 metricsTable）：表格和「每一組」同一種（css/replay.css 的 .stats）
    每一列的名字（動作、AI 模型、規則）靠左；合計那一列粗一點、上面多一條線，看得出是加起來的 */

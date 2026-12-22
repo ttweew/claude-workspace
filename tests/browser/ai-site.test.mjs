@@ -66,7 +66,7 @@ test('背景執行緒開不起來（改在主畫面算）：重播分析、實�
     const { rows } = await buildDataset(sets);
     const ai = rows.filter(r => aiJudgeFeatures(r.workout, r.features).label === r.condition).length;
     const lines = await page.$$eval('#aiDataSummary li', els => els.map(el => el.textContent));
-    assert.ok(lines.some(l => l.startsWith('AI 模型（示範：用合成資料訓練的；深蹲、弓箭步、伏地挺身另外用了公開資料的真人）猜對 ' + ratioText(ai, 63) + ' 列')), lines.join('\n'));
+    assert.ok(lines.some(l => l.startsWith('AI 模型（示範：用合成資料訓練的；深蹲、弓箭步、伏地挺身另外用了公開資料的真人）猜對 ' + ratioText(ai, 63, '列'))), lines.join('\n'));
     assert.deepEqual(page.errors, []);
     await context.close();
 });

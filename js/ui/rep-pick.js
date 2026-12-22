@@ -42,8 +42,9 @@ export function repText(workoutId, rep, score) {
 }
 
 // box：放的地方；items：每一下（計次的動作，main.js 的 tracker.items）；scores：每一下的 AI 評分（沒有的是 null）；start：先選哪一下（0 起）
+// onPick(i)：使用者自己換到第幾下（重播分析：上面的曲線圖跟著跳到那一下）
 // 棒式、沒有側面做的（全部是正面數的）不畫，回傳 false
-export function renderRepPick(box, { workout, items, scores = [], start = 0 }) {
+export function renderRepPick(box, { workout, items, scores = [], start = 0, onPick = null }) {
     box.replaceChildren();
     const usable = COMPARED.includes(workout) && items.some(r => !r.front && Number.isFinite(r.min));
     box.hidden = !usable;
@@ -104,7 +105,9 @@ export function renderRepPick(box, { workout, items, scores = [], start = 0 }) {
         if (pose.head) svgEl(g, 'circle', { cx: pose.head[0].toFixed(1), cy: pose.head[1].toFixed(1), r: 9 });
         return g;
     }
+    let shown = -1;      // 現在畫的是哪一下
     function pick(i) {
+        shown = i;
         const r = { ...items[i], n: items[i].n || i + 1 }, t = repText(workout, r, scores[i]);
         const p = r.pose, figure = p ? userFigure(workout, p.landmarks, p.width, p.height, p.facing) : null;
         inputs[i].checked = true;
@@ -130,7 +133,17 @@ export function renderRepPick(box, { workout, items, scores = [], start = 0 }) {
         setLine(title, t.title);
         setLine(note, t.note);
     }
-    bars.addEventListener('change', event => pick(Number(event.target.value)));
+    const choose = i => {
+        pick(i);
+        if (onPick) onPick(i);
+    };
+    bars.addEventListener('change', event => choose(Number(event.target.value)));
+    // 一開始就先選好分數最差的那一下，曲線圖還在開頭：再點它一次也要跳過去（已經選到的不會有 change；
+    // 點別下時 click 比 change 早，這時 shown 還是上一下，所以不會做兩次）
+    bars.addEventListener('click', event => {
+        const i = inputs.indexOf(event.target);
+        if (i >= 0 && i === shown && onPick) onPick(i);
+    });
     // 手指（滑鼠）按著在長條上滑：滑到哪一條就換到哪一下，不用一條一條點
     const at = event => {
         const r = bars.getBoundingClientRect();
@@ -141,7 +154,7 @@ export function renderRepPick(box, { workout, items, scores = [], start = 0 }) {
     bars.addEventListener('pointermove', event => {
         if (!dragging || !event.isPrimary || (event.pointerType === 'mouse' && !event.buttons)) return;
         const i = at(event);
-        if (!inputs[i].checked) pick(i);
+        if (!inputs[i].checked) choose(i);
     });
     for (const type of ['pointerup', 'pointercancel', 'pointerleave']) bars.addEventListener(type, () => { dragging = false; });
     pick(Math.max(0, Math.min(n - 1, start)));

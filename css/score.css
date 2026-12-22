@@ -82,7 +82,7 @@
 .rs-head {
     text-align: center;
 }
-.result-screen .rs-head h2 {
+.result-screen .rs-head h2, .score-top .rs-head h3 {
     margin: 0;
     color: var(--text);
     font-size: 28px;
@@ -186,7 +186,7 @@
 .rs-goal.done svg {
     display: block;
 }
-.result-screen .rs-legend {
+.result-screen .rs-legend, .score-top .rs-legend {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
@@ -270,7 +270,7 @@
     background: var(--chalk);
     color: var(--chalk-ink);
 }
-.rs-fix h3 {
+.rs-fix h3, .rs-fix h4 {
     margin: 0;
     color: #4A4D52;      /* 在粉筆白上對比 7.1 */
     font-size: 14px;

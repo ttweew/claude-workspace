@@ -97,6 +97,11 @@ test('換頁淡入的那一行直接寫在每一頁、在樣式表前面（放�
     assert.ok(!CSS.some(f => /@view-transition/.test(read('css/' + f))));
 });
 
+// text-wrap 是合起來寫的（要不要換行＋怎麼換）：只想要「換得漂亮」時寫它，會把外面的 white-space: nowrap 蓋掉，手機上的數字表整欄被擠成直的（12/23 找到）
+test('換行的樣子只寫 text-wrap-style，不寫 text-wrap（會讓不換行的表格變成換行）', () => {
+    for (const f of CSS) assert.doesNotMatch(read('css/' + f).replace(/\/\*[\s\S]*?\*\//g, ''), /text-wrap\s*:/, f);
+});
+
 test('每一頁都有：跳到主要內容、分享預覽（標題、一句話、圖）、按下去的反應', () => {
     assert.equal(PAGES.length, 9);
     for (const f of PAGES) {

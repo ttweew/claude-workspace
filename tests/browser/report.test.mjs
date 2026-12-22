@@ -37,6 +37,17 @@ test('實測報表：AI 模型的資料（摘要、下載的 CSV 和 node 算的
     await page.waitForFunction(() => /^(已分析|沒有可以分析)/.test(document.getElementById('loadStatus').textContent), null, { timeout: 120000 });
     assert.equal(await page.textContent('#loadStatus'), '已分析 16 組，1 個檔案沒有讀到（見最下面）');
 
+    // 最上面三個大數字（12/23）和下面的清單、四個指標的「合計」同一個數字
+    const stats = await page.$$eval('#reportStats .stat', els => els.map(el => [...el.children].map(c => c.textContent)));
+    assert.deepEqual(stats.map(s => s[1]), ['次數剛好', '做錯的，有抓到', '做對的，沒被說錯']);
+    const total = await page.$$eval('#metricsTables tr.total td', els => els.map(el => el.textContent));
+    assert.equal(stats[1][0], total[1], '做錯的有抓到＝召回率');
+    assert.deepEqual([stats[1][2], stats[2][2]], [total[4] + '／' + (+total[4] + +total[5]) + ' 下', total[7] + '／' + (+total[6] + +total[7]) + ' 下']);
+    assert.equal(await page.textContent('#reportSummary li'), '受測者：A、B（共 15 組；重錄的 1 組不算）');
+    // 三個一排，數字、單位都在自己的格子裡（320 寬）
+    assert.deepEqual(await page.$$eval('#reportStats .stat', els => els.map(el => el.scrollWidth <= el.clientWidth && Math.round(el.getBoundingClientRect().top)))
+        .then(tops => new Set(tops).size), 1);
+
     // 摘要：A 63 列（三個計次的動作各 20 下、棒式 3 次）＋ B 深蹲 20 下；條件照代號排（和報表一樣）
     const lines = await page.$$eval('#aiDataSummary li', els => els.map(el => el.textContent));
     assert.deepEqual(lines, [
@@ -118,6 +129,11 @@ test('實測報表：老師的四個指標（MediaPipe、YOLO 錄的分開算；
     assert.deepEqual(groups[1].lines.map(l => l.label), ['深蹲']);
     assert.deepEqual(await page.$$eval('#metricsTables .note', els => els.map(el => el.textContent)),
         ['YOLO 沒有腳跟、腳尖的點，判斷不了：深蹲「故意腳跟離地」1 組，沒有算進來（沒有判斷，不是漏掉）']);
+    // 「整體」的清單、「每一組」的表格也一樣寫判斷不了，不寫成沒抓到（12/23）
+    assert.ok((await page.$$eval('#reportSummary li', els => els.map(el => el.textContent)))
+        .includes('故意腳跟離地（深蹲）：YOLO 沒有腳跟、腳尖的點，判斷不了（1 組，沒有算進來）'));
+    const verdicts = await page.$$eval('#reportTable tbody tr', trs => trs.map(tr => [tr.children[0].textContent, tr.children[2].firstChild.textContent, tr.children[5].textContent, tr.children[5].className]));
+    assert.deepEqual(verdicts.filter(v => /判斷不了/.test(v[2])).map(v => [v[0], v[1], v[3]]), [['Y', '故意腳跟離地', '']]);
     // 每一組的表格：檔名後面寫用哪個模型（看得出算在哪一張）
     const smalls = await page.$$eval('#reportTable small', els => els.map(el => el.textContent));
     assert.equal(smalls.filter(t => t.endsWith(' · YOLO26n')).length, yolo.length);

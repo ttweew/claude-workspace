@@ -4,7 +4,7 @@
 // AI 模型的資料（11/2）：同一批檔案的每一下（量到的數字＋這組要做的），js/data/dataset.js 做成 CSV
 // 老師的四個指標（11/25）：規則判斷的抓到、漏掉、誤報、沒事和精確率、召回率、準確率、F1（js/data/metrics.js），MediaPipe、YOLO 錄的分開
 
-import { setResult, markRedos, sortReport, summarizeReport, ratioText, countedText, verdictText, reportCsv,
+import { setResult, markRedos, sortReport, summarizeReport, headline, ratioText, countedText, verdictText, reportCsv,
     ruleTables, labelCounts, modelText, FAMILY_NAME } from '../data/test-report.js';
 import { scores, percentText } from '../data/metrics.js';
 import { readZip } from '../data/unzip.js';
@@ -19,7 +19,7 @@ import { setupOffline } from '../platform/offline.js';
 const $ = id => document.getElementById(id);
 const fileInput = $('fileInput'), drop = $('drop'), loadStatus = $('loadStatus');
 const phoneRow = $('phoneRow'), phoneBtn = $('phoneBtn'), phoneNote = $('phoneNote');
-const result = $('result'), reportSummary = $('reportSummary'), reportTable = $('reportTable');
+const result = $('result'), reportStats = $('reportStats'), reportSummary = $('reportSummary'), reportTable = $('reportTable');
 const badFiles = $('badFiles'), badList = $('badList'), csvBtn = $('csvBtn');
 const aiDataCard = $('aiDataCard'), aiDataSummary = $('aiDataSummary'), aiDataBtn = $('aiDataBtn');
 const metricsCard = $('metricsCard'), metricsTables = $('metricsTables'), aiMetrics = $('aiMetrics');
@@ -202,11 +202,24 @@ function show(failed) {
     const lines = [];
     if (s.sets) {
         lines.push(li('受測者：' + s.people.join('、') + '（共 ' + s.sets + ' 組' + (s.redos ? '；重錄的 ' + s.redos + ' 組不算' : '') + '）'));
-        if (s.count.total) lines.push(li('次數完全正確：' + ratioText(s.count.ok, s.count.total) + ' 組'));
-        for (const e of s.errors) lines.push(li(e.name + '（' + workoutName(e.workout) + '）：抓到 ' + ratioText(e.caught, e.total) + (e.kind === 'hold' ? ' 組' : ' 下')));
-        if (s.falseAlarms.of) lines.push(li('做對的被誤報：' + ratioText(s.falseAlarms.reps, s.falseAlarms.of) + ' 下'));
-        if (s.falseAlarms.holdSets) lines.push(li('棒式做對的被誤報：' + ratioText(s.falseAlarms.holds, s.falseAlarms.holdSets) + ' 組'));
+        for (const e of s.errors) lines.push(li(e.name + '（' + workoutName(e.workout) + '）：抓到 ' + ratioText(e.caught, e.total, e.kind === 'hold' ? '組' : '下')));
+        for (const e of s.skipped) lines.push(li(e.name + '（' + workoutName(e.workout) + '）：YOLO 沒有腳跟、腳尖的點，判斷不了（' + e.sets + ' 組，沒有算進來）'));
+        // 棒式是一組算一次，和上面大數字的「下」單位不同；整批都是棒式時大數字就是它，不再寫一次
+        if (s.falseAlarms.holdSets && s.falseAlarms.of) lines.push(li('棒式做對的被誤報：' + ratioText(s.falseAlarms.holds, s.falseAlarms.holdSets, '組')));
     }
+    // 三個大數字：只有數字和名字，細節在下面的清單
+    reportStats.replaceChildren(...headline(s).map(h => {
+        const box = document.createElement('div');
+        box.className = 'stat';
+        box.append(...[['stat-value', percentText(h.rate)], ['stat-label', h.label], ['stat-of', h.of]].map(([name, text]) => {
+            const el = document.createElement('span');
+            el.className = name;
+            el.textContent = text;
+            return el;
+        }));
+        return box;
+    }));
+    reportStats.hidden = !reportStats.childElementCount;
     reportSummary.replaceChildren(...lines);
     csvBtn.hidden = !rows.length;
     showMetrics();
@@ -236,7 +249,7 @@ function show(failed) {
         cond.append(file);
         td(r.expected + ' ' + r.unit);
         td(countedText(r), r.kind === 'reps' && !r.countOk);
-        const bad = r.condition === 'good' ? r.falseAlarms > 0 : r.kind === 'hold' ? !r.caught : r.caught < r.expected;
+        const bad = r.blind ? false : r.condition === 'good' ? r.falseAlarms > 0 : r.kind === 'hold' ? !r.caught : r.caught < r.expected;
         td(verdictText(r), bad);
         tbody.append(tr);
     }
@@ -332,7 +345,7 @@ function showDataset(li) {
         const withReal = Object.keys(AI_MODEL.real).filter(w => Object.prototype.hasOwnProperty.call(WORKOUTS, w)).map(w => WORKOUTS[w].name);
         lines.push(li('AI 模型（' + (AI_MODEL.synthetic ? '示範：用合成資料訓練的' + (withReal.length ? '；' + withReal.join('、') + '另外用了公開資料的真人' : '')
             : '用 ' + AI_MODEL.subjects.length + ' 位受測者的實測資料訓練的')
-            + '）猜對 ' + ratioText(ai, judged.length) + ' 列，規則 ' + ratioText(rule, judged.length) + ' 列（猜每一下是做對，還是哪一種錯）'));
+            + '）猜對 ' + ratioText(ai, judged.length, '列') + '，規則 ' + ratioText(rule, judged.length, '列') + '（猜每一下是做對，還是哪一種錯）'));
     }
     const line = (label, counts) => ({ label, counts, ...scores(counts) });
     aiMetrics.replaceChildren(...(judged.length

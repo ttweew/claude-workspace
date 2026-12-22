@@ -36,6 +36,14 @@ test.after(async () => {
     await site.close();
 });
 
+// 成績（12/23 起重播分析也有同一張）：大數字、圖例、三格數字、下次先改哪一件事
+const SHEET = () => {
+    const text = id => (document.getElementById(id).closest('[hidden]') ? '' : document.getElementById(id).textContent);
+    return {
+        name: text('rsName'), big: text('rsCount') + text('rsUnit'), legend: text('rsLegend'), fix: text('rsFixTitle') + '｜' + text('rsFixWhy'),
+        tiles: [...document.querySelectorAll('#rsTiles div')].map(d => d.textContent), ring: [...document.querySelectorAll('#rsRing .seg')].map(s => s.getAttribute('class'))
+    };
+};
 const rows = (page, sel) => page.evaluate(s => [...document.querySelectorAll(s)].map(tr => [...tr.cells].map(td => td.textContent)), sel);
 
 // 首頁：開鏡頭、馬上錄製（數據面板的「開始錄製」；harness 把錄製前倒數設成 0）、等做完（done）、停錄、下載錄製檔、關鏡頭看總結
@@ -78,6 +86,8 @@ async function homeSession(frames, workoutId, done, settle = 1500) {
         cloud: window.__cloudWrites
     }));
     home.reps = await rows(page, '#repChart .rep-table tbody tr');
+    await page.waitForTimeout(900);     // 大數字從 0 數上來，數完再讀
+    home.sheet = await page.evaluate(SHEET);
     return { context, page, home, recording };
 }
 // 雲端上傳的就是這台裝置那一筆的白名單欄位（多的 savedAt 是雲端的時間）
@@ -112,7 +122,7 @@ async function replayOf(page, recording, prefix) {
     await page.setInputFiles('#fileInput', { name: 'consistency.json', mimeType: 'application/json', buffer: Buffer.from(recording) });
     await page.waitForFunction(p => !document.getElementById('squatCard').hidden && document.getElementById('squatSummary').textContent.startsWith(p), prefix, { timeout: 60000 });
     const replay = await page.evaluate(() => ({
-        summary: document.getElementById('squatSummary').textContent.split('。'),
+        summary: document.getElementById('squatSummary').textContent.split('。').filter(Boolean),
         charts: [...document.querySelectorAll('#repChart svg[role=img]')].map(svg => svg.getAttribute('aria-label')),
         fatigue: document.querySelector('#fatigueBox .fatigue-line') ? document.querySelector('#fatigueBox .fatigue-line').textContent : '',
         fluency: document.getElementById('fluencyBox').textContent,
@@ -124,6 +134,7 @@ async function replayOf(page, recording, prefix) {
         aiDiffer: [...document.querySelectorAll('#squatTable tbody tr')].map(tr => tr.lastElementChild.classList.contains('ai-differ'))
     }));
     replay.reps = await rows(page, '#squatTable tbody tr');
+    replay.sheet = await page.evaluate(SHEET);
     return replay;
 }
 // 重播和首頁：總結每一行（重播沒有目標、沒有和上一次比）、每一下的圖、疲勞分析、流暢度、穩定度、AI 判斷那一句（11/7）
@@ -131,6 +142,7 @@ async function replayOf(page, recording, prefix) {
 function sameAnalysis(home, replay, workoutId) {
     for (const line of replay.summary) assert.ok(home.lines.includes(line), '重播的「' + line + '」首頁也有：' + home.lines.join('｜'));
     assert.deepEqual(replay.charts, home.charts, '每一下的圖');
+    assert.deepEqual(replay.sheet, home.sheet, '成績單：圓環、大數字、三格數字、下次先改哪一件事');
     assert.equal(replay.fatigue, home.fatigue, '疲勞分析');
     assert.equal(replay.fluency, home.fluency, '動作流暢度');
     assert.equal(replay.stability, home.stability, '動作穩定度');

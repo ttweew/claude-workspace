@@ -67,12 +67,14 @@ button, .nav-links a, .nav-brand, .toc a, .play-card {
 button:active:not(:disabled), .nav-links a:active, .nav-brand:active, .toc a:active, .play-card:active {
     scale: 0.97;
 }
-/* 換行：標題每一行差不多長；內文最後一行不留一兩個字（瀏覽器不支援就照原本的換） */
+/* 換行：標題每一行差不多長；內文最後一行不留一兩個字（瀏覽器不支援就照原本的換）
+   要寫 text-wrap-style：寫 text-wrap 會連「要不要換行」一起設成要換，外面寫的 white-space: nowrap 就失效
+   （12/22～12/23 手機上的數字表整欄被擠成直的，就是這樣；tests/browser/detail.test.mjs 會檢查） */
 h1, h2, h3, h4, legend, .stat-label {
-    text-wrap: balance;
+    text-wrap-style: balance;
 }
 p, li, dd, dt, small, td, th, figcaption, summary, label {
-    text-wrap: pretty;
+    text-wrap-style: pretty;
 }
 /* 數字和單位（「10 下」「85°」）不拆成兩行（js/ui/nowrap.js） */
 .nb {
@@ -3576,6 +3578,18 @@ code {
 .task-list label:has(input:checked) {
     color: var(--muted);
 }
+/* 「先自己試 5 分鐘」每一項下面的「應該看到什麼」 */
+.task-list small {
+    display: block;
+    color: var(--muted-2);
+    font-size: 14px;
+}
+.task-list label:has(input:checked) small {
+    color: inherit;
+}
+.task-card + .prose {
+    margin-top: 28px;
+}
 /* 10/20 分成主持人卡、受測者卡：卡片裡的小標題（每一段）、說明 */
 .help .task-card h4 {
     margin: 16px 0 4px;
@@ -3759,4 +3773,42 @@ code {
     background: var(--chalk);
     color: var(--chalk-ink);
     font-weight: 700;
+}
+
+/* 大數字（研究成果的「一眼看完」、12/23 起實測報表的「整體」）：數字用一般文字的顏色、說明用次要文字的顏色；手機上兩個一排 */
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin: 12px 0 0;
+}
+.stat {
+    display: grid;
+    gap: 4px;
+    align-content: start;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+.stat-value {
+    color: var(--text);
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+.stat-label {
+    color: var(--muted-2);
+    font-size: 14px;
+    line-height: 1.5;
+}
+.stat-of {
+    color: var(--muted);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+    .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat-value { font-size: 28px; }
 }

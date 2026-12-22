@@ -58,11 +58,12 @@ export function setupScoreCard(els) {
         // s：總結；marks：每一下一個字母（沒有是 null）；score：AI 評分平均（沒有是 null）；earlier：以前的紀錄；
         // fix：下次先改哪一件事（coach.js 的 topFix，沒有是 null）；demo：示範影片（不是自己運動，不和以前比）
         // sway：身體晃動的短字（棒式只撐一次時放在三格數字裡）
-        show({ s, marks, score, earlier = [], fix = null, demo = false, sway = null }) {
+        // when：什麼時候做的那一行自己寫（重播分析：錄製檔的時間、長度；給了就不和以前比）
+        show({ s, marks, score, earlier = [], fix = null, demo = false, sway = null, when = null }) {
             const w = WORKOUTS[s.workout], unit = w.kind === 'hold' ? '次' : '下', big = bigText(s);
             shown = { s, marks };
             els.name.textContent = w.name;
-            setLine(els.when, demo ? '示範影片的結果，不存進運動紀錄' : [whenText(s.date), lastedText(s.minutes)].filter(Boolean).join('，'));
+            setLine(els.when, when !== null ? when : demo ? '示範影片的結果，不存進運動紀錄' : [whenText(s.date), lastedText(s.minutes)].filter(Boolean).join('，'));
             cancelAnimationFrame(frame);
             els.count.textContent = big.value;
             els.unit.textContent = big.unit;
@@ -94,7 +95,7 @@ export function setupScoreCard(els) {
                 div.append(dt, dd);
                 return div;
             }));
-            const n = demo ? null : news(s, earlier);
+            const n = demo || when !== null ? null : news(s, earlier);
             els.news.hidden = !n;
             els.news.className = 'rs-news ' + (n ? n.trend + (n.record ? ' record' : '') : '');
             setLine(els.newsText, n ? n.text : '');
@@ -117,6 +118,13 @@ export function setupScoreCard(els) {
             if (shown) els.count.textContent = bigText(shown.s).value;
         }
     };
+}
+
+// 成績單下面的一列（詳細分析）：value 是右邊短短的結果；null 表示這次沒有這一項，整列不出現。換了一次成績，打開的列都收起來
+export function setRow(row, value) {
+    row.hidden = value === null;
+    row.open = false;
+    row.querySelector('.rs-val').textContent = value || '';
 }
 
 // 首頁「上次的成績」小卡片：最近一次的圓環（小的）、幾分、下次先改什麼；右邊七個小圓點是最近 7 天哪幾天有運動。沒有紀錄就收起來

@@ -98,11 +98,6 @@
     border-radius: 8px;
     background: #000;
 }
-/* 表格的框可以用鍵盤捲動（手機上表格比畫面寬，axe-core 的 scrollable-region-focusable）：按 Tab 到這裡時看得出來（和實測報表一樣） */
-.table-wrap:focus-visible {
-    outline: 3px solid var(--info);
-    outline-offset: 2px;
-}
 
 /* 照時間配好的每一下（12/5，js/pages/compare.js 的 repLabel）：秒數放第二行小字，第一欄不會太寬 */
 .rep-time {
