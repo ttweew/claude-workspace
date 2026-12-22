@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseRecording, analyzeRecording, needsFrameSize, ANGLE_KEYS, VIEW_CODES } from '../js/data/replay-core.js';
 import { keyOfFile, profileOf, hasFeet } from '../js/ai/models.js';
-import { judgeRep } from '../js/analysis/ai-judge.js';
+import { judgeRep, modelSource } from '../js/analysis/ai-judge.js';
 import { errorShort, unjudgedRules } from '../js/analysis/form.js';
 import { PUSHUP_CONFIG, LUNGE_CONFIG } from '../js/analysis/workouts.js';
 import { SQUAT_CONFIG } from '../js/analysis/squat.js';
@@ -356,7 +356,7 @@ export function reportLines({ sets, skipped, trials = [], exercise = 'pushups' }
         if (blind.length) lines.push('', who(side) + ' 沒有腳跟、腳尖的點，判斷不了' + blind.map(b => '「' + b + '」').join('') + '：上面的「沒報錯」和下面 AI 說的「做對」都沒有看這一項。');
     }
 
-    lines.push('', head('網站現在的 AI 模型（用合成的火柴人訓練）'), '',
+    lines.push('', head('網站現在的 AI 模型'), '', modelSource(target.workout) + '。', '',
         ...table('| 模型 | 姿勢 | AI 說做對 |', '|---|---|---|', reps.map(r => '| ' + who(r.side) + ' | ' + postureCell(r.posture) + ' | ' + pct(r.aiGood, r.aiN) + ' |')));
 
     const deepest = exercise === 'lunges' ? '兩腳裡彎得比較少的膝蓋' : target.jointName;

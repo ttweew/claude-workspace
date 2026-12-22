@@ -3,7 +3,7 @@
 //   node tools/ec3d.mjs datasets/ec3d/ec3d.json [--out 報告.md] [--mirror]
 //   --mirror：人改成面向畫面左邊（網站的判斷應該一模一樣，檢查有沒有只對一邊寫的程式）
 // 報告：1. 每一段數到幾下  2. 規則（網站現在的判斷）：每個標籤判成什麼、四個指標  3. 深度（「不夠低」）
-//       4. AI 模型：網站現在的（合成資料訓練）、用 EC3D 自己訓練（每次留一位受測者當測試，tools/train.mjs 的交叉驗證）
+//       4. AI 模型：網站現在的（用什麼資料訓練寫在報告裡）、用 EC3D 自己訓練（每次留一位受測者當測試，tools/train.mjs 的交叉驗證）
 //       5. 學習曲線（12/5，tools/curve.mjs）：多幾個人、同一群人多做幾下，AI 模型各準多少
 // 受測者寫代號 E1～E4（照資料檔裡第一次出現的順序），不寫名字。資料怎麼來、結果怎麼看見 docs/ec3d.md
 import { readFile, writeFile } from 'node:fs/promises';
@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { analyzeRecording } from '../js/data/replay-core.js';
 import { errorCounts } from '../js/analysis/model-compare.js';
 import { scores, percentText, addCounts } from '../js/data/metrics.js';
-import { judgeRep } from '../js/analysis/ai-judge.js';
+import { judgeRep, modelSource } from '../js/analysis/ai-judge.js';
 import { datasetRows } from '../js/data/dataset.js';
 import { errorShort } from '../js/analysis/form.js';
 import { WORKOUTS } from '../js/analysis/workouts.js';
@@ -114,7 +114,7 @@ export function depthRows(results) {
     return rows;
 }
 
-// 4a. 網站現在的 AI 模型（合成資料訓練，js/analysis/ai-model.js）：對得到網站說法的每一下，AI 和規則各猜對幾下
+// 4a. 網站現在的 AI 模型（js/analysis/ai-model.js；深蹲 12/15 起加了真人訓練，弓箭步、棒式只看過火柴人）：對得到網站說法的每一下，AI 和規則各猜對幾下
 // 規則的說法和 AI 一樣（ai-judge.js 的 ruleJudge：報了好幾種錯時取超過門檻最多的那種）
 export function shippedRows(results) {
     return EXERCISES.map(ex => {
@@ -185,7 +185,7 @@ export function reportLines({ results, skipped }, { mirror = false } = {}) {
     lines.push('', '## 3. 深度（EC3D 的「不夠低」）', '', '| 動作 | EC3D 的標籤 | 段數 | 到位 | 再低一點 | 太淺 |', '|---|---|---|---|---|---|');
     for (const r of depthRows(results)) lines.push('| ' + name(r.exercise) + ' | ' + r.label + ' ' + r.info.name + ' | ' + r.n + ' | ' + r.count.good + ' | ' + r.count.close + ' | ' + r.count.shallow + ' |');
 
-    lines.push('', '## 4. AI 模型', '', '### 網站現在的模型（用合成的火柴人訓練）', '', '| 動作 | 下數 | AI 模型猜對 | 規則猜對 |', '|---|---|---|---|');
+    lines.push('', '## 4. AI 模型', '', '### 網站現在的模型', '', ...shippedRows(results).map(r => '- ' + name(r.exercise) + '：' + modelSource(WORKOUT_OF.get(r.exercise)).replace(/^示範：/, '') + '。'), '', '| 動作 | 下數 | AI 模型猜對 | 規則猜對 |', '|---|---|---|---|');
     for (const r of shippedRows(results)) lines.push('| ' + name(r.exercise) + ' | ' + r.n + ' | ' + frac(r.ai, r.n) + ' | ' + frac(r.rule, r.n) + ' |');
     const rows = trainingRows(results);
     lines.push('', '### 用 EC3D 自己訓練（每次留一位受測者當測試）', '');

@@ -63,6 +63,22 @@ test('滑鼠移上去的效果都限定有滑鼠的裝置（手機點過之後�
     assert.deepEqual(bad, []);
 });
 
+test('綠色只留給做對、完成、開著，還有骨架和角度的圖；紅色只留給做錯、太淺、錄影中、填錯', () => {
+    // 名字看得出是狀態的，或是畫骨架、角度弧線的圖；其他的（按鈕、標題、外框）用粉筆白、灰色。真的要用新的，寫進來、說為什麼
+    const GREEN = [/good|\bok\b|\.ok|done|\.on\b|better|goal|holding|\.std|rp-std|gauge-flash|\.go\b/,   // 做對、完成、進步
+        /="true"|:checked/,                                                                                       // 開著（手機的開關也是綠色）
+        /\.art-|\.wb-art|\.place-art|\.demo-(bones|head)|\.fig-joint/,                                           // 骨架、角度弧線的圖
+        /^:root$|^::selection$|^\.rp-col$|\.sw-side|#autoNote|^\.summary|\.rs-news svg|\.task-progress/];         // 每一下的長條（沒做錯的）、側面拍（角度準）、這次運動做完了
+    const RED = [/shallow|wrong|invalid|error|recording|\.stop|\.final|#countdown\.go|^:root$/];
+    // accent-color 是瀏覽器畫的勾選框打勾時的顏色（勾起來＝完成、開著）
+    const uses = re => ALL.filter(r => re.test(r.body.replace(/accent-color:[^;]*/g, '')));
+    const bad = (list, ok) => list.filter(r => !r.selector.split(',').every(s => ok.some(re => re.test(s.trim())))).map(where);
+    const green = uses(/var\(--accent\)|#3DC98A|rgba\(61, ?201, ?138/i), red = uses(/var\(--danger\)|#FF5C5C|rgba\(255, ?92, ?92/i);
+    assert.ok(green.length > 30 && red.length > 15, green.length + ' ' + red.length);
+    assert.deepEqual(bad(green, GREEN), []);
+    assert.deepEqual(bad(red, RED), []);
+});
+
 test('按鈕按下去有反應；瀏覽器自己畫的選單、勾選框、捲軸是深色', () => {
     const style = rules('style.css');
     const press = style.find(r => r.selector.startsWith('button:active'));

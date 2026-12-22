@@ -10,7 +10,7 @@ import { readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { analyzeRecording } from '../js/data/replay-core.js';
-import { judgeRep } from '../js/analysis/ai-judge.js';
+import { judgeRep, modelSource } from '../js/analysis/ai-judge.js';
 import { errorShort, FORM_RULES } from '../js/analysis/form.js';
 import { SQUAT_CONFIG } from '../js/analysis/squat.js';
 import { readXlsx } from './xlsx.mjs';
@@ -205,7 +205,8 @@ export function heelTrials(set) {
 
 // 這一下（網站數到的每一下取最低的）：網站量的最低角度（深蹲：膝蓋；弓箭步：兩腳裡彎得比較少的那一腳）
 const lowest = r => Math.min(...r.items.map(it => it.min).filter(Number.isFinite));
-const quantile = (sorted, p) => (sorted.length ? Math.round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))]) : null);
+// 排好的數字的第幾百分位（取整數）；tools/squat-depth.mjs 也用這個，同一份資料兩份報告才會一樣
+export const quantile = (sorted, p) => (sorted.length ? Math.round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))]) : null);
 
 // 3. 深度：評分「夠深」和「不夠深」的兩群，網站量的最低角度、網站判到位的有幾下
 export function depthRows(set) {
@@ -283,7 +284,7 @@ export function reportLines(sets, { seconds }) {
             '| 到位的門檻 | 屁股低於膝蓋的：算到位 | 沒低於膝蓋的：也算到位 |', '|---|---|---|');
         for (const t of depthTrials(depthRows(squatSet))) lines.push('| ' + t.limit + '° | ' + pct(t.deep, t.deepN) + ' | ' + pct(t.shallow, t.shallowN) + ' |');
     }
-    lines.push('', '## 4. 網站現在的 AI 模型（用合成的火柴人訓練）', '', '這一段的下數是網站數到的每一下（弓箭步一段常常有兩下）。', '',
+    lines.push('', '## 4. 網站現在的 AI 模型', '', ...sets.map(s => '- ' + s.ex.name + '：' + modelSource(s.ex.id).replace(/^示範：/, '') + '。'), '', '這一段的下數是網站數到的每一下（弓箭步一段常常有兩下）。', '',
         '| 動作 | 評分表 | 下數 | AI 說做對 | AI 說的錯 |', '|---|---|---|---|---|');
     for (const s of sets) {
         for (const r of aiRows(s)) {

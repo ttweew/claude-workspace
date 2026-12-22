@@ -31,6 +31,7 @@ LICENSE               授權全文：GNU AGPL-3.0（11/22 起整個專案；見�
 docs/                 文件：architecture.md（程式架構）、data-format.md（資料格式與驗證實驗）、
                       design-plan.md（版面規劃）、roadmap.md（日後改進）、firebase-setup.md（雲端同步）、
                       devlog.md（開發日誌，每天一段）、yolo-training.md（YOLO 的校正和自己訓練）、
+                      public-data.md（五份公開資料的總表：用現在的網站重算，研究成果頁的出處）、
                       ec3d.md（公開資料集 EC3D：第一次用真人資料算準確率）、coach-notes.md（教練知識庫：教練影片怎麼說，和網站比）、
                       zenodo-squat.md（公開資料集 Zenodo 深蹲：17 位真人的 MediaPipe 骨架）、
                       mmfit.md（公開資料集 MM-Fit：21 段真人錄影的伏地挺身、深蹲、弓箭步，網站數得準不準、正面也數的試算）、
