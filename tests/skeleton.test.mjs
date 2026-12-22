@@ -138,16 +138,44 @@ test('擋鬼點：正面轉成側面時骨架不會消失（只有肩寬、髖�
     assert.equal(hidden, 0);
 });
 
-test('擋鬼點：整副骨架等比例越縮越小（人走出畫面後的鬼骨架）仍然擋掉', () => {
-    const frames = demoFrames({ yaw: 5, depths: [], lead: 10 });
-    const pipeline = new PosePipeline();
-    let shownLate = 0;
-    for (let i = 0, t = 0; t < 6000; i++, t += 33) {
+// 整副骨架在 1.5 秒內縮到 4 成，之後不動；edit：每一格再改（縮完之後的點）。回傳縮完 1.2 秒以後畫出來的比例
+function shrink(edit) {
+    const frames = demoFrames({ yaw: 5, depths: [], lead: 10 }), pipeline = new PosePipeline();
+    let shown = 0, total = 0;
+    for (let i = 0, t = 0; t < 8000; i++, t += 33) {
         const k = t < 2000 ? 1 : Math.max(0.4, 1 - (t - 2000) / 1500 * 0.6);
-        const raw = frames[i % frames.length].raw.map(p => ({ ...p, x: 0.5 + (p.x - 0.5) * k, y: 0.5 + (p.y - 0.5) * k }));
-        if (pipeline.process(raw, t, W, H) && t > 3000) shownLate++;
+        const raw = frames[i % frames.length].raw.map((p, j) => edit({ ...p, x: 0.5 + (p.x - 0.5) * k, y: 0.5 + (p.y - 0.5) * k }, j, k));
+        const out = pipeline.process(raw, t, W, H);
+        if (t > 4700) { total++; if (out) shown++; }
     }
-    assert.ok(shownLate < 40, '縮小之後還畫出來的格數 ' + shownLate);
+    return shown / total;
+}
+
+// 人走出畫面後 MediaPipe 留下的鬼骨架，真的樣子（官方測試照片做的走出畫面，docs/data-format.md「鬼點模擬測試」；
+//   12/23 再用 MM-Fit 真人影片做 42 段，docs/phone-placement.md）：貼著畫面邊緣、腳的可信度很低
+test('擋鬼點：越縮越小、看不到腳的骨架（人走出畫面後的鬼骨架）擋掉；縮完停住也不會再出現', () => {
+    const feet = i => i >= 25 && i <= 32;
+    assert.equal(shrink((p, i) => (feet(i) ? { ...p, visibility: 0.4 } : p)), 0);
+    // 有腳，但是整副貼在畫面邊邊、一部分在外面
+    assert.equal(shrink((p, i, k) => ({ ...p, x: p.x - 0.5 * (1 - k) / 0.6 })), 0);
+});
+
+// 12/23 以前這樣也會擋掉，再也不恢復：在手機旁邊按「開始」、走到 3、4 公尺外側身站，整場都是「沒有人」
+test('擋鬼點：從手機旁邊走遠（整個人都在畫面裡，縮到 4 成）：站定 1 秒左右就恢復', () => {
+    assert.equal(shrink(p => p), 1);
+});
+
+// 斜著做伏地挺身時，身體在畫面上一直變長變短：不能等「大小穩定 1 秒」（MM-Fit 真人影片縮小成 4 公尺外，整段都沒有恢復）
+test('擋鬼點：走遠以後一直在動（大小每秒變三成）也會恢復，之後不會又消失', () => {
+    const frames = demoFrames({ yaw: 5, depths: [], lead: 10 }), pipeline = new PosePipeline();
+    let shown = 0, total = 0;
+    for (let i = 0, t = 0; t < 9000; i++, t += 33) {
+        const k = (t < 2000 ? 1 : Math.max(0.35, 1 - (t - 2000) / 1500 * 0.65)) * (t < 3500 ? 1 : 1 + 0.18 * Math.sin(t / 160));
+        const raw = frames[i % frames.length].raw.map(p => ({ ...p, x: 0.5 + (p.x - 0.5) * k, y: 0.5 + (p.y - 0.5) * k }));
+        const out = pipeline.process(raw, t, W, H);
+        if (t > 4800) { total++; if (out) shown++; }
+    }
+    assert.equal(shown, total);
 });
 
 test('擋鬼點：側面站得比較遠（軀幹約佔畫面 1 成 3）蹲下時，骨架不會被當成鬼骨架', () => {

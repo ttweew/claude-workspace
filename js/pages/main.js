@@ -598,6 +598,8 @@ async function initPose() {
             break;
         }
         const wait = RETRY_DELAYS[attempt];
+        // 「第一次約 18 MB」收起來：這時候沒有用，而且兩句排不進同一行，下面的按鈕會往下跳、重試時又跳回來（12/23）
+        modelHint.hidden = true;
         setModelStatus('AI 載入失敗，' + wait + ' 秒後自動重試…');
         modelProgress.firstElementChild.style.width = '0%';
         await new Promise(resolve => setTimeout(resolve, wait * 1000));
@@ -1124,7 +1126,11 @@ function showResult(result, now) {
         const tracked = tracker.update(plan && plan.preparing(performance.now()) ? null : processed, now);
         const ghost = shadowTick(tracked, now);
         // 個人校正（js/analysis/calibrate.js）：站直不動約 2 秒後，依這個人調整，短暫說明
-        if (tracked.calibrated) showAutoNote(calibrationText(tracked.calibrated));
+        // 正在錄製就記進錄製檔（這一格馬上會存），重播才會在同一格套用
+        if (tracked.calibrated) {
+            showAutoNote(calibrationText(tracked.calibrated));
+            recorder.calibrated(tracked.calibrated, now);
+        }
         // 重心：數字用沒預測的點；畫的記號用畫出來的點（往前預測過），才會和骨架對齊
         const balance = BALANCE.workouts.includes(workout.id) ? balanceMeter.update(processed, now) : null;
         const drawn = balance && shown !== landmarks ? balanceOf({ ...processed, landmarks: shown }) : balance;
@@ -1138,7 +1144,7 @@ function showResult(result, now) {
         showPoseLabels();
         hud.update(landmarks, angles, processed.near);
         // 依拍到的部位提示怎麼站，全身入鏡時顯示綠色「已偵測到全身」
-        const hint = framing.update(framingAdvice(landmarks), now);
+        const hint = framing.update(framingAdvice(landmarks, processed.width / processed.height), now);
         // 運動模式：站位沒問題時，換成計算次數的提示（例如正面拍時請側身、伏地挺身請趴下）
         const counting = workout;
         const prompt = showCount(tracked);

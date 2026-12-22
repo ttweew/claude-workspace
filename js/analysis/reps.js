@@ -312,7 +312,7 @@ export const HOLD_DEFAULTS = {
     maxStepMs: 200   // 兩格之間最多算這麼久（中間漏掉的畫面不算秒數）
 };
 
-// config：{ position(pose)（不對時回傳提示文字）, good(pose)（姿勢對時回傳 true）, frontPrompt }
+// config：{ position(pose)（不對時回傳提示文字）, good(pose)（姿勢對時回傳 true）, frontPrompt, front(pose)（太偏正面、看不出姿勢；可省略，照 view.js） }
 export class HoldTimer {
     constructor(config) {
         this.config = { ...HOLD_DEFAULTS, ...config };
@@ -341,7 +341,8 @@ export class HoldTimer {
         const out = { seconds: 0, holding: false, prompt: null, promptKind: '', hold: null };
         let good = false;
         const view = pose ? pose.view.view : null;
-        if (view === 'front') {
+        const front = c.front ? !!pose && c.front(pose) : view === 'front';
+        if (front) {
             if (this.frontSince === null) this.frontSince = timeMs;
             if (timeMs - this.frontSince >= c.frontMs) {
                 out.prompt = c.frontPrompt;
@@ -350,7 +351,7 @@ export class HoldTimer {
         } else {
             this.frontSince = null;
         }
-        if (pose && view !== null && view !== 'front') {
+        if (pose && view !== null && !front) {
             const off = c.position(pose);
             if (off) {
                 if (this.offSince === null) this.offSince = timeMs;

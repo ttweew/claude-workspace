@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { P } from '../js/skeleton/landmarks.js';
 import { demoLandmarks } from './helpers.mjs';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
-import { WORKOUTS, formatSeconds } from '../js/analysis/workouts.js';
+import { WORKOUTS, PLANK, formatSeconds } from '../js/analysis/workouts.js';
 import { WorkoutTracker } from '../js/analysis/tracker.js';
 
 const W = 640, H = 480;
@@ -129,6 +129,39 @@ test('棒式：一直線時計時；屁股翹起來暫停；起身 3 秒結束�
     assert.ok(Math.abs(timer.holds[0].seconds - 15) < 1.2, '總共 ' + timer.holds[0].seconds);
     assert.equal(formatSeconds(timer.holds[0].seconds), '0:' + String(Math.floor(timer.holds[0].seconds)).padStart(2, '0'));
     assert.match(out.prompt || '', /趴下/);
+});
+
+// 12/23：YOLO 常把趴著的人的膝蓋放到地板上（MM-Fit 伏地挺身撐在上面時膝蓋量到 118～150°），以前撐得很直也不計時
+test('棒式用 YOLO：看肩、髖、腳踝是不是一直線，膝蓋的點掉到地板上照樣計時；屁股翹高不計時', () => {
+    const flat = demoLandmarks('plank', 0);
+    const knees = flat.map((p, i) => (i === P.LEFT_KNEE || i === P.RIGHT_KNEE ? { ...p, y: p.y + 0.09 } : p));
+    const seconds = (lm, yolo) => {
+        const pipeline = new PosePipeline(), timer = WORKOUTS.plank.create();
+        pipeline.nearByFacing = yolo;
+        let t = 0, out;
+        for (let i = 0; i < 150; i++) out = timer.update(pipeline.process(lm, t += 33, W, H), t);
+        return out.seconds;
+    };
+    assert.ok(seconds(knees, true) > 4, 'YOLO：' + seconds(knees, true));
+    assert.equal(seconds(knees, false), 0, 'MediaPipe 的膝蓋是準的：膝蓋彎著不計時');
+    const piked = knees.map((p, i) => (i === P.LEFT_HIP || i === P.RIGHT_HIP ? { ...p, y: p.y - 0.12 } : p));
+    assert.equal(seconds(piked, true), 0);
+});
+
+// 直線從哪個方向拍都是直線：側面約 45° 以內都計時；YOLO 斜著拍時屁股的點偏高，要側面或斜側面
+test('棒式：斜著拍（左右肩膀分開到軀幹的 ' + PLANK.WIDE + ' 倍以內）也計時，再偏正面就提示側身', () => {
+    const run = (ratio, near = null, lying = true) => {
+        const timer = WORKOUTS.plank.create(), lm = demoLandmarks(lying ? 'plank' : 'squat', 0);
+        const pose = { landmarks: lm, width: W, height: H, near, angles: { LEFT_HIP: 176, RIGHT_HIP: 176, LEFT_KNEE: 175, RIGHT_KNEE: 175 }, view: { view: ratio < 0.3 ? 'oblique' : 'front', ratio, facing: 0 } };
+        let out;
+        for (let t = 0; t < 5000; t += 33) out = timer.update(pose, t);
+        return [out.seconds > 4, out.prompt];
+    };
+    assert.deepEqual(run(0.25), [true, null]);
+    assert.deepEqual(run(0.42), [true, null]);
+    assert.deepEqual(run(0.5), [false, WORKOUTS.plank.create().config.frontPrompt]);
+    assert.deepEqual(run(0.42, 'LEFT'), [false, WORKOUTS.plank.create().config.frontPrompt]);
+    assert.equal(run(0.42, null, false)[0], false, '還站著：不是棒式');
 });
 
 test('自由模式不計算；秒數格式', () => {

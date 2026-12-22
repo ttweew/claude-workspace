@@ -60,7 +60,8 @@
 - 完整回歸測試：`bash reg2.sh`，約 50 分鐘，結果和 `reg_r22.txt` 比對。三項都要符合：
   - 摘要行相同
   - 39 個 PASS
-  - 擋鬼點評估那一段的 md5 是 `f2f5250e138b2bf6ea05b7e5d62db9da`
+  - 擋鬼點評估那一段的 md5 是 `9ea6b302ce712e91d21a1ae4f024a6a4`（12/23 #188 起；以前是 `f2f5250e138b2bf6ea05b7e5d62db9da`，`reg_r22.txt` 裡還是以前的）
+    - 只差一行：「鬼骨架越縮越小，3 秒縮到 4 成後停住」從 19% 變成 100% 照畫。那是一整個人都看得到、慢慢變小再站著不動，和真人走到 4 公尺外一模一樣，本來就該畫；真人影片走出畫面時的鬼骨架還是 2%（docs/phone-placement.md）
 - 重的測試不要同時跑：會互相拖慢，影響跟時間有關的檢查。
 - Firebase 模擬器：`npx firebase-tools@15.34.1 emulators:start --only auth,firestore --project demo-sport`。
   - 模擬器開著時不要改 `firestore.rules` 檔：模擬器會重新載入，在這個環境會當掉。

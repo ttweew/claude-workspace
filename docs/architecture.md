@@ -67,7 +67,7 @@ claude-workspace/
 │                       squat-depth.mjs 深蹲要蹲多深才算到位：三份有標深度的公開資料放在一起比、試算門檻（12/22，問老師用，見 public-data.md）、
 │                       xlsx.mjs 讀 Excel 檔的第一個工作表（不裝套件，ALEX-GYM-1 的評分表用）
 ├── tests/              自動測試（node --test tests/）
-├── docs/               文件（這份、資料格式、設計規劃、日後改進；YOLO 的校正和自己訓練：yolo-training.md；五份公開資料的總表、研究成果頁的出處：public-data.md；公開資料集 EC3D：ec3d.md、Zenodo 深蹲：zenodo-squat.md、MM-Fit：mmfit.md、ALEX-GYM-1：alexgym.md、Mendeley：mendeley.md；AI 加真人資料：real-mix.md）
+├── docs/               文件（這份、資料格式、設計規劃、日後改進；YOLO 的校正和自己訓練：yolo-training.md；五份公開資料的總表、研究成果頁的出處：public-data.md；手機放哪裡、站多遠（用模擬的人走一遍）：phone-placement.md；公開資料集 EC3D：ec3d.md、Zenodo 深蹲：zenodo-squat.md、MM-Fit：mmfit.md、ALEX-GYM-1：alexgym.md、Mendeley：mendeley.md；AI 加真人資料：real-mix.md）
 └── .github/workflows/  自動化：發布網站、每次推送時跑測試
 ```
 
@@ -99,12 +99,12 @@ claude-workspace/
 | `skeleton/` | `pipeline.js` | 處理流程的總管：每一格依序呼叫平滑 → 擋鬼點 → 角度 → 拍攝方向；用 YOLO 時（`nearByFacing`）看頭朝哪邊決定靠近鏡頭的那一側（`near`，11/22） |
 | | `landmarks.js` | 33 個關鍵點的名稱、哪些是主要關節、看不看得到；用哪一側算角度（`clearerSide` 照可信度、`poseSide` 有 `near` 就用它，11/22） |
 | | `smooth.js` | One Euro Filter 平滑：靜止時不抖、動作快時跟得上 |
-| | `ghost.js` | 擋掉 AI 腦補出來的點與「人走了還留著」的鬼骨架 |
+| | `ghost.js` | 擋掉 AI 腦補出來的點與「人走了還留著」的鬼骨架；看得到一整個人就不是鬼骨架，站遠也看得到（12/23，[phone-placement.md](phone-placement.md)） |
 | | `predict.js` | 往前預測：補償 AI 計算的時間，骨架不會拖在身體後面 |
 | | `world.js` | 3D 座標穩定化：平滑＋骨頭長度限制 |
 | `analysis/` | `angles.js` | 關節角度（膝、髖、肘），肢體太短時不給角度 |
-| | `view.js` | 判斷側面、斜側面、正面拍，以及面向哪一邊；頭朝哪邊（`headFacing`，11/22） |
-| | `framing.js` | 入鏡提示（請往後退、請站到中間…），不會一直閃 |
+| | `view.js` | 判斷側面、斜側面、正面拍（12/23 起只看左右離多開、不看高低：手機放低時正側面不會變成正面；連高低一起看的是 `spread`，判斷腳跟用），以及面向哪一邊；頭朝哪邊（`headFacing`，11/22） |
+| | `framing.js` | 入鏡提示（請往後退、請站到中間…），不會一直閃；「離太遠了」看人佔畫面長邊的幾成（12/23） |
 | | `light.js` | 光線偵測：畫面平均亮度，太暗時提醒 |
 | | `form.js` | 動作錯誤判斷：每個動作常見的錯誤（上身前傾、塌腰…），要標紅的部位；跪姿（`KneelState`，12/14）時身體的直線看肩、髖、膝 |
 | | `session.js` | 運動總結：一次運動做了幾下、品質、錯誤統計，和上一次同一個動作比較；紀錄存在這台裝置上；AI 全自動做了哪幾段的那一句（`shortLine`、`autoList`：6 段以內照順序，超過每種加起來，首頁和重播分析共用）；正面數的下數 `front`（12/14，`frontCount`、`judgedCount`：比例的分母只算側面數的，教練建議、課表、成長曲線、實測報表都用這個） |
@@ -144,10 +144,10 @@ claude-workspace/
 | | `validate.js` | 驗證實驗 A：記下關節角度、和量角器比較的統計（平均誤差、標準差、±5° 以內的比例）、CSV；照片量角器量的也存在這裡（`source: 'photo'`）。11/22 準確度比賽：每一筆記下哪個模型算的（`model`）、照片量角器另一個模型算的（`other`）；分模型統計（`statsByModel`）、同一張照片兩個模型誰準（`duels`）；CSV 最後多四欄 |
 | | `protractor.js` | 照片量角器的計算（10/22）：三個點的角度（2D，和網站一樣）、AI 找到的三個點、存成驗證實驗 A 的一筆（來源寫「照片」；11/22 起寫上模型、另一個模型的角度） |
 | | `reps.js` | 計算次數（伸直 → 彎下去 → 伸直）、計時（姿勢對時計時），四個動作共用；棒式每一次記下最後一格趴著的時間（`lying`，重播看停止錄製時還在不在撐，11/1）；設了 `front` 的動作（深蹲、弓箭步，12/14 打開）正面拍時改看屁股往下多少（`front-count.js`；屁股回來一大半就算，角度那邊要先看到伸直才開始下一下）：角度那邊是 `angleUpdate`，正面那邊數完一下時這一下有正面的格子（`frontFrames`）、角度那邊沒數就算；結果多了深度計要的 `low`、`hip`、`off`（12/22，不影響計次） |
-| | `press-count.js` | 伏地挺身哪個方向都數（12/22）：看肩膀離手多高。`PRESS`（門檻，怎麼選的在 [mmfit.md](mmfit.md)「任何方向都數」）、`pressPoints`、`onFloor`（手撐在地上：手腕不比腳踝高）、`PressCounter`（撐直的高度看最近 20 秒手撐在地上的格子；`handsStill` 手不動、`stillLow` 肩膀還沒回來）|
+| | `press-count.js` | 伏地挺身哪個方向都數（12/22）：看肩膀離手多高。`PRESS`（門檻，怎麼選的在 [mmfit.md](mmfit.md)「任何方向都數」）、`pressPoints`、`onFloor`（手撐在地上：手腕不比腳踝高）、`PressCounter`（撐直的高度看最近 20 秒手撐在地上的格子；`handsStill` 手不動、`stillLow` 肩膀還沒回來）；腳比手靠近手機時手在畫面上比腳高，改看腿平不平（`FLAT`，12/23）|
 | | `pushup.js` | 伏地挺身的計次（12/22）：`PushupCounter` 把手肘的角度（`RepCounter`：深度、錯誤、AI 照舊）和肩膀的高度（`PressCounter`）合起來，同一下只算一次；手肘沒伸直就往下時用肩膀結束這一下（`split`）；看不到手肘時只數次數（`rep.front`）、畫面寫原因（`explain`、`NO_ELBOW`） |
 | | `front-count.js` | 正面也數（12/14；12/22 改看屁股自己在畫面上往下多少）：數深蹲、弓箭步。`HIP_RULES`（往下腿長的幾成）、`hipPoints`（一格的屁股、軀幹、肩寬、腿長）、`FrontCounter`（`push` 平滑、`findTall` 找站得最直的那一格、`standing` 是不是站好了、`step` 往下再回來、`moved` 走路和彎腰不算）；`FRONT_INFO`（正面時狀態列的說明）、`FRONT_REP_TEXT`（提示、重播的表寫「只數次數」）、`FRONT_WORKOUTS`。正面數的那一下 `rep.front`：沒有角度、深度，不記錯誤（`tracker.js`），AI 不判（`ai-judge.js` 的 `judgeRep` 回傳 null；每一種錯都沒量到的那一下也不判，12/22）；總結另外記 `front`（`session.js` 的 `frontCount`、`judgedCount`：到位、沒有錯誤的比例只算側面數的），雲端格式第 2 版（`js/cloud/sync.js`） |
-| | `workouts.js` | 運動模式：自由、深蹲、伏地挺身、棒式、弓箭步各看哪些角度、門檻多少；使用者選的模式 |
+| | `workouts.js` | 運動模式：自由、深蹲、伏地挺身、棒式、弓箭步各看哪些角度、門檻多少；使用者選的模式；棒式（`PLANK`，12/23）：斜約 45° 以內都計時，YOLO 改看肩、髖、腳踝有沒有一直線 |
 | | `squat.js` | 深蹲的門檻與次數（用 `reps.js`） |
 | `ui/` | `draw.js` | 在畫布上畫骨架：粉筆白的線、綠色的關節，做錯的部位才是粗紅線（12/22 起；軀幹的藍線打開「編號」才畫）；重心的記號（黃黑相間的圓、往下到腳底的虛線，重播分析也用） |
 | | `labels.js` | 關鍵點的編號標籤、點一下看名稱；點的位置換回鏡頭畫面的座標（`fromScreen`，11/22 點畫面換人） |
@@ -280,6 +280,7 @@ npm test
 | `tests/analysis.test.mjs` | 角度計算、深蹲次數與深度、正面拍不計算、小幅晃動不誤算、入鏡提示（蹲低時腳被擋住不叫人往後退） |
 | `tests/front-count.test.mjs` | 正面也數（12/14，`js/analysis/front-count.js`、`RepCounter` 的 `front`），只用合成的點、合成的人和示範動畫的火柴人：一格量四個數字（看可信度、在畫面裡，不看畫骨架的擋鬼點；腳踝看得到一隻就好）；站直 → 蹲 → 站直算一下（時間、最低的比例）；蹲得不夠、太快、一開始就蹲著的不算；弓箭步最低時看不到腳踝照樣算；坐著休息、踢腿、走來走去不算；**合成的人**（針孔鏡頭，手機放四種高度、每秒 30 和 15 格）從手機旁邊走到定位再做、停在最低 4 秒、每一下往前移，都數得到；角度那邊數了以後要重新站直；火柴人正面蹲 3 下數 3 下；計次加上 front：正面只數次數（沒有角度、深度，提示是說明）、側面照舊、轉身的四種情況都不重複數、沒設 front 照舊不數；12/14 起正面數完的那一格是斜側面、量不到膝蓋、看不出角度也算（這一下有正面的格子就算），整下側面不算 |
 | `tests/press-count.test.mjs` | 伏地挺身哪個方向都數（12/22，`js/analysis/press-count.js`、`pushup.js`），只用示範動畫的火柴人和合成的點：肩膀離手多高、手有沒有撐在地上；正面、斜前面每一下都數到、只有次數、說明不會一直閃；側面手肘每下都伸直時和只看手肘的一模一樣；手肘沒伸直就接著做也分得開、有深度、休息不算進下一下；手肘在最低點亂跳不會算成兩下；最低時看不到手肘只數次數；站著蹲、舉手、手離地、撐著不動、只點一下都不算；剛按開始時離手機很近、AI 暫時找不到人、每秒 10 格、做到一半轉身；還沒趴下時說怎麼開始；深度計跟著肩膀；重來、鏡頭中斷；整次運動的總結和紀錄 |
+| `tests/flow.test.mjs`（用 `tests/person.mjs`） | 照真的用法走一遍（12/23，[phone-placement.md](phone-placement.md)）：模擬的人（3D 骨架＋手機鏡頭）在手機旁邊按開始 → 走到定位 → 做 → 走回來，手機放地上、椅子上、桌上、櫃子上，站 2.5～4 公尺，正側面、斜著、面對手機：四個動作的次數（秒數）對、做對的不報錯、故意做錯的每一下都抓得到、停在最低點照樣數；同一個方向量到的比值不受手機高低影響；走路時骨架不會不見、不算次數 |
 | `tests/data.test.mjs` | CSV／JSON 格式、讀 JSON 和讀 CSV 結果相同、壞掉的檔案給中文錯誤、3D 檢查 |
 | `tests/platform.test.mjs` | 從瀏覽器識別字串判斷 iPhone、Android、LINE 內建瀏覽器 |
 | `tests/safety.test.mjs` | 外部來的資料（網址、錄製檔、這台裝置存的資料）被改過或損壞：`constructor` 這種內建名字不會被當成動作；壞掉的紀錄、記下的角度整理掉；量角器打錯字不算；CSV 不會被 Excel 當成公式；錄製中不能換動作 |

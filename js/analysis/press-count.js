@@ -15,6 +15,7 @@
 // 什麼時候不算（休息、起身、走動時肩膀也會上上下下；MM-Fit 休息的片段 29 分鐘，多數的下數和以前一樣）：
 //   - 這一下裡手腕動得比肩膀多（HANDS）：伏地挺身是手不動、肩膀在動
 //   - 手沒有撐在地上（onFloor）：站著時手腕比腳踝高很多；撐著時手腕在畫面上不會比腳踝高
+//     腳比手靠近手機時（斜後面拍）例外：手比較遠，在畫面上會比腳踝高，改看腿是不是平的（12/23，模擬的人找到的）
 // 只數次數：深度、姿勢還是要側面拍才看得準（js/analysis/pushup.js 把兩邊合起來）
 // 捷徑：手撐在椅子、桌子上的伏地挺身（上斜），正面拍時手比腳高，這裡不數；側面拍照舊用手肘數得到
 
@@ -28,7 +29,10 @@ export const PRESS = {
     // 手腕最多可以比腳踝高多少（H0 的比例）：手機放歪一點時，側面拍的手和腳會一高一低，留一點
     // 看不到腳踝時看膝蓋；都看不到時，手腕要比屁股低 HIP 以上（站著時手腕差不多在屁股的高度）
     //   真的伏地挺身（MM-Fit 640 下）手腕都比腳踝低 17% 以上；休息時多數的大多比腳踝高 46% 以上
-    ANKLE: -0.1, KNEE: -0.2, HIP: 0.3
+    ANKLE: -0.1, KNEE: -0.2, HIP: 0.3,
+    // 腿是平的：屁股到腳踝（看不到看膝蓋）左右差是上下差的這麼多倍以上。站著、手撐膝蓋喘氣、弓箭步不到 0.1，蹲著手撐地 0.7，
+    //   伏地挺身斜後面 45° 以內都有 1.1 以上（模擬的人，手機放地上到櫃子上、2～3 公尺）
+    FLAT: 1
 };
 export const SMOOTH_MS = 150;          // 去掉偵測跳動。照時間不照格數：手機比較慢（每秒 10 格）時，快的動作才不會被抹平
 export const KEEP_MS = 20000;          // 撐直的高度看最近 20 秒（和 front-count.js 一樣）
@@ -36,6 +40,7 @@ export const MIN_SAMPLES = 15;         // 手撐在地上的格子還不到這�
 export const MIN_REP_MS = 500;         // 太快的不算（偵測跳動），和角度計次一樣
 export const MAX_REP_MS = 12000;       // 太久的不算：中間多半是停下來休息、換姿勢
 export const LOST_MS = 3000;           // 看不到人這麼久：不知道中間發生什麼，進行中的那一下作廢
+const START_MS = 300;                  // 這一下剛開始的這段時間還撐著（onFloor）
 const EDGE = 0.1;                      // 手腕可以超出畫面這麼多：手機放地上時，手掌常常貼著畫面最下緣（MM-Fit w00～w02 就是）
 // 手腕、腳踝、膝蓋的可信度放寬：手腕只當作不動的參考點（0.1～0.65 結果差不多），腳踝、膝蓋只用來看手是不是撐在地上
 const LOOSE = 0.5;
@@ -45,10 +50,12 @@ const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
 const middle = list => [...list].sort((a, b) => a - b)[list.length >> 1];
 const range = list => Math.max(...list) - Math.min(...list);
 
-// 一格的點 → { height（肩膀離手腕多高）, wrist, shoulder, legs（腳踝、膝蓋、屁股的 y，看不到是 null） }；肩膀或手腕看不到是 null
-export function pressPoints(landmarks) {
+// 一格的點 → { height（肩膀離手腕多高）, wrist, shoulder, flat（腿在畫面上是平的嗎，看不到是 null）, legs（腳踝、膝蓋、屁股的 y，看不到是 null） }
+//   肩膀或手腕看不到是 null；aspect：畫面寬 ÷ 高（點的座標是比例，要換算才知道平不平）
+export function pressPoints(landmarks, aspect = 1) {
     if (!Array.isArray(landmarks)) return null;
-    const at = (list, edge, least) => list.map(i => landmarks[i]).filter(q => near(q, edge) && q.visibility >= least).map(q => q.y);
+    const seen = (list, edge, least) => list.map(i => landmarks[i]).filter(q => near(q, edge) && q.visibility >= least);
+    const at = (...args) => seen(...args).map(q => q.y);
     const shoulders = at([P.LEFT_SHOULDER, P.RIGHT_SHOULDER], 0, MIN_VISIBILITY);
     const wrists = at([P.LEFT_WRIST, P.RIGHT_WRIST], EDGE, LOOSE);
     if (shoulders.length < 2 || !wrists.length) return null;
@@ -56,17 +63,28 @@ export function pressPoints(landmarks) {
         const v = at(ids, 1, LOOSE);
         return v.length ? mean(v) : null;
     };
+    const middleOf = (...ids) => {
+        const v = seen(ids, 1, LOOSE);
+        return v.length ? { x: mean(v.map(q => q.x)), y: mean(v.map(q => q.y)) } : null;
+    };
+    const hip = middleOf(P.LEFT_HIP, P.RIGHT_HIP), foot = middleOf(P.LEFT_ANKLE, P.RIGHT_ANKLE) || middleOf(P.LEFT_KNEE, P.RIGHT_KNEE);
+    const flat = hip && foot ? Math.abs(hip.x - foot.x) * aspect >= PRESS.FLAT * Math.abs(hip.y - foot.y) : null;
     const wrist = mean(wrists), shoulder = mean(shoulders);
-    return { height: wrist - shoulder, wrist, shoulder,
+    return { height: wrist - shoulder, wrist, shoulder, flat,
         legs: { ANKLE: leg(P.LEFT_ANKLE, P.RIGHT_ANKLE), KNEE: leg(P.LEFT_KNEE, P.RIGHT_KNEE), HIP: leg(P.LEFT_HIP, P.RIGHT_HIP) } };
 }
 
-// 手是不是撐在地上：list 是幾格的 { wrist, legs }，h0 是撐直的高度；照腳踝、膝蓋、屁股的順序，用第一個過半格子看得到的
+// 手是不是撐在地上：list 是幾格的 { wrist, legs, flat }，h0 是撐直的高度；照腳踝、膝蓋、屁股的順序，用第一個過半格子看得到的
+//   腳比手靠近手機時手在畫面上比較高：腿是平的、手又比屁股低一截，也是撐在地上
+//   手比屁股低多少只看剛開始（還撐直）的 START_MS：往下時屁股也跟著往下，在最低點停一下的人整下的中間值就不夠了
 export function onFloor(list, h0) {
-    for (const part of ['ANKLE', 'KNEE', 'HIP']) {
-        const v = list.filter(x => x.legs[part] !== null).map(x => (x.wrist - x.legs[part]) / h0);
-        if (v.length && v.length * 2 >= list.length) return middle(v) >= PRESS[part];
-    }
+    const below = (part, of = list) => {
+        const v = of.filter(x => x.legs[part] !== null).map(x => (x.wrist - x.legs[part]) / h0);
+        return v.length && v.length * 2 >= of.length ? middle(v) : null;
+    };
+    const first = list.filter(x => !(x.t > list[0].t + START_MS));
+    if (list.filter(x => x.flat).length * 2 > list.length && below('HIP', first) >= PRESS.HIP) return true;
+    for (const part of ['ANKLE', 'KNEE', 'HIP']) if (below(part) !== null) return below(part) >= PRESS[part];
     return false;
 }
 
@@ -104,22 +122,35 @@ export class PressCounter {
 
     // from（毫秒）到現在，肩膀下去了、還沒回來一半：手肘量到伸直也不可能是真的（pushup.js）
     // 只和這一下裡面的最高、最低比，不看撐直的高度：那個量錯時，側面拍的手肘才不會跟著數不到
+    // 最多往回看 MAX_REP_MS：趴著往後挪、手機被移動以後，以前比較高的那一格不會一直留著，後面每一下都數不到（12/23）
     stillLow(from) {
-        const v = this.track.filter(x => x.t >= from).map(x => x.height);
+        const last = this.track.length ? this.track.at(-1).t : 0;
+        const v = this.track.filter(x => x.t >= Math.max(from, last - MAX_REP_MS)).map(x => x.height);
         if (v.length < 3) return false;
         const high = Math.max(...v), low = Math.min(...v);
         return high - low > PRESS.DROP * high && v.at(-1) - low < PRESS.BACK * (high - low);
     }
 
-    update(landmarks, timeMs) {
+    // from（毫秒）以後，肩膀有沒有再往下過；量得到的格子太少時不知道（true：不擋）
+    dropped(from) {
+        const v = this.track.filter(x => x.t >= from).map(x => x.height);
+        if (v.length < 3) return true;
+        let high = v[0];
+        return v.some(h => {
+            high = Math.max(high, h);
+            return high - h > PRESS.DROP * high;
+        });
+    }
+
+    update(landmarks, timeMs, aspect = 1) {
         const out = { ratio: null, posed: false, rep: null };
-        const now = pressPoints(landmarks);
+        const now = pressPoints(landmarks, aspect);
         if (!now) return out;
         if (this.track.length && timeMs - this.track.at(-1).t > LOST_MS) this.clearLow();
         this.recent.push({ ...now, t: timeMs });
         while (this.recent[0].t <= timeMs - SMOOTH_MS) this.recent.shift();
         const avg = key => mean(this.recent.map(r => r[key]));
-        const row = { t: timeMs, height: avg('height'), wrist: avg('wrist'), shoulder: avg('shoulder'), legs: now.legs };
+        const row = { t: timeMs, height: avg('height'), wrist: avg('wrist'), shoulder: avg('shoulder'), legs: now.legs, flat: now.flat };
         // 這一格手是不是撐在地上（用這一格自己的高度當單位）
         row.floor = row.height > 0 && onFloor([row], row.height);
         this.track.push(row);

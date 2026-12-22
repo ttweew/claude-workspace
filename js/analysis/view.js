@@ -8,6 +8,12 @@
 //   正側面時左右肩、左右髖幾乎重疊，比值接近 0；越轉向正面，肩寬、髖寬在畫面上越寬
 //   真人正面照片實測比值約 0.5；轉 20° 約 0.17、30° 約 0.26
 //   軀幹前傾、深蹲時軀幹長度在側面畫面上不會變短，所以比值不受動作影響
+//
+// 只看左右差，不看上下差（12/23）：上下差是手機放得高或低造成的，和從哪個方向拍沒有關係
+//   手機放地上、2 公尺外，正側面站著：近的肩膀在畫面上比遠的高，上下差也算的話比值有 0.29，會被當成正面，只數次數、看不到姿勢；
+//   手機放櫃子上、2 公尺外，側面做棒式：0.34，當成正面、不計時
+//   模擬的人（針孔鏡頭，手機放地上、椅子上、桌上、櫃子上，2、3 公尺）只看左右差以後，八種擺法量到的都一樣：
+//   正側面 0.00、偏 15° 0.15、30° 0.29、45° 0.41、60° 0.50、正面 0.57
 
 import { P, isVisible } from '../skeleton/landmarks.js';
 
@@ -21,14 +27,15 @@ const RESET_AFTER_MS = 500;
 export const VIEW_NAMES = { side: '側面', oblique: '斜側面', front: '正面' };
 
 // 肩寬＋髖寬 與 軀幹長度 的比值；四個點有任何一個看不到就回傳 null
-export function viewRatio(landmarks, width, height) {
+// all：上下差也算（12/23 以前的算法）：左右兩點在畫面上離多遠，不管是哪個方向（腳跟離地用，form.js 的 HEEL_SPREAD）
+export function viewRatio(landmarks, width, height, all = false) {
     const ids = [P.LEFT_SHOULDER, P.RIGHT_SHOULDER, P.LEFT_HIP, P.RIGHT_HIP];
     if (!ids.every(i => isVisible(landmarks[i]))) return null;
     const [ls, rs, lh, rh] = ids.map(i => ({ x: landmarks[i].x * width, y: landmarks[i].y * height }));
-    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-    const torso = dist({ x: (ls.x + rs.x) / 2, y: (ls.y + rs.y) / 2 }, { x: (lh.x + rh.x) / 2, y: (lh.y + rh.y) / 2 });
+    const torso = Math.hypot((ls.x + rs.x - lh.x - rh.x) / 2, (ls.y + rs.y - lh.y - rh.y) / 2);
     if (torso < 1) return null;
-    return (dist(ls, rs) + dist(lh, rh)) / (2 * torso);
+    const apart = (a, b) => Math.hypot(a.x - b.x, all ? a.y - b.y : 0);
+    return (apart(ls, rs) + apart(lh, rh)) / (2 * torso);
 }
 
 // 面向：人面向畫面右邊回傳 1、左邊回傳 -1，看不出來回傳 0（例如正面拍）
@@ -76,7 +83,7 @@ export function headFacing(landmarks, width, height) {
     return (pt(P.NOSE).x - earX) / torso;
 }
 
-// 每一格更新一次，回傳 { view: 'side' | 'oblique' | 'front' | null, ratio, facing: 1 | -1 | 0 }
+// 每一格更新一次，回傳 { view: 'side' | 'oblique' | 'front' | null, ratio, spread（上下差也算的比值，腳跟離地用，見 form.js）, facing: 1 | -1 | 0 }
 // 比值先平滑再分類，而且有緩衝區，畫面上的文字不會一直跳
 export class ViewTracker {
     constructor() {
@@ -85,6 +92,7 @@ export class ViewTracker {
 
     reset() {
         this.ratio = null;
+        this.spread = null;
         this.view = null;
         this.facing = 0;
         this.lastTime = null;  // 上一格的時間；null 代表還沒有上一格（時間 0 也是正常的一格，重播檔就是從 0 開始）
@@ -97,7 +105,9 @@ export class ViewTracker {
         this.lastTime = timeMs;
         const r = viewRatio(landmarks, width, height);
         if (r !== null) {
-            this.ratio = this.ratio === null ? r : this.ratio + (1 - Math.exp(-dt / SMOOTH_MS)) * (r - this.ratio);
+            const follow = (from, to) => from === null ? to : from + (1 - Math.exp(-dt / SMOOTH_MS)) * (to - from);
+            this.ratio = follow(this.ratio, r);
+            this.spread = follow(this.spread, viewRatio(landmarks, width, height, true));
             this.view = classify(this.ratio, this.view);
         }
         // 正面拍時看不出面向；側面、斜側面才判斷
@@ -112,7 +122,7 @@ export class ViewTracker {
     }
 
     state() {
-        return { view: this.view, ratio: this.ratio, facing: this.facing };
+        return { view: this.view, ratio: this.ratio, spread: this.spread, facing: this.facing };
     }
 }
 

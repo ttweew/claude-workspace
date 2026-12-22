@@ -167,7 +167,10 @@ export async function analyzeRecording(parsed, width, height, { workout = null, 
     const stabilizer = new WorldStabilizer();
     const tracker = workout && workout !== 'free' ? new WorkoutTracker(workout) : null;
     // 錄製時已經校正好（meta.calibration）就沿用；沒有的話從錄影裡站直不動的那段自己校正
-    if (tracker && parsed.meta) tracker.useBaseline(parsed.meta.calibration);
+    // 錄到一半才校正好的（meta.calibratedAt，12/23）：到了那一格才套用，之前和首頁當時一樣用預設的
+    const calibration = parsed.meta ? parsed.meta.calibration : null, at = parsed.meta ? parsed.meta.calibratedAt : null;
+    let later = tracker && Number.isFinite(at) && at > 0 && tracker.waitBaseline(calibration);
+    if (tracker && !later) tracker.useBaseline(calibration);
     const balance = !workout || BALANCE.workouts.includes(workout) ? new BalanceMeter() : null;
     // AI 自動辨識動作（11/8，js/analysis/activity.js）：每 0.5 秒猜一次這段在做什麼（和首頁自由模式同一套），最後統計各猜了幾秒
     const activity = new ActivityMeter();
@@ -180,6 +183,7 @@ export async function analyzeRecording(parsed, width, height, { workout = null, 
         const f = frames[i];
         out.t[i] = f.t / 1000;
         const p = pipeline.process(f.raw, f.t, width, height);
+        if (later && f.t >= at) later = !tracker.useBaseline(calibration);
         if (tracker) tracker.update(p, f.t);
         const guess = activity.update(p, f.t);
         if (segmenter) segmenter.update(p, f.t);
