@@ -10,6 +10,7 @@ import { WORKOUTS } from './workouts.js';
 import { goalKind, goalText, validGoal } from './goal.js';
 import { errorRule, errorShort } from './form.js';
 import { judgedCount } from './session.js';
+import { StepStart } from './plan-start.js';
 
 // 順序：站著的（深蹲）→ 趴著的（伏地挺身、棒式連著做，不用起來又趴下）→ 站著的（弓箭步）
 export const PLAN_ORDER = ['squat', 'pushup', 'plank', 'lunge'];
@@ -19,9 +20,8 @@ export const PLAN_START = { squat: 10, pushup: 8, plank: 20, lunge: 10 };
 // 課表每一項的範圍：四項連著做，單項不排太多（紀錄裡做過 50 下的人，課表也只排到 30 下）；
 // 棒式最少 10 秒：最後 5 秒要倒數，太短倒數講不完
 export const PLAN_RANGE = { reps: [3, 30], hold: [10, 120] };
-// 換下一項後先準備幾秒才開始數：換姿勢（站著 → 趴下）要幾秒，這段時間的動作不算；
-// 「深蹲做完 10 下，AI 評分平均 85 分；下一個：伏地挺身 8 下」這一句也要講 5、6 秒
-export const PLAN_PREP_MS = 6000;
+// 換下一項之後人一到位就開始數（plan-start.js），所以卡片和語音都說「怎樣就開始」，不用等「開始」
+const START = { squat: '站好就開始', pushup: '趴好就開始', plank: '撐好就開始計時', lunge: '站好就開始' };
 // 做得好：八成以上到位、八成以上沒有錯誤（和教練建議「做得好」的說法一致）；一半以上有錯誤算要先把動作做好
 const GOOD = 0.8;
 const POOR = 0.5;
@@ -119,10 +119,10 @@ export function focusText(step) {
     const unit = goalKind(step.workout) === 'hold' ? ' 次' : ' 下';
     return (f.sessions > 1 ? '最近 ' + f.sessions + ' 次' : '上次') + '有 ' + f.count + unit + errorShort(f.id);
 }
-// 開始這一項時講的：「課表開始：深蹲 11 下」「下一個：伏地挺身 8 下」，有弱點時加「，記得胸口挺起來」
+// 開始這一項時講的：「課表開始：深蹲 11 下」「下一個：伏地挺身 8 下，趴好就開始」，有弱點時加「，記得胸口挺起來」
 export function stepSpeech(step, first) {
     const rule = step.focus ? errorRule(step.workout, step.focus.id) : null;
-    return (first ? '課表開始：' : '下一個：') + stepText(step) + (rule && rule.speech ? '，記得' + rule.speech : '');
+    return (first ? '課表開始：' : '下一個：') + stepText(step) + (first ? '' : '，' + START[step.workout]) + (rule && rule.speech ? '，記得' + rule.speech : '');
 }
 
 // 勾選要做哪幾項（存在這台裝置上）：存的值可能被改過，只留課表裡有的動作；一項都沒有（或沒存過）就是四項都做
@@ -147,7 +147,8 @@ export class PlanRun {
     constructor(steps) {
         this.steps = (Array.isArray(steps) ? steps : []).filter(Boolean);
         this.index = 0;
-        this.prepUntil = 0;      // 換到這一項之後準備到什麼時候（毫秒）；第一項不用準備（和平常選好動作開鏡頭一樣）
+        this.start = null;       // 換到這一項之後人到位了沒（plan-start.js）；第一項不用看（和平常選好動作開鏡頭一樣）
+        this.arrived = true;     // 到位了：卡片不用再寫「趴好就開始」
         this.finished = !this.steps.length;
         this.waiting = false;    // 這一項做到了，但現在不能換動作（錄製中），等可以換的時候再換
         this.introduced = false; // 第一項講過「課表開始：…」了沒
@@ -176,33 +177,38 @@ export class PlanRun {
         this.index++;
         if (this.index >= this.steps.length) {
             this.finished = true;
-            this.prepUntil = 0;
+            this.start = null;
+            this.arrived = true;
             return null;
         }
-        this.prepUntil = now + PLAN_PREP_MS;
+        this.start = new StepStart(this.steps[this.index - 1].workout, this.steps[this.index].workout, now);
+        this.arrived = false;
         return this.steps[this.index];
     }
 
-    // 還在準備（換姿勢）：這段時間不數
-    preparing(now) {
-        return !this.finished && now < this.prepUntil;
+    // 每一格：pose 是骨架處理的結果。回傳這一格要不要給計次看（換過去、人還沒站好時不看）
+    counting(pose, now) {
+        return !this.start || this.start.update(pose, now);
     }
 
-    // 準備剛結束的那一格回傳 true（只一次）：提醒「開始」
-    began(now) {
-        if (this.finished || !this.prepUntil || now < this.prepUntil) return false;
-        this.prepUntil = 0;
-        return true;
+    // 剛做完的這一下算不算這一項的（換過去之後多做的那一下深蹲不算弓箭步）
+    counts(rep) {
+        return !this.start || this.start.counts(rep);
+    }
+
+    // 每一格：posed 是姿勢對了沒（趴著做的要趴好；站著做的一直是 true）。到位了記下來，卡片換成平常的字
+    arrive(posed) {
+        if (posed && (!this.start || this.start.open)) this.arrived = true;
     }
 
     // 鏡頭畫面上方卡片的字
-    cardText(now, locked = false) {
+    cardText(locked = false) {
         const all = planLine(this.steps);
         if (this.finished) return '課表完成：' + all + '；按「結束」看總結';
         const s = this.step;
         const head = '第 ' + (this.index + 1) + '／' + this.steps.length + ' 項：';
         if (this.waiting) return head + stepText(s) + '做到了；' + (locked ? '錄製中不能換下一項（先停止錄製）' : '馬上換下一項');
-        if (this.preparing(now)) return head + stepText(s) + '，' + Math.max(1, Math.ceil((this.prepUntil - now) / 1000)) + ' 秒後開始數';
+        if (!this.arrived) return head + stepText(s) + '，' + START[s.workout];
         const focus = focusText(s);
         return head + stepText(s) + (focus ? '；' + focus : '') + (this.next ? '；做到了自動換' + WORKOUTS[this.next.workout].name : '；最後一項');
     }

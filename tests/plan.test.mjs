@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 
-const { PLAN_ORDER, PLAN_START, PLAN_RANGE, PLAN_PREP_MS, focusOf, suggestStep, suggestPlan, stepText, planLine, focusText, stepSpeech,
+const { PLAN_ORDER, PLAN_START, PLAN_RANGE, focusOf, suggestStep, suggestPlan, stepText, planLine, focusText, stepSpeech,
     loadPlanPicks, savePlanPicks, PlanRun } = await import('../js/analysis/plan.js');
 const { validSession } = await import('../js/analysis/session.js');
 const { validGoal } = await import('../js/analysis/goal.js');
@@ -130,7 +130,7 @@ test('弱點提醒：最近 3 次同一種錯誤加起來 2 下以上，挑最�
     const step = suggestStep('squat', history);
     assert.equal(focusText(step), '最近 3 次有 4 下上身前傾');
     assert.equal(stepSpeech(step, true), '課表開始：深蹲 11 下，記得胸口挺起來');
-    assert.equal(stepSpeech(step, false), '下一個：深蹲 11 下，記得胸口挺起來');
+    assert.equal(stepSpeech(step, false), '下一個：深蹲 11 下，站好就開始，記得胸口挺起來');
     // 只出現 1 下：不提醒（可能是偵測跳一下）
     assert.equal(focusOf('squat', [reps('squat', 10, 9, 10, { lean: 1 })]), null);
     assert.equal(focusText(suggestStep('squat', [reps('squat', 10, 8, 10, { lean: 2 })])), '上次有 2 下上身前傾');
@@ -142,7 +142,9 @@ test('弱點提醒：最近 3 次同一種錯誤加起來 2 下以上，挑最�
     const odd = { ...reps('squat', 10, 5, 10, {}), errors: { lean: 2.5, heel: -3 } };
     assert.equal(focusOf('squat', [odd]), null);
     // 沒有弱點：只講這一項要做什麼
-    assert.equal(stepSpeech(suggestStep('pushup', []), false), '下一個：伏地挺身 8 下');
+    assert.equal(stepSpeech(suggestStep('pushup', []), false), '下一個：伏地挺身 8 下，趴好就開始');
+    assert.equal(stepSpeech(suggestStep('plank', []), false), '下一個：棒式 20 秒，撐好就開始計時');
+    assert.equal(stepSpeech(suggestStep('lunge', []), false), '下一個：弓箭步 10 下，站好就開始');
     assert.equal(stepSpeech(suggestStep('plank', []), true), '課表開始：棒式 20 秒');
 });
 
@@ -172,15 +174,15 @@ test('勾選要做哪幾項：照固定的順序、會記住；存的值被改�
     assert.deepEqual(savePlanPicks(null), []);
 });
 
-test('課表進行：做到了換下一項、換過去先準備幾秒、最後一項做完就結束；卡片的字', () => {
+test('課表進行：做到了換下一項、人到位了就開始數、最後一項做完就結束；卡片的字', () => {
     const steps = suggestPlan([], {}, ['squat', 'pushup', 'plank']);
     const run = new PlanRun(steps);
     assert.equal(run.finished, false);
     assert.equal(stepText(run.step), '深蹲 10 下');
     assert.equal(stepText(run.next), '伏地挺身 8 下');
-    assert.equal(run.preparing(0), false, '第一項不用準備');
-    assert.equal(run.began(0), false);
-    assert.equal(run.cardText(0), '第 1／3 項：深蹲 10 下；做到了自動換伏地挺身');
+    assert.equal(run.counting(null, 0), true, '第一項和平常一樣，一直給計次看');
+    assert.equal(run.counts({ bottom: 1 }), true);
+    assert.equal(run.cardText(), '第 1／3 項：深蹲 10 下；做到了自動換伏地挺身');
     // 還沒做到、別的動作的次數都不算做到
     assert.equal(run.reached('squat', 9), false);
     assert.equal(run.reached('pushup', 10), false);
@@ -189,40 +191,48 @@ test('課表進行：做到了換下一項、換過去先準備幾秒、最後�
     // 錄製中不能換：先記著（這時不會再說一次做到了）
     run.waiting = true;
     assert.equal(run.reached('squat', 11), false);
-    assert.equal(run.cardText(0, true), '第 1／3 項：深蹲 10 下做到了；錄製中不能換下一項（先停止錄製）');
-    // 換下一項：準備 PLAN_PREP_MS，卡片倒數（無條件進位，最少寫 1 秒）
+    assert.equal(run.cardText(true), '第 1／3 項：深蹲 10 下做到了；錄製中不能換下一項（先停止錄製）');
+    // 換下一項：趴著做的馬上給計次看（plan-start.js）；還沒趴好，卡片寫「趴好就開始」
     assert.equal(stepText(run.advance(1000)), '伏地挺身 8 下');
     assert.equal(run.waiting, false);
-    assert.equal(run.preparing(1000), true);
-    assert.equal(run.cardText(1000), '第 2／3 項：伏地挺身 8 下，' + PLAN_PREP_MS / 1000 + ' 秒後開始數');
-    assert.equal(run.cardText(1000 + PLAN_PREP_MS - 100), '第 2／3 項：伏地挺身 8 下，1 秒後開始數');
-    assert.equal(run.began(1000 + PLAN_PREP_MS - 1), false);
-    assert.equal(run.began(1000 + PLAN_PREP_MS), true, '準備結束的那一格');
-    assert.equal(run.began(1000 + PLAN_PREP_MS + 50), false, '只提醒一次');
-    assert.equal(run.preparing(1000 + PLAN_PREP_MS), false);
-    assert.equal(run.cardText(9000), '第 2／3 項：伏地挺身 8 下；做到了自動換棒式');
+    assert.equal(run.counting(null, 1000), true);
+    assert.equal(run.cardText(), '第 2／3 項：伏地挺身 8 下，趴好就開始');
+    run.arrive(false);
+    assert.equal(run.arrived, false);
+    run.arrive(true);
+    assert.equal(run.cardText(), '第 2／3 項：伏地挺身 8 下；做到了自動換棒式');
     // 棒式是秒數
     run.advance(20000);
     assert.equal(run.reached('plank', 19.9), false);
     assert.equal(run.reached('plank', 20), true);
     assert.equal(run.next, null);
-    assert.equal(run.cardText(20000 + PLAN_PREP_MS), '第 3／3 項：棒式 20 秒；最後一項');
+    assert.equal(run.cardText(), '第 3／3 項：棒式 20 秒，撐好就開始計時');
+    run.arrive(true);
+    assert.equal(run.cardText(), '第 3／3 項：棒式 20 秒；最後一項');
     // 最後一項做完：結束
     assert.equal(run.advance(50000), null);
     assert.equal(run.finished, true);
     assert.equal(run.step, null);
     assert.equal(run.next, null);
     assert.equal(run.reached('plank', 99), false);
-    assert.equal(run.preparing(50000), false);
-    assert.equal(run.began(60000), false);
-    assert.equal(run.cardText(60000), '課表完成：深蹲 10 下 → 伏地挺身 8 下 → 棒式 20 秒；按「結束」看總結');
+    assert.equal(run.counting(null, 50000), true);
+    assert.equal(run.cardText(), '課表完成：深蹲 10 下 → 伏地挺身 8 下 → 棒式 20 秒；按「結束」看總結');
     assert.equal(run.advance(70000), null, '結束之後再叫也不出錯');
+});
+
+test('課表進行：站著做的（弓箭步）沒看到人站直以前不數，卡片寫「站好就開始」', () => {
+    const run = new PlanRun(suggestPlan([], {}, ['plank', 'lunge']));
+    run.advance(1000);
+    assert.equal(run.counting(null, 1033), false);
+    // 姿勢對、但還沒站直：還不算到位（站直的判斷在 tests/plan-start.test.mjs）
+    run.arrive(true);
+    assert.equal(run.cardText(), '第 2／2 項：弓箭步 10 下，站好就開始');
 });
 
 test('課表進行：卡片寫弱點；空的課表一開始就是結束', () => {
     const history = [reps('squat', 10, 8, 10, { lean: 2 })];
     const run = new PlanRun(suggestPlan(history, {}, ['squat']));
-    assert.equal(run.cardText(0), '第 1／1 項：深蹲 11 下；上次有 2 下上身前傾；最後一項');
+    assert.equal(run.cardText(), '第 1／1 項：深蹲 11 下；上次有 2 下上身前傾；最後一項');
     for (const empty of [[], null, undefined, [null]]) {
         const none = new PlanRun(empty);
         assert.equal(none.finished, true);

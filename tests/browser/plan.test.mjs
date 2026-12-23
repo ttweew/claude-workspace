@@ -1,16 +1,17 @@
 // 智慧課表、每一下也唸 AI 分數、分享這次的結果（11/14，瀏覽器端到端，假的 AI）
-//   首頁的課表卡片（勾選、理由、會記住）→ 按「開始課表」→ 深蹲做到了自動換伏地挺身（先講上一項的結果、準備幾秒）→ 課表完成 → 總結列出兩項
+//   首頁的課表卡片（勾選、理由、會記住）→ 按「開始課表」→ 深蹲做到了自動換伏地挺身（先講下一個是什麼）→ 趴好馬上做，第一下就數到 → 課表完成 → 總結列出兩項
 //   錄製中不能換下一項（卡片寫原因、照常講「完成目標」），停止錄製才換
 //   分享：手機用系統的分享選單，不能用時複製；內容和畫面上的一樣
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, serve, open, script, rep, workout, summary, violations, tool, settings } from './harness.mjs';
+import { between, crouch, ease, film, FRAME, hump, lunge, lyingAt, PHONES, plank, squat } from '../person.mjs';
 
 const hold = (id, frames) => ({ id, depth: 0, frames });
 const squats = n => Array.from({ length: n }, () => rep('squat', { hold: 10, rest: 20 })).flat();
 const pushups = n => Array.from({ length: n }, () => rep('pushup', { hold: 10, rest: 20 })).flat();
-// 站 3 秒 → 深蹲 3 下 → 趴好撐著 8 秒（換姿勢、準備）→ 伏地挺身 3 下 → 撐著 3 秒
-const PLAN = script([hold('squat', 90), ...squats(3), hold('pushup', 240), ...pushups(3), hold('pushup', 90)]);
+// 站 3 秒 → 深蹲 3 下 → 站 3 秒 → 趴好 1.5 秒就開始做伏地挺身 3 下（12/23 以前換過去 6 秒內做的都不算）→ 撐著 3 秒
+const PLAN = script([hold('squat', 90), ...squats(3), hold('squat', 90), hold('pushup', 45), ...pushups(3), hold('pushup', 90)]);
 // 錄製中做到了：深蹲 3 下之後多站 12 秒（等停止錄製），再趴好
 const LOCKED = script([hold('squat', 90), ...squats(3), hold('squat', 360), hold('pushup', 300)]);
 
@@ -51,7 +52,7 @@ const WATCH_HUD = `document.addEventListener('DOMContentLoaded', () => {
   requestAnimationFrame(look);
 });`;
 
-test('智慧課表：首頁卡片 → 開始課表 → 深蹲做到了自動換伏地挺身（講結果、準備幾秒）→ 課表完成 → 總結列出兩項；每一下也唸 AI 分數；320 寬、axe-core', async () => {
+test('智慧課表：首頁卡片 → 開始課表 → 深蹲做到了自動換伏地挺身（先講下一個）→ 趴好馬上做就數到 → 課表完成 → 總結列出兩項；每一下也唸 AI 分數；320 寬、axe-core', async () => {
     const { context, page } = await open(browser, PLAN, { width: 320, height: 640, mobile: true });
     await context.addInitScript(setup("localStorage.setItem('scoreVoice', '1');"));
     await context.addInitScript(WATCH_HUD);
@@ -96,23 +97,22 @@ test('智慧課表：首頁卡片 → 開始課表 → 深蹲做到了自動換�
     assert.equal(await page.evaluate(() => localStorage.getItem('workout')), 'squat');
     // 站好之後講這一項要做什麼
     await page.waitForFunction(() => window.__said.includes('課表開始：深蹲 3 下'), null, { timeout: 20000 });
-    // 做到了：自動換伏地挺身，先講上一項的結果（有 AI 評分平均）再講下一個；不另外講「完成目標」
+    // 做到了：自動換伏地挺身，先講下一個是什麼、再講上一項的 AI 評分平均；不另外講「完成目標」
     await page.waitForFunction(() => localStorage.getItem('workout') === 'pushup', null, { timeout: 40000 });
     const mid = await said(page);
     const moved = mid.find(t => t.includes('下一個：'));
-    assert.match(moved, /^深蹲做完 3 下，AI 評分平均 \d+ 分；下一個：伏地挺身 3 下$/);
+    assert.match(moved, /^下一個：伏地挺身 3 下，趴好就開始。剛才平均 \d+ 分$/);
     assert.ok(!mid.some(t => t.includes('完成目標')), '課表換下一項時不講「完成目標」：' + JSON.stringify(mid));
     // 每一下也唸 AI 分數：前兩下「1 下，NN 分」（第 3 下做到目標，換下一項那一句代替）
     assert.match(mid.find(t => t.startsWith('1 下')), /^1 下，\d+ 分/);
     assert.match(mid.find(t => t.startsWith('2 下')), /^2 下，\d+ 分/);
-    // 準備的幾秒：卡片倒數、次數框是伏地挺身的目標、還沒開始數
-    assert.match(await cardText(page), /^第 2／2 項：伏地挺身 3 下，\d 秒後開始數$/);
+    // 人還站著：卡片寫趴好就開始、次數框是伏地挺身的目標
+    assert.equal(await cardText(page), '第 2／2 項：伏地挺身 3 下，趴好就開始');
     assert.equal(await page.textContent('#hudRepsName'), '目標 3');
     assert.equal(await page.textContent('#hudReps'), '0');
     assert.equal(await page.evaluate(() => document.getElementById('hudRepsBox').classList.contains('goal-done')), false, '剛換過去不是做到目標');
-    // 準備完講「開始」，卡片換成這一項
-    await page.waitForFunction(() => window.__said.includes('開始'), null, { timeout: 20000 });
-    assert.equal(await cardText(page), '第 2／2 項：伏地挺身 3 下；最後一項');
+    // 趴好了：卡片換成平常的字，馬上做就數到（下面的次數框要出現 1、2）
+    await page.waitForFunction(() => document.getElementById('activityText').textContent === '第 2／2 項：伏地挺身 3 下；最後一項', null, { timeout: 20000 });
     // 最後一項做到了：課表完成，不再數
     await page.waitForFunction(() => /^課表完成/.test(document.getElementById('activityText').textContent), null, { timeout: 60000 });
     assert.equal(await cardText(page), '課表完成：深蹲 3 下 → 伏地挺身 3 下；按「結束」看總結');
@@ -124,7 +124,7 @@ test('智慧課表：首頁卡片 → 開始課表 → 深蹲做到了自動換�
     assert.deepEqual(shown('pushup'), ['0', '1', '2'], JSON.stringify(all));
     assert.ok(all.every(h => h[2] === false), '課表換下一項，次數框不會標成做到目標：' + JSON.stringify(all));
     const end = await said(page);
-    assert.match(end.find(t => t.includes('課表完成')), /^伏地挺身做完 3 下(，AI 評分平均 \d+ 分)?；課表完成，一共 2 項$/);
+    assert.match(end.find(t => t.includes('課表完成')), /^課表完成，一共 2 項(。剛才平均 \d+ 分)?$/);
     assert.equal(await page.evaluate(() => localStorage.getItem('workout')), 'free');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), '鏡頭畫面不左右捲動');
     assert.deepEqual(await violations(page, '#activity'), []);
@@ -169,7 +169,7 @@ test('智慧課表：錄製中做到了不能換下一項（卡片寫原因、�
     await page.click('#recordBtn');
     await tool(page, '#dataBtn');
     await page.waitForFunction(() => localStorage.getItem('workout') === 'pushup', null, { timeout: 10000 });
-    assert.match((await said(page)).find(t => t.includes('下一個：')), /^深蹲做完 3 下(，AI 評分平均 \d+ 分)?；下一個：伏地挺身 3 下$/);
+    assert.match((await said(page)).find(t => t.includes('下一個：')), /^下一個：伏地挺身 3 下，趴好就開始(。剛才平均 \d+ 分)?$/);
     assert.match(await cardText(page), /^第 2／2 項：伏地挺身 3 下/);
     // 做到一半按「結束」：做完的那一項已經存了，課表結束
     await page.click('#stopBtn');
@@ -182,8 +182,8 @@ test('智慧課表：錄製中做到了不能換下一項（卡片寫原因、�
 
 test('智慧課表：棒式撐到秒數就換下一項（不另外講「時間到」），撐到那時的算一次；弓箭步做到了課表完成', async () => {
     const lunges = n => Array.from({ length: n }, () => rep('lunge', { hold: 10, rest: 20 })).flat();
-    // 趴好撐 10 秒（撐到 5 秒就換）→ 站好（換姿勢、準備）→ 弓箭步 2 下
-    const HOLD = script([hold('plank', 300), hold('lunge', 180), ...lunges(2), hold('lunge', 90)]);
+    // 趴好撐 10 秒（撐到 5 秒就換）→ 站好 1.5 秒 → 弓箭步 2 下
+    const HOLD = script([hold('plank', 300), hold('lunge', 45), ...lunges(2), hold('lunge', 90)]);
     const { context, page } = await open(browser, HOLD);
     await context.addInitScript(`(() => { try {
       localStorage.setItem('workoutGoals', JSON.stringify({ plank: 5, lunge: 2 }));
@@ -200,11 +200,12 @@ test('智慧課表：棒式撐到秒數就換下一項（不另外講「時間�
     assert.equal(await page.textContent('#hudRepsName'), '目標 0:05');
     await page.waitForFunction(() => localStorage.getItem('workout') === 'lunge', null, { timeout: 40000 });
     const mid = await said(page);
-    assert.match(mid.find(t => t.includes('下一個：')), /^棒式做完 1 次，最久 5 秒(，AI 評分平均 \d+ 分)?；下一個：弓箭步 2 下$/);
+    assert.match(mid.find(t => t.includes('下一個：')), /^下一個：弓箭步 2 下，站好就開始(。剛才平均 \d+ 分)?$/);
+    assert.equal(await cardText(page), '第 2／2 項：弓箭步 2 下，站好就開始', '還撐著，沒站起來');
     assert.ok(!mid.includes('時間到'), '課表換下一項時不另外講「時間到」：' + JSON.stringify(mid));
     assert.ok(mid.includes('1'), '最後幾秒照樣倒數：' + JSON.stringify(mid));
     await page.waitForFunction(() => /^課表完成/.test(document.getElementById('activityText').textContent), null, { timeout: 60000 });
-    assert.match((await said(page)).find(t => t.includes('課表完成')), /^弓箭步做完 2 下(，AI 評分平均 \d+ 分)?；課表完成，一共 2 項$/);
+    assert.match((await said(page)).find(t => t.includes('課表完成')), /^課表完成，一共 2 項(。剛才平均 \d+ 分)?$/);
     // 次數框：棒式撐到 5 秒就換（不停在 0:05、不標成做到目標），換成弓箭步從 0 開始（上一項的秒數不會寫回去）
     const all = await page.evaluate(() => window.__hud);
     const shown = id => all.filter(h => h[0] === id).map(h => h[1]).filter((t, i, list) => t !== list[i - 1]);
@@ -220,6 +221,50 @@ test('智慧課表：棒式撐到秒數就換下一項（不另外講「時間�
     assert.deepEqual(page.errors, []);
     await context.close();
 });
+
+// 模擬的人（tests/person.mjs）換動作：從地上爬起來、還沒聽到又多做一下深蹲，都不能算成弓箭步（js/analysis/plan-start.js）
+//   弓箭步的目標是 2 下、只做 1 下：多數了就會變成「課表完成」
+const at = place => ({ still: (sec, pose) => [sec, () => ({ pose, ...place })], move: (sec, a, b) => [sec, u => ({ pose: between(a, b, ease(u)), ...place })],
+    act: (sec, pose) => [sec, u => ({ pose: pose(u), ...place })] });
+const oneLunge = u => lunge({ u: hump(u), step: hump(u) }), oneSquat = u => squat({ knee: 174 - 92 * hump(u) });
+const floor = at(lyingAt(3, 0)), stand = at({ x: 0, z: 3, yaw: 0 });
+const CHANGES = [
+    { name: '撐完棒式從地上爬起來', goals: { plank: 5, lunge: 2 }, script: [floor.still(6.2, plank()), floor.move(0.7, plank(), crouch()), floor.move(0.8, crouch(), squat()), floor.still(0.5, squat()),
+        floor.act(2.4, oneLunge), floor.still(60, squat())] },
+    { name: '多做一下深蹲', goals: { squat: 2, lunge: 2 }, script: [stand.still(3, squat()), ...[1, 2, 3].flatMap(() => [stand.act(2.4, oneSquat), stand.still(0.25, squat())]),
+        stand.act(2.4, oneLunge), stand.still(60, squat())] }
+];
+// 模擬的手機是直的、假鏡頭是橫的：左右照比例縮，人的形狀不變（和 plank.test.mjs 一樣）
+const squeeze = FRAME.w / FRAME.h * 480 / 640;
+for (const { name, goals, script: list } of CHANGES) {
+    test('智慧課表換到弓箭步：' + name + '不算一下，馬上做就數到', async () => {
+        const frames = film(list, PHONES.椅子上).frames.map(f => f.landmarks.map(([x, ...rest]) => [0.5 + (x - 0.5) * squeeze, ...rest]));
+        const { context, page } = await open(browser, frames);
+        await context.addInitScript(`(() => { try {
+          localStorage.setItem('workoutGoals', ${JSON.stringify(JSON.stringify(goals))});
+          localStorage.setItem('planPicks', ${JSON.stringify(JSON.stringify(Object.keys(goals)))});
+        } catch (e) {} })();`);
+        await context.addInitScript(WATCH_HUD);
+        // 換過去以後次數框一直看得到（12/23 以前會不見約 0.4 秒又回來）
+        await context.addInitScript(`document.addEventListener('DOMContentLoaded', () => {
+          const box = document.getElementById('hudRepsBox'), hidden = window.__hidden = [];
+          const look = () => { if (localStorage.getItem('workout') === 'lunge' && !box.checkVisibility({ visibilityProperty: true })) hidden.push(performance.now()); requestAnimationFrame(look); };
+          requestAnimationFrame(look);
+        });`);
+        await page.goto(site.base + 'index.html');
+        await ready(page);
+        await page.click('#planStart');
+        await page.waitForFunction(() => localStorage.getItem('workout') === 'lunge', null, { timeout: 40000 });
+        await page.waitForFunction(() => document.getElementById('hudReps').textContent === '1', null, { timeout: 20000 });
+        await page.waitForTimeout(1500);
+        const all = await page.evaluate(() => window.__hud);
+        assert.deepEqual(all.filter(h => h[0] === 'lunge').map(h => h[1]).filter((t, i, list) => t !== list[i - 1]), ['0', '1'], JSON.stringify(all));
+        assert.equal(await cardText(page), '第 2／2 項：弓箭步 2 下；最後一項', '只做了一下，還沒完成');
+        assert.deepEqual(await page.evaluate(() => window.__hidden), [], '次數框不能閃');
+        assert.deepEqual(page.errors, []);
+        await context.close();
+    });
+}
 
 test('實測模式開著時不能開始課表（寫原因）；關掉就可以', async () => {
     const { context, page } = await open(browser, PLAN);

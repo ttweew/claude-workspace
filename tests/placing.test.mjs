@@ -34,6 +34,15 @@ test('還沒站好：0.8 秒後出現，站好變綠一下再收起來，這次�
     assert.deepEqual([...says(out), cheer.say], ['站進框裡', '太近了，請往後退', '', '站好了，開始吧']);
 });
 
+test('開著鏡頭換動作（12/23）：站著換成趴著的，人形框馬上出現；本來就趴好的、換成站著的照舊', () => {
+    const lying = { lying: true, frontCounts: true, changed: true };
+    const up = play(lying, [[500, { advice: OK, view: 'side', posed: false }], [3000, { advice: OK, view: 'side', posed: true }]]);
+    assert.deepEqual([states(up), says(up)[0]], [['show', 'cheer', 'done'], '側面趴下，手撐好']);
+    assert.deepEqual(states(play(lying, [[3000, { advice: OK, view: 'side', posed: true }]])), ['wait', 'done'], '伏地挺身換棒式：本來就趴著');
+    const stand = play({ ...SQUAT, changed: true }, [[2000, { advice: CLOSE, view: null }]]);
+    assert.deepEqual([states(stand), stand.find(x => x.state === 'show').t >= PLACING.waitMs], [['wait', 'show'], true]);
+});
+
 test('面對手機：深蹲提醒側身 6 秒，之後照他的；伏地挺身一定要側面；轉過來就好了', () => {
     const face = [[1000, { advice: NO_PERSON, view: null }], [9000, { advice: OK, view: 'front' }]];
     const squat = play(SQUAT, face), at = squat.find(x => x.state === 'cheer').t;

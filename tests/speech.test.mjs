@@ -39,6 +39,27 @@ test('說話規則：一次一句；講話中排隊只留一句，比較重要�
     assert.equal(sp.said[1][0], 1000);              // 上一句講完才接著講，不插話
 });
 
+test('智慧課表換下一項（12/23）：上一句還沒講完時排在後面，不會被「側面趴下，手撐好」換掉', () => {
+    const sp = fakeSpeaker(2500), plan = new SpeechPlan(sp);
+    plan.offer('form', '9 下，胸口挺起來', 0);
+    plan.offer('plan', '下一個：伏地挺身 8 下，趴好就開始', 1000);
+    assert.equal(plan.offer('setup', '側面趴下，手撐好', 1100), false);
+    run(plan, sp, 1100, 6000);
+    assert.deepEqual(sp.said.map(x => x[1]), ['9 下，胸口挺起來', '下一個：伏地挺身 8 下，趴好就開始']);
+});
+
+test('已經開始做了（12/23）：排隊的「站好了」「趴好了」不用講了，其他的照講', () => {
+    for (const [text, said] of [['趴好了', ['課表', '1 下']], ['站好了', ['課表', '1 下']], ['看不到腳，請往後退', ['課表', '看不到腳，請往後退']]]) {
+        const sp = fakeSpeaker(1500), plan = new SpeechPlan(sp);
+        plan.offer('plan', '課表', 0);
+        plan.offer('setup', text, 200);
+        plan.started();
+        plan.offer('count', '1 下', 600);
+        run(plan, sp, 600, 5000);
+        assert.deepEqual(sp.said.map(x => x[1]), said);
+    }
+});
+
 test('說話規則：過時的不講（次數 1.5 秒、倒數自己給的時間）', () => {
     const sp = fakeSpeaker(2500), plan = new SpeechPlan(sp);
     plan.offer('form', '胸口挺起來', 0);
@@ -69,11 +90,11 @@ test('說話規則：過時的不講（次數 1.5 秒、倒數自己給的時間
 });
 
 test('說話規則：先講重要的（站位 ＞ 目標的倒數、時間到 ＞ 錯誤 ＞ 次數）；三種模式講哪些', () => {
-    assert.ok(KINDS.setup > KINDS.goal && KINDS.goal > KINDS.form && KINDS.form > KINDS.count);
+    assert.ok(KINDS.plan > KINDS.setup && KINDS.setup > KINDS.goal && KINDS.goal > KINDS.form && KINDS.form > KINDS.count);
     assert.deepEqual(VOICE_MODES, ['full', 'errors', 'off']);
     for (const kind of Object.keys(KINDS)) assert.equal(speaks('full', kind), true);
     // 只講錯誤：錯誤和目標的提醒（10/25：倒數、時間到、完成目標是使用者最需要知道的）
-    assert.deepEqual(Object.keys(KINDS).filter(k => speaks('errors', k)), ['goal', 'form']);
+    assert.deepEqual(Object.keys(KINDS).filter(k => speaks('errors', k)), ['plan', 'goal', 'form']);
     assert.deepEqual(Object.keys(KINDS).filter(k => speaks('off', k)), []);
     assert.equal(speaks('奇怪的模式', 'form'), false);
 });

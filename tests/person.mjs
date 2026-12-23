@@ -124,7 +124,7 @@ export function walk(phase, amp = 1) {
 // 趴著的動作：身體中間離手機 d 公尺、方向 yaw（腳往後移半個身體）
 export const lyingAt = (d, yaw = 0) => ({ x: -Math.cos(rad(yaw)) * 0.65, z: d + Math.sin(rad(yaw)) * 0.65, yaw });
 // 蹲下手撐地（站著和趴著中間）
-const crouch = () => body({ hip: [-0.15, 0.35, 0], lean: 65, ankles: both(s => [0, 0.11, s * 0.1]), wrists: both(s => [0.62, 0.05, s * 0.2]) });
+export const crouch = () => body({ hip: [-0.15, 0.35, 0], lean: 65, ankles: both(s => [0, 0.11, s * 0.1]), wrists: both(s => [0.62, 0.05, s * 0.2]) });
 export const between = (a, b, u) => Object.fromEntries(KEYS.map(k => [k, a[k].map((x, i) => lerp(x, b[k][i], u))]));
 
 // ---------- 鏡頭 ----------

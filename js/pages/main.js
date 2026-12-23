@@ -409,10 +409,11 @@ const placeGuide = setupPlaceGuide(document.getElementById('placeGuide'), stage,
 const lyingWorkout = () => !!tracker.counter && !!tracker.counter.config.position;   // 趴著做的動作：伏地挺身、棒式
 const HOLD_STARTED_S = 3;      // 棒式撐過這麼久就算做過了：之後站起來、走回手機，不再唸站位（FramingSound 的 started）
 // 開鏡頭（換鏡頭）時從頭教。不教的時候：自由模式沒有姿勢可以比；示範影片裡的人聽不到；實測模式由主持人擺手機；已經做過幾下，換個鏡頭不用再教
-function startPlacing() {
+// changed：開著鏡頭換動作（placing.js）
+function startPlacing(changed = false) {
     hudRoot.classList.remove('keep');   // 上一次開鏡頭留下的（placeTick 每一格會再設）
     if (!tracker.counter || demo || testMode.on || tracker.items.length) placing.stop();
-    else placing.start({ frontCounts: !!tracker.counter.front, lying: lyingWorkout() });
+    else placing.start({ frontCounts: !!tracker.counter.front, lying: lyingWorkout(), changed });
 }
 // 出狀況時的說明（第二輪打磨 6，12/22）：鏡頭打不開、鏡頭中斷、一下都沒數到、AI 沒載入
 const notice = setupNotice(document.getElementById('notice'), { back: backStack() });
@@ -436,7 +437,8 @@ function placeTick(hint, pose, count, now) {
         anyView: !!shadowCoach && shadowCoach.timed   // 影子跟練要看著螢幕做，不叫他側身
     }, now);
     // 站好之後次數、時間一直看得到，角度量不到（面對手機撐棒式、走回來太近）也一樣；還沒站好時先不出現，免得閃一下又換成人形框
-    const keep = !!tracker.counter && r.state === 'done';
+    //   開著鏡頭換動作（智慧課表）：人形框還沒出來以前也留著，不然次數會不見半秒又回來
+    const keep = !!tracker.counter && (r.state === 'done' || (r.state === 'wait' && placing.changed));
     if (hudRoot.classList.contains('keep') !== keep) hudRoot.classList.toggle('keep', keep);
     const facing = r.state === 'done' ? 0 : bodyFacing(pose, lying) * (mirrored ? -1 : 1);
     placeGuide.show(r, { id: workout.id, lying, at: r.state === 'done' ? null : viewRect(), flip: facing ? facing < 0 : null, canAsk: tilt.needsAsk, covered: !dataPanel.hidden });
@@ -1141,8 +1143,9 @@ function showResult(result, now) {
             : landmarks;
         const shownDerived = shown === landmarks ? processed.derived : getDerivedPoints(shown);
         // 次數、動作錯誤：做錯的部位畫成紅線
-        // 智慧課表剛換下一項的那幾秒在換姿勢（站著 → 趴下），不數：當成沒有人，骨架照畫
-        const tracked = tracker.update(plan && plan.preparing(performance.now()) ? null : processed, now);
+        // 智慧課表剛換下一項、人還沒站好：不數，當成沒有人，骨架照畫；多做的那一下上一個動作也不算（js/analysis/plan-start.js）
+        const tracked = tracker.update(plan && !plan.counting(processed, now) ? null : processed, now);
+        if (plan && tracked.done && !plan.counts(tracked.done)) tracker.undo(tracked);
         const ghost = shadowTick(tracked, processed, now);
         // 個人校正（js/analysis/calibrate.js）：站直不動約 2 秒後，依這個人調整，短暫說明
         // 正在錄製就記進錄製檔（這一格馬上會存），重播才會在同一格套用
@@ -1267,7 +1270,7 @@ let aiAutoSwitching = false;
 function showActivity(processed, now) {
     // 智慧課表（11/14）：同一張卡片寫現在第幾項、做到了自動換哪一個
     if (plan) {
-        setActivityCard('智慧課表', plan.cardText(performance.now(), workoutLocked), '', null);
+        setActivityCard('智慧課表', plan.cardText(workoutLocked), '', null);
         return;
     }
     const auto = aiAutoAllowed();
@@ -1341,7 +1344,7 @@ function aiAutoStart(change, now) {
     const done = tracker.items.length;
     const start = startWord(workout);
     // 上一個動作的結果（11/8 追加 2）：先講「深蹲做完 8 下，AI 評分平均 72 分」再講「開始數伏地挺身」，卡片也寫
-    const before = aiAutoLast ? aiAutoLast + '；' : '';
+    const before = aiAutoLast ? aiAutoLast.text + '；' : '';
     aiAutoLast = null;
     aiAutoNote = { text: before + start + (done ? '（AI 認出來之前做的 ' + done + (workout.kind === 'hold' ? ' 次' : ' 下') + '也算進去）' : ''), until: now + (before ? 5000 : 3000) };
     if (canSpeak('setup')) speech.offer('setup', before + start, performance.now());
@@ -1367,12 +1370,10 @@ onWorkoutLock(on => {
 });
 
 // ---------- 智慧課表（11/14，js/analysis/plan.js、js/ui/plan-card.js）：照紀錄排一套，做完一項自動換下一項 ----------
-// 課表的話比一般的提醒長（「深蹲做完 10 下，AI 評分平均 85 分；下一個：伏地挺身 8 下，記得收緊腹部」）：排隊久一點也要講
-const PLAN_SPEECH_LIFE = 6000;
 // 站好多久才講「課表開始：…」：先讓「站好了」講完
 const PLAN_INTRO_MS = 1200;
 function planSay(text) {
-    if (canSpeak('goal')) speech.offer('goal', text, performance.now(), PLAN_SPEECH_LIFE);
+    if (canSpeak('plan')) speech.offer('plan', text, performance.now());
     else sound.play('long');
 }
 // 這一項做到了：換下一項；錄製中不能換動作（和 AI 全自動一樣），先記著，停止錄製後再換
@@ -1385,7 +1386,8 @@ function planReached() {
     return planAdvance();
 }
 // 換下一項（最後一項做完換成自由模式：不再數）：和按「切換到…」一樣換動作，上一項存成一次運動；
-// 講上一項的結果（finishSession 記在 aiAutoLast，和 AI 全自動換動作時一樣）再講下一個是什麼
+// 先講下一個是什麼，再講上一項的分數（finishSession 記在 aiAutoLast）：「下一個：伏地挺身 8 下，趴好就開始。剛才平均 85 分」
+//   12/23 以前倒過來講，要聽完「深蹲做完 10 下，AI 評分平均 85 分」約 4 秒，才知道接下來做什麼；分數只講最短的，不要蓋掉「1 下」「2 下」
 function planAdvance() {
     const next = plan.next;
     const target = next ? next.workout : 'free';
@@ -1403,12 +1405,12 @@ function planAdvance() {
         plan.waiting = true;
         return false;
     }
-    const before = aiAutoLast ? aiAutoLast + '；' : '';
+    const result = aiAutoLast && aiAutoLast.average !== null ? '。剛才平均 ' + aiAutoLast.average + ' 分' : '';
     aiAutoLast = null;
     plan.advance(performance.now());
     // 次數框上面的小字換成這一項的目標（換動作的當下課表還停在上一項：上一項存紀錄時要記它的目標）
     showGoal(null);
-    planSay(before + (next ? stepSpeech(next, false) : '課表完成，一共 ' + plan.steps.length + ' 項'));
+    planSay((next ? stepSpeech(next, false) : '課表完成，一共 ' + plan.steps.length + ' 項') + result);
     return true;
 }
 // 每一格：ok 是站位沒問題（全身入鏡）
@@ -1419,8 +1421,8 @@ function planTick(ok) {
         if (!workoutLocked) planAdvance();
         return;
     }
-    // 準備完了：提醒開始（前一句還沒講完就排在後面）
-    if (plan.began(now)) planSay('開始');
+    // 到位了（或已經開始做了）：卡片不用再寫「趴好就開始」
+    if (!plan.arrived) plan.arrive((ok && isPosed(lastPose)) || tracker.items.length > 0);
     // 第一項：站好之後講這一項要做什麼
     if (!plan.introduced) {
         if (!ok) planOkSince = null;
@@ -1609,6 +1611,7 @@ function finishRep(rep, depth) {
 // score：這一下的 AI 評分（首頁勾了「每一下也唸 AI 分數」才唸，11/14）
 function sayRep(rep, depth, tired = null, score = null) {
     let line;
+    speech.started();
     if (workout.kind === 'hold') {
         // 整次都沒一直線（0 秒）：說沒有計時，不說「撐了 0 秒」
         const sec = Math.floor(rep.seconds);
@@ -1794,7 +1797,8 @@ function finishSession() {
     if (!s) return;
     if (aiAutoAllowed() || plan) {
         aiAutoDone.push({ workout: s.workout, count: s.count, best: s.best });
-        aiAutoLast = WORKOUTS[s.workout].name + '做完 ' + s.count + (WORKOUTS[s.workout].kind === 'hold' ? ' 次，最久 ' + Math.floor(s.best) + ' 秒' : ' 下') + (average === null ? '' : '，AI 評分平均 ' + average + ' 分');
+        const did = WORKOUTS[s.workout].name + '做完 ' + s.count + (WORKOUTS[s.workout].kind === 'hold' ? ' 次，最久 ' + Math.floor(s.best) + ' 秒' : ' 下');
+        aiAutoLast = { text: did + (average === null ? '' : '，AI 評分平均 ' + average + ' 分'), average };
     }
     // 示範影片（10/26）：不是自己運動，不存進運動紀錄、不上傳雲端、不和上一次比；總結照樣顯示
     if (demo) {
@@ -2185,7 +2189,7 @@ onWorkoutChange(next => {
     balanceMeter.reset();
     showWorkout();
     // 鏡頭開著時換動作：站著的換成趴著的（或反過來），手機、位置都要重新擺，從頭教
-    if (currentStream) startPlacing();
+    if (currentStream) startPlacing(true);
     setWatch.reset();
 });
 

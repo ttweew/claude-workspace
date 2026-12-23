@@ -34,9 +34,12 @@ export class Placing {
         this.stop();
     }
     // frontCounts：正面也數次數（計時）的動作；lying：趴著做的動作（伏地挺身、棒式）
-    start({ frontCounts = false, lying = false } = {}) {
+    // changed：開著鏡頭換動作（12/23）。站著換成趴著的，一定還沒趴好，人形框馬上出現；
+    //   等 waitMs 的話，上方的狀態列會先閃一下長長的說明又收起來
+    start({ frontCounts = false, lying = false, changed = false } = {}) {
         this.frontCounts = frontCounts;
         this.lying = lying;
+        this.changed = changed;
         this.state = 'wait';     // wait：還沒出現；show：出現中；cheer：站好了、綠色；done：收起來（這次開鏡頭不再出現）
         this.since = null;
         this.okSince = null;
@@ -69,7 +72,7 @@ export class Placing {
                     this.state = 'cheer';
                     this.since = now;
                 }
-            } else if (this.state === 'wait' && !ok && now - this.since >= PLACING.waitMs) this.state = 'show';
+            } else if (this.state === 'wait' && !ok && (now - this.since >= PLACING.waitMs || (this.changed && this.lying && !posed))) this.state = 'show';
         } else if (now - this.since >= PLACING.cheerMs) this.stop();
         if (this.state === 'done') return { state: 'done', checks: [], say: '', tilted: false };
         // 照他的（手機還是斜的、還是面對手機）：那一步灰的，不要一邊說「站好了」一邊叫他看那一步
