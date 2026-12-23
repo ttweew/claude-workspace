@@ -375,3 +375,6 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - `node proof_exp/place_sim.mjs <專案>`：模擬的人照論文的 12 種手機擺法走一遍。`node check_exp/try.mjs <專案> '<選項>'`：模擬的人做一次動作體檢。
   - `*/shot_*.mjs`：各功能的截圖。`proof_exp/map_next.py <PR> <地圖> <輸出>`：進度地圖 #206～#210 的更新。
   - `/usr/bin/python3 -I keep_exp/oa.py <doi…>`：用 OpenAlex 查論文的書目。
+  - `bash proof_exp/chain.sh full <commit> <名字> …`：完整測試一個接一個跑，跑完自己和基準比（有鎖，不會同時跑兩個：兩個一起跑會切掉對方的網站資料夾）。
+  - `bash proof_exp/restack.sh <改好的那一層> <改之前的 commit> <上面的層…>`：疊著的 PR 跟著搬。`bash proof_exp/openpr.sh <編號> <資料夾> <分支現在的 commit> <標題>`：開 PR。
+  - `deck_loop/make.py <project 資料夾>`：簡報「一圈一圈練」那一頁。
