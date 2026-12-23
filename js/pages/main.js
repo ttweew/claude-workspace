@@ -24,6 +24,7 @@ import { backStack } from '../ui/back.js';
 import { setupPlaceGuide, bodyFacing } from '../ui/place-guide.js';
 import { setupNotice } from '../ui/notice.js';
 import { SetWatch, whyEmpty } from '../analysis/empty-set.js';
+import { setNote } from '../analysis/set-check.js';
 import { Placing } from '../analysis/placing.js';
 import { TiltSensor, cameraPitch } from '../platform/tilt.js';
 import { setupSettingsScreen } from '../ui/settings-screen.js';
@@ -418,6 +419,11 @@ function startPlacing(changed = false) {
 // 出狀況時的說明（第二輪打磨 6，12/22）：鏡頭打不開、鏡頭中斷、一下都沒數到、AI 沒載入
 const notice = setupNotice(document.getElementById('notice'), { back: backStack() });
 const setWatch = new SetWatch();       // 這次開鏡頭看到了什麼：一下都沒數到時說得出為什麼（js/analysis/empty-set.js）
+// 每一格看到什麼；實測的一組另外記一份，按「這組做完」時說要不要重錄（js/analysis/set-check.js）
+function watchFrame(frame, now) {
+    setWatch.add(frame, now);
+    if (testSet && recorder.recording && !recorder.paused) testSet.watch.add(frame, now);
+}
 const retryCamera = { label: '再試一次', run: () => startCamera(cameraSelect.value) };
 async function copyAddress() {
     if (await copyText(location.href, startBtn, statusText)) setStatus('已複製網址，打開 Chrome 或 Safari 貼上');
@@ -446,7 +452,9 @@ function placeTick(hint, pose, count, now) {
 }
 const recorder = new PoseRecorder();  // 錄製關鍵點資料，匯出 CSV / JSON
 let testMode = loadTestMode();        // 實測模式（js/data/test-mode.js）：{ on, subject（受測者代號） }
-let testSet = null;                   // 實測正在倒數或錄製的這一組：{ condition（conditionsFor 的一項）, startReps }
+// 實測正在倒數或錄製的這一組：{ condition（conditionsFor 的一項）, startReps、skipReps、pauseReps（算這一組網站數了幾下）, watch（拍得好不好） }
+// 錄的時候網站不報數、不糾正（12/23，sayRep、showForm）：受測者會照網站數的做，故意做錯的也會跟著改正，資料就不準了；數數由主持人來
+let testSet = null;
 // 自訂目標（js/analysis/goal.js，10/25 組員回饋）：首頁「目標」卡片設定，每個動作各一個；棒式另外每 10 秒報時、最後 5 秒倒數
 let goals = loadGoals();
 let holdCaller = new HoldCaller(null);
@@ -1172,7 +1180,7 @@ function showResult(result, now) {
         const prompt = showCount(tracked);
         // 智慧課表這一格剛換下一項：這一格的計次結果是上一項的，不拿來判斷「已經開始做了」
         const count = workout === counting ? tracked.count : null;
-        setWatch.add({ person: true, hint, view: processed.view.view, posed: isPosed(processed), flat: !!count && count.flat === true, value: count ? count.value : null }, now);
+        watchFrame({ person: true, hint, view: processed.view.view, posed: isPosed(processed), flat: !!count && count.flat === true, value: count ? count.value : null }, now);
         const told = placeTick(hint, processed, count, now) || (prompt && hint.kind === 'ok' ? prompt : hint);
         showHint(told.text, told.kind, now, hint.kind !== 'ok' || !lyingWorkout() ? null : isPosed(processed) ? 'down' : 'up');
         // 站位沒問題時才顯示動作錯誤（站位不對時先處理站位）
@@ -1189,7 +1197,7 @@ function showResult(result, now) {
         balanceMeter.update(null, now);
         showForm(null);
         const hint = framing.update(NO_PERSON, now);
-        setWatch.add({ person: false }, now);
+        watchFrame({ person: false }, now);
         const told = placeTick(hint, null, null, now) || hint;
         showHint(told.text, told.kind, now);
         planTick(false);
@@ -1610,8 +1618,9 @@ function finishRep(rep, depth) {
 // 棒式撐完一次：「撐了 30 秒」（棒式的錯誤在撐的時候講，見 showForm）
 // score：這一下的 AI 評分（首頁勾了「每一下也唸 AI 分數」才唸，11/14）
 function sayRep(rep, depth, tired = null, score = null) {
-    let line;
     speech.started();
+    if (testSet) return;
+    let line;
     if (workout.kind === 'hold') {
         // 整次都沒一直線（0 秒）：說沒有計時，不說「撐了 0 秒」
         const sec = Math.floor(rep.seconds);
@@ -1662,7 +1671,7 @@ function showForm(formResult) {
     const errors = formResult ? formResult.errors : [];
     if (workout.kind === 'hold') {
         for (const id of lastingError.update(errors.map(e => e.id), performance.now())) {
-            if (canSpeak('form')) speech.offer('form', errors.find(e => e.id === id).speech, performance.now());
+            if (!testSet && canSpeak('form')) speech.offer('form', errors.find(e => e.id === id).speech, performance.now());
         }
     }
     formShown = new Set(errors.map(e => e.id));
@@ -2495,7 +2504,7 @@ function showRecordInfo() {
         ? (recorder.paused ? '暫停中 ' : '錄製中 ') + clock(recorder.seconds) + '／' + clock(recorder.maxSeconds) + ' · ' + recorder.frameCount + ' 格'
         : '已錄 ' + clock(recorder.seconds) + ' · ' + recorder.frameCount + ' 格'
             + (recLimitHit ? '（已錄滿 ' + recorder.maxSeconds / 60 + ' 分鐘，自動停止）' : '');
-    if (testSet && recorder.recording) testBar.tick(clock(recorder.seconds));
+    if (testSet && recorder.recording) testBar.tick(clock(recorder.seconds) + (workout.kind === 'reps' ? ' · 網站數到 ' + setReps(testSet) + ' 下' : ''));
     if (recorder.recording) recBar.tick(clock(recorder.seconds));
 }
 
@@ -2589,7 +2598,7 @@ function startTestSet(condition) {
     }
     cancelCountdown();   // 上一組一開始錄就按了做完：畫面上的「開始」還沒收，先收掉
     // startReps：開始錄時已經做了幾下；skipReps：暫停時做的不算；pauseReps：這次暫停時已經做了幾下
-    testSet = { condition, startReps: 0, skipReps: 0, pauseReps: 0 };
+    testSet = { condition, startReps: 0, skipReps: 0, pauseReps: 0, watch: new SetWatch() };
     testBar.counting(condition);
     startCountdown();
 }
@@ -3028,6 +3037,11 @@ function startRecording() {
     showRecState();
 }
 
+// 實測的這一組網站數了幾下：開始錄以前做的、暫停時做的不算
+function setReps(set) {
+    return Math.max(0, (recorder.paused ? set.pauseReps : tracker.items.length) - set.startReps - set.skipReps);
+}
+
 // limitHit：錄滿上限自動停止（其他情況：按停止、關鏡頭、換鏡頭、畫面轉向）
 function stopRecording(limitHit = false) {
     // 暫停中按停止：最後這段暫停時做的次數也不算進這一組
@@ -3049,7 +3063,8 @@ function stopRecording(limitHit = false) {
     // 網站算了幾下寫在實測控制列上，主持人當場就知道有沒有漏算（暫停時做的不算）
     const set = testSet;
     testSet = null;
-    const count = set && workout.kind === 'reps' ? Math.max(0, tracker.items.length - set.startReps - set.skipReps) : null;
+    if (set) set.note = setNote(set.watch, spokenHint);
+    const count = set && workout.kind === 'reps' ? setReps(set) : null;
     library.keep(recorder, set, count, testMode.autoDownload);
     showRecState();
 }

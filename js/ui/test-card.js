@@ -20,7 +20,7 @@ export function setupTestCard(mode, onChange) {
         note.hidden = !mode.on;
         if (mode.on) {
             const small = document.createElement('small');
-            small.textContent = '選動作後每一組自動錄製。實測做完記得到下面「實測模式」關掉';
+            small.textContent = '選動作後每一組自動錄製。實測做完記得到「設定」關掉「實測模式」';
             note.replaceChildren('實測模式開著 · 受測者 ' + mode.subject, small);
         }
     }
