@@ -55,7 +55,7 @@ test('深蹲：側面 2 下、正面 3 下都數到；正面的只數次數（�
     const toasts = await page.evaluate(() => window.__toasts);
     const texts = toasts.map(t => t.text);
     assert.equal(texts.length, 5, texts.join('｜'));
-    texts.slice(0, 2).forEach((t, i) => assert.match(t, new RegExp('^第 ' + (i + 1) + ' 下 · \\d+° ')));
+    texts.slice(0, 2).forEach((t, i) => assert.match(t, new RegExp('^第 ' + (i + 1) + ' 下 · (蹲到位|再低 \\d+°)'), t));
     assert.deepEqual(texts.slice(2), [3, 4, 5].map(n => '第 ' + n + ' 下 · ' + FRONT_REP_TEXT));
     assert.ok(toasts.slice(0, 2).every(t => t.ai), '側面數的有 AI 判斷');
     assert.ok(toasts.slice(2).every(t => t.ai === null), '正面數的 AI 沒判斷');

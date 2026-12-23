@@ -1,14 +1,14 @@
 // 運動模式：使用者選要做哪個動作，網站就顯示那個動作需要的角度，並計算次數（棒式計時）
 //   自由：只顯示膝、髖角度，不計次數（和以前一樣）
-//   深蹲：膝蓋角度，蹲到 90° 以下算到位
+//   深蹲：膝蓋角度；蹲多深看大腿，和地面平行算到位（squat.js）
 //   弓箭步：兩腳膝蓋角度（取彎得比較少的那一腳：前後腳都要彎到約 90°）
 //   伏地挺身：手肘角度，彎到約 90° 算到位；身體要趴著才計算
 //   棒式：肩、髖、膝一直線、身體趴著時計時
 // 都要從側面拍：這些都是「前後彎」的動作，正面拍的角度不準（js/analysis/view.js）
-// 門檻是依示範動畫（js/ui/demo.js）和一般健身教學訂的，要請組員實際做做看再調整（docs/roadmap.md）
+// 門檻從哪裡來（專業的標準、真人的資料）：docs/standards.md
 
-import { RepCounter, HoldTimer, REP_DEFAULTS, SHALLOW_QUICK_MS, bodyTilt, clearerAngle } from './reps.js';
-import { SquatCounter, SQUAT, DEPTH_TEXT as SQUAT_DEPTH } from './squat.js';
+import { RepCounter, HoldTimer, REP_DEFAULTS, SHALLOW_QUICK_MS, bodyTilt, clearerAngle, toGo } from './reps.js';
+import { SquatCounter, SQUAT_CONFIG, DEPTH_TEXT as SQUAT_DEPTH } from './squat.js';
 import { PushupCounter } from './pushup.js';
 import { P, isVisible, poseSide } from '../skeleton/landmarks.js';
 import { hipSag, SAG, PIKE, LINE_WIDE, KneelState, kneelingNow } from './form.js';
@@ -133,10 +133,12 @@ export const WORKOUTS = {
     },
     squat: {
         id: 'squat', name: '深蹲', kind: 'reps', hud: ['KNEE', 'HIP'], labels: ['KNEE', 'HIP'],
-        hint: '膝蓋彎到 ' + SQUAT.GOOD + '° 以下算蹲到位',
+        hint: '大腿蹲到和地面平行，算到位',
         gauge: STANDING,
         create: () => new SquatCounter(),
-        toast: rep => frontToast(rep, r => '第 ' + r.n + ' 下 · ' + Math.round(r.min) + '° ' + SQUAT_DEPTH[r.depth])
+        // 沒到位的寫還差幾度（和深度計的「再低 N°」同一個數字）；不寫膝蓋幾度：判斷深度看的是大腿
+        toast: rep => frontToast(rep, r => '第 ' + r.n + ' 下 · ' + (r.depth === 'good' ? SQUAT_DEPTH.good
+            : (r.depth === 'close' ? '' : SQUAT_DEPTH[r.depth] + '，') + '再低 ' + toGo(r.level, SQUAT_CONFIG.level) + '°'))
     },
     pushup: {
         id: 'pushup', name: '伏地挺身', kind: 'reps', hud: ['ELBOW', 'HIP'], labels: ['ELBOW', 'HIP'],

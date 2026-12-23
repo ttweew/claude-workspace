@@ -46,14 +46,14 @@ test('站直的門檻：站直只有 158° → 門檻降到 148°；站得很直
 });
 
 test('手機放得高、站直時膝蓋看起來只有 156°，連續蹲時只回到 148°：校正前一下都算不到，校正後都算到', () => {
-    // 深度 0.14 時膝蓋約 156°：當作這個人「站直」的樣子；0.24 時約 148°：連續蹲、還沒完全站直就蹲下一下
+    // 深度 0.11 時膝蓋約 156°：當作這個人「站直」的樣子；0.185 時約 148°：連續蹲、還沒完全站直就蹲下一下
     // （12/22 起沒校正也只要 150°，站直 156° 的人不校正也算得到；校正幫的是站直、又沒完全站直的這種）
-    const frames = [...repeat(demoLandmarks('squat', 0.14), 60)];
+    const frames = [...repeat(demoLandmarks('squat', 0.11), 60)];
     for (let k = 0; k < 3; k++) {
-        const from = k ? 0.24 : 0.14;
+        const from = k ? 0.185 : 0.11;
         for (let i = 0; i <= 30; i++) frames.push(demoLandmarks('squat', from + (1 - from) * i / 30));
-        for (let i = 30; i >= 0; i--) frames.push(demoLandmarks('squat', 0.24 + 0.76 * i / 30));
-        frames.push(...repeat(demoLandmarks('squat', 0.24), 10));
+        for (let i = 30; i >= 0; i--) frames.push(demoLandmarks('squat', 0.185 + 0.815 * i / 30));
+        frames.push(...repeat(demoLandmarks('squat', 0.185), 10));
     }
     const tracker = new WorkoutTracker('squat');
     feed(tracker, frames);

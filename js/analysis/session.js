@@ -3,6 +3,7 @@
 
 import { WORKOUTS, isWorkout, formatSeconds } from './workouts.js';
 import { errorShort, errorRule, whyText } from './form.js';
+import { sameDepthRule } from './squat.js';
 import { goalLine } from './goal.js';
 
 const KEY = 'workoutHistory';
@@ -88,7 +89,7 @@ export function compare(s, previous) {
         if (judgedCount(s) && judgedCount(previous)) {
             const rate = x => Math.round(x.good / judgedCount(x) * 100);
             const r = rate(s), p = rate(previous);
-            out.push('到位比例 ' + r + '%' + (r > p ? '，比上次進步 ' + (r - p) + '%' : r < p ? '，比上次少 ' + (p - r) + '%' : '，和上次一樣'));
+            out.push('到位比例 ' + r + '%' + (!sameDepthRule(s.workout, s.date, previous.date) ? '（12/24 起要蹲到大腿平行才算，比較嚴，先不和上次比）' : r > p ? '，比上次進步 ' + (r - p) + '%' : r < p ? '，比上次少 ' + (p - r) + '%' : '，和上次一樣'));
         }
     }
     // 沒有錯誤的比例也只算有判斷姿勢的
@@ -99,6 +100,9 @@ export function compare(s, previous) {
     }
     return out;
 }
+
+// 最低幾度。深蹲寫清楚是膝蓋：到不到位看的是大腿（squat.js），兩個數字不是同一件事
+export const lowestText = s => (s.workout === 'squat' ? '膝蓋' : '') + '最低 ' + s.best + '°';
 
 // 總結寫成幾行字（首頁「這次運動」用）
 // 一次運動的一句話（11/8 追加）：「深蹲 8 下」、棒式「棒式 2 次（最久 0:26）」；AI 全自動的總結、重播分析的分段共用
@@ -142,7 +146,7 @@ export function describe(s) {
             front ? '只數次數的 ' + front + ' 下' : ''].filter(Boolean).join('；'));
         // 相似度是 0～100 的數字才寫（10/24 安全複查：存的紀錄被改過時，以前會寫出「相似 [object Object]%」）
         const sim = s.similarity;
-        lines.push((isNum(s.best) && isNum(s.average) ? '最低 ' + s.best + '°、平均 ' + s.average + '°，' : '') + '每下約 ' + s.tempo + ' 秒'
+        lines.push((isNum(s.best) && isNum(s.average) ? lowestText(s) + '、平均 ' + s.average + '°，' : '') + '每下約 ' + s.tempo + ' 秒'
             + (isNum(sim) && sim >= 0 && sim <= 100 ? '；和示範動作相似 ' + Math.round(sim) + '%' : ''));
     }
     // 計次準確率（10/20）：填了實際做幾下才有這一行

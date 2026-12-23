@@ -34,7 +34,7 @@ export function subjectStyle(subject) {
         hold: Math.floor(r() * 10),        // 底部停幾格
         rest: 28 + Math.floor(r() * 16),   // 站直休息幾格
         // 每個人本來的樣子（不是故意做錯；每一下再乘上 0.6～1.4，見 syntheticSet）。沒有真人數字的是假設，等實測檔再對
-        lean: r() * 12,                    // 蹲下去時本來就比示範動畫多前傾幾度（身材、柔軟度不一樣；假設 0～12°）
+        lean: r() * 12,                    // 蹲下去時本來就比示範動畫多前傾幾度（身材、柔軟度不一樣；弓箭步假設 0～12°，深蹲 −6～6°，見 pose）
         heel: r() * 0.12,                  // 深蹲時腳跟本來就抬一點（小腿長的比例；10/20 實測 B 正常蹲 −4～4%、A 5～20%）
         knee: r() * 0.6,                   // 弓箭步前膝本來就比示範動畫前面多少（小腿長的比例；10/20 實測 A 正常弓箭步有幾下超過腳尖 10%）
         hip: (r() - 0.5) * 0.04            // 伏地挺身、棒式本來的髖部高低（肩到腳踝長度的比例；±0.02 約 ±4.6°，假設）
@@ -44,7 +44,8 @@ export function subjectStyle(subject) {
 // 每種錯誤每一下的程度：故意做錯的 0.5～1.6（1 大約是剛好到規則的門檻，見下面的 MAGNITUDE），做對的 0～0.35
 // （11/2 用合成的組跑過一次重播量出來的：1 倍時深蹲上身前傾約 51°、腳跟約 15%、伏地挺身腰彎約 18°、屁股翹約 24°、弓箭步見下面）
 const MAGNITUDE = {
-    lean: 24,     // 上身多轉幾度（深蹲門檻 50°，示範動畫蹲到底約 30°；弓箭步門檻 30°）
+    lean: 28,     // 上身多轉幾度（深蹲門檻 50°，示範動畫蹲到底 36°：最輕的 0.5 倍加起來剛好是門檻；弓箭步門檻 30°）
+                  //   12/23 試過 16、24：故意前傾的有些不到 50°，AI 也跟著學，45°、48° 就說太前傾（ALEX-GYM-1 教練說做對的 239 下，說做對的從 191 變 170、178 下）
     heel: 0.2,    // 腳跟往上抬（小腿長的比例；門檻 12%）
     sag: 0.085,   // 髖部往下（肩到腳踝長度的比例；門檻 0.07）
     pike: 0.11,   // 髖部往上（門檻 0.09）
@@ -71,7 +72,8 @@ function pose(workout, depth, condition, amount, style) {
     const natural = style.natural ?? 1;
     if (workout === 'squat' || workout === 'lunge') {
         // 上身前傾：上身繞著髖部往前轉（人面向畫面右邊，順時針）；每個人本來就有一點前傾
-        const lean = ((condition === 'lean' ? (workout === 'lunge' ? LUNGE_LEAN : MAGNITUDE.lean) * amount : 0) + style.lean * natural) * depth;
+        //   深蹲的示範動畫已經是真人的中間值（36°），有的人多、有的人少；弓箭步的示範只有 2°，都是多
+        const lean = ((condition === 'lean' ? (workout === 'lunge' ? LUNGE_LEAN : MAGNITUDE.lean) * amount : 0) + (workout === 'lunge' ? style.lean : style.lean - 6) * natural) * depth;
         rotateAround(lm, UPPER, hip, lean);
     }
     if (workout === 'squat') {

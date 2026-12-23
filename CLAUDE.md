@@ -3,7 +3,7 @@
 ## 專案
 
 - AI 智慧運動分析系統：在瀏覽器裡用 MediaPipe 偵測骨架、算關節角度、計次、判斷動作錯誤。純 HTML／CSS／JavaScript（ES 模組），不打包、不用安裝套件；推到 `main` 就自動發布到 GitHub Pages。
-- 先讀：[docs/architecture.md](docs/architecture.md)（程式架構、怎麼測試）。其他：資料格式 [docs/data-format.md](docs/data-format.md)、路線圖 [docs/roadmap.md](docs/roadmap.md)、雲端 [docs/firebase-setup.md](docs/firebase-setup.md)、開發日誌 `docs/devlog.md`（每天一段）。
+- 先讀：[docs/architecture.md](docs/architecture.md)（程式架構、怎麼測試）。其他：資料格式 [docs/data-format.md](docs/data-format.md)、路線圖 [docs/roadmap.md](docs/roadmap.md)、動作標準 [docs/standards.md](docs/standards.md)（蹲多深、多直才算到位照哪些論文；改門檻前先看）、雲端 [docs/firebase-setup.md](docs/firebase-setup.md)、開發日誌 `docs/devlog.md`（每天一段）。
 
 ## 和使用者溝通
 

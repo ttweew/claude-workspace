@@ -5,7 +5,7 @@
 
 // 重點字：動作教學的內容，組員 10/12 確認過（要改的話改這裡就好，首頁和鏡頭畫面都會跟著改）
 export const EXERCISES = [
-    { id: 'squat', name: '深蹲', metric: '膝蓋角度', cues: ['膝蓋彎到 90° 以下才算蹲到位', '背部打直'] },
+    { id: 'squat', name: '深蹲', metric: '膝蓋角度', cues: ['大腿蹲到和地面平行', '背部打直'] },
     { id: 'pushup', name: '伏地挺身', metric: '手肘角度', cues: ['手肘彎到約 90°', '肩、髖、腳踝保持一直線'] },
     { id: 'plank', name: '棒式', metric: '撐住的秒數', cues: ['肩、髖、腳踝一直線', '腰不要塌、屁股不要翹'] },
     { id: 'lunge', name: '弓箭步', metric: '前腳膝蓋角度', cues: ['前腳、後腳的膝蓋都彎到約 90°', '上身保持直立'] }
@@ -40,13 +40,16 @@ export function angleAt(a, b, c) {
 export const POSES = {
     squat(d) {
         const ankle = [104, FLOOR - 4];
-        const knee = add(ankle, L.shank, lerp(4, 24, d));
-        const kneeAngle = lerp(168, 85, d);   // 蹲到 85°：90° 以下才算蹲到位
+        // 蹲到大腿和地面平行（屁股比膝蓋低 2°）才算蹲到位（squat.js）
+        // 小腿、上身在每個深度前傾幾度照真人的中間值（docs/standards.md）：上身先往前傾、手先抬起來，屁股才往後坐，
+        //   重心一直在腳掌上面（balance.js 量是腳踝前後 5% 以內）；上身照直線慢慢傾的話，蹲到一半重心會跑到腳跟後面
+        const knee = add(ankle, L.shank, lerp(4, 28, d));
+        const kneeAngle = lerp(168, 60, d);
         const a = Math.atan2(ankle[1] - knee[1], ankle[0] - knee[0]) + rad(kneeAngle);
         const hip = [knee[0] + L.thigh * Math.cos(a), knee[1] + L.thigh * Math.sin(a)];
-        const lean = lerp(6, 30, d);
+        const lean = lerp(6, 36, Math.sin(d * Math.PI / 2)), arm = Math.min(1, 2 * d);
         const shoulder = add(hip, L.torso, lean), head = add(hip, L.torso + L.head, lean);
-        const elbow = add(shoulder, L.upper, lerp(150, 95, d)), wrist = add(elbow, L.fore, lerp(140, 92, d));
+        const elbow = add(shoulder, L.upper, lerp(150, 95, arm)), wrist = add(elbow, L.fore, lerp(140, 92, arm));
         return {
             lines: [[shoulder, hip, knee, ankle, [ankle[0] + 16, ankle[1]]], [shoulder, elbow, wrist]],
             joints: [shoulder, hip, knee, ankle, elbow, wrist], head,

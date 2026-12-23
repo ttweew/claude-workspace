@@ -15,7 +15,7 @@ import { pathToFileURL } from 'node:url';
 import { analyzeRecording } from '../js/data/replay-core.js';
 import { judgeRep, modelSource } from '../js/analysis/ai-judge.js';
 import { errorShort, FORM_RULES } from '../js/analysis/form.js';
-import { SQUAT_CONFIG } from '../js/analysis/squat.js';
+import { DEPTH_RULE } from '../js/analysis/squat.js';
 import { readXlsx } from './xlsx.mjs';
 
 // 每個動作：網站的動作、評分表一列是一下還是一段（unit）、檔名、評分表裡要比的欄（欄名的開頭，評分表就是這樣寫的）
@@ -230,16 +230,6 @@ export function depthRows(set) {
     });
 }
 
-// 深蹲「到位」的門檻改成幾度：夠深的有幾下算到位、不夠深的有幾下也算到位（只試算，網站沒改）
-export const DEPTH_TRIALS = [90, 80, 70, 60];
-export function depthTrials(rows) {
-    const [deep, shallow] = rows;
-    return DEPTH_TRIALS.map(limit => ({
-        limit, deep: deep.mins.filter(m => m <= limit).length, deepN: deep.mins.length,
-        shallow: shallow.mins.filter(m => m <= limit).length, shallowN: shallow.mins.length
-    }));
-}
-
 // 4. 網站現在的 AI 模型：評分表那一項「做到」和「沒做到」的兩群，每一下 AI 說什麼
 export function aiRows(set) {
     return set.ex.checks.flatMap(c => ['bad', 'ok'].map(label => {
@@ -281,18 +271,13 @@ export function reportLines(sets, { seconds }) {
             '| 腳跟離地的門檻 | 評分「腳掌沒貼地」：網站抓到 | 評分「腳掌貼地」：網站誤報 |', '|---|---|---|');
         for (const t of heelTrials(squatSet)) lines.push('| ' + t.limit + '%' + (t.limit === HEEL_LIMIT ? '（現在）' : '') + ' | ' + pct(t.caught, t.bad) + ' | ' + pct(t.false, t.ok) + ' |');
     }
-    lines.push('', '## 3. 深度（網站量的最低角度）', '', '深蹲量膝蓋；弓箭步量兩腳裡彎得比較少的那一腳（和網站計次一樣）。', '',
+    lines.push('', '## 3. 深度（網站量的最低角度）', '', '角度：深蹲量膝蓋；弓箭步量兩腳裡彎得比較少的那一腳（和網站計次一樣）。到位：深蹲看' + DEPTH_RULE + '（門檻怎麼訂的：tools/squat-depth.mjs、docs/standards.md）。', '',
         '| 動作 | 評分表 | 列數 | 最低角度（四分之一／中位數／四分之三） | 網站判到位 |', '|---|---|---|---|---|');
     for (const s of sets) {
         for (const r of depthRows(s)) {
             lines.push('| ' + s.ex.name + ' | ' + s.ex.depth.name + '：' + (r.deep ? '有' : '沒有') + ' | ' + r.n + ' ' + s.ex.unit + ' | ' + deg(r.p25) + '／' + deg(r.median) + '／' + deg(r.p75)
                 + ' | ' + pct(r.good, r.n) + ' |');
         }
-    }
-    if (squatSet) {
-        lines.push('', '### 深蹲「到位」的門檻改成幾度會怎樣（只是試算，網站現在 ' + SQUAT_CONFIG.good + '°）', '',
-            '| 到位的門檻 | 屁股低於膝蓋的：算到位 | 沒低於膝蓋的：也算到位 |', '|---|---|---|');
-        for (const t of depthTrials(depthRows(squatSet))) lines.push('| ' + t.limit + '° | ' + pct(t.deep, t.deepN) + ' | ' + pct(t.shallow, t.shallowN) + ' |');
     }
     lines.push('', '## 4. 網站現在的 AI 模型', '', ...sets.map(s => '- ' + s.ex.name + '：' + modelSource(s.ex.id).replace(/^示範：/, '') + '。'), '', '這一段的下數是網站數到的每一下（弓箭步一段常常有兩下）。', '',
         '| 動作 | 評分表 | 下數 | AI 說做對 | AI 說的錯 |', '|---|---|---|---|---|');

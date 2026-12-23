@@ -15,7 +15,7 @@ import { judgeRep, modelSource } from '../js/analysis/ai-judge.js';
 import { errorShort, unjudgedRules } from '../js/analysis/form.js';
 import { WORKOUTS, PUSHUP_CONFIG, LUNGE_CONFIG } from '../js/analysis/workouts.js';
 import { RepCounter } from '../js/analysis/reps.js';
-import { SQUAT_CONFIG } from '../js/analysis/squat.js';
+import { DEPTH_RULE } from '../js/analysis/squat.js';
 import { VIEW_NAMES } from '../js/analysis/view.js';
 import { HIP_RULES, hipHeights, hipCount } from './hip-count.mjs';
 
@@ -26,9 +26,9 @@ const LABEL_FILE = /^(w\d{2})_labels\.csv$/;
 const REC_FILE = /^(w\d{2})_(pushups|squats|lunges)_(\d{1,7})_([AB])\.json$/;
 // 網站有的三個動作：MM-Fit 的名字 → 網站的動作、名字、深度的門檻（到位）、量的是什麼
 export const TARGETS = {
-    pushups: { workout: 'pushup', name: '伏地挺身', good: PUSHUP_CONFIG.good, joint: 'ELBOW', jointName: '手肘' },
-    squats: { workout: 'squat', name: '深蹲', good: SQUAT_CONFIG.good, joint: 'KNEE', jointName: '膝蓋' },
-    lunges: { workout: 'lunge', name: '弓箭步', good: LUNGE_CONFIG.good, joint: 'KNEE', jointName: '膝蓋' }
+    pushups: { workout: 'pushup', name: '伏地挺身', standard: PUSHUP_CONFIG.good + '° 以下', joint: 'ELBOW', jointName: '手肘' },
+    squats: { workout: 'squat', name: '深蹲', standard: DEPTH_RULE, joint: 'KNEE', jointName: '膝蓋' },
+    lunges: { workout: 'lunge', name: '弓箭步', standard: LUNGE_CONFIG.good + '° 以下', joint: 'KNEE', jointName: '膝蓋' }
 };
 export const isTarget = x => Object.prototype.hasOwnProperty.call(TARGETS, x);
 export const SIDES = ['A', 'B'];
@@ -387,7 +387,7 @@ export function reportLines({ sets, skipped, trials = [], exercise = 'pushups' }
         ...table('| 模型 | 姿勢 | AI 說做對 |', '|---|---|---|', reps.map(r => '| ' + who(r.side) + ' | ' + postureCell(r.posture) + ' | ' + pct(r.aiGood, r.aiN) + ' |')));
 
     const deepest = exercise === 'lunges' ? '兩腳裡彎得比較少的膝蓋' : target.jointName;
-    lines.push('', head('深度（' + deepest + '最低的角度；網站：' + target.good + '° 以下到位）'), '',
+    lines.push('', head('深度（' + deepest + '最低的角度；網站：' + target.standard + '到位）'), '',
         ...table('| 模型 | 姿勢 | 到位 | 再低一點 | 太淺 | ' + target.jointName + '最低（中位數） |', '|---|---|---|---|---|---|',
             reps.map(r => '| ' + who(r.side) + ' | ' + postureCell(r.posture) + ' | ' + r.depth.good + ' | ' + r.depth.close + ' | ' + r.depth.shallow
                 + ' | ' + (r.median === null ? '—' : r.median + '°') + ' |')));

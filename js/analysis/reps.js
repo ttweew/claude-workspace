@@ -4,6 +4,7 @@
 //   伸直和「有彎下去」用兩個不同的門檻，角度在門檻附近抖動時才不會多算；太快（不到 0.5 秒）的不算，通常是偵測跳動
 //   深蹲、弓箭步太淺又太快（不到 0.8 秒）的也不算：通常是換姿勢（轉身、兩下之間很快的小蹲）
 //   每一下記錄最小的角度，判斷深度：≤ good 到位、≤ close 再低一點、更大是太淺
+//     深蹲的深度不看計次的膝蓋角度，另外看大腿離水平幾度（config.level，12/23，squat.js），記在 rep.level
 //   只在側面、斜側面拍時計算：正面拍的角度誤差太大（見 view.js），會提示使用者側身
 //   有設 config.front 的動作（12/14 起，見 front-count.js）：正面拍時改看屁股往下多少，只數次數（rep.front，沒有角度、深度）
 // HoldTimer：撐好就算開始這一次（棒式），姿勢對（一直線）的時候才計時；姿勢跑掉時暫停，起身、趴平在地上就結束這一次
@@ -22,6 +23,19 @@ export const REP_DEFAULTS = {
 export function depthOf(min, config) {
     return min <= config.good ? 'good' : min <= config.close ? 'close' : 'shallow';
 }
+
+// 判斷深度的尺：{ top（伸直，深度計的圈從這裡開始填）, good, close, aim（可省略，見 toGo）}，越小越深；深蹲看大腿離水平幾度，其他動作看計次的角度
+// 深度計、影子跟練、每一下的提示、圖表、AI 評分都用這一把，不會兩邊不一樣
+export const depthScale = config => config.level || { top: config.up, good: config.good, close: config.close };
+// 做完的一下在這把尺上是多少（正面數的、被改壞的是 null）
+export const depthValue = (rep, config) => {
+    const v = rep ? (config.level ? rep.level : rep.min) : null;
+    return typeof v === 'number' && Number.isFinite(v) ? v : null;
+};
+// 還差幾度，取整數、至少 1（畫面上每個地方寫的「再低 N°」都是這個）；已經到位是 0
+//   差到哪裡：aim。伏地挺身、弓箭步就是到位的門檻（手肘 95°、膝蓋 100°）；深蹲是大腿平行（0°），差 5° 以內就算到位，
+//   所以寫的是「離平行幾度」，和圖表、表格的「差 15°」同一個數字
+export const toGo = (value, scale) => (value <= scale.good ? 0 : Math.max(1, Math.round(value) - (scale.aim ?? scale.good)));
 
 // 身體和地面的夾角（度）：0 是躺平（伏地挺身、棒式），90 是站直；看不到肩膀或髖部時回傳 null
 // 用看得比較清楚那一側的肩、髖（側面拍時兩側幾乎重疊）
@@ -42,9 +56,10 @@ export function clearerAngle(pose, counter, joint) {
     return a !== null && a !== undefined ? a : pose.angles[other + '_' + joint] ?? null;
 }
 
-// config：{ up, down, good, close, metric(pose, counter), aux(pose, counter)?, position(pose)?, shallowMs?, frontPrompt, decorate(rep)? }
+// config：{ up, down, good, close, metric(pose, counter), level?, aux(pose, counter)?, position(pose)?, shallowMs?, quick?, frontPrompt, decorate(rep)? }
 //   up：角度 ≥ 這個算伸直；down：≤ 這個才算有彎下去；good／close：判斷深度
-//   shallowMs：太淺又不到這麼久的一下不算，可省略（見 SHALLOW_QUICK_MS）
+//   level：判斷深度改看別的 { of(pose, counter), top, good, close }（深蹲看大腿），有這個就不用 good／close
+//   shallowMs：太淺（角度沒有低過 quick，沒寫是 close）又不到這麼久的一下不算，可省略（見 SHALLOW_QUICK_MS）
 //   metric：這一格要看的角度（算不出來回傳 null）；aux：另外記錄最小值的角度（例如深蹲的髖部），可省略
 //   position：姿勢對不對（例如伏地挺身要趴下），不對時回傳提示文字，可省略
 //   front：正面也數的門檻（front-count.js 的 HIP_RULES），可省略；frontInfo：正面數的時候的說明（不是警告），可省略
@@ -64,6 +79,7 @@ export class RepCounter {
         this.reps = [];           // 每一下：{ n, start, bottom, end（秒）, min, minAux, depth, oblique }
         this.state = 'wait';      // wait：等伸直；stand：伸直；down：彎下去中（還沒到 down）；squat：已經彎夠
         this.side = 'LEFT';
+        this.tilt = 0;            // 手機歪了幾度（tracker.js 校正好時填上，看大腿時用）
         this.current = null;      // 進行中的這一下
         this.lastSeen = null;
         this.frontSince = null;   // 從什麼時候開始判斷成正面拍
@@ -75,7 +91,7 @@ export class RepCounter {
 
     // pose：pipeline.process 的結果（沒有人時為 null）；timeMs：時間
     // 回傳 { reps（次數）, state, value（現在的角度）, prompt（要提醒的話）, promptKind（'warn' 要使用者調整、'' 只是說明）, rep（這一格剛完成的一下）,
-    //   low、hip、off：深度計用（depth-gauge.js） }
+    //   level（現在做到哪裡，depthScale 那把尺）、low、hip、off：深度計用（depth-gauge.js） }
     update(pose, timeMs) {
         // 正面也數：每一格都看屁股的位置（側面拍時也一路記站直的地方，轉成正面時馬上能數）
         const fr = this.front ? this.front.update(pose ? pose.landmarks : null, timeMs) : null;
@@ -83,7 +99,7 @@ export class RepCounter {
         const out = this.angleUpdate(pose, timeMs);
         // 深度計（12/22，depth-gauge.js）要的：這一下到目前最低的角度（還沒開始彎是 null）；
         // 正面拍（持續 frontMs 才算）時看屁股往下多少 { ratio, low（蹲下去、等站起來）}，不是正面拍是 null
-        out.low = this.current ? this.current.min : null;
+        out.low = this.lowest();
         out.hip = fr && this.frontSince !== null && timeMs - this.frontSince >= this.config.frontMs
             ? { ratio: fr.ratio, low: !!this.front.low } : null;
         // 正面也數：屁股回到站直的高度、數到一下。站起來的那一格是什麼角度都可以，只要這一下過程中有被判成正面的格子（frontFrames）：
@@ -120,7 +136,7 @@ export class RepCounter {
     // 角度那邊（側面、斜側面拍）：伸直 → 彎下去 → 伸直算一下；正面拍時只等進行中的那一下、記站直
     angleUpdate(pose, timeMs) {
         const c = this.config;
-        const out = { reps: this.reps.length, state: this.state, value: null, prompt: null, promptKind: '', rep: null };
+        const out = { reps: this.reps.length, state: this.state, value: null, level: null, prompt: null, promptKind: '', rep: null };
         const value = pose ? c.metric(pose, this) : null;
         if (value === null) {
             // 暫時看不到（例如手擋住、偵測跳一下）先等等；太久就作廢這一下
@@ -129,6 +145,7 @@ export class RepCounter {
             return out;
         }
         out.value = value;
+        const level = out.level = c.level ? c.level.of(pose, this) : value;
         // 中間隔太久沒看到人（例如手機切到背景、AI 重新啟動，這段時間完全沒有畫面進來）：那一下作廢
         if (this.lastSeen !== null && timeMs - this.lastSeen > c.lostMs) this.abandon();
         const view = pose.view.view;
@@ -141,9 +158,13 @@ export class RepCounter {
             // 已經在側面彎到底（最小的角度量好了），起身時轉成正面：伸直了就算這一下
             // 伸直不管從哪個方向拍都看得出來；第一次真實錄影有人蹲完轉身面向手機，以前這一下會被作廢
             // 正面拍的角度不拿來更新最小角度，也不會因為正面而開始新的一下
+            // 大腿離水平幾度（深蹲，config.level）照樣記：斜前面拍、蹲到最低時上身往前倒，常常暫時看起來像正面，不記的話深度少算
+            //   （12/23 Zenodo 做對的有 2 下因此變成沒到位）。從斜的方向看，平行的大腿還是平的，只會顯得比較淺、不會比較深：
+            //   Mendeley 三支手機同時拍，側面看沒到位的 447 下，斜側面、正面那兩支只有 8 下說到位
             // 只限站著做的動作（沒有 position，例如深蹲）：伏地挺身做完起身時（已經不是趴著）常常轉成正面、手撐一下地，
             // 10/20 實測受測者 B 的兩組都因此多算一下；伏地挺身轉成正面拍時照舊等 frontMs 作廢
             const cur = this.current;
+            if (cur && c.level && level < cur.level) cur.level = level;
             if (cur && cur.reachedDown && !c.position) {
                 this.lastSeen = timeMs;
                 // 伸直了：這一下結束。太快的作廢，和側面拍一樣（見 counts）；
@@ -204,7 +225,7 @@ export class RepCounter {
             this.lastTop = { t: timeMs, v: value };
         } else if (this.state === 'stand' || this.state === 'down' || this.state === 'squat') {
             if (!this.current) {
-                this.current = { start: timeMs, min: value, minAux: aux, bottom: timeMs, reachedDown: false, views: new Set(),
+                this.current = { start: timeMs, min: value, level, minAux: aux, bottom: timeMs, reachedDown: false, views: new Set(),
                     samples: this.lastTop ? [this.lastTop] : [] };
             }
             const cur = this.current;
@@ -214,6 +235,7 @@ export class RepCounter {
                 cur.min = value;
                 cur.bottom = timeMs;
             }
+            if (level < cur.level) cur.level = level;   // 只有深蹲用（config.level）
             if (aux !== null && (cur.minAux === null || aux < cur.minAux)) cur.minAux = aux;
             if (value <= c.down) cur.reachedDown = true;
             this.state = cur.reachedDown ? 'squat' : 'down';
@@ -228,12 +250,17 @@ export class RepCounter {
         return value >= this.config.up;
     }
 
+    // 這一下到目前最低做到哪裡（depthScale 那把尺）；還沒開始彎是 null
+    lowest(cur = this.current) {
+        return !cur ? null : this.config.level ? cur.level : cur.min;
+    }
+
     // 這一下夠不夠久、可以算：不到 minRepMs 的不算（通常是偵測跳動）；
     // 有設 shallowMs 的動作（深蹲、弓箭步），太淺又不到 shallowMs 的也不算（換姿勢，見 SHALLOW_QUICK_MS）
     counts(cur, timeMs) {
         const c = this.config, ms = timeMs - cur.start;
         if (ms < c.minRepMs) return false;
-        return !(c.shallowMs && ms < c.shallowMs && depthOf(cur.min, c) === 'shallow');
+        return !(c.shallowMs && ms < c.shallowMs && cur.min > (c.quick ?? c.close));
     }
 
     finish(timeMs) {
@@ -245,7 +272,9 @@ export class RepCounter {
             end: timeMs / 1000,
             min: cur.min,
             minAux: cur.minAux,
-            depth: depthOf(cur.min, this.config),
+            depth: depthOf(this.lowest(cur), depthScale(this.config)),
+            // 深蹲：大腿最低時離水平幾度（0 是平行、負的是屁股比膝蓋低）
+            ...(this.config.level ? { level: cur.level } : {}),
             // 這一下有沒有斜側面拍的格子（角度誤差約 10°，僅供參考）
             oblique: cur.views.has('oblique'),
             // 這一下的角度曲線（算動作相似度用，見 similarity.js；算完就丟掉）

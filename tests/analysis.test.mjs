@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { angleAt, computeAngles } from '../js/analysis/angles.js';
-import { depthOf } from '../js/analysis/squat.js';
+import { depthOf, levelText, thighLevel, SquatCounter } from '../js/analysis/squat.js';
 import { framingAdvice, readyHint, HANDS_READY, LEGS_BLOCKED } from '../js/analysis/framing.js';
 import { P } from '../js/skeleton/landmarks.js';
 import { parseRecording, analyzeRecording } from '../js/data/replay-core.js';
-import { makeDemoRecording } from './helpers.mjs';
+import { makeDemoRecording, squatPose } from './helpers.mjs';
 
 test('角度：直角 90°、伸直 180°、三點重疊時沒有角度', () => {
     const p = (x, y) => ({ x, y, z: 0 });
@@ -15,10 +15,41 @@ test('角度：直角 90°、伸直 180°、三點重疊時沒有角度', () => 
     assert.equal(angleAt(p(0, 0), p(0, 0), p(1, 0)), null);
 });
 
-test('深度判斷：≤ 90° 蹲到位、90～110° 再低一點、> 110° 太淺', () => {
-    assert.equal(depthOf(85), 'good');
-    assert.equal(depthOf(100), 'close');
-    assert.equal(depthOf(125), 'shallow');
+test('深蹲的深度看大腿離水平幾度（docs/standards.md）：差 5° 以內或更低 蹲到位、30° 以內 再低一點、更多 太淺', () => {
+    assert.deepEqual([-20, 0, 5, 5.1, 30, 30.1, 85].map(depthOf), ['good', 'good', 'good', 'close', 'close', 'shallow', 'shallow']);
+    assert.deepEqual([12.4, 0.3, -8.2].map(levelText), ['差 12°', '平行', '低 8°']);
+});
+
+test('大腿離水平幾度：人面向左邊、右邊都一樣；膝蓋角度用哪一側，大腿就看哪一側；手機歪很多（超過 12°）才扣掉', () => {
+    const at = (level, tilt = 0, flip = false) => {
+        const p = squatPose(70, 'side', level), a = tilt * Math.PI / 180;
+        // 整個畫面轉 tilt 度（手機歪）：y 往下是正的，站直的人頭會往右倒
+        p.landmarks = p.landmarks.map(({ x, y, ...q }) => { const u = (flip ? 1 - x : x) - 0.5, v = y - 0.5; return { ...q, x: 0.5 + u * Math.cos(a) - v * Math.sin(a), y: 0.5 + u * Math.sin(a) + v * Math.cos(a) }; });
+        return p;
+    };
+    for (const flip of [false, true]) for (const level of [80, 30, 5, 0, -15]) {
+        assert.ok(Math.abs(thighLevel(at(level, 0, flip), { side: 'LEFT', tilt: 0 }) - level) < 1e-9);
+        for (const tilt of [15, -20]) assert.ok(Math.abs(thighLevel(at(level, tilt, flip), { side: 'LEFT', tilt }) - level) < 1e-6, level + ' 歪 ' + tilt);
+        // 歪一點點不扣：人站直時髖和腳踝本來就差幾度，不是手機歪
+        assert.ok(Math.abs(thighLevel(at(level, 0, flip), { side: 'LEFT', tilt: 10 }) - level) < 1e-9);
+    }
+    const p = at(20);
+    p.angles.LEFT_KNEE = null;
+    p.landmarks[P.LEFT_KNEE] = { x: 0.9, y: 0.1, z: 0, visibility: 0.1 };
+    assert.ok(Math.abs(thighLevel(p, { side: 'LEFT', tilt: 0 }) - 20) < 1e-9, '左邊看不到就看右邊');
+});
+
+test('深度看大腿，次數看膝蓋：膝蓋一樣彎到 80°，小腿直的人大腿已經平行（到位）、小腿往前倒的人還差 25°（再低一點）', () => {
+    const run = level => {
+        const counter = new SquatCounter(), seq = [...Array(10).fill([170, 85])];
+        for (let i = 1; i <= 30; i++) seq.push([170 - 90 * i / 30, 85 + (level - 85) * i / 30]);
+        for (let i = 29; i >= 0; i--) seq.push([170 - 90 * i / 30, 85 + (level - 85) * i / 30]);
+        seq.forEach(([knee, l], i) => counter.update(squatPose(knee, 'side', l), i * 33));
+        return counter.reps;
+    };
+    const [a] = run(4), [b] = run(25);
+    assert.deepEqual([Math.round(a.min), Math.round(a.level), a.depth], [80, 4, 'good']);
+    assert.deepEqual([Math.round(b.min), Math.round(b.level), b.depth], [80, 25, 'close']);
 });
 
 const analyze = async options => {
@@ -68,9 +99,8 @@ test('肢體太短：大腿朝著鏡頭（畫面上只剩 3 成長）時不給�
 });
 
 test('深蹲：側面蹲到底、起身時轉成正面，站直了也算這一下', async () => {
-    const { SquatCounter } = await import('../js/analysis/squat.js');
     const counter = new SquatCounter();
-    const pose = (knee, view) => ({ angles: { LEFT_KNEE: knee, RIGHT_KNEE: knee, LEFT_HIP: knee, RIGHT_HIP: knee }, landmarks: Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.9 })), view: { view } });
+    const pose = squatPose;
     let t = 0;
     const run = (knee, view, ms) => { for (let e = 0; e < ms; e += 33) counter.update(pose(knee, view), t += 33); };
     run(175, 'side', 500);          // 側面站直
@@ -85,9 +115,8 @@ test('深蹲：側面蹲到底、起身時轉成正面，站直了也算這一�
 });
 
 test('深蹲：斜側面拍時站直的那幾格被判斷成正面，下一下照樣算；正面蹲下去的不算（10/20 教練影片）', async () => {
-    const { SquatCounter } = await import('../js/analysis/squat.js');
     const counter = new SquatCounter();
-    const pose = (knee, view) => ({ angles: { LEFT_KNEE: knee, RIGHT_KNEE: knee, LEFT_HIP: knee, RIGHT_HIP: knee }, landmarks: Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.9 })), view: { view } });
+    const pose = squatPose;
     let t = 0;
     const run = (knee, view, ms) => { for (let e = 0; e < ms; e += 33) counter.update(pose(knee, view), t += 33); };
     run(175, 'side', 500);

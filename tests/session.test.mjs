@@ -33,7 +33,7 @@ test('正面也數：總結另外記正面數的下數；到位、最低和平�
     assert.deepEqual([frontCount(s), judgedCount(s)], [2, 2]);
     const lines = describe(s);
     assert.equal(lines[0], '深蹲 4 下：到位 1、再低一點 0、太淺 1；只數次數的 2 下');
-    assert.match(lines[1], /^最低 80°、平均 100°，每下約 2\.1 秒/);
+    assert.match(lines[1], /^膝蓋最低 80°、平均 100°，每下約 2\.1 秒/);
     // 沒有正面數的：格式和以前一樣（沒有 front 這一欄）
     assert.equal('front' in summarize('squat', [rep(80, 'good')], 0, 1000), false);
 });
@@ -59,6 +59,15 @@ test('正面也數：和上次比，到位比例、沒有錯誤的比例只算�
     const allFront = summarize('squat', [frontRep(), frontRep()], 0, 1000);
     const only = compare(allFront, before);
     assert.deepEqual(only, ['次數和上次一樣']);
+});
+
+test('深蹲到位的標準 12/23 變嚴：和以前的紀錄不直接比到位比例；兩次都是新的、別的動作照樣比', () => {
+    const day = (d, w = 'squat', depth = 'good') => summarize(w, [rep(80, 'good'), rep(80, depth)], new Date(2026, 11, d, 20).getTime(), 0);
+    const over = compare(day(25, 'squat', 'close'), day(20));
+    assert.ok(over.includes('到位比例 50%（12/24 起要蹲到大腿平行才算，比較嚴，先不和上次比）'), over.join('｜'));
+    assert.ok(compare(day(26, 'squat', 'close'), day(25)).includes('到位比例 50%，比上次少 50%'));
+    assert.ok(compare(day(20, 'squat', 'close'), day(19)).includes('到位比例 50%，比上次少 50%'));
+    assert.ok(compare(day(25, 'lunge', 'close'), day(20, 'lunge')).includes('到位比例 50%，比上次少 50%'), '弓箭步的標準沒有變');
 });
 
 test('正面也數：紀錄被改過的擋掉（正面數的下數、加起來不等於次數、全部正面卻有角度、有側面卻沒有角度）', () => {

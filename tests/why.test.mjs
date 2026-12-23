@@ -86,7 +86,7 @@ test('每一下記下最嚴重的數字；沒有錯的那一下沒有；總結�
     const reps = runReps([40, 0, 25]);
     assert.equal(reps.length, 3);
     assert.deepEqual(reps.map(r => r.errors), [['lean'], [], ['lean']]);
-    assert.ok(reps[0].peaks.lean >= 60 && reps[0].peaks.lean <= 75, '前傾 40°（加上示範本身約 30°）：' + reps[0].peaks.lean);
+    assert.ok(reps[0].peaks.lean >= 65 && reps[0].peaks.lean <= 80, '前傾 40°（加上示範本身約 36°）：' + reps[0].peaks.lean);
     assert.ok(Number.isInteger(reps[0].peaks.lean), '存整數');
     assert.deepEqual(reps[1].peaks, {});
     assert.ok(reps[2].peaks.lean > 50 && reps[2].peaks.lean < reps[0].peaks.lean, '前傾少一點的那一下數字比較小：' + reps[2].peaks.lean);

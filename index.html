@@ -17,7 +17,7 @@
     <meta property="og:image" content="https://ttweew.github.io/claude-workspace/icons/og.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="側身深蹲的骨架，膝蓋 85 度">
+    <meta property="og:image:alt" content="側身深蹲蹲到大腿和地面平行的骨架，膝蓋 60 度">
     <meta name="twitter:card" content="summary_large_image">
     <!-- 手機瀏覽器網址列的顏色，和網頁背景一致 -->
     <meta name="theme-color" content="#131416">
@@ -70,24 +70,24 @@
             <h1>AI 智慧<span class="accent">運動分析</span>系統</h1>
             <p class="intro">用一支鏡頭，即時看見你的運動姿勢。影像只在你的裝置裡處理，不會上傳。</p>
             <!-- 示意圖：側面深蹲的骨架與膝蓋角度（只在寬螢幕顯示） -->
-            <svg class="hero-art" viewBox="0 0 360 360" role="img" aria-label="示意圖：側面深蹲蹲到位，骨架與膝蓋角度 85 度">
+            <svg class="hero-art" viewBox="0 0 360 360" role="img" aria-label="示意圖：側面深蹲蹲到大腿和地面平行，骨架與膝蓋角度 60 度">
                 <rect class="art-bg" x="10" y="10" width="340" height="340" rx="28"/>
                 <path class="art-frame" d="M40 80V40h40M280 40h40v40M320 280v40h-40"/>
                 <!-- 有 id 的部分會由 js/pages/hero-art.js 做成深蹲動畫；這裡寫的是蹲到底的樣子（不支援動畫或設定減少動態效果時顯示） -->
                 <g class="art-bones">
-                    <path id="artBody" d="M183.9 140.4L150.8 211.5L225.8 230.2L200 305"/>
-                    <path id="artArm" d="M176.8 155.9L228.8 173.9L276.8 173.9"/>
-                    <path d="M200 305h34"/>
+                    <path id="artBody" d="M184.0 174.4L137.9 237.8L215.1 235.1L178 305"/>
+                    <path id="artArm" d="M174.0 188.2L226.0 206.2L274.0 206.2"/>
+                    <path d="M178 305h34"/>
                 </g>
-                <path id="artArc" class="art-arc" d="M202.5 224.4A24 24 0 0 0 217.9 252.9"/>
-                <circle id="artHead" class="art-head" cx="196.5" cy="113.4" r="20"/>
+                <path id="artArc" class="art-arc" d="M191.2 236.0A24 24 0 0 0 203.9 256.3"/>
+                <circle id="artHead" class="art-head" cx="201.5" cy="150.3" r="20"/>
                 <g class="art-joints">
-                    <circle id="artShoulder" cx="183.9" cy="140.4" r="7"/><circle id="artHip" cx="150.8" cy="211.5" r="7"/><circle id="artKnee" cx="225.8" cy="230.2" r="9"/>
-                    <circle cx="200" cy="305" r="7"/><circle id="artElbow" cx="228.8" cy="173.9" r="6"/><circle id="artWrist" cx="276.8" cy="173.9" r="6"/>
+                    <circle id="artShoulder" cx="184.0" cy="174.4" r="7"/><circle id="artHip" cx="137.9" cy="237.8" r="7"/><circle id="artKnee" cx="215.1" cy="235.1" r="9"/>
+                    <circle cx="178" cy="305" r="7"/><circle id="artElbow" cx="226.0" cy="206.2" r="6"/><circle id="artWrist" cx="274.0" cy="206.2" r="6"/>
                 </g>
                 <g class="art-chip" id="artChip">
-                    <rect id="artChipBox" x="235.8" y="242.2" width="86" height="40" rx="20"/>
-                    <text id="artAngle" x="278.8" y="269.2">85°</text>
+                    <rect id="artChipBox" x="225.1" y="247.1" width="86" height="40" rx="20"/>
+                    <text id="artAngle" x="268.1" y="274.1">60°</text>
                 </g>
                 <g class="art-status">
                     <rect x="40" y="300" width="132" height="30" rx="15"/>
@@ -116,8 +116,8 @@
                 <h2 id="pickTitle">今天要做什麼運動？</h2>
                 <div id="workoutGrid" class="workout-grid" role="group" aria-labelledby="pickTitle">
                     <button type="button" class="workout-btn" data-workout="squat" aria-haspopup="dialog">
-                        <svg class="wb-art" viewBox="10 30 220 138" aria-hidden="true"><path class="floor" d="M20 163H220"/><path class="bones" d="M104.8 65.2L81.8 105.0L121.5 118.7L104.0 158.0L120.0 158.0M104.8 65.2L134.7 67.8L162.6 68.8"/><path class="arc" d="M106.4 113.5A16 16 0 0 0 115.0 133.3"/><circle cx="113.3" cy="50.5" r="9"/></svg>
-                        <span class="wb-name">深蹲</span><span class="wb-sub">計次 · 看膝蓋</span>
+                        <svg class="wb-art" viewBox="10 30 220 138" aria-hidden="true"><path class="floor" d="M20 163H220"/><path class="bones" d="M109.3 84.3L82.2 121.5L124.2 120.0L104.0 158.0L120.0 158.0M109.3 84.3L139.1 86.9L167.1 87.9"/><path class="arc" d="M108.2 120.6A16 16 0 0 0 116.7 134.2"/><circle cx="119.2" cy="70.5" r="9"/></svg>
+                        <span class="wb-name">深蹲</span><span class="wb-sub">計次 · 看大腿</span>
                     </button>
                     <button type="button" class="workout-btn" data-workout="pushup" aria-haspopup="dialog">
                         <svg class="wb-art" viewBox="10 30 220 138" aria-hidden="true"><path class="floor" d="M20 163H220"/><path class="bones" d="M38.0 160.0L44.0 152.0L85.5 140.6L125.9 129.4L170.3 117.2M170.3 117.2L149.5 138.9L170.0 158.0"/><path class="arc" d="M160.6 127.3A16 16 0 0 1 161.2 149.8"/><circle cx="186.7" cy="112.7" r="9"/></svg>

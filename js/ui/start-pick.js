@@ -16,7 +16,7 @@ import { WORKOUTS, getWorkout, setWorkout, onWorkoutChange, formatSeconds } from
 export const PICKS = ['squat', 'pushup', 'plank', 'lunge'];
 // 按鈕上第二行小字：還沒做過的寫網站算什麼（和示範動畫的說法一樣），做過的寫上次幾下（lastText）
 // 手機 320 寬時按鈕裡大約放得下 7 個字：太長會擠成兩行
-export const SUB = { squat: '計次 · 看膝蓋', pushup: '計次 · 看手肘', plank: '計時 · 一直線', lunge: '計次 · 看膝蓋' };
+export const SUB = { squat: '計次 · 看大腿', pushup: '計次 · 看手肘', plank: '計時 · 一直線', lunge: '計次 · 看膝蓋' };
 export const FREE_TEXT = '只看骨架（自由模式，不計次）';
 export const AUTO_TEXT = '直接開始 · AI 認動作';
 

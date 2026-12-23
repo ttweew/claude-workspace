@@ -58,7 +58,7 @@ function random(seed) {
 
 // 深蹲的膝蓋角度變化：先站 lead 秒，每一下：下 tempo.down 秒、底部停 tempo.bottom 秒、上 tempo.up 秒、站 tempo.rest 秒
 // depths：每一下蹲到的膝蓋角度
-export const DEMO_DEPTHS = [95, 85, 125, 80, 92];
+export const DEMO_DEPTHS = [80, 62, 125, 58, 75];
 const DEFAULT_TEMPO = { down: 1, bottom: 0.2, up: 1, rest: 0.2 };
 function kneeAt(t, depths, tempo, lead) {
     const period = tempo.down + tempo.bottom + tempo.up + tempo.rest;
@@ -97,7 +97,9 @@ export function makeDemoRecording({ yaw = 8, depths = DEMO_DEPTHS, tempo = DEFAU
         }
         const knee = kneeAt(t, depths, tempo, lead);
         const flex = 180 - knee;
-        const P = bodyPoints({ knee, lean: flex * 0.4, shankLean: flex * 0.42, armFwd: Math.min(90, flex * 0.9) });
+        // 上身、小腿往前傾多少照真人的比例（12/23，EC3D、ALEX-GYM-1、Mendeley 側面拍的 7 千多格）：小腿是膝蓋彎的 0.26 倍、
+        //   上身 0.4 倍、最多約 40°。以前小腿用 0.42 倍：蹲到膝蓋 60° 時小腿倒 50°，大腿還差 20° 才平行，真人不會這樣
+        const P = bodyPoints({ knee, lean: Math.min(40, flex * 0.4), shankLean: flex * 0.26, armFwd: Math.min(90, flex * 0.9) });
         const hipZ = 0;
         const landmarks = [], world = [];
         for (const [key] of LANDMARKS) {

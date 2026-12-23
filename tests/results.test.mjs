@@ -5,7 +5,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { scores, percentText } from '../js/data/metrics.js';
-import { SQUAT_CONFIG } from '../js/analysis/squat.js';
+import { SQUAT, levelText } from '../js/analysis/squat.js';
+import { PUSHUP_CONFIG, LUNGE_CONFIG } from '../js/analysis/workouts.js';
+import { FORM_RULES, SAG, PIKE } from '../js/analysis/form.js';
 
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const html = read('results.html');
@@ -75,26 +77,43 @@ test('改之前、改之後：長條照同一個總數畫，數字和總表一�
     }
 });
 
-test('蹲多深的圖：圓點就是右邊的度數、在橫條裡面、不超出刻度；數字和總表一樣；90° 是網站現在的標準', () => {
+test('蹲多深的圖：圓點就是右邊寫的度數、在橫條裡面、不超出刻度；數字和總表一樣；虛線是網站現在的標準', () => {
     const part = section('depth');
-    const rows = [...part.matchAll(/<div class="deg-row (good|shallow)"><span class="deg-name">([^<]+)<small>(\d+) 下<\/small><\/span><span class="deg-track" aria-hidden="true"><span class="deg-half" style="--from:(\d+);--to:(\d+)"><\/span><span class="deg-dot" style="--at:(\d+)"><\/span><\/span><span class="deg-value">(\d+)°<\/span><\/div>/g)]
-        .map(m => ({ kind: m[1], name: m[2], n: Number(m[3]), from: Number(m[4]), to: Number(m[5]), at: Number(m[6]), value: Number(m[7]) }));
+    const rows = [...part.matchAll(/<div class="deg-row (good|shallow)"><span class="deg-name">([^<]+)<small>(\d+) 下<\/small><\/span><span class="deg-track" aria-hidden="true"><span class="deg-half" style="--from:(-?\d+);--to:(-?\d+)"><\/span><span class="deg-dot" style="--at:(-?\d+)"><\/span><\/span><span class="deg-value">([^<]+)<\/span><\/div>/g)]
+        .map(m => ({ kind: m[1], name: m[2], n: Number(m[3]), from: Number(m[4]), to: Number(m[5]), at: Number(m[6]), text: m[7] }));
     assert.deepEqual(rows.map(r => r.kind), ['good', 'shallow', 'good', 'shallow', 'good', 'shallow']);
+    const css = read('css/results.css'), at = name => Number(css.match(new RegExp('--' + name + ': (-?\\d+);'))[1]);
+    const lo = at('lo'), hi = lo + at('span');
     for (const r of rows) {
-        assert.equal(r.at, r.value, r.name);
-        assert.ok(40 <= r.from && r.from <= r.at && r.at <= r.to && r.to <= 110, r.name);
-        assert.ok(doc.includes('| ' + r.n + ' | ' + r.from + '° | ' + r.at + '° | ' + r.to + '° |'), r.name);
+        assert.equal(r.text, levelText(r.at), r.name + '：和提示同一種寫法（低 17°、平行、差 18°）');
+        assert.ok(lo <= r.from && r.from <= r.at && r.at <= r.to && r.to <= hi, r.name);
+        assert.ok(doc.includes('| ' + r.n + ' | ' + r.from + '°／' + r.at + '°／' + r.to + '° |'), r.name);
     }
-    // 圖要說的事：每一份資料裡，做對的都比太淺的深
-    for (let i = 0; i < rows.length; i += 2) assert.ok(rows[i].at < rows[i + 1].at);
-    assert.equal(SQUAT_CONFIG.good, 90, '網站的門檻改了的話，圖上的線、文字要一起改');
-    assert.ok(text(part).includes('網站：90°'));
+    // 圖要說的事：每一份資料裡，夠深的那一半人都在線的左邊，太淺的都在右邊
+    for (const r of rows) assert.ok(r.kind === 'good' ? r.to <= SQUAT.PARALLEL : r.from > SQUAT.PARALLEL, r.name + ' ' + r.from + '～' + r.to);
+    assert.equal(at('limit'), SQUAT.PARALLEL, '網站的門檻改了的話，圖上的線、文字要一起改');
+    assert.ok(text(part).includes('網站：差 ' + SQUAT.PARALLEL + '° 以內'));
     // 文字裡的「幾下有幾下」和總表的門檻試算一樣
-    for (const [limit, a, b, c, d] of [['90°（現在）', 41, 9, 51, 213], ['70°', 34, 2, 47, 35]]) {
-        assert.match(doc, new RegExp('\\| ' + limit + ' \\| ' + a + '／41 \\| ' + b + '／19 \\|.*\\| ' + c + '／51 \\| ' + d + '／244 \\|'));
-    }
-    assert.match(text(part), /做對的全部算到位（EC3D 41 下、ALEX-GYM-1 51 下）.*19 下有 9 下、244 下有 213 下/);
-    assert.match(text(part), /19 下剩 2 下、244 下剩 35 下）.*41 下剩 34 下、51 下剩 47 下/);
+    const total = name => { const c = doc.split('\n').find(l => l.startsWith('| ' + name)).split('|').map(s => s.trim()); return c.slice(-3, -1).map(s => s.split('／').map(Number)); };
+    const [deepWas, shallowWas] = total('膝蓋 90° 以下（12/24 以前）'), [deep, shallow] = total('大腿差 ' + SQUAT.PARALLEL + '° 以內（現在）');
+    assert.ok(text(part).includes(shallow[1] + ' 下裡，以前有 ' + shallowWas[0] + ' 下算到位，現在剩 ' + shallow[0] + ' 下'), text(part));
+    assert.ok(text(part).includes(deep[1] + ' 下裡，以前 ' + deepWas[0] + ' 下，現在 ' + deep[0] + ' 下'));
+    assert.equal(rows.filter(r => r.kind === 'good').reduce((a, r) => a + r.n, 0), deep[1]);
+    assert.equal(rows.filter(r => r.kind === 'shallow').reduce((a, r) => a + r.n, 0), shallow[1]);
+});
+
+test('動作標準：網站怎麼判斷，和程式裡的門檻一樣；每個動作都有出處，文件裡也有', () => {
+    const cards = Object.fromEntries([...section('standards').matchAll(/<li class="ba">([\s\S]*?)<\/li>/g)].map(m => [m[1].match(/<h3>([^<]+)<\/h3>/)[1], text(m[1].split('網站怎麼判斷')[1])]));
+    assert.deepEqual(Object.keys(cards), ['深蹲', '伏地挺身', '弓箭步', '棒式']);
+    assert.ok(cards['深蹲'].includes('差 ' + SQUAT.PARALLEL + '° 以內算到位，差 ' + SQUAT.HALF + '° 以內是「再低一點」'), cards['深蹲']);
+    assert.ok(cards['伏地挺身'].includes('手肘 ' + PUSHUP_CONFIG.good + '° 以下算到位'));
+    assert.ok(cards['弓箭步'].includes('都到 ' + LUNGE_CONFIG.good + '° 以下算到位；上半身前傾超過 ' + FORM_RULES.lunge.find(r => r.id === 'lean').why.limit + '° 會提醒'));
+    // 棒式的門檻是「肩到腳踝的長度」的比例；大人側躺著約 130 公分
+    assert.ok(cards['棒式'].includes('塌下去約 ' + Math.round(SAG * 130) + ' 公分、翹起來約 ' + Math.round(PIKE * 130) + ' 公分'), cards['棒式']);
+    const standards = read('docs/standards.md');
+    const links = [...section('standards').matchAll(/href="(https:[^"]+)"/g)].map(m => m[1]);
+    assert.ok(links.length >= 6);
+    for (const url of links) assert.ok(standards.includes(url), url);
 });
 
 test('公開資料的四個指標（弓箭步）：用上面兩張表的下數算出來一樣', () => {

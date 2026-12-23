@@ -1,12 +1,14 @@
 // 「每一下」的圖表（10/27）：首頁的運動總結（js/pages/main.js）和重播分析（js/pages/replay.js）共用
 // 數字由 js/analysis/rep-series.js 算好，這裡只畫：
-//   計次：每一下蹲多深（最低角度，越高代表彎越多；顏色＝到位／再低一點／太淺，和鏡頭畫面每一下的提示同色）、每一下花幾秒（平均線）
+//   計次：每一下蹲多深（越高代表越低；顏色＝到位／再低一點／太淺，和鏡頭畫面每一下的提示同色）、每一下花幾秒（平均線）
+//     深蹲畫大腿離平行幾度（和判斷深度看的一樣，squat.js），其他動作畫最低的角度
 //   棒式：每一次撐幾秒（有目標時畫目標線）
 // 兩張分開畫，不共用一個縱軸（角度和秒數單位不同）。字一律用文字的顏色，顏色只在長條上；
 // 長條上的 <title> 是滑鼠移上去的說明，手機摸不到，所以下面另外有「每一下的數字」表格，看得到全部
 // 字的大小照實際的像素：畫的時候量框的寬度當 viewBox 的寬，字不會跟著放大縮小
 
 import { PAUSE_REP } from '../analysis/session.js';
+import { levelText } from '../analysis/squat.js';
 import { FRONT_HOLD_TEXT } from '../analysis/front-count.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -149,19 +151,23 @@ export function renderRepChart(box, series, { goal = null, table: withTable = tr
     }
     const reps = series.reps;
     const count = reps[reps.length - 1].n;
-    // 深度：最低角度從 180°（站直）往上長，越高彎越多；縱軸固定 180°～30°，每次運動比得起來
-    const LOW = 30, HIGH = 180;
+    // 深度：從站直往上長，越高越低；縱軸固定（角度 180°～30°；大腿離平行 90°～比平行低 30°），每次運動比得起來
+    const thigh = series.thigh, [HIGH, LOW] = thigh ? [90, -30] : [180, 30];
+    const value = r => (thigh ? r.level ?? HIGH : r.angle), say = r => (thigh ? (r.level === null ? '—' : levelText(r.level)) : r.angle + '°');
     const depthScale = v => (HIGH - Math.min(HIGH, Math.max(LOW, v))) / (HIGH - LOW);
-    const deepest = reps.reduce((a, b) => (b.angle < a.angle ? b : a));
+    const deepest = reps.reduce((a, b) => (value(b) < value(a) ? b : a));
     const good = reps.filter(r => r.depth === 'good').length;
-    const fig = figure(box, '每一下最低的' + series.joint + '角度', [['good', '到位 ≤ ' + series.good + '°'], ['close', '再低一點 ≤ ' + series.close + '°'], ['shallow', '太淺']]);
+    // 沒到位的才寫差幾度：平行差 5° 以內都算到位
+    const depthCell = r => DEPTH_TEXT[r.depth] + (thigh && r.depth !== 'good' && r.level !== null ? '（' + levelText(r.level) + '）' : '');
+    const fig = figure(box, thigh ? '每一下蹲到最低時，大腿離平行幾度' : '每一下最低的' + series.joint + '角度', [['good', '到位' + (thigh ? '（平行）' : ' ≤ ' + series.good + '°')],
+        ['close', '再低一點' + (thigh ? '（差 ' + series.close + '° 以內）' : ' ≤ ' + series.close + '°')], ['shallow', '太淺']]);
     columns(fig, width, {
-        label: reps.length + ' 下，最深 ' + deepest.angle + '°（第 ' + deepest.n + ' 下），到位 ' + good + ' 下',
-        items: reps.map(r => ({ n: r.n, value: r.angle, cls: r.depth, title: '第 ' + r.n + ' 下：' + r.angle + '°，' + DEPTH_TEXT[r.depth] + (r.stalls > 0 ? '，中途卡了一下' : '') + (r.errors.length ? '，' + r.errors.join('、') : '') })),
+        label: reps.length + ' 下，最深' + (thigh ? '的大腿' : ' ') + say(deepest) + '（第 ' + deepest.n + ' 下），到位 ' + good + ' 下',
+        items: reps.map(r => ({ n: r.n, value: value(r), cls: r.depth, title: '第 ' + r.n + ' 下：' + (thigh ? '膝蓋 ' + r.angle + '°，' + depthCell(r) : r.angle + '°，' + DEPTH_TEXT[r.depth]) + (r.stalls > 0 ? '，中途卡了一下' : '') + (r.errors.length ? '，' + r.errors.join('、') : '') })),
         count, scale: depthScale,
         lines: [series.good],
-        peak: { n: deepest.n, value: deepest.angle }, peakText: deepest.angle + '°',
-        axisLabels: [{ value: HIGH, text: HIGH + '°' }, { value: series.good, text: series.good + '°' }]
+        peak: { n: deepest.n, value: value(deepest) }, peakText: say(deepest),
+        axisLabels: thigh ? [{ value: HIGH, text: '站直' }, { value: series.good, text: '平行' }] : [{ value: HIGH, text: HIGH + '°' }, { value: series.good, text: series.good + '°' }]
     });
     // 速度：每一下從彎下去到站起來幾秒；縱軸從 0 開始，至少到 3 秒
     const timed = reps.filter(r => r.seconds !== null);
@@ -189,6 +195,6 @@ export function renderRepChart(box, series, { goal = null, table: withTable = tr
     // 「晃動」（動作穩定度，10/30，js/analysis/stability.js）：重心前後晃動幾 %；伏地挺身不看，整欄不畫
     const swayed = reps.some(r => r.sway !== null && r.sway !== undefined);
     const sway = r => (r.sway === null || r.sway === undefined ? '—' : r.sway + '%');
-    if (withTable) table(box, ['第幾下', '最低角度', '深度', '秒數', ...(fluent ? ['順不順'] : []), ...(swayed ? ['晃動'] : []), '錯誤'],
-        reps.map(r => [String(r.n), r.angle + '°', DEPTH_TEXT[r.depth], r.seconds === null ? '—' : String(r.seconds), ...(fluent ? [smooth(r)] : []), ...(swayed ? [sway(r)] : []), r.errors.join('、') || '—']));
+    if (withTable) table(box, ['第幾下', thigh ? '膝蓋最低' : '最低角度', '深度', '秒數', ...(fluent ? ['順不順'] : []), ...(swayed ? ['晃動'] : []), '錯誤'],
+        reps.map(r => [String(r.n), r.angle + '°', depthCell(r), r.seconds === null ? '—' : String(r.seconds), ...(fluent ? [smooth(r)] : []), ...(swayed ? [sway(r)] : []), r.errors.join('、') || '—']));
 }

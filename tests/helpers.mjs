@@ -20,6 +20,16 @@ export function random(seed) {
     return () => (s = (s * 16807) % 2147483647) / 2147483647;
 }
 
+// 側面拍的一格深蹲（計次、深度計的測試用，不經過平滑）：膝蓋幾度、大腿離水平幾度
+//   大腿照真人的比例（小腿前傾是膝蓋彎的 0.26 倍，js/data/synth.js）；要別的可以自己給 level
+//   只有膝蓋的點會動，屁股、腳踝不動：正面的計次（看屁股往下多少）不會跟著數
+export const thighOf = knee => 90 - 0.74 * (180 - knee);
+export function squatPose(knee, view = 'side', level = thighOf(knee)) {
+    const a = level * Math.PI / 180, at = { x: 0.5, y: 0.5, z: 0, visibility: 0.99 }, landmarks = Array.from({ length: 33 }, () => ({ ...at }));
+    for (const side of ['LEFT', 'RIGHT']) landmarks[P[side + '_KNEE']] = { ...at, x: 0.5 + 0.2 * Math.cos(a), y: 0.5 + 0.2 * Math.sin(a) };
+    return { angles: { LEFT_KNEE: knee, RIGHT_KNEE: knee, LEFT_HIP: knee - 5, RIGHT_HIP: knee - 5 }, view: { view }, landmarks, width: 1000, height: 1000 };
+}
+
 // 相鄰兩格平均差多少（抖動大小）
 export function meanStep(values) {
     let sum = 0, n = 0;

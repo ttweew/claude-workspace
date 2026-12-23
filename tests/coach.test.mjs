@@ -35,7 +35,7 @@ test('固定句子：最常出現的錯誤用畫面上的紅字；只出現 1 �
 
 test('固定句子：沒蹲到位、疲勞、節奏忽快忽慢、中途卡住；最多 3 句', () => {
     const shallow = squat([[120, 2], [118, 2], [85, 2], [119, 2], [121, 2], [117, 2]]);
-    assert.match(fixedAdvice(shallow)[0], /^到位 1／6 下：蹲到大腿和地面差不多平行/);
+    assert.match(fixedAdvice(shallow)[0], /^到位 1／6 下：蹲到大腿和地面平行/);
     // 後段又慢又淺（疲勞分析：慢 1.5 倍、淺 15°）
     const tired = squat([[85, 2], [85, 2], [86, 2], [86, 2], [103, 3.2], [104, 3.3]]);
     assert.ok(fixedAdvice(tired).some(l => /^後段變慢 \d+%、變淺 \d+°，可能累了/.test(l)), fixedAdvice(tired).join('｜'));
@@ -212,5 +212,7 @@ test('正面也數：全部是正面數的沒有角度（給 AI 教練的不送�
     assert.ok(!prompt.includes('最低角度') && !prompt.includes('null'), prompt);
     assert.ok(prompt.includes('"只數次數的（看不到姿勢）":3'), prompt);
     // 有側面數的：照常送角度
-    assert.ok(coachPrompt(mixed([[85]], 1)).includes('"最低角度":85'));
+    // 深蹲送的角度是膝蓋，也講清楚到位看的是大腿，不然 Gemini 會照膝蓋 90° 誇人蹲得夠深
+    const squat = coachPrompt(mixed([[85]], 1));
+    assert.ok(squat.includes('"膝蓋最低角度":85') && squat.includes('蹲到大腿和地面平行，不是看膝蓋幾度'), squat);
 });

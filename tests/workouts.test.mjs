@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HoldTimer } from '../js/analysis/reps.js';
 import { P } from '../js/skeleton/landmarks.js';
-import { demoLandmarks } from './helpers.mjs';
+import { demoLandmarks, squatPose } from './helpers.mjs';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
 import { WORKOUTS, PLANK, formatSeconds } from '../js/analysis/workouts.js';
 import { WorkoutTracker } from '../js/analysis/tracker.js';
@@ -34,12 +34,16 @@ function run(id, depths, opts = {}) {
     return { counter, prompts, step };
 }
 
-test('深蹲（示範動畫）：3 下都算到，蹲到 85° 是蹲到位、淺的是太淺', () => {
+test('深蹲（示範動畫）：3 下都算到，蹲到大腿平行是蹲到位、淺的是太淺；沒到位的寫還差幾度', () => {
     const { counter } = run('squat', [1, 1, 0.45]);
     assert.equal(counter.reps.length, 3);
     assert.deepEqual(counter.reps.map(r => r.depth), ['good', 'good', 'shallow']);
-    assert.ok(Math.abs(counter.reps[0].min - 85) < 4, '最低 ' + counter.reps[0].min);
-    assert.match(WORKOUTS.squat.toast(counter.reps[0]), /^第 1 下 · 8\d° 蹲到位$/);
+    assert.ok(Math.abs(counter.reps[0].min - 60) < 4 && Math.abs(counter.reps[0].level) < 4, '膝蓋最低 ' + counter.reps[0].min + '、大腿 ' + counter.reps[0].level);
+    assert.equal(WORKOUTS.squat.toast(counter.reps[0]), '第 1 下 · 蹲到位');
+    assert.match(WORKOUTS.squat.toast(counter.reps[2]), /^第 3 下 · 太淺，再低 (3|4)\d°$/);
+    // 差幾度和深度計、圖表一樣，都是離平行幾度：大腿離水平 17° → 再低 17°；差 5.2° 還沒到位（要 5° 以內）
+    assert.equal(WORKOUTS.squat.toast({ n: 5, min: 82, level: 17.2, depth: 'close' }), '第 5 下 · 再低 17°');
+    assert.equal(WORKOUTS.squat.toast({ n: 6, min: 70, level: 5.2, depth: 'close' }), '第 6 下 · 再低 5°');
     // 正面數的那一下（12/14）：沒有角度，寫「只數次數」
     assert.equal(WORKOUTS.squat.toast({ n: 4, min: null, depth: null, front: true }), '第 4 下 · 只數次數');
     assert.equal(WORKOUTS.lunge.toast({ n: 2, min: null, depth: null, front: true }), '第 2 下 · 只數次數');
@@ -51,19 +55,19 @@ test('深蹲：連續做、站起來膝蓋只到約 153° 就蹲下一下，每�
     const step = depth => counter.update(pipeline.process(demoLandmarks('squat', depth), t += 33, W, H), t);
     const go = (from, to, n) => { for (let i = 1; i <= n; i++) step(from + (to - from) * i / n); };
     for (let i = 0; i < 30; i++) step(0);
-    // 深度 0.18 時膝蓋約 153°。Mendeley 的 s010 就是這樣：側面蹲 16 下，以前只數到 4 下
+    // 深度 0.14 時膝蓋約 153°。Mendeley 的 s010 就是這樣：側面蹲 16 下，以前只數到 4 下
     let from = 0;
     for (let k = 0; k < 6; k++) {
-        go(from, 1, 30);
+        go(from, 1, 39);
         go(1, 1, 6);
-        go(1, 0.18, 30);
-        from = 0.18;
+        go(1, 0.14, 39);
+        from = 0.14;
     }
     assert.equal(counter.reps.length, 6);
     // 休息：站著膝蓋微彎，每秒上下晃一次（膝蓋約 153° ↔ 141°，到不了 135°），晃 20 秒
     for (let k = 0; k < 20; k++) {
-        go(0.18, 0.32, 15);
-        go(0.32, 0.18, 15);
+        go(0.14, 0.25, 15);
+        go(0.25, 0.14, 15);
     }
     assert.equal(counter.reps.length, 6, '微彎晃動不算');
 });
@@ -188,7 +192,8 @@ test('深蹲、弓箭步：太淺又不到 0.8 秒的不算（換姿勢：倒數
     for (const id of ['squat', 'lunge']) {
         const counter = WORKOUTS[id].create();
         let t = 0;
-        const run = (knee, ms) => { for (let e = 0; e < ms; e += 33) counter.update(fakePose({ KNEE: knee, HIP: knee }, 'side'), t += 33); };
+        const pose = id === 'squat' ? squatPose : (knee, view) => fakePose({ KNEE: knee, HIP: knee }, view);
+        const run = (knee, ms) => { for (let e = 0; e < ms; e += 33) counter.update(pose(knee, 'side'), t += 33); };
         run(175, 600);
         run(120, 300); run(175, 600);     // 0.3 秒的小蹲：不算（不到 0.5 秒，本來就不算）
         assert.equal(counter.reps.length, 0, id + ' 0.3 秒');
@@ -201,7 +206,7 @@ test('深蹲、弓箭步：太淺又不到 0.8 秒的不算（換姿勢：倒數
         assert.equal(counter.reps.length, 2, id + ' 深 0.6 秒');
         // 很快的小蹲、站起來時被判斷成正面：一樣不算（正面拍時也用同一個規則）
         run(120, 550);
-        for (let e = 0; e < 1200; e += 33) counter.update(fakePose({ KNEE: 175, HIP: 175 }, 'front'), t += 33);
+        for (let e = 0; e < 1200; e += 33) counter.update(pose(175, 'front'), t += 33);
         run(175, 600);
         assert.equal(counter.reps.length, 2, id + ' 正面站起來的小蹲');
     }

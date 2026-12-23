@@ -47,6 +47,7 @@ export class WorkoutTracker {
     // 校正結果套用到計次的門檻和錯誤判斷；baseline 是 null 時回到預設
     applyBaseline(baseline) {
         this.form.tilt = baseline ? baseline.tilt : 0;
+        if (this.calibrator) this.counter.tilt = this.form.tilt;
         if (this.counter && this.defaults) Object.assign(this.counter.config, personalThresholds(this.defaults, baseline));
     }
 

@@ -1,9 +1,10 @@
 // 成績單的「每一下蹲多深」（第二輪打磨 1，12/22）：一下一條，點哪一條就看那一下的姿勢，和標準動作疊在一起比
 //   以前只看得到最差的那一下；現在每一下都看得到，做錯的部位是紅線（和鏡頭畫面標紅的同一段）
-// 每一條是單選按鈕（看不到圓圈）：鍵盤按左右鍵換、螢幕閱讀器念「第 7 下，最低 104 度，再低一點，腳跟離地」；手指在上面滑也會跟著換
+// 每一條是單選按鈕（看不到圓圈）：鍵盤按左右鍵換、螢幕閱讀器念「第 7 下，膝蓋 84 度，大腿再低 15 度就平行，腳跟離地」；手指在上面滑也會跟著換
 // 骨架是每一下最低點的那一格（main.js 的 attachPose），只在這台裝置的畫面上，不存、不上傳
 import { errorRule } from '../analysis/form.js';
-import { DEPTH_LINES, depthHeight } from '../analysis/rep-series.js';
+import { DEPTH_LINES, depthHeight, goodHeight } from '../analysis/rep-series.js';
+import { toGo } from '../analysis/reps.js';
 import { userFigure, standardFigure, wrongLines, COMPARED } from './pose-compare.js';
 import { setLine } from './nowrap.js';
 
@@ -28,15 +29,16 @@ const line = points => 'M' + points.map(p => p[0].toFixed(1) + ' ' + p[1].toFixe
 
 // 那一下的說明（純文字，測試直接看）：{ title, note }
 export function repText(workoutId, rep, score) {
-    const good = DEPTH_LINES[workoutId].good;
+    const line = DEPTH_LINES[workoutId], value = line.of(rep);
     const errors = (rep.errors || []).map(id => errorRule(workoutId, id)).filter(Boolean);
     if (rep.front) return { title: '第 ' + rep.n + ' 下，只數次數', note: '這一下看不清楚姿勢。側身、手腳都拍到，才看得到有沒有到位、有沒有做錯。' };
     const angle = Math.round(rep.min);
     const depth = DEPTH[rep.depth][workoutId === 'squat' ? 'squat' : 'other'];
-    const parts = [rep.depth === 'good' ? depth + '了' : '再低 ' + Math.max(1, angle - good) + '° 就到位'];
+    // 深蹲看的是大腿：講清楚是哪裡再低幾度、低到哪裡
+    const parts = [rep.depth === 'good' ? depth + '了' : value === null ? depth : line.thigh ? '大腿再低 ' + toGo(value, line) + '° 就平行' : '再低 ' + toGo(value, line) + '° 就到位'];
     if (!errors.length && rep.depth === 'good') parts.push(typeof rep.similarity === 'number' ? '和標準動作相似 ' + Math.round(rep.similarity) + '%' : '沒有偵測到錯誤');
     return {
-        title: '第 ' + rep.n + ' 下，最低 ' + angle + '°' + (score === null || score === undefined ? '' : '，' + score + ' 分'),
+        title: '第 ' + rep.n + ' 下，' + line.joint + ' ' + angle + '°' + (score === null || score === undefined ? '' : '，' + score + ' 分'),
         note: parts.join('，') + '。' + errors.map(r => r.text + '。').join('')
     };
 }
@@ -50,14 +52,14 @@ export function renderRepPick(box, { workout, items, scores = [], start = 0, onP
     box.hidden = !usable;
     if (!usable) return false;
 
-    const good = DEPTH_LINES[workout].good, n = items.length;
+    const n = items.length;
     const field = el('fieldset', 'rp-field');
     field.append(el('legend', 'rp-title', TITLE[workout]), el('p', 'rp-hint', '點一條，看那一下的姿勢'));
     const plot = el('div', 'rp-plot');
     // 到位的那條線：長條碰到線就是到位（不只靠顏色）
     const mark = el('div', 'rp-line');
-    mark.style.setProperty('--at', depthHeight({ min: good }));
-    mark.append(el('span', '', good + '°\n到位'));
+    mark.style.setProperty('--at', goodHeight(workout));
+    mark.append(el('span', '', DEPTH_LINES[workout].thigh ? '平行' : DEPTH_LINES[workout].good + '°\n到位'));
     const bars = el('div', 'rp-bars');
     bars.style.setProperty('--n', n);
     // 編號：擠不下就隔幾下寫一個，選到的那一下一定寫
@@ -74,7 +76,7 @@ export function renderRepPick(box, { workout, items, scores = [], start = 0, onP
         const t = repText(workout, { ...r, n: r.n || i + 1 }, scores[i]);
         input.setAttribute('aria-label', t.title + '，' + t.note);
         const col = el('span', 'rp-col');
-        col.style.setProperty('--h', depthHeight(r).toFixed(3));
+        col.style.setProperty('--h', depthHeight(workout, r).toFixed(3));
         const num = el('span', 'rp-n' + (ticked(i) ? '' : ' skip'), String(r.n || i + 1));
         nums.push(num);
         label.append(input, col, num);

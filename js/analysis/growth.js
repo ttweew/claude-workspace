@@ -12,6 +12,7 @@
 
 import { WORKOUTS, isWorkout } from './workouts.js';
 import { judgedCount } from './session.js';
+import { PARALLEL_SINCE } from './squat.js';
 
 export const GROWTH = {
     MAX_DAYS: 30   // 最多畫最近 30 天（有紀錄的天）：手機上 30 個點還分得開；更早的看表格、CSV
@@ -111,6 +112,12 @@ export function growthSeries(records, workoutId, metricId) {
     return { workout: workoutId, metric, days, earlier: all.length - days.length, first: days[0], last: days[days.length - 1], best };
 }
 
+// 深蹲「到位」的標準 12/24 變嚴（squat.js）：曲線跨過那一天時，掉下來是標準變了，不是退步
+function ruleNote(g) {
+    const since = dayKey(PARALLEL_SINCE);
+    return g.workout === 'squat' && g.metric.id === 'good' && g.first.day < since && g.last.day >= since ? '。12/24 起要蹲到大腿平行才算到位，比較嚴，前後不能直接比' : '';
+}
+
 // 一句話（圖的標題下面、螢幕閱讀器念的）：例如「深蹲 一次最多幾下：10/20 8 下 → 11/1 15 下（6 天），最多是 11/1 的 15 下」
 export function growthLine(g) {
     if (!g) return '';
@@ -118,5 +125,5 @@ export function growthLine(g) {
     const name = WORKOUTS[g.workout].name + ' ' + g.metric.name;
     if (g.days.length === 1) return name + '：只有 ' + g.first.label + ' 一天（' + v(g.first) + '），再做一天就畫得出曲線';
     return name + '：' + g.first.label + ' ' + v(g.first) + ' → ' + g.last.label + ' ' + v(g.last) + '（' + g.days.length + ' 天）'
-        + '，最' + (g.metric.unit === '%' ? '高' : g.metric.id === 'best' ? '久' : '多') + '是 ' + g.best.label + ' 的 ' + v(g.best);
+        + '，最' + (g.metric.unit === '%' ? '高' : g.metric.id === 'best' ? '久' : '多') + '是 ' + g.best.label + ' 的 ' + v(g.best) + ruleNote(g);
 }

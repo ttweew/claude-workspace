@@ -6,15 +6,15 @@ import { summarize } from '../js/analysis/session.js';
 import { SQUAT } from '../js/analysis/squat.js';
 import { PUSHUP_CONFIG, LUNGE_CONFIG } from '../js/analysis/workouts.js';
 
-const rep = (min, depth, start, end, errors = []) => ({ min, depth, start, end, errors, similarity: 90 });
+const rep = (min, depth, start, end, errors = [], level = undefined) => ({ min, ...(level === undefined ? {} : { level }), depth, start, end, errors, similarity: 90 });
 
 test('深蹲：每一下的角度、深度、秒數、錯誤；平均秒數和總結的「每下約幾秒」一樣', () => {
-    const items = [rep(85.4, 'good', 0, 2.26, ['lean']), rep(95.6, 'close', 3, 5.04), rep(120.2, 'shallow', 6, 7.91, ['lean', 'heel']), rep(88, 'good', 9, 11.33)];
+    const items = [rep(65.4, 'good', 0, 2.26, ['lean'], 1.6), rep(85.6, 'close', 3, 5.04, [], 20.2), rep(120.2, 'shallow', 6, 7.91, ['lean', 'heel'], 45.7), rep(68, 'good', 9, 11.33, [], -3.4)];
     const s = repSeries('squat', items);
     assert.equal(s.kind, 'reps');
     assert.equal(s.joint, '膝蓋');
-    assert.deepEqual([s.good, s.close], [SQUAT.GOOD, SQUAT.CLOSE]);
-    assert.deepEqual(s.reps.map(r => [r.n, r.angle, r.depth, r.seconds]), [[1, 85, 'good', 2.3], [2, 96, 'close', 2], [3, 120, 'shallow', 1.9], [4, 88, 'good', 2.3]]);
+    assert.deepEqual([s.thigh, s.good, s.close], [true, SQUAT.PARALLEL, SQUAT.HALF], '深蹲的門檻是大腿離水平幾度');
+    assert.deepEqual(s.reps.map(r => [r.n, r.angle, r.level, r.depth, r.seconds]), [[1, 65, 2, 'good', 2.3], [2, 86, 20, 'close', 2], [3, 120, 46, 'shallow', 1.9], [4, 68, -3, 'good', 2.3]]);
     assert.deepEqual(s.reps[2].errors, ['上身前傾', '腳跟離地']);
     const sum = summarize('squat', items, 0, 60000);
     assert.equal(s.tempo, sum.tempo, '平均秒數和總結一樣');
@@ -28,6 +28,10 @@ test('伏地挺身、弓箭步的門檻和計次時判斷深度的一樣', () =>
     // 深度欄位壞掉時照門檻重新判斷
     const s = repSeries('pushup', [rep(94, 'xx', 0, 1), rep(104, undefined, 2, 3), rep(111, 'constructor', 4, 5)]);
     assert.deepEqual(s.reps.map(r => r.depth), ['good', 'close', 'shallow']);
+    assert.deepEqual([s.thigh, 'level' in s.reps[0]], [false, false], '看角度的動作沒有大腿那一欄');
+    // 深蹲看大腿，不看膝蓋：膝蓋一樣 80°，大腿平行的到位、差 25° 的再低一點；大腿的數字壞掉時不猜，畫成空的
+    const q = repSeries('squat', [rep(80, 'xx', 0, 1, [], 4), rep(80, 'xx', 2, 3, [], 25), rep(80, 'xx', 4, 5, [], 40), rep(80, 'good', 6, 7, [], NaN)]);
+    assert.deepEqual(q.reps.map(r => [r.depth, r.level]), [['good', 4], ['close', 25], ['shallow', 40], ['good', null]]);
 });
 
 test('被改過的資料：壞掉的那一下不畫、後面的編號不變；不認得的錯誤不寫；秒數壞掉的留空、不算進平均', () => {

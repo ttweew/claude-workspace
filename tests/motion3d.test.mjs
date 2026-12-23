@@ -114,7 +114,7 @@ test('場景：以腳為原點，地板在腳底、範圍包住整個人', async
     near(head[1], (f[7][1] + f[8][1]) / 2, 1e-9);
 });
 
-test('軌跡：最深那一下（膝蓋 80°）髖往下約 26 公分、往後約 5 公分；側面拍時「左右」是 AI 猜的深度（不寫數字），正面拍時是「前後」、斜 45° 兩個都是', async () => {
+test('軌跡：最深那一下（膝蓋 58°）髖往下約 43 公分、往後約 12 公分；側面拍時「左右」是 AI 猜的深度（不寫數字），正面拍時是「前後」、斜 45° 兩個都是', async () => {
     const r = await demo(8);
     const times = Array.from(r.t);
     const world = smoothWorld(r.world, r.n, times);
@@ -126,11 +126,11 @@ test('軌跡：最深那一下（膝蓋 80°）髖往下約 26 公分、往後�
     const track = trackPoints(world, range.from, range.to, 'hip');
     assert.ok(track.length > 20);
     const travel = travelOf(track, scene.axes);
-    // 真正的位置（synth.js 的火柴人）：這一下從開始（約 150°）到最低點（80°）髖降 0.525 × 0.5 ≈ 26 公分、往後約 5 公分
-    near(travel.up * 100, 26, 3, 'up');
-    near(travel.forward * 100, 5, 2, 'forward');
+    // 真正的位置（synth.js 的火柴人）：這一下從開始（約 150°）到最低點（58°）髖降約 43 公分；往後最多約 12 公分（在膝蓋 83° 左右，再往下蹲膝蓋往前、屁股又回來一點）
+    near(travel.up * 100, 43, 3, 'up');
+    near(travel.forward * 100, 12, 2, 'forward');
     assert.deepEqual(travel.guessed, ['left']);
-    assert.match(travelLine(travel, 'hip', range.rep), /^第 4 下 髖部（兩邊中間）移動：上下 2\d、前後 \d 公分（左右是鏡頭前後的方向，AI 猜的深度不準，不列出）$/);
+    assert.match(travelLine(travel, 'hip', range.rep), /^第 4 下 髖部（兩邊中間）移動：上下 4\d、前後 1\d 公分（左右是鏡頭前後的方向，AI 猜的深度不準，不列出）$/);
     const guessedOf = async yaw => {
         const d = await demo(yaw);
         const w = smoothWorld(d.world, d.n, Array.from(d.t));

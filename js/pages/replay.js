@@ -9,10 +9,10 @@ import { drawChart, xToTime } from '../ui/chart.js';
 import { makeDemoRecording } from '../data/synth.js';
 import { setupLab3d } from '../ui/lab3d.js';
 import { downloadText } from '../data/recorder.js';
-import { DEPTH_TEXT } from '../analysis/squat.js';
+import { DEPTH_TEXT, levelText } from '../analysis/squat.js';
 import { FRONT_WORKOUTS, FRONT_REP_TEXT, FRONT_HOLD_TEXT } from '../analysis/front-count.js';
 import { WORKOUTS, isWorkout, formatSeconds } from '../analysis/workouts.js';
-import { summarize, describe, autoList, AUTO_LIST_MAX } from '../analysis/session.js';
+import { summarize, describe, lowestText, autoList, AUTO_LIST_MAX } from '../analysis/session.js';
 import { repSeries } from '../analysis/rep-series.js';
 import { renderRepChart } from '../ui/rep-chart.js';
 import { fatigueOf } from '../analysis/fatigue.js';
@@ -102,7 +102,7 @@ function showScore(id, reps, judged, series, s, message) {
     squatSummary.textContent = describe(s).join('。') + '。';
     $('rowRepsName').textContent = '每一' + unit + '的圖表';
     setRow($('rowReps'), unit === '下' ? '每下 ' + s.tempo + ' 秒' : s.count + ' 次');
-    setRow($('rowNumbers'), Number.isFinite(s.best) && unit === '下' ? '最低 ' + s.best + '°' : '');
+    setRow($('rowNumbers'), Number.isFinite(s.best) && unit === '下' ? lowestText(s) : '');
     setRow($('rowAi'), judged && judged.some(Boolean) ? shortAi(judged, unit) : null);
 }
 // AI 判斷（11/4，js/analysis/ai-judge.js）：每一下 AI 模型和規則各判成什麼（judgeReps，首頁的運動總結也用同一個）
@@ -547,7 +547,8 @@ function showSquats() {
             ? [r.n, r.start.toFixed(1) + '～' + r.end.toFixed(1) + ' 秒', formatSeconds(r.seconds) + (r.front ? '（' + FRONT_HOLD_TEXT + '）' : ''), errors]
             // 正面數的那一下（12/14）：沒有角度、深度（AI 也沒判）
             : [r.n, r.start.toFixed(1) + '～' + r.end.toFixed(1) + ' 秒', r.front ? '—' : Math.round(r.min) + '°',
-                r.front ? FRONT_REP_TEXT : depthText[r.depth] + (r.oblique ? '（斜側面）' : ''),
+                // 深蹲沒到位的寫大腿還差幾度（判斷深度看的是大腿，不是前面那一欄的膝蓋角度）
+                r.front ? FRONT_REP_TEXT : depthText[r.depth] + (id === 'squat' && r.depth !== 'good' ? '（大腿' + levelText(r.level) + '）' : '') + (r.oblique ? '（斜側面）' : ''),
                 r.similarity === null || r.similarity === undefined ? '—' : r.similarity + '%', ...(balanced ? [lowestBalance(r.bottom)] : []), errors];
         const errorsAt = cells.length - 1;
         // 正面數的那一下 AI 沒判（judged[k] 是 null）

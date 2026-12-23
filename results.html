@@ -17,7 +17,7 @@
     <meta property="og:image" content="https://ttweew.github.io/claude-workspace/icons/og.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="側身深蹲的骨架，膝蓋 85 度">
+    <meta property="og:image:alt" content="側身深蹲蹲到大腿和地面平行的骨架，膝蓋 60 度">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="theme-color" content="#131416">
     <!-- 加到手機主畫面（10/29）：manifest.webmanifest 寫名稱、圖示、從主畫面打開時沒有網址列；iPhone 的 Safari 看 apple- 開頭的設定 -->
@@ -73,7 +73,8 @@
                 <li><a href="#headline">一眼看完</a></li>
                 <li><a href="#public">公開資料的真人</a></li>
                 <li><a href="#fixed">改了什麼</a></li>
-                <li><a href="#depth">蹲多深（問老師）</a></li>
+                <li><a href="#standards">動作標準</a></li>
+                <li><a href="#depth">深蹲蹲多深</a></li>
                 <li><a href="#count">組員實測</a></li>
                 <li><a href="#angle">角度準不準</a></li>
                 <li><a href="#distance">手機放多遠、放哪裡</a></li>
@@ -172,7 +173,7 @@
                     <li><strong>面對手機蹲得很淺，數不到：</strong>屁股要往下腿長的四分之一（弓箭步五分之一）以上才算一下。側面拍數得到，還會提醒太淺。</li>
                     <li><strong>腳跟離地，抬得不高的會漏掉：</strong>教練說腳掌沒貼地的 56 下，網站抓到 38 下。漏掉的大多只抬 2～3 公分。說貼地的 239 下，有 21 下（9%）被說離地。</li>
                     <li><strong>做對的深蹲偶爾被說「上身前傾」：</strong>Mendeley 236 下裡有 22 下（9%）。看截圖，有一半上身真的倒得很低；門檻放寬的話，真的做錯的就抓不到，所以沒改。</li>
-                    <li><strong>棒式的標準和 EC3D 不一樣：</strong>他們說做對的，屁股比我們的直線高約 20°，33 次有 25 次被說屁股太高。要用誰的標準，得問老師。</li>
+                    <li><strong>棒式的標準和 EC3D 不一樣：</strong>他們說做對的，屁股比我們的直線高約 20°，33 次有 25 次被說屁股太高。照專業的標準要一直線，所以我們沒有放寬。</li>
                 </ul>
                 <p class="note"><strong>出處：</strong>EC3D：Zhao 等人，ACCV 2022（<a href="https://senakicir.github.io/projects/exercise_feedback" target="_blank" rel="noopener">專案網頁</a>）。MM-Fit：Strömbäck 等人，IMWUT 2020（<a href="https://zenodo.org/records/7672767" target="_blank" rel="noopener">影片，CC BY 4.0</a>）。Zenodo 深蹲：Dai Zhiqiang，2026（<a href="https://zenodo.org/records/18859797" target="_blank" rel="noopener">資料，CC BY 4.0</a>）。ALEX-GYM-1：Hassan 等人，ICINCO 2025（<a href="https://github.com/AhmedYasserrr/ALEX-GYM-1" target="_blank" rel="noopener">程式庫</a>）。Mendeley：Sai Prashanth 等人，2026（<a href="https://doi.org/10.17632/kgbb3yn47p.3" target="_blank" rel="noopener">資料，CC BY 4.0</a>）。每個數字怎麼算出來的，在專案的<a href="https://github.com/ttweew/claude-workspace/blob/main/docs/public-data.md" target="_blank" rel="noopener">公開資料總表</a>。</p>
             </section>
@@ -273,29 +274,66 @@
                 </ul>
             </section>
 
+            <section id="standards" aria-labelledby="standardsTitle">
+                <h2 id="standardsTitle">動作標準：照專業的來</h2>
+                <p class="prose">蹲多深、彎多少、身體要多直，照運動科學的論文和體能測驗的規定（12/24 起），不是我們自己訂的。網站多容許的那一點，是 AI 從影片量角度本來就會有的誤差。</p>
+                <ul class="ba-list std-list">
+                    <li class="ba">
+                        <h3>深蹲</h3>
+                        <dl>
+                            <div><dt>專業的標準</dt><dd>蹲到大腿和地面平行，屁股和膝蓋一樣高或更低<small>美國肌力與體能協會（NSCA）期刊，2014</small></dd></div>
+                            <div><dt>網站怎麼判斷</dt><dd>大腿差 5° 以內算到位，差 30° 以內是「再低一點」</dd></div>
+                        </dl>
+                    </li>
+                    <li class="ba">
+                        <h3>伏地挺身</h3>
+                        <dl>
+                            <div><dt>專業的標準</dt><dd>手肘彎到 90°、上臂和地面平行，腳、屁股、肩膀一直線<small>PLoS One，2022；美國學生體適能測驗 FITNESSGRAM</small></dd></div>
+                            <div><dt>網站怎麼判斷</dt><dd>手肘 95° 以下算到位；腰塌下去、屁股翹起來會提醒</dd></div>
+                        </dl>
+                    </li>
+                    <li class="ba">
+                        <h3>弓箭步</h3>
+                        <dl>
+                            <div><dt>專業的標準</dt><dd>後腳膝蓋快碰到地，膝蓋彎到約 90°，上半身挺直<small>Healthcare，2023</small></dd></div>
+                            <div><dt>網站怎麼判斷</dt><dd>兩腳的膝蓋都到 100° 以下算到位；上半身前傾超過 30° 會提醒</dd></div>
+                        </dl>
+                    </li>
+                    <li class="ba">
+                        <h3>棒式</h3>
+                        <dl>
+                            <div><dt>專業的標準</dt><dd>頭、背、屁股、腿到腳跟一直線；屁股上下差 5 公分，測驗就停<small>美國陸軍體能測驗；BMC 運動科學期刊，2023</small></dd></div>
+                            <div><dt>網站怎麼判斷</dt><dd>屁股塌下去約 9 公分、翹起來約 12 公分以上，才說做錯（AI 量屁股的位置，上下本來就會差 4 公分左右）</dd></div>
+                        </dl>
+                    </li>
+                </ul>
+                <p class="note"><strong>出處：</strong>深蹲：Myer 等人，2014（<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4262933" target="_blank" rel="noopener">全文</a>）。伏地挺身：Jansson 等人，2022（<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9714846" target="_blank" rel="noopener">全文</a>）、Burns 和 Brusseau，2017（<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5118611" target="_blank" rel="noopener">全文</a>）。弓箭步：López-de-Celis 等人，2023（<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10048665" target="_blank" rel="noopener">全文</a>）。棒式：美國陸軍（<a href="https://www.goarmy.com/how-to-join/requirements/fitness/aft-plank" target="_blank" rel="noopener">測驗規定</a>）、Gál-Pottyondy 等人，2023（<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10103397" target="_blank" rel="noopener">全文</a>）。每一個標準的原文、怎麼換算成網站的數字，在專案的 <code>docs/standards.md</code>。</p>
+            </section>
+
             <section id="depth" aria-labelledby="depthTitle">
-                <h2 id="depthTitle">要問老師的：深蹲要蹲多深才算到位？</h2>
-                <p class="prose">網站現在膝蓋彎到 90° 以下就算蹲到位（老師 10/12 定的）。三份資料的分界都在 70° 左右：標「做對」的大多比 70° 深，標「太淺」的大多比 70° 淺。</p>
+                <h2 id="depthTitle">深蹲蹲多深：大腿和地面平行才算到位</h2>
+                <p class="prose">以前看膝蓋，彎到 90° 就算到位。但是膝蓋 90° 時，大腿通常還差 20° 左右才平行，太淺的也算到位了。改成直接看大腿以後，三份真人資料裡，蹲得夠深的和太淺的分得開：</p>
                 <figure class="deg-chart">
-                    <figcaption>蹲到最低時，膝蓋彎到幾度（圓點：一半的人比它深；橫條：中間一半的人）</figcaption>
+                    <figcaption>蹲到最低時，大腿離平行幾度（圓點：一半的人比它深；橫條：中間一半的人）</figcaption>
                     <div class="deg-plot">
-                        <div class="deg-row deg-head" aria-hidden="true"><span class="deg-name"></span><span class="deg-track"><span class="deg-limit">網站：90°</span></span><span class="deg-value"></span></div>
+                        <div class="deg-row deg-head" aria-hidden="true"><span class="deg-name"></span><span class="deg-track"><span class="deg-limit">網站：差 5° 以內</span></span><span class="deg-value"></span></div>
                         <p class="deg-group">EC3D（4 位）</p>
-                        <div class="deg-row good"><span class="deg-name">做對<small>41 下</small></span><span class="deg-track" aria-hidden="true"><span class="deg-half" style="--from:50;--to:65"></span><span class="deg-dot" style="--at:57"></span></span><span class="deg-value">57°</span></div>
-                        <div class="deg-row shallow"><span class="deg-name">太淺<small>19 下</small></span><span class="deg-track" aria-hidden="true"><span class="deg-half" style="--from:72;--to:98"></span><span class="deg-dot" style="--at:93"></span></span><span class="deg-value">93°</span></div>
+                        <div class="deg-row good"><span class="deg-name">做對<small>41 下</small></span><span class="deg-track" aria-hidden="true"><span class="deg-half" style="--from:-21;--to:-2"></span><span class="deg-dot" style="--at:-17"></span></span><span class="deg-value">低 17°</span></div>
+                        <div class="deg-row shallow"><span class="deg-name">太淺<small>19 下</small></span><span class="deg-track" aria-hidden="true"><span class="deg-half" style="--from:9;--to:25"></span><span class="deg-dot" style="--at:18"></span></span><span class="deg-value">差 18°</span></div>
                         <p class="deg-group">Zenodo（側面的 3 位）</p>
-                        <div class="deg-row good"><span class="deg-name">做對<small>34 下</small></span><span class="deg-track" aria-hidden="true"><span class="deg-half" style="--from:40;--to:54"></span><span class="deg-dot" style="--at:47"></span></span><span class="deg-value">47°</span></div>
-                        <div class="deg-row shallow"><span class="deg-name">太淺<small>7 下</small></span><span class="deg-track" aria-hidden="true"><span class="deg-half" style="--from:95;--to:100"></span><span class="deg-dot" style="--at:96"></span></span><span class="deg-value">96°</span></div>
+                        <div class="deg-row good"><span class="deg-name">做對<small>34 下</small></span><span class="deg-track" aria-hidden="true"><span class="deg-half" style="--from:-20;--to:-15"></span><span class="deg-dot" style="--at:-18"></span></span><span class="deg-value">低 18°</span></div>
+                        <div class="deg-row shallow"><span class="deg-name">太淺<small>7 下</small></span><span class="deg-track" aria-hidden="true"><span class="deg-half" style="--from:12;--to:22"></span><span class="deg-dot" style="--at:15"></span></span><span class="deg-value">差 15°</span></div>
                         <p class="deg-group">ALEX-GYM-1（45 位）</p>
-                        <div class="deg-row good"><span class="deg-name">屁股低於膝蓋<small>51 下</small></span><span class="deg-track" aria-hidden="true"><span class="deg-half" style="--from:47;--to:66"></span><span class="deg-dot" style="--at:56"></span></span><span class="deg-value">56°</span></div>
-                        <div class="deg-row shallow"><span class="deg-name">沒低於膝蓋<small>244 下</small></span><span class="deg-track" aria-hidden="true"><span class="deg-half" style="--from:73;--to:87"></span><span class="deg-dot" style="--at:79"></span></span><span class="deg-value">79°</span></div>
-                        <div class="deg-row deg-axis" aria-hidden="true"><span class="deg-name">越左邊蹲越深</span><span class="deg-track"><span style="--at:40">40°</span><span style="--at:60">60°</span><span style="--at:80">80°</span><span style="--at:100">100°</span></span><span class="deg-value"></span></div>
+                        <div class="deg-row good"><span class="deg-name">屁股低於膝蓋<small>51 下</small></span><span class="deg-track" aria-hidden="true"><span class="deg-half" style="--from:-7;--to:2"></span><span class="deg-dot" style="--at:-3"></span></span><span class="deg-value">低 3°</span></div>
+                        <div class="deg-row shallow"><span class="deg-name">沒低於膝蓋<small>244 下</small></span><span class="deg-track" aria-hidden="true"><span class="deg-half" style="--from:8;--to:23"></span><span class="deg-dot" style="--at:15"></span></span><span class="deg-value">差 15°</span></div>
+                        <div class="deg-row deg-axis" aria-hidden="true"><span class="deg-name">越左邊蹲越深</span><span class="deg-track"><span style="--at:-20">低 20°</span><span style="--at:0">平行</span><span style="--at:20">差 20°</span></span><span class="deg-value"></span></div>
                     </div>
                 </figure>
                 <ul class="prose-list">
-                    <li><strong>維持 90°：</strong>做對的全部算到位（EC3D 41 下、ALEX-GYM-1 51 下），但是太淺的也有很多算到位（19 下有 9 下、244 下有 213 下）。</li>
-                    <li><strong>改成 70°：</strong>太淺的少很多（19 下剩 2 下、244 下剩 35 下），代價是做對的也少一點（41 下剩 34 下、51 下剩 47 下）。</li>
-                    <li><strong>分兩級：</strong>90° 以下算「入門」，70° 以下算「標準」。教練影片多數說大腿要和地面平行，用我們的算法大約是 60～70°。</li>
+                    <li><strong>太淺的，不再說到位：</strong>270 下裡，以前有 222 下算到位，現在剩 40 下。</li>
+                    <li><strong>夠深的，還是算到位：</strong>126 下裡，以前 125 下，現在 122 下。</li>
+                    <li><strong>剩下的 40 下，大多是差一點點的：</strong>39 下在 ALEX-GYM-1。他們標的是「屁股有沒有低於膝蓋」，比平行還要再低一點；這 39 下的大腿離平行都不到 5°。</li>
+                    <li><strong>不影響數幾下：</strong>蹲得淺的一樣會數，只是提示寫「再低一點」「太淺」。</li>
                 </ul>
             </section>
 
@@ -418,7 +456,7 @@
                 <ul class="prose-list">
                     <li><strong>平衡與重心：</strong>重心比腳踝往前多少（小腿長當 100%），10/20 實測：站直時在腳踝前 1～10%（腳掌偏後，和運動生物力學的說法一致）；受測者 B 故意墊腳時往前到 21～26%，和正常、前傾分得開。站直時前後晃動：B 0.5～1.9%、A 2.8～7.2%（A 站得比較遠）。目前只顯示、不判斷對錯。</li>
                     <li><strong>動作流暢度：</strong>每一下下去、起來的途中有沒有卡一下（速度掉到快停住超過 0.2 秒），10/20 正常做的深蹲、伏地挺身 43 下只有 1 下被抓到（B 深蹲第 9 下，曲線上確實停了約 0.3 秒）；整組的節奏（每一下和平均差不到 2 成的有 8 成以上算穩），正常做的 7 組有 6 組穩，A 弓箭步做對那組中間 3 下慢下來，寫「忽快忽慢」。</li>
-                    <li><strong>動作穩定度：</strong>深蹲、弓箭步每一下重心前後晃動多少（小腿長 100%），棒式撐著時髖部上下晃動幾度。示範動畫（標準動作、完全不晃）深蹲 1.6%、弓箭步 2.7%、棒式 ±0°；整個人前後晃 ±6 像素時深蹲變成 3.6～4.1%，棒式髖部上下晃 ±2.4 像素是 ±1.3°。還沒有真人的數字：10/20 的實測檔要重新拿到才能算，目前只顯示、不判斷。</li>
+                    <li><strong>動作穩定度：</strong>深蹲、弓箭步每一下重心前後晃動多少（小腿長 100%），棒式撐著時髖部上下晃動幾度。示範動畫（標準動作、完全不晃）深蹲 1.9%、弓箭步 2.7%、棒式 ±0°；整個人前後晃 ±6 像素時深蹲變成 3.6～4.1%，棒式髖部上下晃 ±2.4 像素是 ±1.3°。還沒有真人的數字：10/20 的實測檔要重新拿到才能算，目前只顯示、不判斷。</li>
                 </ul>
             </section>
 
@@ -433,7 +471,7 @@
                     <li>動作穩定度的真人數字（深蹲、弓箭步的重心晃動，棒式的髖部晃動）：用 10/20 的實測檔重算後才能訂門檻。</li>
                     <li>iPhone 的 Safari、手機錄 10 分鐘以上、每秒 60 格以上。</li>
                     <li>A 的影片：確認被報錯的 7 下是不是真的做錯。</li>
-                    <li>棒式的 AI 判斷：另外三個動作都加了真人訓練，棒式還是只看過火柴人。在 EC3D 的真人身上猜對 60%（規則 62%），先看規則就好。要先問老師，屁股多高才算太高。</li>
+                    <li>棒式的 AI 判斷：另外三個動作都加了真人訓練，棒式還是只看過火柴人。在 EC3D 的真人身上猜對 60%（規則 62%），先看規則就好。標準已經照專業的訂好了，還缺照這個標準標好的真人棒式。</li>
                     <li>弓箭步的 AI 判斷：在 EC3D 的真人身上猜對 74%，還是比規則（86%）差，主要是膝蓋超過腳尖沒抓到。</li>
                 </ul>
                 <p class="note"><strong>出處：</strong>使用說明的<a href="help.html#results1020">第一次實測的結果</a>；專案裡的資料格式文件（拍攝方向、骨架跟手）、路線圖（真人錄影、各裝置、平衡與重心）和開發日誌。</p>

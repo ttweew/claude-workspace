@@ -81,8 +81,8 @@ test('其他打不開的原因：被別的程式用走、找不到鏡頭、LINE 
 });
 
 test('一下都沒數到：說出為什麼（沒有人、蹲不夠低寫最低幾度）；馬上就關的不說；再試一次', async () => {
-    // 只蹲到一半：最低約 139°，還不算一下
-    const half = Array.from({ length: 12 }, () => [{ id: 'squat', depth: i => i / 20 * 0.35, frames: 21 }, { id: 'squat', depth: i => 0.35 - i / 20 * 0.35, frames: 21 }]).flat();
+    // 只蹲一點點：最低約 139°，還不算一下
+    const half = Array.from({ length: 12 }, () => [{ id: 'squat', depth: i => i / 20 * 0.27, frames: 21 }, { id: 'squat', depth: i => 0.27 - i / 20 * 0.27, frames: 21 }]).flat();
     await Promise.all([[script([]), 9500, '沒有看到人'], [script([stand(30), ...half, stand(900)]), 9500, '還不夠低，沒有算進去'], [script([]), 2500, null]].map(async ([frames, ms, title]) => {
         const { context, page } = await open(browser, frames, PHONE);
         await page.goto(site.base + 'index.html?workout=squat');
