@@ -226,6 +226,11 @@ export function measure(pose, phoneTilt = 0) {
 
 // 每個動作的規則：
 //   text：畫面上的紅字；speech：語音唸的（短一點）；short：每一下的提示裡的簡稱；parts：要標紅的部位
+//   again、easy（12/24，docs/benchmark.md 第 5、8 項）：講了一次還是一樣，第二次換一種說法；第三次就請人先做簡單一點的
+//     換說法的句子取自深蹲的研究（Kushner 等人，2015：肚臍對著正前方、腳抓住地板、把地板撐開、像箭一樣直）和教練影片（docs/coach-notes.md：夾屁股、後膝直直往下）
+//     「注意身體」還是「注意往外的效果」哪一種學得好：2021 年的整理說往外的好，2024 年把沒發表的也算進去重算，幾乎沒有差（docs/standards.md）。
+//     所以不是把說法全換掉，是一種說不通就換另一種
+//     說要怎麼做，不說「不要怎樣」：以前弓箭步說「前膝不要超過腳尖」，聽到的人不知道該怎麼辦
 //   active(m)：這個時候要不要檢查；bad(m)：是不是做錯了（數字算不出來時當作沒錯）
 //   front：面對手機才看得到的（12/24）：只在正面、屁股下去的時候檢查，記到只數次數的那一下（tracker.js）；AI 模型的特徵不放（features.js）
 //   feet：要看腳跟、腳尖（11/21）：用沒有這些點的模型（YOLO）時不判斷，畫面和總結寫出來（js/ai/models.js 的能力表）
@@ -248,31 +253,38 @@ export const SAG = 0.07, PIKE = 0.09;
 // 以前（腳跟比腳尖高、0.55）兩個人故意墊腳都 0／10
 const HEEL = 0.12;
 const PLANK_RULES = [
-    { id: 'sag', short: '塌腰', text: '腰塌下去了，收緊腹部', speech: '收緊腹部', parts: ['torso', 'thigh'], active: m => m.lying, bad: m => gt(m.sag, SAG),
+    { id: 'sag', short: '塌腰', text: '腰塌下去了，收緊腹部', speech: '收緊腹部', again: '夾緊屁股', easy: '先跪著做', parts: ['torso', 'thigh'], active: m => m.lying, bad: m => gt(m.sag, SAG),
       why: { label: '腰往下彎', unit: '°', value: m => has(m.sag) ? bendDegrees(m.sag) : null, limit: bendDegrees(SAG) } },
-    { id: 'pike', short: '屁股太高', text: '屁股太高，身體要成一直線', speech: '屁股放低', parts: ['torso', 'thigh'], active: m => m.lying, bad: m => lt(m.sag, -PIKE),
+    { id: 'pike', short: '屁股太高', text: '屁股太高，身體要成一直線', speech: '屁股放低', again: '身體像一支箭一樣直', easy: '先跪著做', parts: ['torso', 'thigh'], active: m => m.lying, bad: m => lt(m.sag, -PIKE),
       why: { label: '屁股往上翹', unit: '°', value: m => has(m.sag) ? bendDegrees(-m.sag) : null, limit: bendDegrees(PIKE) } }
 ];
 export const FORM_RULES = {
     free: [],
     squat: [
-        { id: 'lean', short: '上身前傾', text: '上身太前傾，胸口挺起來', speech: '胸口挺起來', parts: ['torso'], active: m => lt(m.knee, 130), bad: m => gt(m.lean, 50),
+        { id: 'lean', short: '上身前傾', text: '上身太前傾，胸口挺起來', speech: '胸口挺起來', again: '肚臍對著正前方', easy: '先蹲淺一點', parts: ['torso'], active: m => lt(m.knee, 130), bad: m => gt(m.lean, 50),
           why: { label: '上身前傾', unit: '°', value: m => m.lean, limit: 50 } },
         // 提示 12/5 照教練影片改（docs/coach-notes.md）：本來寫「重心放在腳跟」；教練說重心在腳掌中間，太後面會往後倒
-        { id: 'heel', short: '腳跟離地', text: '腳跟離地了，重心放在腳掌中間', speech: '腳跟踩穩', parts: ['foot'], feet: true, active: m => lt(m.knee, 150), bad: m => gt(m.heel, HEEL),
+        { id: 'heel', short: '腳跟離地', text: '腳跟離地了，重心放在腳掌中間', speech: '腳跟踩穩', again: '用整個腳掌抓住地板', easy: '先蹲淺一點', parts: ['foot'], feet: true, active: m => lt(m.knee, 150), bad: m => gt(m.heel, HEEL),
           why: { label: '腳跟比站直時高', unit: '%', value: m => has(m.heel) ? m.heel * 100 : null, limit: HEEL * 100 } },
-        { id: 'cave', short: '膝蓋內夾', text: '膝蓋往內夾了，往腳尖的方向打開', speech: '膝蓋往外打開', parts: ['knees'], front: true, active: m => m.low, bad: m => gt(m.cave, CAVE),
+        { id: 'cave', short: '膝蓋內夾', text: '膝蓋往內夾了，往腳尖的方向打開', speech: '膝蓋往外打開', again: '用腳把地板往兩邊撐開', easy: '先蹲淺一點', parts: ['knees'], front: true, active: m => m.low, bad: m => gt(m.cave, CAVE),
           why: { label: '兩膝比兩腳窄', unit: '%', value: m => has(m.cave) ? m.cave * 100 : null, limit: CAVE * 100 } }
     ],
     pushup: PLANK_RULES,
     plank: PLANK_RULES,
     lunge: [
-        { id: 'lean', short: '上身前傾', text: '上身保持直立，不要往前倒', speech: '上身挺直', parts: ['torso'], active: m => lt(m.knee, 140), bad: m => gt(m.lean, 30),
+        { id: 'lean', short: '上身前傾', text: '上身保持直立，不要往前倒', speech: '上身挺直', again: '後面的膝蓋直直往下', easy: '先蹲一半', parts: ['torso'], active: m => lt(m.knee, 140), bad: m => gt(m.lean, 30),
           why: { label: '上身前傾', unit: '°', value: m => m.lean, limit: 30 } },
-        { id: 'knee', short: '膝超過腳尖', text: '前膝超過腳尖了，步伐跨大一點', speech: '前膝不要超過腳尖', parts: ['frontShank'], feet: true, active: m => lt(m.knee, 130), bad: m => gt(m.kneePast, 0.1),
+        { id: 'knee', short: '膝超過腳尖', text: '前膝超過腳尖了，步伐跨大一點', speech: '步伐跨大一點', again: '往正下方蹲', easy: '先蹲一半', parts: ['frontShank'], feet: true, active: m => lt(m.knee, 130), bad: m => gt(m.kneePast, 0.1),
           why: { label: '前膝比腳尖前面', unit: '%', value: m => has(m.kneePast) ? m.kneePast * 100 : null, limit: 10 } }
     ]
 };
+
+// 第幾次講這個錯要說哪一句：先講身體怎麼做、再換一種說法、還是不行就先做簡單一點的；講完從頭來
+//   kneel：已經跪著做了，不用再叫他跪著
+export function cueWords(rule, times, kneel = false) {
+    const words = [rule.speech, rule.again, kneel ? '' : rule.easy].filter(Boolean);
+    return words[(Math.max(1, times) - 1) % words.length];
+}
 
 // 說出原因：「上身前傾 58°，超過 50° 算上身前傾」；% 是以小腿長為 100%
 // value 算不出來（看不到那幾個點）時回傳空字串，只顯示紅字

@@ -99,6 +99,45 @@
 - **一週幾天**：想變壯，每週至少 2 天 [11]。每週目標預設 2 天，看最近 7 天，不算「連續幾天」。
 - 我們自己訂的：多兩成、少兩成、休息幾分鐘這些整數沒有研究直接這樣做；上面的研究多半是舉重，不是徒手動作。
 
+## 做錯了怎麼練回來（12/24）
+
+成績單說完「下次先改這一件事」，下面有一列「怎麼練」：一個在家就能做的練習，有會動的示範。照《The Back Squat》的下集 [16]，那篇專門寫深蹲每一種錯怎麼改：
+
+- **先提醒，提醒沒用才練別的**：聽了提醒馬上做對，多半只是還不熟；怎麼說都一樣，才是力氣、柔軟度或控制還不夠 [16]。所以前面錯、後面都做對的，成績單說「後來就改過來了，下次從第一下就這樣做」，不給練習。拿沒有人提醒的公開錄影考過：479 組裡只有 8 組會這樣說，都是前面連著錯、後面都對，不會亂說。
+- **一次只改一件、先改最嚴重的** [16]：成績單只給一個練習。
+- **哪裡會痛就停** [16]：每一張卡片都寫。
+
+| 網站說的 | 先提醒 | 還是一樣，換個說法 | 練什麼 | 為什麼 |
+|---|---|---|---|---|
+| 深蹲：上身太前傾 | 胸口挺起來 | 肚臍對著正前方 [16] | 扶門框深蹲 | 用手幫忙把上身拉直，先記住那個感覺 [16] |
+| 深蹲：腳跟離地 | 腳跟踩穩 | 用整個腳掌抓住地板 [16] | 拉小腿，每腳 20～30 秒、3 次 | 小腿、腳踝太緊，腳跟會被拉起來 [16]；教練也說可以先墊兩本書（[coach-notes.md](coach-notes.md)） |
+| 深蹲：膝蓋內夾 | 膝蓋往外打開 | 用腳把地板往兩邊撐開 [16] | 站寬一點蹲（1.5 倍肩寬） | 站寬，膝蓋比較容易對著腳尖 [16] |
+| 深蹲：不夠低 | 再低一點 | 往後坐，像坐椅子 [16] | 椅子深蹲 | 椅子告訴你要坐多低 [16]；先用高的，再一步一步換矮的 [17] |
+| 深蹲：下去太快 | 下去慢一點 | 下去數 1、2 | 數到 5 再坐下 | 練慢慢放下來 [16] |
+| 伏地挺身：塌腰、屁股太高 | 收緊腹部、屁股放低 | 夾緊屁股、身體像一支箭一樣直 [16] | 棒式 10 秒 × 6 次 | 核心不夠，先練棒式（教練影片） |
+| 伏地挺身：不夠低 | 再低一點 | 胸口再靠近地板 | 手撐桌子 | 推牆 → 桌子 → 跪姿 → 標準（教練影片） |
+| 棒式：塌腰、屁股太高 | 同伏地挺身 | 同伏地挺身 | 跪姿棒式 10 秒 × 6 次 | 11 部教練影片都說初學先跪著 |
+| 弓箭步：上身前傾、不夠低 | 上身挺直 | 後面的膝蓋直直往下 | 扶椅子原地蹲 | 先做原地的、扶椅子（教練影片） |
+| 弓箭步：膝蓋超過腳尖 | 步伐跨大一點 | 往正下方蹲 | 往後跨的弓箭步 | 往後跨對膝蓋比較輕鬆（教練影片） |
+
+- **第三次還是一樣**：語音請人先做簡單一點的（「先蹲淺一點」「先跪著做」）。做不到起步的一半、又說快沒力了，「怎麼練」直接給簡單的版本，下次的課表也先說（「太累就跪著做」）。
+- **要練多久**：論文和影片都沒寫「在家照這樣練，幾週會好」。膝蓋內夾有兩個隨機試驗：11 種練習、有人在旁邊教、一週 3 次，8 週後明顯變少（30 位年輕男性）[18]；只練三種肌力、大多自己在家做，6 週後和沒練的一樣（45 位 12～15 歲的足球員）[19]。所以卡片寫「不要急」。
+- **做幾下、幾組**照教練影片和上面「兩組以上」；論文說這要看每個人，所以沒有寫 [16]。
+
+## 提示怎麼說（12/24）
+
+- 有一派說，要人注意「往外的效果」（把地板撐開）比注意自己的身體（膝蓋打開）學得好：2021 年整理 73 個研究也這樣說 [20]。但是 2024 年同一批資料重算，把「沒有效的研究比較少被登出來」算進去，**平均幾乎沒有差** [21]。
+- 所以網站**沒有**把提示全部換掉，也不說哪一種比較好；做法是一種說不通就換另一種。
+- 說要怎麼做，不說「不要怎樣」：弓箭步的語音以前是「前膝不要超過腳尖」，聽了不知道該怎麼辦，改成「步伐跨大一點」。
+- 提醒過、改好了，說一聲「改好了」「夠低了」：讓人知道剛剛那樣是對的。這是使用上的道理，沒有研究證明這樣學得比較快。
+
+## 暖身和收操（12/24）
+
+- **先暖身**：32 個研究裡，暖過身的有 79% 的項目表現比較好 [22]。智慧課表開始前有 2 分鐘的暖身，可以跳過、可以關掉；15 分鐘內才運動過就不用再暖。
+- **動一動，不是拉住不動**：做之前動態的伸展平均好 1.3%，拉住不動的差 3.7%，超過 60 秒差更多 [23]。所以暖身是踏步、繞手、踮腳尖、擺腿、半蹲。
+- **收操沒有放進去**：研究說動態的收操大多沒有用，不會比較不痠，也不會比較不容易受傷 [24]。想慢慢走一走也沒有壞處。
+- 做哪五個、各做幾秒是我們自己排的，沒有研究直接試過這一套；網站只計時，不看你有沒有跟著做。
+
 ## 真人做得到嗎
 
 照同一把尺重算公開資料裡標「做對」的深蹲：
@@ -129,4 +168,14 @@ Mendeley 的「做對」沒有要求蹲多深，中間的那一下差 10°；134
 14. Refalo MC, Helms ER, Hamilton DL, Fyfe JJ. Influence of resistance training proximity-to-failure, determined by repetitions-in-reserve, on neuromuscular fatigue in resistance-trained males and females. *Sports Medicine - Open*. 2023;9:10. doi:10.1186/s40798-023-00554-y。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC9908800)
 15. Grgic J, Lazinica B, Mikulic P, Krieger JW, Schoenfeld BJ. The effects of short versus long inter-set rest intervals in resistance training on measures of muscle hypertrophy: A systematic review. *European Journal of Sport Science*. 2017;17(8):983–993. doi:10.1080/17461391.2017.1340524。
 
-1～7、9、10 是免費公開的論文，12/23 下載全文、核對過上面引用的句子；11、12、14 是 12/24 核對的。13 要付費，書目核對過，「平均少猜約 1 下」是從 14 引用它的句子看到的；15 看的是摘要。8 是官方網頁，從搜尋結果看到的摘要；IPF 的規則也是（[2026 年規則修正案](https://www.powerlifting.sport/fileadmin/ipf/data/rules/technical-rules/english/IPF_TECHNICAL_RULE_BOOK_CHANGES_PROPOSAL_v2_2026_v2-2.pdf)）。寫進期末報告前，自己再點開核對一次。
+16. Kushner AM, Brent JL, Schoenfeld BJ, et al. The back squat: Targeted training techniques to correct functional deficits and technical factors that limit performance. *Strength and Conditioning Journal*. 2015;37(2):13–60. doi:10.1519/SSC.0000000000000130。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC4725067)
+17. Papadakis Z, Stamatis A, Almajid R, et al. Addressing biomechanical errors in the back squat for older adults: A clinical perspective for maintaining neutral spine and knee alignment. *Journal of Functional Morphology and Kinesiology*. 2024;9(4):224. doi:10.3390/jfmk9040224。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC11587132)
+18. Mozafaripour E, Seidi F, Minoonejad H, Bayattork M, Khoshroo F. The effectiveness of the comprehensive corrective exercise program on kinematics and strength of lower extremities in males with dynamic knee valgus: a parallel-group randomized wait-list controlled trial. *BMC Musculoskeletal Disorders*. 2022;23:700. doi:10.1186/s12891-022-05652-8。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC9306108)
+19. Wilczyński B, Wąż P, Zorena K. Impact of three strengthening exercises on dynamic knee valgus and balance with poor knee control among young football players: A randomized controlled trial. *Healthcare*. 2021;9(5):558. doi:10.3390/healthcare9050558。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC8151944)
+20. Chua LK, Jiménez-Díaz J, Lewthwaite R, Kim T, Wulf G. Superiority of external attentional focus for motor performance and learning: Systematic reviews and meta-analyses. *Psychological Bulletin*. 2021;147(6):618–645. doi:10.1037/bul0000335。
+21. McKay B, Corson AE, Seedu J, et al. Reporting bias, not external focus: A robust Bayesian meta-analysis and systematic review of the external focus of attention literature. *Psychological Bulletin*. 2024;150(11):1347–1362. doi:10.1037/bul0000451。
+22. Fradkin AJ, Zazryn TR, Smoliga JM. Effects of warming-up on physical performance: A systematic review with meta-analysis. *Journal of Strength and Conditioning Research*. 2010;24(1):140–148. doi:10.1519/JSC.0b013e3181c643a0。
+23. Behm DG, Blazevich AJ, Kay AD, McHugh M. Acute effects of muscle stretching on physical performance, range of motion, and injury incidence in healthy active individuals: A systematic review. *Applied Physiology, Nutrition, and Metabolism*. 2016;41(1):1–11. doi:10.1139/apnm-2015-0235。
+24. Van Hooren B, Peake JM. Do we need a cool-down after exercise? A narrative review of the psychophysiological effects and the effects on performance, injuries and the long-term adaptive response. *Sports Medicine*. 2018;48(7):1575–1595. doi:10.1007/s40279-018-0916-2。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC5999142)
+
+1～7、9、10 是免費公開的論文，12/23 下載全文、核對過上面引用的句子；11、12、14 是 12/24 核對的。13 要付費，書目核對過，「平均少猜約 1 下」是從 14 引用它的句子看到的；15 看的是摘要。16～19、24 是 12/24 下載全文看的；20～23 看的是摘要。8 是官方網頁，從搜尋結果看到的摘要；IPF 的規則也是（[2026 年規則修正案](https://www.powerlifting.sport/fileadmin/ipf/data/rules/technical-rules/english/IPF_TECHNICAL_RULE_BOOK_CHANGES_PROPOSAL_v2_2026_v2-2.pdf)）。寫進期末報告前，自己再點開核對一次。

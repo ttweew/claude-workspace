@@ -34,6 +34,7 @@ async function ready(page) {
 const setup = extra => `(() => { try {
   localStorage.setItem('workoutGoals', JSON.stringify({ squat: 3, pushup: 3 }));
   localStorage.setItem('planPicks', JSON.stringify(['squat', 'pushup']));
+  localStorage.setItem('planWarm', '0');      // 暖身另外測（teach.test.mjs）
   ${extra || ''}
 } catch (e) {} })();`;
 // 次數框（#hudReps）每一格畫出來的樣子：[當時選的動作, 次數框的字, 是不是綠的（做到目標）]，變了才記
@@ -188,6 +189,7 @@ test('智慧課表：棒式撐到秒數就換下一項（不另外講「時間�
     await context.addInitScript(`(() => { try {
       localStorage.setItem('workoutGoals', JSON.stringify({ plank: 5, lunge: 2 }));
       localStorage.setItem('planPicks', JSON.stringify(['plank', 'lunge']));
+      localStorage.setItem('planWarm', '0');      // 暖身另外測（teach.test.mjs）
     } catch (e) {} })();`);
     await context.addInitScript(WATCH_HUD);
     await page.goto(site.base + 'index.html');
@@ -243,6 +245,7 @@ for (const { name, goals, script: list } of CHANGES) {
         await context.addInitScript(`(() => { try {
           localStorage.setItem('workoutGoals', ${JSON.stringify(JSON.stringify(goals))});
           localStorage.setItem('planPicks', ${JSON.stringify(JSON.stringify(Object.keys(goals)))});
+          localStorage.setItem('planWarm', '0');
         } catch (e) {} })();`);
         await context.addInitScript(WATCH_HUD);
         // 換過去以後次數框一直看得到（12/23 以前會不見約 0.4 秒又回來）
@@ -270,7 +273,8 @@ test('實測模式開著時不能開始課表（寫原因）；關掉就可以',
     const { context, page } = await open(browser, PLAN);
     await page.goto(site.base + 'index.html');
     await ready(page);
-    assert.equal(await page.textContent('#planLine'), '深蹲 10 下 → 伏地挺身 8 下 → 棒式 20 秒 → 弓箭步 10 下');
+    // 什麼都沒設：先暖身，四個動作都做起步的量
+    assert.equal(await page.textContent('#planLine'), '暖身 2 分鐘 → 深蹲 10 下 → 伏地挺身 8 下 → 棒式 20 秒 → 弓箭步 10 下');
     assert.equal(await page.isEnabled('#planStart'), true);
     assert.equal(await page.isHidden('#planHint'), true);
     await settings(page, () => page.click('#testToggle'));

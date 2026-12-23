@@ -5,8 +5,7 @@
 //   骨架：做對時沒有紅色，做錯的部位才是紅的
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, serve, open, script, rep, violations, tool } from './harness.mjs';
-import { P } from '../../js/skeleton/landmarks.js';
+import { launch, serve, open, script, rep, leaning, violations, tool } from './harness.mjs';
 
 const stand = frames => ({ id: 'squat', depth: 0, frames });
 const PHONE = { width: 390, height: 844, mobile: true };
@@ -196,17 +195,7 @@ test('鏡頭畫面上每一種面板打開，按得到的東西都有 44×44（�
 });
 
 test('骨架：做對時一點紅色都沒有，上身太前傾時那一段變成粗紅線', async () => {
-    // 上半身（肩膀以上、手）繞著髖部往前轉 28 度
-    const lean = lm => {
-        const hx = (lm[P.LEFT_HIP].x + lm[P.RIGHT_HIP].x) / 2 * 640, hy = (lm[P.LEFT_HIP].y + lm[P.RIGHT_HIP].y) / 2 * 480;
-        const r = Math.sign(lm[P.LEFT_FOOT_INDEX].x - lm[P.LEFT_HEEL].x) * 28 * Math.PI / 180;
-        return lm.map((p, k) => {
-            if (k > P.RIGHT_THUMB) return p;
-            const dx = p.x * 640 - hx, dy = p.y * 480 - hy;
-            return { ...p, x: (hx + dx * Math.cos(r) - dy * Math.sin(r)) / 640, y: (hy + dx * Math.sin(r) + dy * Math.cos(r)) / 480 };
-        });
-    };
-    const bad = rep('squat', { hold: 60 }).map((x, i) => (i < 3 ? { ...x, edit: lean } : x));
+    const bad = rep('squat', { hold: 60 }).map((x, i) => (i < 3 ? { ...x, edit: leaning(28) } : x));
     const { context, page } = await open(browser, script([stand(60), ...rep('squat', { hold: 8 }), ...bad, stand(200)]), PHONE);
     await start(page);
     await page.evaluate(() => {

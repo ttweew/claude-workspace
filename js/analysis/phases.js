@@ -120,7 +120,7 @@ export function savedPhases(s) {
 //   真人標「做對」的深蹲只有 1% 不到 0.2 秒、5% 不到 0.47 秒；伏地挺身肩膀只降約 25 公分，5% 不到 0.31～0.34 秒（Mendeley、MM-Fit）
 //   取 0.35、0.25 秒：畫面上寫 0.3、0.2 秒以下的才算
 const DROP = { squat: 0.35, lunge: 0.35, pushup: 0.25 };
-export const FAST = { id: 'fast', short: '下去太快', speech: '下去慢一點' };
+export const FAST = { id: 'fast', short: '下去太快', speech: '下去慢一點', again: '下去數 1、2' };
 export const dropped = (workoutId, rep) => hasPhases(rep) && Object.prototype.hasOwnProperty.call(DROP, workoutId) && rep.phases.down < DROP[workoutId];
 
 // 記最近的角度；計次完成的那一刻人還在往上，之後幾格再把那一下的「上來」補完
@@ -157,7 +157,7 @@ export class PhaseMeter {
         const { item, rep } = this.open, s = splitRep(this.track, rep, { after: this.after, before });
         // from、to：從開始往下到回到最高（秒，和 item.start 同一個時間）
         if (s) item.phases = { from: s.tail / 1000 - s.total, to: s.tail / 1000, total: s.total, down: s.down, hold: s.hold, up: s.up };
-        if (!(s ? s.done : this.track.at(-1).t > rep.end + PHASES.AFTER_MS)) return;
+        if (!(s ? s.done : this.track[this.track.length - 1].t > rep.end + PHASES.AFTER_MS)) return;
         this.after = s ? s.tail : rep.end;
         this.open = null;
     }

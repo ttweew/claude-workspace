@@ -5,6 +5,7 @@
 //     錯誤的說法用畫面上的紅字（form.js 的 text），和運動中看到、聽到的一樣
 import { WORKOUTS, isWorkout, formatSeconds } from './workouts.js';
 import { errorRule, errorShort } from './form.js';
+import { savedLearned } from './learned.js';
 import { fatigueOf } from './fatigue.js';
 import { fluencyOf, repList, LIST_MAX } from './fluency.js';
 import { stabilityOf } from './stability.js';
@@ -28,6 +29,9 @@ const DEPTH_CUE = {
     lunge: '後膝往地面放，前後腳的膝蓋都彎到約 90°'
 };
 
+// 「再低一點」連續講了幾下還是一樣，換一種說法（12/24，語音用；深蹲照 Kushner 等人的提示「像往後坐到椅子上」，其他照教練影片）
+export const DEPTH_AGAIN = { squat: '往後坐，像坐椅子', pushup: '胸口再靠近地板', lunge: '後面的膝蓋往地板放' };
+
 // 成績單「下次先改這一件事」的大字（12/22）：沒有到位時每個動作怎麼說
 const DEPTH_TITLE = { squat: '再蹲低一點', pushup: '再下去一點', lunge: '後膝再低一點' };
 const DEPTH_SHORT = { squat: '想像往後坐到椅子上，坐到大腿和地面平行', pushup: '胸口再靠近地面一點，身體保持一直線', lunge: '後膝往地面放，前後膝蓋都彎到約 90°' };
@@ -39,10 +43,10 @@ const isNum = v => typeof v === 'number' && Number.isFinite(v);
 // 回傳 null（不是計次、計時的動作）或給教練看的數字
 export function coachFacts(s, series, { best = s, sets = 1 } = {}) {
     if (!s || !isWorkout(s.workout) || !WORKOUTS[s.workout].kind) return null;
-    const w = WORKOUTS[s.workout];
+    const w = WORKOUTS[s.workout], learned = savedLearned(s);     // 後來就改過來的（learned.js）
     const errors = Object.entries(s.errors && typeof s.errors === 'object' ? s.errors : {})
         .filter(([id, n]) => errorRule(s.workout, id) && Number.isInteger(n) && n > 0)
-        .map(([id, n]) => ({ id, name: errorShort(id), count: n }))
+        .map(([id, n]) => ({ id, name: errorShort(id), count: n, ...(learned.includes(id) ? { learned: true } : {}) }))
         .sort((a, b) => b.count - a.count);
     const f = { workout: s.workout, name: w.name, kind: w.kind, count: s.count, clean: s.clean, errors };
     f.next = { goal: nextTime(best), now: amountOf(best), sets, effort: savedEffort(best) };
@@ -53,6 +57,7 @@ export function coachFacts(s, series, { best = s, sets = 1 } = {}) {
         Object.assign(f, { good: s.good, close: s.close, shallow: s.shallow, lowest: s.best, average: s.average, tempo: s.tempo, similarity: isNum(s.similarity) ? s.similarity : null });
         // 正面也數（12/14）：正面數的那幾下只數次數，沒有深度、沒判斷錯誤；全部是正面數的沒有最低、平均的角度
         f.front = frontCount(s);
+        if (learned.includes('depth')) f.lowNow = true;     // 前面不夠低、後來就夠低了（12/24）
         // 下去、停、上來各幾秒（12/24，phases.js）；下去太快、像掉下去的是第幾下。看不出來、沒有的就不寫
         if (savedPhases(s)) f.phases = s.phases;
         const fast = series && Array.isArray(series.reps) ? series.reps.filter(r => r.fast).map(r => r.n) : [];
@@ -83,24 +88,32 @@ function which(f, items, id, n) {
     return ns.length === n && n <= LIST_MAX ? '第 ' + ns.join('、') + unit : f.count + unit + '裡有 ' + n + unit;
 }
 
-const depthPoint = (f, total) => ({
-    title: DEPTH_TITLE[f.workout],
+const depthPoint = (f, total) => (f.lowNow ? {
+    id: 'depth', learned: true, title: '第一下就做到位',
+    why: total + ' 下裡有 ' + (total - f.good) + ' 下還沒到位，後面就做到了。下次從第一下就這麼低。',
+    line: '到位 ' + f.good + '／' + total + ' 下，後面就做到了：下次從第一下就這麼低。'
+} : {
+    id: 'depth', title: DEPTH_TITLE[f.workout],
     why: total + ' 下裡有 ' + (total - f.good) + ' 下還沒到位。' + DEPTH_SHORT[f.workout] + '。',
     line: '到位 ' + f.good + '／' + total + ' 下：' + DEPTH_CUE[f.workout] + '。'
 });
 
-// 要改的地方，最要緊的在前面；每一點 { title（成績單的大字）, why（成績單大字下面那一句）, line（教練建議的句子） }
+// 要改的地方，最要緊的在前面；每一點 { id, learned（後來就改過來了）, title（成績單的大字）, why（成績單大字下面那一句）, line（教練建議的句子） }
+//   id：錯誤的代號，或 depth 沒到位、fast 下去太快、side 一邊比較淺、turn 側身、tired、rhythm、stall；挑練習用（drills.js）
 // items：每一下（成績單要寫是第幾下；沒有就只寫幾下）
 function points(f, items = []) {
     const out = [];
+    const often = (e, seen) => e.count >= COACH.ERROR_REPS || (seen && e.count / seen >= COACH.ERROR_SHARE);
     // 有判斷姿勢的下數：正面數的那幾下（12/14）沒有深度、沒判斷錯誤，不算在比例的分母裡
     const total = Math.max(0, (f.count || 0) - (f.front || 0));
+    const low = f.kind === 'reps' && total && f.good / total < COACH.GOOD_SHARE && DEPTH_CUE[f.workout];
     // 1. 最常出現的錯誤：用畫面上的紅字（例如「上身太前傾，胸口挺起來」）
     //   比例的分母：膝蓋內夾是面對手機、看了膝蓋的那幾下，其他的錯是側面看得到姿勢的那幾下
-    const top = f.errors[0], rule = top && errorRule(f.workout, top.id), seen = rule && rule.front ? f.knees : total;
-    if (top && (top.count >= COACH.ERROR_REPS || (seen && top.count / seen >= COACH.ERROR_SHARE))) {
+    //   後來就改過來的（12/24）放到最後面說：先說還沒改好的
+    const top = f.errors.find(e => !e.learned), rule = top && errorRule(f.workout, top.id), seen = rule && rule.front ? f.knees : total;
+    if (top && often(top, seen)) {
         out.push({
-            title: rule.speech,
+            id: top.id, title: rule.speech,
             why: which(f, items, top.id, top.count) + '：' + rule.text + '。',
             line: '「' + top.name + '」出現 ' + top.count + (f.kind === 'hold' ? ' 次' : ' 下') + '：' + rule.text + '。'
         });
@@ -108,7 +121,7 @@ function points(f, items = []) {
     // 棒式只計時的佔一半以上：和下面計次的同一個意思
     if (f.kind === 'hold' && f.front && f.front / f.count >= COACH.FRONT_SHARE) {
         out.push({
-            title: '側身對著手機',
+            id: 'turn', title: '側身對著手機',
             why: '有 ' + f.front + ' 次只計時。側身拍，才看得到腰有沒有塌、屁股有沒有太高。',
             line: '有 ' + f.front + ' 次看不到姿勢：側身對著手機，才能判斷腰有沒有塌、屁股有沒有太高。'
         });
@@ -119,36 +132,45 @@ function points(f, items = []) {
             // 正對手機看了膝蓋（12/24）：先說看到什麼，再說換個方向還看得到什麼
             const fine = !f.errors.some(e => (errorRule(f.workout, e.id) || {}).front);
             out.push({
-                title: '下一組側身做',
+                id: 'turn', title: '下一組側身做',
                 why: (fine ? '膝蓋都沒有往內夾。' : '') + '側身、手腳都拍到，才看得到蹲多深、上身有沒有太前傾。',
                 line: (fine ? '面對手機做的膝蓋都沒有往內夾；' : '') + '下一組側身對著手機，才看得到蹲多深、上身有沒有太前傾。'
             });
         } else if (f.front && f.front / f.count >= COACH.FRONT_SHARE) {
             out.push({
-                title: '側身對著手機',
+                id: 'turn', title: '側身對著手機',
                 why: '有 ' + f.front + ' 下只數得出次數。側身、手腳都拍到，才看得到' + (DEPTH_CUE[f.workout] ? '有沒有到位、' : '') + '有沒有做錯。',
                 line: '有 ' + f.front + ' 下看不到姿勢：側身對著手機、手腳都拍到，才能判斷' + (DEPTH_CUE[f.workout] ? '有沒有到位、' : '') + '有沒有錯誤。'
             });
         }
-        // 2. 到位的不到六成
-        if (total && f.good / total < COACH.GOOD_SHARE && DEPTH_CUE[f.workout]) {
-            out.push(depthPoint(f, total));
-        }
+        // 2. 到位的不到六成（後來就夠低了的放到最後面說）
+        if (low && !f.lowNow) out.push(depthPoint(f, total));
         // 下去太快、像掉下去（12/24）：和錯誤同一套門檻（2 下以上、三成以上），但是不算錯誤
         if (f.fast && f.fast.length >= COACH.ERROR_REPS && total && f.fast.length / total >= COACH.ERROR_SHARE) {
-            out.push({ title: FAST.speech, why: repList(f.fast) + '下去太快，像掉下去一樣。下去數 1、2，再起來。', line: repList(f.fast) + '下去太快，像掉下去一樣：下去數 1、2，再起來。' });
+            out.push({ id: FAST.id, title: FAST.speech, why: repList(f.fast) + '下去太快，像掉下去一樣。下去數 1、2，再起來。', line: repList(f.fast) + '下去太快，像掉下去一樣：下去數 1、2，再起來。' });
         }
         // 弓箭步一邊比較淺（12/24）
         if (f.sides && f.sides.shallow) {
             const [low, deep] = f.sides.shallow === 'LEFT' ? ['左腳', '右腳'] : ['右腳', '左腳'];
-            out.push({ title: low + '在前時，再低一點', why: low + '在前只蹲到' + deep + '的 ' + f.sides.ratio + '%。後膝往地面放，兩邊一樣深。', line: low + '在前時蹲得比較淺，只有' + deep + '的 ' + f.sides.ratio + '%：後膝往地面放，兩邊一樣深。' });
+            out.push({ id: 'side', title: low + '在前時，再低一點', why: low + '在前只蹲到' + deep + '的 ' + f.sides.ratio + '%。後膝往地面放，兩邊一樣深。', line: low + '在前時蹲得比較淺，只有' + deep + '的 ' + f.sides.ratio + '%：後膝往地面放，兩邊一樣深。' });
         }
         // 3. 疲勞分析看到的跡象
-        if (f.fatigue) out.push({ title: '下一組前多休息', why: '後段' + f.fatigue.join('、') + '，可能累了。', line: '後段' + f.fatigue.join('、') + '，可能累了：下一組前多休息一下，或少做幾下。' });
+        if (f.fatigue) out.push({ id: 'tired', title: '下一組前多休息', why: '後段' + f.fatigue.join('、') + '，可能累了。', line: '後段' + f.fatigue.join('、') + '，可能累了：下一組前多休息一下，或少做幾下。' });
         // 4. 節奏忽快忽慢
-        if (f.rhythm === 'uneven') out.push({ title: '每一下一樣快', why: '這組忽快忽慢。下去數 1、2，起來數 1、2。', line: '節奏忽快忽慢：試著每一下一樣快，例如下去數 1、2，起來數 1、2。' });
+        if (f.rhythm === 'uneven') out.push({ id: 'rhythm', title: '每一下一樣快', why: '這組忽快忽慢。下去數 1、2，起來數 1、2。', line: '節奏忽快忽慢：試著每一下一樣快，例如下去數 1、2，起來數 1、2。' });
         // 5. 中途卡住
-        if (f.stalls) out.push({ title: '一口氣做完', why: repList(f.stalls) + '中途卡了一下。下去、起來都不要停在半路。', line: repList(f.stalls) + '中途卡了一下：下去、起來都一口氣做完，不要停在半路。' });
+        if (f.stalls) out.push({ id: 'stall', title: '一口氣做完', why: repList(f.stalls) + '中途卡了一下。下去、起來都不要停在半路。', line: repList(f.stalls) + '中途卡了一下：下去、起來都一口氣做完，不要停在半路。' });
+    }
+    // 後來就改過來的（12/24）：還是要說，下次從第一下就注意；不用另外練（drills.js）
+    if (low && f.lowNow) out.push(depthPoint(f, total));
+    const done = f.errors.find(e => e.learned), was = done && errorRule(f.workout, done.id);
+    if (done && often(done, was.front ? f.knees : total)) {
+        const unit = f.kind === 'hold' ? '次' : '下';
+        out.push({
+            id: done.id, learned: true, title: '一開始就' + was.speech,
+            why: which(f, items, done.id, done.count) + done.name + '，後來就改過來了。下次從第一' + unit + '就這樣做。',
+            line: '「' + done.name + '」出現 ' + done.count + ' ' + unit + '，後來就改過來了：下次從第一' + unit + '就注意。'
+        });
     }
     return out;
 }
@@ -165,13 +187,15 @@ export function fixedAdvice(f) {
 // 成績單「下次先改這一件事」（12/22）：只挑最要緊的一點，人一次記得住一件事
 //   和上面的教練建議同一個順序、同一套門檻；都沒有要改的，再看有沒有哪一下沒到位（教練建議要超過四成沒到位才說），全部都好就給一個小目標
 // f：coachFacts 的結果；items：每一下（沒有就不寫是第幾下）。回傳 { kind: 'fix'（要改的）| 'next'（做得好，下次多一點）, title, why }，f 是 null 時 null
+//   要改的另外有 id（points 的說明）、learned（這組後來就改過來了）
+const fixOf = p => ({ kind: 'fix', title: p.title, why: p.why, id: p.id, ...(p.learned ? { learned: true } : {}) });
 export function topFix(f, items = []) {
     if (!f) return null;
     const first = points(f, items)[0];
-    if (first) return { kind: 'fix', title: first.title, why: first.why };
+    if (first) return fixOf(first);
     if (f.kind === 'hold') return { kind: 'next', title: nextStep(f), why: nextWhy(f) || '最久撐了 ' + formatSeconds(f.best) + (f.count && f.clean === f.count ? '，每一次都沒有偵測到錯誤。' : '。') };
     const total = Math.max(0, (f.count || 0) - (f.front || 0));
-    if (total && f.good < total && DEPTH_CUE[f.workout]) return { kind: 'fix', title: depthPoint(f, total).title, why: depthPoint(f, total).why };
+    if (total && f.good < total && DEPTH_CUE[f.workout]) return fixOf(depthPoint(f, total));
     const good = goodPoints(f);
     return { kind: 'next', title: nextStep(f), why: nextWhy(f) || (good.length ? '這組' + good.join('、') + '。' : '姿勢穩了再慢慢加。') };
 }

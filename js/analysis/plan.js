@@ -10,14 +10,12 @@ import { WORKOUTS } from './workouts.js';
 import { goalKind, goalText, validGoal } from './goal.js';
 import { errorRule, errorShort } from './form.js';
 import { judgedCount, kneesCount } from './session.js';
-import { SET_RANGE, amountOf, formOf, lastBest, nextTime, restText, savedEffort } from './sets.js';
+import { PLAN_START, SET_RANGE, amountOf, formOf, lastBest, nextTime, restText, savedEffort } from './sets.js';
+import { easyWords } from './drills.js';
 import { StepStart } from './plan-start.js';
 
 // 順序：站著的（深蹲）→ 趴著的（伏地挺身、棒式連著做，不用起來又趴下）→ 站著的（弓箭步）
 export const PLAN_ORDER = ['squat', 'pushup', 'plank', 'lunge'];
-// 沒有紀錄時的起步：實測模式做對的一組是 10 下（10/20 受測者 A、B 都做得完）；伏地挺身比較吃力少 2 下；
-// 棒式用組員 10/25 提的目標（10、20、30、40 秒）裡第二個
-export const PLAN_START = { squat: 10, pushup: 8, plank: 20, lunge: 10 };
 // 課表每一項的範圍：四項連著做，單項不排太多（紀錄裡做過 50 下的人，課表也只排到 30 下）
 export const PLAN_RANGE = SET_RANGE;
 // 換下一項之後人一到位就開始數（plan-start.js），所以卡片和語音都說「怎樣就開始」，不用等「開始」
@@ -97,10 +95,16 @@ export function suggestStep(workoutId, history = [], goals = {}) {
     return step(head + '，這次做一樣多、做得更好');
 }
 
+// 上次太難的（做不到起步的一半、又說快沒力了）：先說可以怎麼做（12/24，docs/benchmark.md 第 8 項：太難就換簡單的版本，要用椅子會先說）
+const withEasy = (step, history) => {
+    const found = lastBest(step.workout, history), easy = found ? easyWords(step.workout, amountOf(found.best), savedEffort(found.best)) : '';
+    return easy ? { ...step, easy } : step;
+};
+
 // 整套課表：照固定的順序，只排勾選的動作（picks 裡不認得的不理）
 export function suggestPlan(history = [], goals = {}, picks = PLAN_ORDER) {
     const list = Array.isArray(picks) ? picks : PLAN_ORDER;
-    return PLAN_ORDER.filter(id => list.includes(id)).map(id => suggestStep(id, history, goals));
+    return PLAN_ORDER.filter(id => list.includes(id)).map(id => withEasy(suggestStep(id, history, goals), history));
 }
 
 // 「深蹲 11 下」
@@ -115,9 +119,10 @@ export function focusText(step) {
     return (f.sessions > 1 ? '最近 ' + f.sessions + ' 次' : '上次') + '有 ' + f.count + unit + errorShort(f.id);
 }
 // 開始這一項時講的：「課表開始：深蹲 11 下」「下一個：伏地挺身 8 下，趴好就開始」，有弱點時加「，記得胸口挺起來」
+//   上次太難的加「，太累就跪著做」（12/24），這時候不講弱點：一次只講一件事
 export function stepSpeech(step, first) {
     const rule = step.focus ? errorRule(step.workout, step.focus.id) : null;
-    return (first ? '課表開始：' : '下一個：') + stepText(step) + (first ? '' : '，' + START[step.workout]) + (rule && rule.speech ? '，記得' + rule.speech : '');
+    return (first ? '課表開始：' : '下一個：') + stepText(step) + (first ? '' : '，' + START[step.workout]) + (step.easy ? '，' + step.easy : rule && rule.speech ? '，記得' + rule.speech : '');
 }
 
 // 做完一輪：「第 1 輪完成，休息 1 分鐘」；休息剩 10 秒：「再 10 秒：深蹲 11 下，站好準備」
@@ -161,8 +166,10 @@ export const roundsText = rounds => (rounds > 1 ? '，做 ' + rounds + ' 輪' : 
 
 // 進行中的課表：現在第幾項、是不是在準備、是不是在休息、做完了沒
 //   做好幾輪時，steps 是全部排開的：每一項記第幾輪（round），第二輪以後的第一項先休息（rest 秒）
+//   warm：先暖身（12/24，warmup.js 的 WarmUp）；沒有是 null
 export class PlanRun {
-    constructor(steps, rounds = 1) {
+    constructor(steps, rounds = 1, warm = null) {
+        this.warm = warm;
         const once = (Array.isArray(steps) ? steps : []).filter(Boolean);
         this.rounds = PLAN_ROUNDS.includes(rounds) ? rounds : 1;
         this.once = once;        // 一輪的項目（做完再做一次同一套用）
@@ -218,9 +225,14 @@ export class PlanRun {
         return this.restEnd > now ? Math.ceil((this.restEnd - now) / 1000) : 0;
     }
 
-    // 還在休息、人可以走開：不看站位、不數（最後 5 秒開始看，見 REST_EARLY）
+    // 還在暖身
+    get warming() {
+        return !!this.warm && !this.warm.done;
+    }
+
+    // 還在暖身、休息，人可以走開：不看站位、不數（休息的最後 5 秒開始看，見 REST_EARLY）
     resting(now) {
-        return this.restLeft(now) > REST_EARLY;
+        return this.warming || this.restLeft(now) > REST_EARLY;
     }
 
     // 不休息了：按「跳過休息」、用講的，或已經開始做了
@@ -262,6 +274,7 @@ export class PlanRun {
     cardText(locked = false) {
         if (this.finished) return '課表完成：' + this.line + '；按「結束」看總結';
         const s = this.step;
+        if (this.warming) return '暖身 ' + (this.warm.index + 1) + '／' + this.warm.moves.length + '：' + this.warm.move.name;
         // 休息：剩幾秒寫在次數框（每秒在變，寫在這裡螢幕閱讀器會一直唸）
         if (this.restEnd) return '休息 ' + restText(s.rest) + '，接著第 ' + s.round + ' 輪：' + stepText(s);
         const head = (this.rounds > 1 ? '第 ' + s.round + ' 輪' : '') + '第 ' + (this.index % this.each + 1) + '／' + this.each + ' 項：';

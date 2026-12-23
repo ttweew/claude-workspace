@@ -34,6 +34,9 @@ const make = (tag, attrs, kids = []) => {
     return e;
 };
 
+// 照逗號拆開，逗號留在前一段：「手機往下斜了，立直一點」→「手機往下斜了，」「立直一點」
+export const splitSay = text => text.match(/[^，]*，|[^，]+$/g) || [];
+
 // root：整塊；裡面有 .pg-shape（svg）、.pg-say、.pg-steps（ol）、.pg-ask（iPhone：按了才能量手機的角度）；stage：鏡頭畫面
 export function setupPlaceGuide(root, stage, { onAsk }) {
     const [shape, say, list, ask, panel] = ['.pg-shape', '.pg-say', '.pg-steps', '.pg-ask', '.pg-panel'].map(q => root.querySelector(q));
@@ -96,7 +99,8 @@ export function setupPlaceGuide(root, stage, { onAsk }) {
         if (flip !== null && shape.classList.contains('flip') !== flip) shape.classList.toggle('flip', flip);
         place(at, lying);
         // 一行放不下時在逗號換行，不會從詞的中間斷開（中文瀏覽器哪個字都可以斷）
-        if (say.textContent !== r.say) say.replaceChildren(...r.say.split(/(?<=，)/).map(part => {
+        //   不用「往回看」的正規表示式：iOS 16.4 以前看不懂，整個首頁會載不起來（12/22～12/24 就是這樣，tests/old-iphone.test.mjs 會擋）
+        if (say.textContent !== r.say) say.replaceChildren(...splitSay(r.say).map(part => {
             const span = document.createElement('span');
             span.textContent = part;
             return span;

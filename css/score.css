@@ -281,6 +281,31 @@
     font-size: 14px;
     font-weight: 600;
 }
+/* 「怎麼練」：和小標題同一行，不多占一行；手指按得到 44px 高，所以上下往外多伸出去。按了打開下面那一列 */
+.rs-fix:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+.rs-fix > p {
+    grid-column: 1 / -1;
+}
+.rs-how {
+    min-height: 44px;
+    margin: -12px -12px -12px 8px;
+    padding: 0 12px;
+    border: 0;
+    background: none;
+    color: var(--chalk-ink);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+}
+.rs-how[hidden] {
+    display: none;
+}
 .rs-fix-title {
     margin: 4px 0 0;
     font-size: 28px;
@@ -494,6 +519,14 @@
 .rs-row + .rs-row {
     border-top: 1px solid var(--line);
 }
+/* 最上面那一列收起來時（沒有要練的），下一列不用畫分隔線 */
+.rs-row[hidden]:first-child + .rs-row {
+    border-top: 0;
+}
+/* 從「怎麼練」跳過來：標題停在上面那一條的下面，不會被蓋住 */
+#rowDrill {
+    scroll-margin-top: 72px;
+}
 .rs-row > summary {
     display: flex;
     align-items: center;
@@ -539,6 +572,64 @@
 }
 .rs-row > .ai-line {
     margin-bottom: 8px;
+}
+/* 怎麼練（12/24，js/ui/drill-card.js）：圖在上面、步驟在下面；寬的畫面圖在左邊 */
+.drill p {
+    margin: 0;
+}
+.drill-lead {
+    font-size: 16px;
+}
+.drill-main {
+    display: grid;
+    gap: 12px;
+    margin-top: 12px;
+}
+.drill-need {
+    margin-bottom: 8px !important;
+    color: var(--attn);
+    font-size: 16px;
+}
+.drill-steps {
+    margin: 0;
+    padding-left: 24px;
+    font-size: 16px;
+}
+.drill-steps li + li {
+    margin-top: 6px;
+}
+.drill-dose {
+    margin-top: 10px !important;
+    font-size: 18px;
+    font-weight: 700;
+}
+.drill-swap {
+    margin: 12px 0 0;
+    font-size: 16px;
+}
+.drill-swap div {
+    display: flex;
+    gap: 12px;
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+}
+.drill-swap dt {
+    flex: 0 0 4em;
+    color: var(--muted-2);
+}
+.drill-swap dd {
+    margin: 0;
+}
+.drill-note {
+    margin-top: 8px !important;
+    color: var(--muted-2);
+    font-size: 16px;
+}
+@media (min-width: 560px) {
+    .drill-main {
+        grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+        align-items: center;
+    }
 }
 /* 收在這一列裡的教練建議：標題和這一列一樣，只留「（固定建議）」 */
 #rowCoach .coach-advice {

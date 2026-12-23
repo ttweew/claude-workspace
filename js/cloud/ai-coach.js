@@ -4,6 +4,8 @@
 // 預設關閉：首頁「AI 教練」打開才會載入、才會送。只送數字和動作名稱，沒有影像、骨架座標、日期、帳號
 // 沒打開、網站沒接上 Firebase、Firebase 主控台還沒開 AI Logic、沒網路、逾時、回答不能用：都改用固定句子（coach.js 的 fixedAdvice）
 import { FIREBASE_CONFIG, FIREBASE_SDK, AI_MODEL, APP_CHECK_SITE_KEY } from './config.js';
+import { topFix } from '../analysis/coach.js';
+import { pickDrill } from '../analysis/drills.js';
 
 const KEY = 'aiCoach';
 export const AI_COACH = {
@@ -44,6 +46,10 @@ export function coachPrompt(f) {
     // 下次做幾下（12/24，js/analysis/sets.js）：和成績單、智慧課表寫的同一個數字，Gemini 不要自己另外想一個
     if (f.next) data[f.kind === 'hold' ? '下次撐幾秒' : '下次做幾下'] = f.next.goal;
     if (f.errors.length) data.錯誤 = Object.fromEntries(f.errors.map(e => [e.name, e.count]));
+    // 後來就改過來的、在家可以練什麼（12/24）：和成績單說的同一件事，Gemini 不要自己另外想一個練習
+    const late = f.errors.filter(e => e.learned).map(e => e.name), drill = pickDrill(f, topFix(f));
+    if (late.length) data['這些錯誤後來就改過來了'] = late;
+    if (drill) data.可以練的 = drill.name + '，' + drill.dose;
     if (f.fatigue) data.疲勞跡象 = f.fatigue;
     if (f.rhythm) data.節奏 = f.rhythm === 'steady' ? '穩' : '忽快忽慢';
     if (f.stalls) data.中途卡住的是第幾下 = f.stalls;

@@ -7,7 +7,8 @@ import { squat, shoot, PHONES, FRAME } from './person.mjs';
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 
-const { PLAN_ORDER, PLAN_START, PLAN_RANGE, focusOf, suggestStep, suggestPlan, stepText, planLine, focusText, stepSpeech,
+const { PLAN_START } = await import('../js/analysis/sets.js');
+const { PLAN_ORDER, PLAN_RANGE, focusOf, suggestStep, suggestPlan, stepText, planLine, focusText, stepSpeech,
     loadPlanPicks, savePlanPicks, loadPlanRounds, savePlanRounds, roundsText, restSpeech, soonSpeech, PLAN_ROUNDS, ROUND_REST, PlanRun } = await import('../js/analysis/plan.js');
 const { validSession } = await import('../js/analysis/session.js');
 const { validGoal } = await import('../js/analysis/goal.js');

@@ -155,12 +155,12 @@ test('什麼時候做的：今天、昨天、更早（跨年要寫年）；做�
 });
 
 test('下次先改這一件事：最常出現的錯誤，寫是第幾下；和教練建議的第一句是同一件事', () => {
-    assert.deepEqual(fix(TEN), { kind: 'fix', title: '腳跟踩穩', why: '第 7、8 下：腳跟離地了，重心放在腳掌中間。' });
+    assert.deepEqual(fix(TEN), { kind: 'fix', title: '腳跟踩穩', why: '第 7、8 下：腳跟離地了，重心放在腳掌中間。', id: 'heel' });
     assert.match(fixedAdvice(coachFacts(sum(TEN), repSeries('squat', TEN)))[0], /^「腳跟離地」出現 2 下/);
     // 每一下都有、太多下寫不完
     const all = set(Array.from({ length: 4 }, () => [84, 'good', ['lean']]));
     assert.equal(fix(all).why, '每一下：上身太前傾，胸口挺起來。');
-    const many = set(Array.from({ length: 12 }, (_, i) => [84, 'good', i < 8 ? ['lean'] : []]));
+    const many = set(Array.from({ length: 12 }, (_, i) => [84, 'good', i >= 4 ? ['lean'] : []]));
     assert.equal(fix(many).why, '12 下裡有 8 下：上身太前傾，胸口挺起來。');
     // 以前的紀錄沒有每一下：一樣寫得出幾下
     assert.equal(topFix(coachFacts(sum(TEN), null)).why, '10 下裡有 2 下：腳跟離地了，重心放在腳掌中間。');

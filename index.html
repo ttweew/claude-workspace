@@ -160,6 +160,8 @@
                 <details class="plan-more">
                     <summary>怎麼排的、要做哪幾項</summary>
                     <ul id="planSteps" class="plan-steps"></ul>
+                    <!-- 先暖身（12/24，js/analysis/warmup.js）：站在原地就能做的五個動作，時間到自動換下一個；預設打開，會記住 -->
+                    <label class="plan-rounds"><span>先暖身 2 分鐘<small>踏步、繞手、踮腳尖、擺腿、半蹲，跟著畫面動一動；15 分鐘內才運動過就不用再暖</small></span><input id="planWarm" type="checkbox"></label>
                     <!-- 做幾輪（12/24，js/analysis/plan.js）：輪和輪中間自動休息 1 分鐘，剩 10 秒時講下一項 -->
                     <p class="plan-rounds"><label for="planRounds">做幾輪<small>同一個動作做兩組比一組有效；每輪中間休息 1 分鐘，剩 10 秒會叫你</small></label><select id="planRounds"></select></p>
                     <p class="plan-note">照上次做了幾下、做得好不好、你說累不累來排：做得不錯就多一點，錯誤多就先少做、把動作做好；沒有紀錄的用起步的下數；設定裡設了目標的照你設的。換下一項時人一到位就開始數。</p>
@@ -447,6 +449,8 @@
                 <!-- 下次先改這一件事（js/analysis/coach.js 的 topFix）：只挑最要緊的一點，一次記得住一件事 -->
                 <section id="rsFix" class="rs-fix" aria-labelledby="rsFixHead" hidden>
                     <h3 id="rsFixHead"></h3>
+                    <!-- 怎麼練（12/24）：有對應的練習才出現，按了打開下面「怎麼練」那一列 -->
+                    <button id="rsHow" type="button" class="rs-how" hidden>怎麼練</button>
                     <p id="rsFixTitle" class="rs-fix-title"></p>
                     <p id="rsFixWhy" class="rs-fix-why"></p>
                 </section>
@@ -458,6 +462,8 @@
                 <section id="repPick" class="rep-pick" hidden></section>
                 <!-- 詳細分析：一列一種，右邊是短短的結果，點開看完整的一句（內容和以前的總結一字不差） -->
                 <div class="rs-rows">
+                    <!-- 怎麼練（12/24，js/analysis/drills.js、js/ui/drill-card.js）：最要緊的那一件事，在家怎麼練回來；沒有要練的整列不出現 -->
+                    <details class="rs-row" id="rowDrill" hidden><summary><span>怎麼練</span><span class="rs-val"></span></summary><div id="drillBox" class="drill"></div></details>
                     <details class="rs-row" id="rowNumbers"><summary><span>這次的數字</span><span class="rs-val"></span></summary><ul id="summaryLines"></ul></details>
                     <details class="rs-row" id="rowCoach"><summary><span>教練建議</span><span class="rs-val"></span></summary>
                         <!-- 教練建議（10/31，js/analysis/coach.js、js/ui/coach-view.js）：兩三句；AI 教練打開時請 Gemini 寫，不然用固定句子 -->
@@ -550,6 +556,13 @@
                     <ol class="pg-steps"></ol>
                 </div>
             </div>
+        </div>
+        <!-- 課表先暖身（12/24，js/ui/warm-card.js）：會動的火柴人、動作名稱；剩幾秒寫在下面的次數框。講的話和這裡一樣 -->
+        <div id="warmCard" hidden>
+            <div class="warm-top"><p class="warm-step"></p><button type="button" class="warm-skip">跳過暖身</button></div>
+            <p class="warm-name" role="status"></p>
+            <svg class="demo-art warm-art" viewBox="0 0 240 180" aria-hidden="true"></svg>
+            <p class="warm-how"></p>
         </div>
         <!-- 入鏡提示的大字橫幅：站遠也看得到（例如「請往後退」） -->
         <div id="banner" role="status" hidden></div>

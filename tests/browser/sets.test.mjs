@@ -96,7 +96,7 @@ test('破紀錄當場說；做完問還能再做幾下 → 下一組、下次、
 test('智慧課表做兩輪：中間休息 1 分鐘倒數，人走開不叫他、不算次數；跳過休息、回來做第二輪；做完問整套的感覺，兩筆都記', async () => {
     const away = Array(270).fill(null);      // 走開 9 秒
     const { context, page } = await open(browser, [...script([hold('squat', 90), ...squats(2), hold('squat', 30)]), ...away, ...script([hold('squat', 120), ...squats(2), hold('squat', 900)])], { width: 390, height: 844, mobile: true });
-    await context.addInitScript(store({ workoutGoals: { squat: 2 }, planPicks: ['squat'] }));
+    await context.addInitScript(store({ workoutGoals: { squat: 2 }, planPicks: ['squat'], planWarm: 0 }));
     await page.goto(site.base + 'index.html');
     await page.waitForFunction(() => /已就緒|失敗/.test(document.getElementById('poseStatus').textContent), null, { timeout: 60000 });
     await page.click('#planBox .plan-more summary');

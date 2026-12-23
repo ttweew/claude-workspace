@@ -31,6 +31,8 @@ import { testInfo } from '../data/test-mode.js';
 import { judgeReps, aiLine, judgeCell, seenInTraining, repScore, scoreLine, scoreAverage, explainLine, explainRep, judgeText, worstIndex } from '../analysis/ai-judge.js';
 import { userFigure, renderCompare } from '../ui/pose-compare.js';
 import { coachFacts, topFix } from '../analysis/coach.js';
+import { pickDrill } from '../analysis/drills.js';
+import { setupDrillRow } from '../ui/drill-card.js';
 import { marksOf, shortFatigue, shortFluency, shortStability, shortAi, whenText } from '../analysis/score-card.js';
 import { setupScoreCard, setRow } from '../ui/score-card.js';
 import { renderRepPick } from '../ui/rep-pick.js';
@@ -60,6 +62,7 @@ const scoreCard = setupScoreCard({
     name: $('rsName'), when: $('rsWhen'), ring: $('rsRing'), big: scoreTop.querySelector('.rs-big'), count: $('rsCount'), unit: $('rsUnit'), goal: $('rsGoal'), goalText: $('rsGoalText'),
     legend: $('rsLegend'), tiles: $('rsTiles'), news: $('rsNews'), newsText: $('rsNewsText'), fix: $('rsFix'), fixHead: $('rsFixHead'), fixTitle: $('rsFixTitle'), fixWhy: $('rsFixWhy')
 });
+const drillRow = setupDrillRow({ row: $('rowDrill'), box: $('drillBox'), jump: $('rsHow') });     // 怎麼練（12/24）
 // 圖要量得到寬度才畫得準：收著的那一列打開時再畫一次
 $('rowReps').addEventListener('toggle', () => {
     if ($('rowReps').open && analysis && analysis.series) renderRepChart(repChart, analysis.series, { table: false });
@@ -95,7 +98,9 @@ function showScore(id, reps, judged, series, s, message) {
         return;
     }
     const unit = WORKOUTS[id].kind === 'hold' ? '次' : '下';
-    scoreCard.show({ s, marks: marksOf(id, reps), score: scoreAverage(id, reps, judged), fix: topFix(coachFacts(s, series), reps),
+    const facts = coachFacts(s, series), fix = topFix(facts, reps);
+    drillRow.show(pickDrill(facts, fix));
+    scoreCard.show({ s, marks: marksOf(id, reps), score: scoreAverage(id, reps, judged), fix,
         sway: shortStability(stabilityOf(series, id)), when: recordedText(analysis.times[analysis.times.length - 1] || 0) });
     // 點長條看那一下的姿勢：先選分數最差的那一下；換一下時曲線圖跟著跳過去
     renderRepPick($('repPick'), { workout: id, items: reps.map(r => ({ ...r, pose: replayFrame(r) })), scores: reps.map((r, k) => (judged && judged[k] ? repScore(id, r, judged[k].ai) : null)),
