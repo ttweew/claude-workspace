@@ -3309,6 +3309,17 @@ code {
     font-size: 0.6em;
     font-weight: 700;
 }
+/* 破紀錄（12/24）：綠底深色字的小標籤，站遠也看得到 */
+#repToast .record-toast {
+    order: 3;
+    justify-self: center;
+    margin: 0.35em 0 0.1em;
+    padding: 0.15em 0.8em;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.7em;
+}
 /* ---------- 數據面板 ---------- */
 /* 貼在畫面下方，最多佔 45% 高度，內容多時可以捲動 */
 #dataPanel {

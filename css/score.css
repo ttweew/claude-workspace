@@ -96,6 +96,11 @@
     color: var(--muted);
     font-size: 14px;
 }
+/* 這一次剛好做到每週的目標（12/24，js/analysis/week.js） */
+.rs-head .rs-week {
+    color: var(--accent);
+    font-weight: 600;
+}
 /* AI 全自動、智慧課表：這次做了哪些 */
 .rs-list {
     margin: 12px 0 0;
@@ -579,6 +584,92 @@
 .rs-foot .start-go[hidden] + .rs-done {
     flex: 1 1 0;
 }
+/* 還能再做幾下（12/24）：一行問完、一行答完，換過去高度一樣，下面兩顆按鈕不會跳 */
+.rs-next {
+    flex: 1 1 100%;
+}
+.rs-ask, .rs-plan {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+}
+.rs-ask p {
+    flex: 1 1 auto;
+    margin: 0;
+    font-size: 16px;
+    white-space: nowrap;
+}
+.rs-picks {
+    display: flex;
+    gap: 6px;
+}
+.rs-picks button {
+    min-width: 56px;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+@media (hover: hover) {
+    .rs-picks button:hover { background: var(--surface-2); }
+}
+.rs-plan > p:first-child {
+    display: grid;
+    flex: 1 1 auto;
+    margin: 0;
+    line-height: 1.35;
+}
+.rs-plan strong {
+    font-size: 16px;
+}
+.rs-plan small {
+    color: var(--muted-2);
+    font-size: 14px;
+}
+.rs-plan small:empty {
+    display: none;
+}
+.rs-rest {
+    display: grid;
+    flex: none;
+    justify-items: end;
+    margin: 0;
+    line-height: 1.2;
+}
+.rs-rest span {
+    font-size: 22px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.rs-rest.done small {
+    display: none;
+}
+.rs-rest.done span {
+    color: var(--accent);
+    font-size: 16px;
+}
+#rsRepick {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    color: var(--muted-2);
+    font: inherit;
+    font-size: 14px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
 .rs-status {
     flex: 1 1 100%;
     margin: 0;
@@ -624,17 +715,66 @@
     .rs-foot .start-go {
         flex: 0 0 240px;
     }
+    .rs-next {
+        flex: 0 1 420px;
+    }
 }
 
-/* 矮的手機（320×640 這種）：圓環小一點，「下次先改這一件事」露得出來 */
-@media (max-width: 859px) and (max-height: 700px) {
-    .rs-ring { width: 160px; margin-top: 12px; }
-    #rsCount { font-size: min(60px, 10vh); }
-    .rs-big.wide #rsCount { font-size: min(44px, 7vh); }
+/* 最下面多了「還能再做幾下」那一列：圓環小一點，「下次先改這一件事」還是整塊看得到（12/24） */
+@media (max-width: 859px) and (max-height: 900px) {
+    .has-next .rs-ring { width: 184px; margin-top: 14px; }
+    .has-next #rsCount { font-size: min(72px, 10vh); }
+    .has-next .rs-big.wide #rsCount { font-size: min(52px, 7vh); }
+    .has-next .rs-tiles { margin-top: 14px; }
+    .has-next .rs-fix { margin-top: 14px; }
+}
+/* 窄的手機（320 寬）：問句和三個答案還是一行 */
+@media (max-width: 359px) {
+    .rs-ask p, .rs-picks button { font-size: 14px; }
+    .rs-picks button { min-width: 48px; padding: 0 7px; }
+    .rs-plan small { font-size: 12px; }
+}
+
+/* 矮的手機（iPhone 的 Safari 網址列佔掉以後，390×664、375×553 這種）：圓環和三格數字並排，
+   「下次先改這一件事」才整塊露得出來（12/24；以前只是圓環小一點，下面多一列問句就又被蓋住） */
+@media (max-width: 859px) and (max-height: 700px) and (orientation: portrait) {
+    .rs-main {
+        display: grid;
+        grid-template-columns: 128px minmax(0, 1fr);
+        align-items: center;
+        column-gap: 20px;
+    }
+    .rs-main > * { grid-column: 1 / -1; }
+    .rs-main > .rs-ring, .has-next .rs-main > .rs-ring { grid-row: 3; grid-column: 1; width: 128px; margin-top: 10px; }
+    .rs-main > .rs-tiles, .has-next .rs-main > .rs-tiles { grid-row: 3; grid-column: 2; margin-top: 10px; padding: 4px 16px; }
+    .rs-main > .rs-tiles[hidden] { display: none; }
+    .rs-main > .rs-list { grid-row: 2; }
+    .rs-main > .rs-legend { grid-row: 4; }
+    .rs-main > .rs-news { grid-row: 5; }
+    .rs-main > .rs-fix { grid-row: 6; }
+    #rsCount, .has-next #rsCount { font-size: min(48px, 10vh); }
+    .rs-big.wide #rsCount, .has-next .rs-big.wide #rsCount { font-size: min(36px, 7vh); }
+    .rs-unit, .rs-goal { font-size: 14px; }
+    .rs-tiles { grid-template-columns: minmax(0, 1fr); }
+    .rs-tiles div { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px; padding: 4px 0; }
+    .rs-tiles div + div { border-top: 1px solid var(--line); border-left: 0; }
+    .rs-tiles dt { white-space: nowrap; }
+    .rs-tiles dd { font-size: 22px; }
     .result-screen .rs-legend { margin-top: 10px; }
-    .rs-tiles { margin-top: 12px; padding: 10px 0; }
-    .rs-news { margin-top: 10px; }
-    .rs-fix { margin-top: 12px; }
+    .rs-news { margin-top: 8px; }
+    .rs-fix, .has-next .rs-fix { margin-top: 10px; padding: 12px 16px 14px; }
+}
+@media (max-width: 859px) and (max-height: 600px) and (orientation: portrait) {
+    .result-screen .rs-head h2 { font-size: 22px; }
+    .rs-head p { margin-top: 0; }
+}
+@media (max-width: 359px) and (max-height: 700px) and (orientation: portrait) {
+    .result-screen .rs-main { grid-template-columns: 108px minmax(0, 1fr); column-gap: 14px; }
+    .result-screen .rs-main > .rs-ring { width: 108px; }
+    .result-screen .rs-main > .rs-tiles { padding: 2px 12px; }
+    .result-screen .rs-tiles dd { font-size: 18px; }
+    .result-screen #rsCount { font-size: min(40px, 8vh); }
+    .result-screen .rs-big.wide #rsCount { font-size: 28px; }
 }
 /* 手機橫拿：左邊圓環、右邊數字和「下次先改」，一個畫面看得完；下面的按鈕矮一點 */
 @media (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
@@ -653,12 +793,21 @@
     .rs-main > .rs-ring { grid-row: 2 / span 3; width: 150px; margin-top: 8px; }
     .rs-main > .rs-legend { grid-row: 5; }
     .result-screen .rs-head h2 { font-size: 22px; }
+    #rsCount, .has-next #rsCount { font-size: min(60px, 10vh); }
+    .rs-big.wide #rsCount, .has-next .rs-big.wide #rsCount { font-size: min(44px, 7vh); }
+    .result-screen .rs-legend { margin-top: 10px; }
     .rs-tiles { grid-row: 1; margin-top: 0; padding: 8px 0; }
     .rs-news { grid-row: 2; }
     .rs-fix { grid-row: 3 / span 3; padding: 12px 16px; }
     .rs-fix-title { font-size: 22px; }
     .rs-foot { max-width: 760px; padding-top: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
     .rs-foot .start-go, .rs-done { min-height: 44px; }
+    .has-next .rs-main > .rs-ring { width: 150px; margin-top: 8px; }
+    .has-next .rs-tiles { margin-top: 0; }
+    .has-next .rs-fix { margin-top: 8px; }
+    /* 「還能再做幾下」和兩顆按鈕排同一行 */
+    .rs-next { flex: 1 1 320px; }
+    .has-next .rs-foot .start-go { flex: 0 0 200px; }
 }
 
 /* ---------- 進場 ---------- */

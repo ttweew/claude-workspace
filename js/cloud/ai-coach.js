@@ -41,6 +41,8 @@ export function coachPrompt(f) {
         if (f.front - (f.knees || 0) > 0) data['只數次數的（看不到姿勢）'] = f.front - (f.knees || 0);
         if (f.similarity !== null) data['和示範動作相似（0～100）'] = f.similarity;
     }
+    // 下次做幾下（12/24，js/analysis/sets.js）：和成績單、智慧課表寫的同一個數字，Gemini 不要自己另外想一個
+    if (f.next) data[f.kind === 'hold' ? '下次撐幾秒' : '下次做幾下'] = f.next.goal;
     if (f.errors.length) data.錯誤 = Object.fromEntries(f.errors.map(e => [e.name, e.count]));
     if (f.fatigue) data.疲勞跡象 = f.fatigue;
     if (f.rhythm) data.節奏 = f.rhythm === 'steady' ? '穩' : '忽快忽慢';
@@ -50,7 +52,7 @@ export function coachPrompt(f) {
     return [
         '你是健身教練。下面是使用者剛做完的一組運動，網站從鏡頭算出來的數字（不是影像）。',
         '請用繁體中文（台灣用語）寫兩到三句建議：先說一個做得好的地方，再說最需要改進的一點、具體怎麼做。',
-        '每句不超過 30 個字；不要列點、標題、表情符號、英文、網址；不要做醫療診斷；數字只能用下面有的。',
+        '每句不超過 30 個字；不要列點、標題、表情符號、英文、網址；不要做醫療診斷；數字只能用下面有的，要說下次做多少就用下面寫的。',
         '數字：' + JSON.stringify(data)
     ].join('\n');
 }

@@ -29,6 +29,8 @@ const RULES = [
     ['count', /幾下|多少下|幾次|多少次|做了幾|數到|次數/],
     // 問表現：要問到「做得、動作、姿勢、我」怎樣（「今天天氣好嗎」不算）
     ['report', /(做得|動作|姿勢|我)(怎麼樣|怎樣|如何|好不好|好嗎|對不對|對嗎)|表現|評分|分數|哪裡(不好|不對|錯)/],
+    // 智慧課表輪和輪中間的休息（12/24）：「不休息了」不是要結束，所以放在「結束」前面
+    ['skip', /跳過|不(用|要)?休息|開始下一輪/],
     ['repeat', /再說一次|再講一次|再說一遍|沒聽到|沒聽清楚/],
     ['help', /會什麼|會做什麼|可以說什麼|能做什麼|怎麼用|說明|指令|幫助/],
     ['finish', /結束|做完了|做完|不做了|收工|休息了/]
@@ -55,7 +57,7 @@ export function workoutIn(text) {
 }
 
 // 一句話 → 要做的事 { type, ... }；沒叫「教練」回傳 null（不理它）
-//   type：'wake'（只叫了教練）、'count'、'time'、'record'（on）、'shadow'（on）、'workout'（id）、'report'、'repeat'、'help'、'finish'、'unknown'
+//   type：'wake'（只叫了教練）、'count'、'time'、'record'（on）、'shadow'（on）、'workout'（id）、'report'、'skip'、'repeat'、'help'、'finish'、'unknown'
 export function parseIntent(text) {
     const rest = afterWake(text);
     if (rest === null) return null;
@@ -71,4 +73,4 @@ export function parseIntent(text) {
 }
 
 // 「你會什麼」的回答（main.js 唸出來）：不講「教練」兩個字，免得手機自己講的被自己聽到又當成指令（main.js 講話時也不聽）
-export const HELP_TEXT = '先叫我，再說：幾下了、開始錄影、停止錄影、換伏地挺身、打開影子、我做得怎樣、結束';
+export const HELP_TEXT = '先叫我，再說：幾下了、開始錄影、停止錄影、換伏地挺身、打開影子、跳過休息、我做得怎樣、結束';

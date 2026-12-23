@@ -1,7 +1,8 @@
 // 成績單的上半部（第二輪打磨 1，12/22）：一格一下的圓環、中間的大數字、三格數字、和上次比、下次先改哪一件事
 // 要寫什麼由 js/analysis/score-card.js 算好，這裡只放進畫面；首頁「上次的成績」那張小卡片也用同一個圓環
 import { WORKOUTS, formatSeconds } from '../analysis/workouts.js';
-import { MARKS, amount, bigText, goalState, tiles, news, whenText, lastedText, ringPaths, ringPlan, legend, shortScore, savedMarks, savedScore, activeDays } from '../analysis/score-card.js';
+import { MARKS, amount, bigText, goalState, tiles, news, whenText, lastedText, ringPaths, ringPlan, legend, shortScore, savedMarks, savedScore, setText } from '../analysis/score-card.js';
+import { weekOf } from '../analysis/week.js';
 import { setLine } from './nowrap.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -54,16 +55,32 @@ export function setupScoreCard(els) {
         frame = requestAnimationFrame(step);
     }
 
+    // 「下次先改這一件事」那一塊；回答「還能再做幾下」之後下次做幾下會變，只換這一塊（圓環不用重播）
+    function showFix(fix) {
+        els.fix.hidden = !fix;
+        els.fix.className = 'rs-fix ' + (fix ? fix.kind : '');
+        if (!fix) return;
+        els.fixHead.textContent = fix.kind === 'fix' ? '下次先改這一件事' : '下次可以試試';
+        setLine(els.fixTitle, fix.title);
+        setLine(els.fixWhy, fix.why);
+    }
+
     return {
+        fix: showFix,
         // s：總結；marks：每一下一個字母（沒有是 null）；score：AI 評分平均（沒有是 null）；earlier：以前的紀錄；
         // fix：下次先改哪一件事（coach.js 的 topFix，沒有是 null）；demo：示範影片（不是自己運動，不和以前比）
         // sway：身體晃動的短字（棒式只撐一次時放在三格數字裡）
         // when：什麼時候做的那一行自己寫（重播分析：錄製檔的時間、長度；給了就不和以前比）
-        show({ s, marks, score, earlier = [], fix = null, demo = false, sway = null, when = null }) {
+        // week：這一次剛好做到每週的目標時那一句（week.js 的 weekNews）
+        show({ s, marks, score, earlier = [], fix = null, demo = false, sway = null, when = null, week = '' }) {
             const w = WORKOUTS[s.workout], unit = w.kind === 'hold' ? '次' : '下', big = bigText(s);
             shown = { s, marks };
             els.name.textContent = w.name;
-            setLine(els.when, when !== null ? when : demo ? '示範影片的結果，不存進運動紀錄' : [whenText(s.date), lastedText(s.minutes)].filter(Boolean).join('，'));
+            setLine(els.when, when !== null ? when : demo ? '示範影片的結果，不存進運動紀錄' : [whenText(s.date), setText(s, earlier), lastedText(s.minutes)].filter(Boolean).join('，'));
+            if (els.week) {
+                els.week.hidden = !week;
+                els.week.textContent = week;
+            }
             cancelAnimationFrame(frame);
             els.count.textContent = big.value;
             els.unit.textContent = big.unit;
@@ -99,13 +116,7 @@ export function setupScoreCard(els) {
             els.news.hidden = !n;
             els.news.className = 'rs-news ' + (n ? n.trend + (n.record ? ' record' : '') : '');
             setLine(els.newsText, n ? n.text : '');
-            els.fix.hidden = !fix;
-            els.fix.className = 'rs-fix ' + (fix ? fix.kind : '');
-            if (fix) {
-                els.fixHead.textContent = fix.kind === 'fix' ? '下次先改這一件事' : '下次可以試試';
-                setLine(els.fixTitle, fix.title);
-                setLine(els.fixWhy, fix.why);
-            }
+            showFix(fix);
         },
         // 打開成績單時播一次進場：圓環一段一段出現、數字數上來
         play() {
@@ -127,11 +138,12 @@ export function setRow(row, value) {
     row.querySelector('.rs-val').textContent = value || '';
 }
 
-// 首頁「上次的成績」小卡片：最近一次的圓環（小的）、幾分、下次先改什麼；右邊七個小圓點是最近 7 天哪幾天有運動。沒有紀錄就收起來
-export function setupLastCard({ card, ring, title, sub, week }, { onOpen }) {
+// 首頁「上次的成績」小卡片：最近一次的圓環（小的）、幾分、下次先改什麼；右邊七個小圓點是最近 7 天哪幾天有運動、做到每週目標了沒。沒有紀錄就收起來
+export function setupLastCard({ card, ring, title, sub, week, weekText }, { onOpen }) {
     card.addEventListener('click', () => onOpen());
     return {
-        show(s, fix, history = []) {
+        // goal：每週想運動幾天（js/analysis/week.js）
+        show(s, fix, history = [], goal) {
             card.hidden = !s;
             if (!s) return;
             drawRing(ring, s, savedMarks(s), { cx: 26, cy: 26, r: 21 });
@@ -139,9 +151,11 @@ export function setupLastCard({ card, ring, title, sub, week }, { onOpen }) {
             // 有分數寫分數（幾下看圓環有幾格），沒有就寫幾下、撐多久
             title.textContent = '上次' + WORKOUTS[s.workout].name + ' ' + (score !== null ? score + ' 分' : big.value + (big.unit ? ' ' + big.unit : ''));
             setLine(sub, fix ? (fix.kind === 'fix' ? '先改：' : '下次試試：') + fix.title : whenText(s.date));
-            const days = activeDays(history);
-            week.setAttribute('aria-label', '最近 7 天有 ' + days.filter(Boolean).length + ' 天運動');
-            week.replaceChildren(...days.map((on, i) => {
+            const w = weekOf(history, goal);
+            week.setAttribute('aria-label', w.text);
+            weekText.textContent = '近 7 天 ' + w.short + (w.done ? ' ✓' : '');
+            weekText.classList.toggle('done', w.done);
+            week.replaceChildren(...w.days.map((on, i) => {
                 const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
                 for (const [k, v] of Object.entries({ cx: 5 + i * 11, cy: 5, r: 3.6, class: on ? 'on' : '' })) dot.setAttribute(k, v);
                 return dot;

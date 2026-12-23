@@ -65,7 +65,7 @@ test('滑鼠移上去的效果都限定有滑鼠的裝置（手機點過之後�
 
 test('綠色只留給做對、完成、開著，還有骨架和角度的圖；紅色只留給做錯、太淺、錄影中、填錯', () => {
     // 名字看得出是狀態的，或是畫骨架、角度弧線的圖；其他的（按鈕、標題、外框）用粉筆白、灰色。真的要用新的，寫進來、說為什麼
-    const GREEN = [/good|\bok\b|\.ok|done|\.on\b|better|goal|holding|\.std|rp-std|gauge-flash|\.go\b/,   // 做對、完成、進步
+    const GREEN = [/good|\bok\b|\.ok|done|\.on\b|better|goal|holding|\.std|rp-std|gauge-flash|\.go\b|record|rs-week/,   // 做對、完成、進步、破紀錄、做到每週目標
         /="true"|:checked/,                                                                                       // 開著（手機的開關也是綠色）
         /\.art-|\.wb-art|\.place-art|\.demo-(bones|head)|\.fig-joint/,                                           // 骨架、角度弧線的圖
         /^:root$|^::selection$|^\.rp-col$|\.sw-side|#autoNote|^\.summary|\.rs-news svg|\.task-progress/];         // 每一下的長條（沒做錯的）、側面拍（角度準）、這次運動做完了

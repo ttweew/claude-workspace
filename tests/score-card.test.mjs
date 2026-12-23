@@ -1,9 +1,10 @@
 // 成績單要寫的東西（js/analysis/score-card.js）、「下次先改這一件事」（coach.js 的 topFix）（第二輪打磨 1，12/22）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { markOf, marksOf, savedMarks, savedScore, bigText, goalState, tiles, news, whenText, lastedText, ringPaths, ringPlan, legend, shortScore, shortFatigue, shortFluency, shortStability, shortAi, activeDays } from '../js/analysis/score-card.js';
+import { markOf, marksOf, savedMarks, savedScore, bigText, goalState, tiles, news, whenText, lastedText, ringPaths, ringPlan, legend, shortScore, shortFatigue, shortFluency, shortStability, shortAi, bestBefore, setText } from '../js/analysis/score-card.js';
 import { coachFacts, topFix, fixedAdvice } from '../js/analysis/coach.js';
-import { summarize, validSession } from '../js/analysis/session.js';
+import { summarize, validSession, compare } from '../js/analysis/session.js';
+import { setNumber } from '../js/analysis/set-number.js';
 import { repSeries } from '../js/analysis/rep-series.js';
 
 const START = new Date(2026, 11, 22, 8, 15).getTime();
@@ -94,19 +95,39 @@ test('全部是正面數的：沒有分數、沒有到位；一部分是正面�
 });
 
 test('和以前比：第一次、進步、目前最好、一樣多但分數高、退步；別的動作不拿來比', () => {
-    const s = (count, extra = {}) => ({ ...sum(TEN), count, ...extra });
+    // 都是改天做的：一筆比一筆晚一天
+    let day = 0;
+    const s = (count, extra = {}) => ({ ...sum(TEN), count, date: START - 86400000 * (100 - day++), ...extra }), last = (count, extra = {}) => ({ ...sum(TEN), count, date: START, ...extra });
     assert.deepEqual(news(s(10), []), { trend: 'first', record: false, text: '第一次做深蹲，下次就有得比了' });
-    assert.equal(news(s(10), [{ ...s(20), workout: 'pushup' }]).trend, 'first');
-    assert.deepEqual(news(s(10), [s(8)]), { trend: 'up', record: false, text: '比上次多 2 下' });
-    assert.deepEqual(news(s(10), [s(9), s(8)]), { trend: 'up', record: true, text: '比上次多 2 下，是目前最多的一次' });
-    assert.equal(news(s(10), [s(12), s(8)]).text, '比上次多 2 下');
+    assert.equal(news(last(10), [{ ...s(20), workout: 'pushup' }]).trend, 'first');
+    assert.deepEqual(news(last(10), [s(8)]), { trend: 'up', record: false, text: '比上次多 2 下' });
+    assert.deepEqual(news(last(10), [s(9), s(8)]), { trend: 'up', record: true, text: '比上次多 2 下，是目前最多的一次' });
+    assert.equal(news(last(10), [s(12), s(8)]).text, '比上次多 2 下');
     // 分數差不到 20 分可能只是誤差，不說進步（12/24，js/analysis/progress.js）
-    assert.deepEqual(news(s(10, { score: 85 }), [s(10, { score: 65 })]), { trend: 'up', record: false, text: '和上次一樣 10 下，分數多 20 分' });
-    assert.deepEqual(news(s(10, { score: 85 }), [s(10, { score: 66 })]), { trend: 'same', record: false, text: '和上次一樣 10 下' });
-    assert.deepEqual(news(s(10, { score: 70 }), [s(10, { score: 80 })]), { trend: 'same', record: false, text: '和上次一樣 10 下' });
-    assert.equal(news(s(7), [s(10)]).text, '比上次少 3 下');
-    const plank = best => ({ workout: 'plank', count: 1, best, total: best, clean: 1, errors: {}, date: START });
-    assert.equal(news(plank(31), [plank(20), plank(26)]).text, '比上次多撐 5 秒，是目前最久的一次');
+    assert.deepEqual(news(last(10, { score: 85 }), [s(10, { score: 65 })]), { trend: 'up', record: false, text: '和上次一樣 10 下，分數多 20 分' });
+    assert.deepEqual(news(last(10, { score: 85 }), [s(10, { score: 66 })]), { trend: 'same', record: false, text: '和上次一樣 10 下' });
+    assert.deepEqual(news(last(10, { score: 70 }), [s(10, { score: 80 })]), { trend: 'same', record: false, text: '和上次一樣 10 下' });
+    assert.equal(news(last(7), [s(10)]).text, '比上次少 3 下');
+    const plank = (best, days) => ({ workout: 'plank', count: 1, best, total: best, clean: 1, errors: {}, date: START - days * 86400000 });
+    assert.equal(news(plank(31, 0), [plank(20, 2), plank(26, 1)]).text, '比上次多撐 5 秒，是目前最久的一次');
+});
+
+test('今天連著做的第幾組（12/24）：幾分鐘前剛做完的叫「上一組」，改天的叫「上次」；中間夾著別的動作也算，隔太久、紀錄壞掉不算', () => {
+    const MIN = 60000, at = (min, count = 10, workout = 'squat') => ({ ...sum(TEN), workout, count, date: START + min * MIN, minutes: 1 });
+    // 做 1 分鐘、休息 2 分鐘，做三組
+    const sets = [at(0), at(3, 9), at(6, 8)];
+    assert.deepEqual(sets.map((s, i) => setNumber(s, sets.slice(0, i))), [1, 2, 3]);
+    assert.deepEqual([setText(sets[0], []), setText(sets[2], sets.slice(0, 2))], ['', '第 3 組']);
+    assert.equal(news(sets[2], sets.slice(0, 2)).text, '比上一組少 1 下');
+    assert.deepEqual(compare(sets[2], sets[1])[0], '比上一組少 1 下');
+    // 智慧課表輪著做：中間夾著別的動作
+    const round = [at(0), at(2, 8, 'pushup'), at(4, 10, 'lunge'), at(7)];
+    assert.equal(setNumber(round[3], round.slice(0, 3)), 2);
+    // 上一組做完 15 分鐘以內才算；上午一次、下午一次是兩回事
+    assert.deepEqual([setNumber(at(16), [at(0)]), setNumber(at(16.1), [at(0)]), setNumber(at(300), [at(0)])], [2, 1, 1]);
+    assert.equal(news(at(300, 12), [at(0)]).text, '比上次多 2 下');
+    // 手機時間被調過（紀錄比較晚）、紀錄壞掉：當作第一組，不會出錯
+    assert.deepEqual([setNumber(at(0), [at(50)]), setNumber(at(0), [null, 'x', { workout: 'squat' }]), setNumber(at(0), null)], [1, 1, 1]);
 });
 
 test('存在紀錄裡的圓環和分數：舊的紀錄沒有、被改過的對不起來都當作沒有，不會讓那一筆紀錄整個不能用', () => {
@@ -150,9 +171,9 @@ test('沒有錯誤：先看有沒有哪一下沒到位；全部都好就給一�
     assert.deepEqual([fix(three).title, fix(three).kind], ['再蹲低一點', 'fix']);
     assert.match(fix(three).why, /^5 下裡有 1 下還沒到位。/);
     const good = set([[84, 'good'], [86, 'good'], [85, 'good']]);
-    assert.deepEqual(fix(good), { kind: 'next', title: '多做 2 下', why: '這組每一下都到位、沒有偵測到錯誤、和示範動作很像（相似 96%）。' });
+    assert.deepEqual(fix(good), { kind: 'next', title: '做 4 下', why: '這組每一下都到位、沒有偵測到錯誤、和示範動作很像（相似 96%）。' });
     const plank = [{ seconds: 26.8, errors: [] }];
-    assert.deepEqual(fix(plank, 'plank'), { kind: 'next', title: '多撐 5 秒', why: '最久撐了 0:26，每一次都沒有偵測到錯誤。' });
+    assert.deepEqual(fix(plank, 'plank'), { kind: 'next', title: '撐到 30 秒', why: '最久撐了 0:26，每一次都沒有偵測到錯誤。' });
     assert.equal(topFix(null), null);
 });
 
@@ -165,12 +186,4 @@ test('四個動作的每一種錯誤都有大字和一句說明，沒有空的�
             assert.ok(f && f.title && f.title.length <= 10 && !/undefined|null/.test(f.title + f.why), id + ' ' + r.id + ' ' + JSON.stringify(f));
         }
     }
-});
-
-test('最近 7 天哪幾天有運動：今天在最後，一天做好幾次算一天，超過 7 天的不算，資料被改過的不算', () => {
-    const now = new Date(2026, 11, 22, 8, 30).getTime(), at = (d, h = 20) => ({ date: new Date(2026, 11, d, h).getTime() });
-    assert.deepEqual(activeDays([at(22, 7), at(21), at(21, 9), at(16, 0), at(15, 23)], now), [true, false, false, false, false, true, true]);
-    // 跨月：12/2 往前 7 天是 11/26
-    assert.deepEqual(activeDays([{ date: new Date(2026, 10, 26, 12).getTime() }], new Date(2026, 11, 2, 1).getTime()), [true, false, false, false, false, false, false]);
-    for (const bad of [null, undefined, 'x', [null, {}, { date: 'x' }]]) assert.deepEqual(activeDays(bad, now), Array(7).fill(false));
 });

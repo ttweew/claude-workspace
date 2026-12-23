@@ -2,17 +2,30 @@
 // 選了馬上存在這台裝置上（js/analysis/goal.js），下次打開還在；自己填的數字不對時說明範圍、不存
 import { WORKOUTS } from '../analysis/workouts.js';
 import { GOAL_PRESETS, GOAL_RANGE, loadGoals, saveGoal, parseGoal, goalKind } from '../analysis/goal.js';
+import { WEEK_GOALS, loadWeekGoal, saveWeekGoal } from '../analysis/week.js';
 
 const ORDER = ['squat', 'pushup', 'plank', 'lunge'];
 const CUSTOM = 'custom';
 // 選「自己填」時先放的數字：之前的目標，沒有的話用常用的中間那個（10 下、30 秒；實測模式做對的一組是 10 下、30 秒）
 const START = { reps: 10, hold: 30 };
 
-// onChange(goals)：改了目標（main.js 換成新的目標）
-export function setupGoalPick(onChange) {
+// onChange(goals)：改了目標（main.js 換成新的目標）；onWeek(幾天)：改了每週想運動幾天（12/24，js/analysis/week.js）
+export function setupGoalPick(onChange, onWeek) {
     const rows = document.getElementById('goalRows');
     let goals = loadGoals();
-    rows.replaceChildren(...ORDER.map(id => makeRow(id)));
+    rows.replaceChildren(weekRow(), ...ORDER.map(id => makeRow(id)));
+
+    function weekRow() {
+        const row = document.createElement('div'), label = document.createElement('label'), select = document.createElement('select');
+        row.className = 'goal-row';
+        label.htmlFor = select.id = 'goal-week';
+        label.textContent = '每週運動';
+        select.append(...WEEK_GOALS.map(n => new Option(n + ' 天', String(n))));
+        select.value = String(loadWeekGoal());
+        select.addEventListener('change', () => onWeek(saveWeekGoal(Number(select.value))));
+        row.append(label, select);
+        return row;
+    }
 
     function makeRow(id) {
         const kind = goalKind(id);

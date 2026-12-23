@@ -72,7 +72,7 @@ test('有紀錄的人：上次幾分、先改什麼、最近 7 天；按鈕上�
             on: [...document.querySelectorAll('#lastWeek circle')].map(c => c.classList.contains('on')), subs: [...document.querySelectorAll('.wb-sub')].map(s => s.textContent), start: document.getElementById('startBtn').textContent, shift: window.__shift }));
         assert.equal(r.title, '上次深蹲 85 分');
         assert.match(r.sub, /^(先改|下次試試)：/);
-        assert.equal(r.week, '最近 7 天有 2 天運動');
+        assert.equal(r.week, '最近 7 天運動 2 天，做到每週 2 天的目標');
         assert.deepEqual(r.on, [false, false, false, true, false, true, false]);
         assert.deepEqual(r.subs, ['上次 5 下', '計次 · 看手肘', '計時 · 一直線', '計次 · 看膝蓋']);
         assert.equal(r.start, '開始深蹲 · MediaPipe lite');

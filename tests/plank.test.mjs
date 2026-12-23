@@ -120,7 +120,7 @@ test('面對手機的那一次：成績單、總結、建議、語音、雲端�
     assert.deepEqual(legend('fg', '次').map(x => x.text), ['做對 1 次', '只計時 1 次']);
     assert.equal(ringPlan({ ...all, goal: 30 }, 'f').mark, 'f');
     assert.equal(topFix(coachFacts(all, null)).title, '側身對著手機');
-    assert.equal(topFix(coachFacts(old, null)).title, '多撐 5 秒');
+    assert.equal(topFix(coachFacts(old, null)).title, '撐到 20 秒');
     assert.equal(judgeRep('plank', front), null, '看不到姿勢，AI 不判');
     assert.equal(reportReply(WORKOUTS.plank, [front], id => id), '棒式撐了 1 次，只計時，側身才看得到姿勢');
     assert.equal(reportReply(WORKOUTS.plank, [front, side], id => id), '棒式撐了 2 次，1 次只計時，沒有動作錯誤');

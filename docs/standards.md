@@ -89,7 +89,15 @@
 - 另一篇專門看速度的回顧說，下去慢一點、上來快一點「可能」最好，但是結果還不一致 [12]。
 - 所以網站寫出每一下**下去、停、上來**各幾秒，不拿快慢當錯誤、不扣分。只有快到像掉下去才提醒：深蹲、弓箭步下去不到 0.35 秒，伏地挺身不到 0.25 秒（從站直自由落到深蹲的底部要 0.29 秒），那時候控制不住姿勢。
 - 真人聽得到幾次：標「做對」的深蹲 515 下裡 14 下、伏地挺身 527 下裡 11 下（Mendeley）；整組會被教練建議提到的，Mendeley、MM-Fit 合起來 356 組裡 8 組。
-- 同一篇 ACSM 還說：每個動作至少做 2 組、一週 2 天以上；不用做到完全沒力氣，留 2～3 下就夠 [11]。之後的分組、「還能再做幾下」照這個做。
+
+## 做幾組、休息多久、累不累
+
+- **做兩組以上**：兩組比一組有效，所以建議每個動作至少 2 組；再多可能更有效，但是效果一組比一組少 [11]。智慧課表可以選做 1～3 輪。
+- **不用做到沒力**：做到完全沒力氣，力量、肌肉都不會多長，姿勢還容易跑掉；留 2～3 下的力氣就夠 [11]。所以做完問「還能再做幾下」：剩 0～1 下，下一組少做、下次不加；剩 4 下以上才多加。
+- **自己猜得準嗎**：不管練多久，猜「還能再做幾下」平均只少猜約 1 下 [13][14]。所以問「0～1、2～3、4 以上」三個範圍，不問精確的數字。
+- **休息**：不到 1 分鐘還是超過 1 分鐘，對力量沒有差 [11]；長肌肉短的、長的也都可以 [15]。網站照累不累排 1 分、1 分半、2 分，課表每輪中間 1 分（手腳輪流練，已經有休息到）；都可以跳過。
+- **一週幾天**：想變壯，每週至少 2 天 [11]。每週目標預設 2 天，看最近 7 天，不算「連續幾天」。
+- 我們自己訂的：多兩成、少兩成、休息幾分鐘這些整數沒有研究直接這樣做；上面的研究多半是舉重，不是徒手動作。
 
 ## 真人做得到嗎
 
@@ -117,5 +125,8 @@ Mendeley 的「做對」沒有要求蹲多深，中間的那一下差 10°；134
 10. Strand SL, Hjelm J, Shoepe TC, Fajardo MA. Norms for an isometric muscle endurance test. *Journal of Human Kinetics*. 2014;40:93–102. doi:10.2478/hukin-2014-0011。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC4096102)
 11. Currier BS, D'Souza AC, Singh MAF, et al. American College of Sports Medicine position stand. Resistance training prescription for muscle function, hypertrophy, and physical performance in healthy adults: An overview of reviews. *Medicine and Science in Sports and Exercise*. 2026;58(4). doi:10.1249/MSS.0000000000003897。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823)
 12. Wilk M, Zajac A, Tufano JJ. The influence of movement tempo during resistance training on muscular strength and hypertrophy responses: A review. *Sports Medicine*. 2021;51(8):1629–1650. doi:10.1007/s40279-021-01465-2。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485)
+13. Halperin I, Malleron T, Har-Nir I, et al. Accuracy in predicting repetitions to task failure in resistance exercise: A scoping review and exploratory meta-analysis. *Sports Medicine*. 2022;52(2):377–390. doi:10.1007/s40279-021-01559-x。
+14. Refalo MC, Helms ER, Hamilton DL, Fyfe JJ. Influence of resistance training proximity-to-failure, determined by repetitions-in-reserve, on neuromuscular fatigue in resistance-trained males and females. *Sports Medicine - Open*. 2023;9:10. doi:10.1186/s40798-023-00554-y。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC9908800)
+15. Grgic J, Lazinica B, Mikulic P, Krieger JW, Schoenfeld BJ. The effects of short versus long inter-set rest intervals in resistance training on measures of muscle hypertrophy: A systematic review. *European Journal of Sport Science*. 2017;17(8):983–993. doi:10.1080/17461391.2017.1340524。
 
-1～7、9、10 是免費公開的論文，12/23 下載全文、核對過上面引用的句子；11、12 是 12/24 核對的。8 是官方網頁，從搜尋結果看到的摘要；IPF 的規則也是（[2026 年規則修正案](https://www.powerlifting.sport/fileadmin/ipf/data/rules/technical-rules/english/IPF_TECHNICAL_RULE_BOOK_CHANGES_PROPOSAL_v2_2026_v2-2.pdf)）。寫進期末報告前，自己再點開核對一次。
+1～7、9、10 是免費公開的論文，12/23 下載全文、核對過上面引用的句子；11、12、14 是 12/24 核對的。13 要付費，書目核對過，「平均少猜約 1 下」是從 14 引用它的句子看到的；15 看的是摘要。8 是官方網頁，從搜尋結果看到的摘要；IPF 的規則也是（[2026 年規則修正案](https://www.powerlifting.sport/fileadmin/ipf/data/rules/technical-rules/english/IPF_TECHNICAL_RULE_BOOK_CHANGES_PROPOSAL_v2_2026_v2-2.pdf)）。寫進期末報告前，自己再點開核對一次。

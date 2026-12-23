@@ -159,15 +159,17 @@ export function framingWords(name, text, lying = false) {
 //   完整：「3 下」＋最多一個提醒（錯誤 ＞ 蹲不夠深）；每 5 下、這一下又做得好時加「很好」
 //   只講錯誤：只講錯誤那句
 //   score（11/14）：這一下的 AI 評分（0～100 的整數）；首頁勾了「每一下也唸 AI 分數」才給，完整語音才唸：「3 下，92 分」
+//   record（12/24）：這一下破紀錄（js/analysis/record.js；做錯的那一下不會有）：「11 下，新紀錄」
 //     有分數時，分數不到 80 就不加「很好」（AI 覺得這一下不太對，規則要連續兩下才提醒：「5 下，15 分，很好」聽起來前後矛盾）
 export const SCORE_PRAISE = 80;
-export function repLine(mode, n, depth, errorWords, score = null) {
+export function repLine(mode, n, depth, errorWords, score = null, record = false) {
     const error = errorWords.length ? errorWords[0] : '';
     if (mode === 'errors') return error ? { kind: 'form', text: error } : null;
     if (mode !== 'full') return null;
     const scored = Number.isInteger(score) && score >= 0 && score <= 100;
     const count = n + ' 下' + (scored ? '，' + score + ' 分' : '');
     if (error) return { kind: 'form', text: count + '，' + error };
+    if (record) return { kind: 'count', text: count + '，新紀錄' };
     // 正面數的那一下（12/14）：只數次數，不說「很好」（沒判斷姿勢）
     if (depth === 'front') return { kind: 'count', text: count };
     if (depth === 'close') return { kind: 'count', text: count + '，再低一點' };

@@ -1,12 +1,14 @@
 // 智慧課表（js/analysis/plan.js，11/14）：照運動紀錄排一套、做完一項換下一項
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { PosePipeline } from '../js/skeleton/pipeline.js';
+import { squat, shoot, PHONES, FRAME } from './person.mjs';
 
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
 
 const { PLAN_ORDER, PLAN_START, PLAN_RANGE, focusOf, suggestStep, suggestPlan, stepText, planLine, focusText, stepSpeech,
-    loadPlanPicks, savePlanPicks, PlanRun } = await import('../js/analysis/plan.js');
+    loadPlanPicks, savePlanPicks, loadPlanRounds, savePlanRounds, roundsText, restSpeech, soonSpeech, PLAN_ROUNDS, ROUND_REST, PlanRun } = await import('../js/analysis/plan.js');
 const { validSession } = await import('../js/analysis/session.js');
 const { validGoal } = await import('../js/analysis/goal.js');
 
@@ -37,7 +39,7 @@ test('沒有紀錄：四個動作照固定的順序，用起步的下數；每�
     assert.deepEqual(PLAN_START, { squat: 10, pushup: 8, plank: 20, lunge: 10 });
 });
 
-test('計次的動作：上次做得不錯多一點、錯誤多先少做、普通做一樣多；只看最近一次', () => {
+test('計次的動作：上次做得不錯多一點、錯誤多先少做、普通做一樣多；只看上次運動那天做得最多的一組', () => {
     // 做得不錯（八成以上到位、沒有錯誤）：多一成（至少 1 下）
     assert.deepEqual(suggestStep('squat', [reps('squat', 10)]), { workout: 'squat', goal: 11, why: '上次 10 下、做得不錯，多 1 下', focus: null });
     assert.equal(suggestStep('squat', [reps('squat', 20, 18, 17)]).goal, 22);
@@ -52,11 +54,26 @@ test('計次的動作：上次做得不錯多一點、錯誤多先少做、普�
     assert.equal(same.why, '上次 10 下，這次做一樣多、做得更好');
     // 蹲得淺（到位不到八成）也不算做得不錯
     assert.equal(suggestStep('squat', [reps('squat', 10, 10, 5)]).goal, 10);
-    // 只看最近一次（紀錄是舊的在前面）；別的動作的紀錄不算
-    const history = [reps('squat', 30, 30, 30, {}, 1), reps('pushup', 5, 5, 5, {}, 2), reps('squat', 6, 6, 6, {}, 3)];
+    // 只看上次運動那天（紀錄是舊的在前面）；別的動作的紀錄不算
+    const day = 86400000, history = [reps('squat', 30, 30, 30, {}, day), reps('pushup', 5, 5, 5, {}, 2 * day), reps('squat', 6, 6, 6, {}, 3 * day)];
     assert.equal(suggestStep('squat', history).goal, 7);
     assert.equal(suggestStep('pushup', history).goal, 6);
     assert.equal(suggestStep('lunge', history).goal, 10);
+    // 那天連著做了三組，後面累了越做越少：照最多的那一組排，不會越排越少
+    const sets = [10, 9, 7].map((n, i) => reps('squat', n, n, n, {}, 3 * day + i * 180000));
+    assert.deepEqual([suggestStep('squat', sets).goal, suggestStep('squat', sets).why], [11, '上次最多的一組 10 下、做得不錯，多 1 下']);
+});
+
+test('你說還能再做幾下（12/24）：很輕鬆多兩成、快做到底了一樣多；動作不好先顧動作', () => {
+    const say = (s, effort) => { const step = suggestStep(s.workout, [{ ...s, effort }]); return [step.goal, step.why]; };
+    assert.deepEqual(say(reps('squat', 10), 'easy'), [12, '上次 10 下、你說還有力氣，多 2 下']);
+    assert.deepEqual(say(reps('squat', 10), 'right'), [11, '上次 10 下、做得不錯，多 1 下']);
+    assert.deepEqual(say(reps('squat', 10), 'hard'), [10, '上次 10 下、你說快做到底了，這次一樣多就好']);
+    assert.deepEqual(say(reps('squat', 10, 4, 10, { lean: 6 }), 'easy'), [8, '上次 10 下有 6 下要注意，先少做幾下、把動作做好']);
+    assert.deepEqual(say(hold(23), 'easy'), [30, '上次最久 23 秒、你說很輕鬆，這次 30 秒']);
+    assert.deepEqual(say(hold(23), 'hard'), [20, '上次最久 23 秒、你說很累，這次 20 秒就好']);
+    // 被改過的答案當作沒回答
+    for (const bad of ['constructor', 'EASY', 2, null, {}]) assert.equal(say(reps('squat', 10), bad)[0], 11, String(bad));
 });
 
 test('計次的範圍 3～30 下：做太少、做很多時，下數和理由對得上', () => {
@@ -251,4 +268,63 @@ test('正面也數（12/14）：比例只算側面數的；全部是正面數的
     assert.equal(validSession(all), true);
     const same = suggestStep('lunge', [all]);
     assert.deepEqual([same.goal, same.why], [8, '上次 8 下都只數次數、看不到姿勢；這次側身做，網站才能判斷']);
+});
+
+test('做好幾輪（12/24）：同一套排開，第二輪以後先休息；卡片寫第幾輪第幾項；最後一輪做完才結束', () => {
+    const steps = suggestPlan([], {}, ['squat', 'pushup']);
+    const plan = new PlanRun(steps, 2);
+    assert.deepEqual(plan.steps.map(s => [s.workout, s.round, s.rest]), [['squat', 1, 0], ['pushup', 1, 0], ['squat', 2, ROUND_REST], ['pushup', 2, 0]]);
+    assert.equal(plan.line, '深蹲 10 下 → 伏地挺身 8 下，做 2 輪');
+    assert.match(plan.cardText(), /^第 1 輪第 1／2 項：深蹲 10 下/);
+    plan.advance(1000);
+    assert.equal(plan.restLeft(1000), 0, '同一輪裡換動作不用休息');
+    const next = plan.advance(20000);
+    assert.deepEqual([next.workout, plan.restLeft(20000), plan.restLeft(20001), plan.restLeft(79001), plan.restLeft(80000)], ['squat', 60, 60, 1, 0]);
+    assert.equal(plan.cardText(), '休息 1 分鐘，接著第 2 輪：深蹲 10 下');
+    assert.equal(restSpeech(next), '第 1 輪完成，休息 1 分鐘');
+    assert.equal(soonSpeech(next), '再 10 秒：深蹲 10 下，站好準備');
+    plan.skipRest();
+    plan.arrive(true);
+    plan.advance(90000);
+    assert.equal(plan.advance(99000), null);
+    assert.equal(plan.finished, true);
+    assert.equal(plan.cardText(), '課表完成：深蹲 10 下 → 伏地挺身 8 下，做 2 輪；按「結束」看總結');
+    // 一輪：和以前一樣，沒有輪數、沒有休息
+    const one = new PlanRun(steps);
+    assert.deepEqual([one.steps.length, one.line, one.steps.every(s => !s.rest)], [2, '深蹲 10 下 → 伏地挺身 8 下', true]);
+    assert.match(one.cardText(), /^第 1／2 項：/);
+});
+
+// 站在 3 公尺外、側面對著手機的人（模擬的，tests/person.mjs）
+function standing() {
+    const seen = shoot(squat(), { x: 0, z: 3, yaw: 0 }, PHONES['椅子上']).map(([x, y, z, visibility]) => ({ x, y, z, visibility }));
+    const pipe = new PosePipeline();
+    for (let i = 0; i < 9; i++) pipe.process(seen, i * 33, FRAME.w, FRAME.h);      // 先看幾格：拍攝方向要連續幾格才定
+    return pipe.process(seen, 300, FRAME.w, FRAME.h);
+}
+test('休息的 60 秒：不數；剩 10 秒講一次、時間到講一次；最後 5 秒提早開始做的也算；可以跳過', () => {
+    const body = standing(), steps = suggestPlan([], {}, ['squat']);
+    const fresh = () => { const p = new PlanRun(steps, 3); p.advance(0); return p; };
+    const plan = fresh(), calls = [], counted = [];
+    for (let t = 0; t <= 62000; t += 100) {
+        const call = plan.restCall(t);
+        if (call) calls.push([t, call]);
+        if (plan.counting(body, t)) counted.push(t);
+    }
+    assert.deepEqual(calls, [[50000, 'soon'], [60000, 'go']]);
+    assert.ok(counted[0] >= 55000 && counted[0] <= 55500, '最後 5 秒開始看（站直 0.3 秒後開始數）：' + counted[0]);
+    // 手機卡住、一格跳過 10 秒：兩句都還是只講一次，過時的那句不補講
+    const slow = fresh();
+    assert.deepEqual([slow.restCall(40000), slow.restCall(61000), slow.restCall(62000)], [null, 'go', null]);
+    // 跳過：馬上開始看；沒在休息時按了沒事
+    const skip = fresh();
+    assert.deepEqual([skip.resting(1000), skip.skipRest(), skip.resting(1000), skip.restLeft(1000), skip.skipRest(), skip.restCall(1000)], [true, true, false, 0, false, null]);
+});
+
+test('做幾輪會記住；被改過的當作 1 輪', () => {
+    for (const n of PLAN_ROUNDS) assert.deepEqual([savePlanRounds(n), loadPlanRounds()], [n, n]);
+    for (const bad of [0, 4, 1.5, '2', null, {}]) assert.equal(savePlanRounds(bad), 1, String(bad));
+    for (const bad of ['{', '"2"', '9', '[]']) { store.set('planRounds', bad); assert.equal(loadPlanRounds(), 1, bad); }
+    assert.deepEqual([roundsText(1), roundsText(2)], ['', '，做 2 輪']);
+    for (const bad of [undefined, 0, 99, 'x']) assert.equal(new PlanRun(suggestPlan([], {}), bad).rounds, 1);
 });

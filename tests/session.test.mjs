@@ -52,12 +52,12 @@ test('正面也數：全部是正面數的沒有最低、平均的角度，寫�
 
 test('正面也數：和上次比，到位比例、沒有錯誤的比例只算側面數的；有一次全部是正面數的就不比', () => {
     const many = (n, make) => Array.from({ length: n }, make);
-    const now = summarize('squat', [...many(10, () => rep(80, 'good')), frontRep(), frontRep()], 0, 1000);
+    const now = summarize('squat', [...many(10, () => rep(80, 'good')), frontRep(), frontRep()], 86400000, 86401000);   // 隔天做的
     const before = summarize('squat', [...many(5, () => rep(80, 'good')), ...many(5, () => rep(120, 'shallow', ['lean']))], 0, 1000);
     const lines = compare(now, before);
     assert.ok(lines.includes('到位比例 100%，比上次進步 50%'), lines.join('｜'));
     assert.ok(lines.includes('沒有錯誤的比例 100%（上次 50%）'), lines.join('｜'));
-    const allFront = summarize('squat', many(10, frontRep), 0, 1000);
+    const allFront = summarize('squat', many(10, frontRep), 86400000, 86401000);
     const only = compare(allFront, before);
     assert.deepEqual(only, ['次數和上次一樣']);
 });
@@ -105,15 +105,17 @@ test('和上一次比較；紀錄只比同一個動作、最多 50 次', () => {
     const a = summarize('squat', [rep(85, 'good'), rep(100, 'close')], 0, 1);
     assert.equal(saveSession(a), null, '第一次沒有上一次');
     saveSession(summarize('pushup', [rep(90, 'good')], 0, 1));
-    const b = summarize('squat', [rep(85, 'good'), rep(88, 'good', ['lean']), rep(90, 'good')], 0, 1);
+    const b = summarize('squat', [rep(85, 'good'), rep(88, 'good', ['lean']), rep(90, 'good')], 86400000, 86400001);   // 隔天做的
     const prev = saveSession(b);
     assert.equal(prev.count, 2, '上一次深蹲（不是伏地挺身）');
     // 只做 2、3 下，差一下就差五成：不說進步（12/24，js/analysis/progress.js）
     assert.deepEqual(compare(b, prev), ['比上次多 1 下', '到位比例 100%（上次 50%，差距還在誤差裡）', '沒有錯誤的比例 67%（上次 100%）']);
     for (let i = 0; i < 60; i++) saveSession(a);
     assert.equal(loadHistory().length, 50);
-    const p1 = summarize('plank', [{ seconds: 30, errors: [] }], 0, 1), p2 = summarize('plank', [{ seconds: 42, errors: [] }], 0, 1);
+    const p1 = summarize('plank', [{ seconds: 30, errors: [] }], 0, 1), p2 = summarize('plank', [{ seconds: 42, errors: [] }], 86400000, 86400001);
     assert.deepEqual(compare(p2, p1), ['最久撐了 0:42，比上次多 12 秒']);
+    // 幾分鐘前剛做完的叫「上一組」（12/24，js/analysis/set-number.js）
+    assert.deepEqual(compare({ ...p2, date: 120000 }, p1), ['最久撐了 0:42，比上一組多 12 秒']);
 });
 
 test('AI 全自動做了哪幾段（autoList）：6 段以內照順序接起來；超過 6 段每種加起來（11/8 保養：30 分鐘換 51 次動作時那一句 574 個字）', () => {
