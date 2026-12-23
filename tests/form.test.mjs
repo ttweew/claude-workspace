@@ -55,7 +55,7 @@ test('深蹲：上身前傾 60° 抓得到、標紅軀幹；站直時不看；�
     assert.ok(r.red.has(P.LEFT_SHOULDER + '-' + P.LEFT_HIP), '軀幹標紅');
 });
 
-test('深蹲：腳跟比站直時往上移超過 14%（小腿長）算腳跟離地；腳跟沒動、移一點點、腳尖動都不算（10/24 改量法）', () => {
+test('深蹲：腳跟比站直時往上移超過 12%（小腿長）算腳跟離地；腳跟沒動、移一點點、腳尖動都不算（10/24 改量法）', () => {
     // 示範動畫的小腿長（站直時，像素）：往上移多少用小腿長的幾分之幾表示
     const lm0 = demoLandmarks('squat', 0);
     const shank = Math.hypot((lm0[P.LEFT_KNEE].x - lm0[P.LEFT_ANKLE].x) * W, (lm0[P.LEFT_KNEE].y - lm0[P.LEFT_ANKLE].y) * H);

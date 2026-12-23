@@ -283,7 +283,7 @@ test('AI 解釋（11/11）：AI 的界線和一格一格試的一樣；判成錯
     // 寫法：判成腳跟離地；判成做對（每一種錯誤的數字和界線）；看不到那個數字
     const heel = { features: { lean: 30, heel: 25 } };
     const limit = aiLimit('squat', heel.features, 'heel');
-    assert.equal(explainRep('squat', heel, { label: 'heel' }), '腳跟比站直時高 25%，AI 覺得超過約 ' + Math.round(limit) + '% 就算腳跟離地（規則是 14%）');
+    assert.equal(explainRep('squat', heel, { label: 'heel' }), '腳跟比站直時高 25%，AI 覺得超過約 ' + Math.round(limit) + '% 就算腳跟離地（規則是 12%）');
     assert.match(explainRep('squat', { features: { lean: 20, heel: 2 } }, { label: 'good' }), /^上身前傾 20°（AI 覺得超過約 \d+° 才算上身前傾）、腳跟比站直時高 2%（約 \d+%）$/);
     assert.equal(explainRep('squat', { features: { lean: 70, heel: null } }, { label: 'heel' }), '看不到腳跟比站直時高，AI 是看其他數字判成腳跟離地的');
     assert.match(explainRep('squat', { features: { lean: 20, heel: null } }, { label: 'good' }), /、腳跟比站直時高看不到$/);

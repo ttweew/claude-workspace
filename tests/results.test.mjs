@@ -28,7 +28,7 @@ const tables = [...section('public').matchAll(/<table class="result-table bar-ta
 const sum = rows => [rows.reduce((s, r) => s + r.n, 0), rows.reduce((s, r) => s + r.of, 0)];
 
 test('長條的長度和旁邊的幾分之幾一樣（改了數字忘了改長條會被抓到）', () => {
-    assert.deepEqual(tables.map(t => t.length), [9, 7, 4], '數次數、做對的、做錯的三張表都讀得到');
+    assert.deepEqual(tables.map(t => t.length), [10, 7, 4], '數次數、做對的、做錯的三張表都讀得到');
     for (const r of tables.flat()) {
         assert.ok(r.n <= r.of, r.name);
         assert.equal(r.bar, percent(r.n, r.of), r.name + ' ' + r.small);
@@ -41,8 +41,9 @@ test('最上面的四個大數字：百分比算得對，而且就是下面每�
     assert.equal(stats.length, 4);
     for (const s of stats) assert.equal(s.value, percent(s.n, s.of), s.label);
     const [count, good, bad] = tables;
-    const ec3d = count.filter(r => r.small.startsWith('EC3D'));
-    assert.deepEqual([stats[0].n, stats[0].of], sum(ec3d), '側面剛好數到一下：EC3D 三個動作');
+    const single = count.filter(r => /^(EC3D|ALEX-GYM-1)/.test(r.small));
+    assert.equal(single.length, 4);
+    assert.deepEqual([stats[0].n, stats[0].of], sum(single), '側面剛好數到一下：EC3D 三個動作、ALEX-GYM-1 深蹲');
     const sets = count.filter(r => r.small.startsWith('MM-Fit'));
     assert.equal(sets.length, 5);
     assert.deepEqual([stats[1].n, stats[1].of], sum(sets), '整組次數全對：MM-Fit 的深蹲、弓箭步和三種方向的伏地挺身');
@@ -53,7 +54,7 @@ test('最上面的四個大數字：百分比算得對，而且就是下面每�
 test('頁面上的每一個「幾分之幾」，出處的總表都找得到', () => {
     const missing = [...new Set(tables.flat().map(r => r.n + '／' + r.of))].filter(x => !doc.includes(x + ' '));
     assert.deepEqual(missing, []);
-    for (const x of ['368／371', '187／191', '773／894', '124／162']) assert.ok(doc.includes(x), x);
+    for (const x of ['368／371', '663／666', '187／191', '841／928', '123／167']) assert.ok(doc.includes(x), x);
 });
 
 test('改之前、改之後：長條照同一個總數畫，數字和總表一樣', () => {
@@ -63,7 +64,7 @@ test('改之前、改之後：長條照同一個總數畫，數字和總表一�
         const of = small.match(/(\d+) [組下]/);
         return { small, rows, of: of ? Number(of[1]) : null };
     });
-    assert.equal(cards.length, 11);
+    assert.equal(cards.length, 12);
     for (const c of cards) {
         assert.equal(c.rows.length, 2, c.small);
         // 沒寫總數的（休息時多算幾下）：以比較多的那次當 100%；分數（AI 評分，12/23）滿分就是 100
@@ -89,11 +90,11 @@ test('蹲多深的圖：圓點就是右邊的度數、在橫條裡面、不超�
     assert.equal(SQUAT_CONFIG.good, 90, '網站的門檻改了的話，圖上的線、文字要一起改');
     assert.ok(text(part).includes('網站：90°'));
     // 文字裡的「幾下有幾下」和總表的門檻試算一樣
-    for (const [limit, a, b, c, d] of [['90°（現在）', 41, 9, 35, 113], ['70°', 34, 2, 28, 43]]) {
-        assert.match(doc, new RegExp('\\| ' + limit + ' \\| ' + a + '／41 \\| ' + b + '／19 \\|.*\\| ' + c + '／46 \\| ' + d + '／210 \\|'));
+    for (const [limit, a, b, c, d] of [['90°（現在）', 41, 9, 51, 213], ['70°', 34, 2, 47, 35]]) {
+        assert.match(doc, new RegExp('\\| ' + limit + ' \\| ' + a + '／41 \\| ' + b + '／19 \\|.*\\| ' + c + '／51 \\| ' + d + '／244 \\|'));
     }
-    assert.match(text(part), /EC3D 41 下全部、ALEX-GYM-1 46 下有 35 下）.*19 下有 9 下、210 下有 113 下/);
-    assert.match(text(part), /19 下剩 2 下、210 下剩 43 下）.*41 下剩 34 下、46 下剩 28 下/);
+    assert.match(text(part), /做對的全部算到位（EC3D 41 下、ALEX-GYM-1 51 下）.*19 下有 9 下、244 下有 213 下/);
+    assert.match(text(part), /19 下剩 2 下、244 下剩 35 下）.*41 下剩 34 下、51 下剩 47 下/);
 });
 
 test('公開資料的四個指標（弓箭步）：用上面兩張表的下數算出來一樣', () => {

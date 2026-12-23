@@ -4,8 +4,11 @@
 //   https://github.com/AhmedYasserrr/ALEX-GYM-1 （README 的雲端硬碟連結）
 // 作者沒寫授權條款：只拿來算網站準不準，原始資料不放進 repo（.gitignore 的 datasets/）；怎麼做、結果、限制見 docs/alexgym.md
 // 用法（在專案資料夾）：
-//   node tools/alexgym.mjs 資料夾 [--squat-seconds 2] [--lunge-seconds 4] [--out 報告.md]
-//   資料夾裡：lat_pose_squat.json、lat_pose_lunges.json（側面拍的骨架）、squat.xlsx、lunges.xlsx（評分表）
+//   node tools/alexgym.mjs 資料夾 [--squat-seconds 2] [--lunge-seconds 4] [--author] [--out 報告.md]
+//   資料夾裡：lat_pose_squat.json、lat_pose_lunges.json（作者算好的側面骨架）、squat.xlsx、lunges.xlsx（評分表）、
+//     own_pose_squat.json、own_pose_lunges.json（12/23 起：網站的 MediaPipe 從作者的影格重算的，有可信度；怎麼做見 docs/alexgym.md）
+//   有 own_pose 的檔就用它：考的是網站自己的 AI；--author 用作者算好的
+//     12/23 以前只有作者的骨架：同一批影格，腳跟離地的誤報 58／205（28%），網站自己的 AI 只有 15／239（6%）
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -21,13 +24,13 @@ import { readXlsx } from './xlsx.mjs';
 // 評分表其他項目（下背中立、屁股往後推、髖膝一起彎、頭往前看、手有沒有晃…）網站沒有在判，不比
 export const EXERCISES = [
     {
-        id: 'squat', name: '深蹲', unit: '下', pose: 'lat_pose_squat.json', labels: 'squat.xlsx', seconds: 2,
+        id: 'squat', name: '深蹲', unit: '下', pose: 'lat_pose_squat.json', own: 'own_pose_squat.json', labels: 'squat.xlsx', seconds: 2,
         checks: [{ column: 'Whole Feet Flat On the Floor', name: '腳掌整個貼地', rule: 'heel', ok: '1' }],
         depth: { column: 'Hips are lower than knees level', name: '屁股低於膝蓋', yes: '1' }
     },
     {
         // 弓箭步評分表的一列是一段，通常左右腳各一下（12/9 看骨架：膝蓋彎兩次）
-        id: 'lunge', name: '弓箭步', unit: '段', pose: 'lat_pose_lunges.json', labels: 'lunges.xlsx', seconds: 4,
+        id: 'lunge', name: '弓箭步', unit: '段', pose: 'lat_pose_lunges.json', own: 'own_pose_lunges.json', labels: 'lunges.xlsx', seconds: 4,
         checks: [{ column: 'Straight back', name: '背打直', rule: 'lean', ok: '0.5' }],
         depth: { column: 'Back knee is just above the floor', name: '後膝接近地面', yes: '0.5' }
     }
@@ -39,7 +42,7 @@ const MAX_GAP = 3;           // 取樣格之間連續沒偵測到人超過這麼
 const MAX_SAMPLES = 5000, MAX_FRAMES = 64, POINTS = 33, MAX_BYTES = 200e6;
 const VIDEO = /^\d{1,5}$/;
 
-// 骨架檔（JSON）→ { samples: [每一下 16 格（每一格 33 點 [x, y, z]，沒偵測到人是 null）或 null（格式不對）], bad（格式不對的下數） } 或 { why }
+// 骨架檔（JSON）→ { samples: [每一下 16 格（每一格 33 點 [x, y, z]，網站重算的多一個可信度；沒偵測到人是 null）或 null（格式不對）], bad（格式不對的下數） } 或 { why }
 // 外面來的檔案可能被改過：每一下、每一格、每個點的形狀和數字都檢查，不對的那一下整個不算（但保留位置，才對得到評分表）
 export function parsePose(text) {
     let data;
@@ -51,27 +54,27 @@ export function parsePose(text) {
     if (!Array.isArray(data) || !data.length || data.length > MAX_SAMPLES) return { why: '要是每一下的陣列（1～' + MAX_SAMPLES + ' 下）' };
     let bad = 0;
     const samples = data.map(sample => {
-        const ok = Array.isArray(sample) && sample.length >= 2 && sample.length <= MAX_FRAMES && sample.every(fr => Array.isArray(fr) && fr.length === POINTS
-            && fr.every(p => Array.isArray(p) && p.length === 3 && p.every(c => typeof c === 'number' && Number.isFinite(c) && Math.abs(c) <= 10)));
+        const ok = Array.isArray(sample) && sample.length >= 2 && sample.length <= MAX_FRAMES && sample.every(fr => fr === null || (Array.isArray(fr) && fr.length === POINTS
+            && fr.every(p => Array.isArray(p) && (p.length === 3 || p.length === 4) && p.every(c => typeof c === 'number' && Number.isFinite(c) && Math.abs(c) <= 10))));
         if (!ok) {
             bad++;
             return null;
         }
         // 33 個點全部是 0：作者那一格沒偵測到人
-        return sample.map(fr => (fr.every(p => p.every(c => c === 0)) ? null : fr));
+        return sample.map(fr => (!fr || fr.every(p => p.every(c => c === 0)) ? null : fr));
     });
     return { samples, bad };
 }
 
 const lerp = (a, b, t) => a.map((p, i) => p.map((c, j) => c + (b[i][j] - c) * t));
-const toRaw = fr => (fr ? fr.map(([x, y, z]) => ({ x, y, z, visibility: 1 })) : null);
+const toRaw = fr => (fr ? fr.map(([x, y, z, visibility = 1]) => ({ x, y, z, visibility })) : null);
 
 // 一下（16 格）→ 網站的錄製檔（重播分析讀的樣子），每秒 30 格：
 //   前面 2.5 秒站直不動（第一個看得到人的格子）：網站要先看到站直的 1 秒才有腳跟的基準，深蹲、弓箭步站直約 2 秒會自動校正
 //   取樣格之間照時間用直線補（這一下 seconds 秒）；中間連續 MAX_GAP 格以上沒偵測到人，那一段當作沒看到人
 //   最後 0.6 秒回到第一格（站直），再停 1.5 秒：作者取樣的段落常常還沒站直就結束，網站要看到站直才算完這一下
-// 捷徑：作者沒寫每一下多久、沒給每個點的可信度：時間用 seconds 估，可信度都當作 1。看不清楚的點網站不會略過，可能比真的使用時多報；
-//   每一下只有 16 格，最深的那一刻可能剛好沒取到，量到的深度會比真的淺一點。拿到原始影片時改成用網站的 MediaPipe 重算
+// 捷徑：作者沒寫每一下多久：時間用 seconds 估。作者的骨架沒有可信度，都當作 1，看不清楚的點網站不會略過（網站重算的有）
+//   每一下只有 16 格，最深的那一刻可能剛好沒取到，量到的深度會比真的淺一點
 // 回傳 null：看得到人的格子不到 2 格
 export function toRecording(sample, { workout, seconds, width = SIZE.width, height = SIZE.height }) {
     const seen = sample.map((fr, i) => (fr ? i : -1)).filter(i => i >= 0);
@@ -97,9 +100,12 @@ export function toRecording(sample, { workout, seconds, width = SIZE.width, heig
 export const columnOf = (header, name) => header.findIndex(h => typeof h === 'string' && h.trim().startsWith(name));
 
 // 一個動作：讀骨架和評分表、每一下丟進網站的算法
-// 回傳 { ex, results: [{ index, video, labels: { 規則: 'ok'|'bad'|null }, depth: true|false|null, items }], skipped: [{ index, why }], videos } 或 { why }
-export async function analyzeExercise(dir, ex, { seconds = ex.seconds, width = SIZE.width, height = SIZE.height } = {}) {
+// author：用作者算好的骨架；不然有網站重算的（ex.own）就用它
+// 回傳 { ex, own（用的是網站重算的）, results: [{ index, video, labels: { 規則: 'ok'|'bad'|null }, depth: true|false|null, items }], skipped: [{ index, why }], videos } 或 { why }
+export async function analyzeExercise(dir, ex, { seconds = ex.seconds, width = SIZE.width, height = SIZE.height, author = false } = {}) {
     const files = {};
+    const own = !author && await stat(join(dir, ex.own)).then(st => st.isFile(), () => false);
+    if (own) ex = { ...ex, pose: ex.own };
     for (const key of ['pose', 'labels']) {
         const path = join(dir, ex[key]);
         let st;
@@ -149,7 +155,7 @@ export async function analyzeExercise(dir, ex, { seconds = ex.seconds, width = S
         const d = row[depthCol];
         results.push({ index: k, video, labels, depth: d === ex.depth.yes ? true : d === '0' ? false : null, items: r.reps });
     }
-    return { ex, results, skipped, videos: new Set(results.map(r => r.video).filter(Boolean)).size };
+    return { ex, own, results, skipped, videos: new Set(results.map(r => r.video).filter(Boolean)).size };
 }
 
 // 1. 每一下數到幾下：{ 0: n, 1: n, 2: n, '3+': n }
@@ -184,9 +190,9 @@ export function checkRows(set) {
 }
 
 // 深蹲「腳跟離地」的門檻改成幾 %（只是試算）：每一下的特徵（持續 0.4 秒的最大值）超過門檻，就是規則會報的（js/analysis/features.js：同一個量法）
-// 12/9 看過一下誤報的影格：蹲到最低時腳掌是平的，是 MediaPipe 把腳跟的點往上估了約 22%（docs/alexgym.md）
+// 12/23 用網站自己的 AI 重算以後，14% → 12%（js/analysis/form.js 的 HEEL）
 export const HEEL_LIMIT = Math.round(FORM_RULES.squat.find(r => r.id === 'heel').why.limit);
-export const HEEL_TRIALS = [HEEL_LIMIT, 20, 25, 30];
+export const HEEL_TRIALS = [10, HEEL_LIMIT, 14, 17, 20];
 export function heelTrials(set) {
     const list = set.results.filter(r => judged(r) && r.labels.heel);
     const peak = r => Math.max(-Infinity, ...r.items.map(it => (it.features && Number.isFinite(it.features.heel) ? it.features.heel : -Infinity)));
@@ -256,7 +262,7 @@ export function reportLines(sets, { seconds }) {
     for (const s of sets) {
         lines.push(s.ex.name + '：' + s.results.length + ' ' + s.ex.unit + '（' + s.videos + ' 段側面影片）'
             + (s.skipped.length ? '，跳過 ' + s.skipped.length + ' ' + s.ex.unit + '（' + [...new Set(s.skipped.map(x => x.why))].join('、') + '）' : '')
-            + '；每一' + s.ex.unit + '作者取樣 16 格，照 ' + seconds[s.ex.id] + ' 秒一' + s.ex.unit + '補成每秒 ' + FPS + ' 格。');
+            + '；每一' + s.ex.unit + '作者取樣 16 格，照 ' + seconds[s.ex.id] + ' 秒一' + s.ex.unit + '補成每秒 ' + FPS + ' 格。骨架：' + (s.own ? '網站的 MediaPipe 從影格重算的' : '作者算好的') + '。');
     }
     lines.push('', '## 1. 評分表的每一列網站數到幾下', '', '深蹲一列是一下；弓箭步一列是一段，通常左右腳各一下。', '',
         '| 動作 | 評分表的列數 | 數到 0 下 | 1 下 | 2 下 | 3 下以上 |', '|---|---|---|---|---|---|');
@@ -304,6 +310,7 @@ export async function main(args) {
     let out = null;
     const seconds = Object.fromEntries(EXERCISES.map(e => [e.id, e.seconds]));
     const paths = [];
+    let author = false;
     for (let i = 0; i < args.length; i++) {
         const flag = /^--(squat|lunge)-seconds$/.exec(args[i]);
         if (flag) {
@@ -316,18 +323,20 @@ export async function main(args) {
             seconds[flag[1]] = v;
         } else if (args[i] === '--out') {
             out = args[++i];
+        } else if (args[i] === '--author') {
+            author = true;
         } else {
             paths.push(args[i]);
         }
     }
     if (paths.length !== 1 || out === undefined) {
-        console.error('用法：node tools/alexgym.mjs 資料夾 [--squat-seconds 2] [--lunge-seconds 4] [--out 報告.md]（資料怎麼下載見 docs/alexgym.md）');
+        console.error('用法：node tools/alexgym.mjs 資料夾 [--squat-seconds 2] [--lunge-seconds 4] [--author] [--out 報告.md]（資料怎麼下載見 docs/alexgym.md）');
         process.exitCode = 1;
         return;
     }
     const sets = [];
     for (const ex of EXERCISES) {
-        const s = await analyzeExercise(paths[0], ex, { seconds: seconds[ex.id] });
+        const s = await analyzeExercise(paths[0], ex, { seconds: seconds[ex.id], author });
         if (s.why) console.error(ex.name + '：' + s.why);
         else sets.push(s);
     }

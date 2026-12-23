@@ -167,6 +167,31 @@ async function folder({ squat, squatRows, lunge, lungeRows }) {
     return dir;
 }
 
+test('ALEX-GYM-1：有網站自己重算的骨架（own_pose_squat.json）就用它，看不清楚的點照它的可信度略過；--author 用作者的', async () => {
+    // 作者的骨架：腳跟往上移 30%；網站重算的：腳跟沒動，第 2 格沒偵測到人，腳跟的點有時看不清楚
+    const seen = (l, v = 1) => l.map(p => [...p, v]);
+    const own = sample('squat').map((f, i) => (i === 1 ? null : seen(f)));
+    const dir = await folder({ squat: [sample('squat', 0.3)], squatRows: [squatRow(2, 0, 1, 1)] });
+    try {
+        const errors = async options => (await analyzeExercise(dir, EXERCISES[0], { width: W, height: H, ...options })).results.map(r => r.items.map(x => x.errors));
+        assert.deepEqual(await errors(), [[['heel']]], '還沒有重算的：用作者的');
+        await writeFile(join(dir, 'own_pose_squat.json'), JSON.stringify([own]));
+        assert.deepEqual(await errors(), [[[]]]);
+        assert.deepEqual(await errors({ author: true }), [[['heel']]]);
+        const mine = await analyzeExercise(dir, EXERCISES[0], { width: W, height: H });
+        assert.equal(mine.own, true);
+        assert.match(reportLines([mine], { seconds: { squat: 2 } }).join('\n'), /骨架：網站的 MediaPipe 從影格重算的。/);
+        // 重算的腳跟往上移、但是看不清楚（可信度 0.2）：網站不會看
+        const lifted = sample('squat', 0.3).map(f => seen(f)), blurry = lifted.map(f => f.map((p, i) => (i === P.LEFT_HEEL || i === P.RIGHT_HEEL ? [...p.slice(0, 3), 0.2] : p)));
+        await writeFile(join(dir, 'own_pose_squat.json'), JSON.stringify([lifted]));
+        assert.deepEqual(await errors(), [[['heel']]]);
+        await writeFile(join(dir, 'own_pose_squat.json'), JSON.stringify([blurry]));
+        assert.deepEqual(await errors(), [[[]]]);
+    } finally {
+        await rm(dir, { recursive: true, force: true });
+    }
+});
+
 test('ALEX-GYM-1：每一下丟進網站的算法，評分表對到每一下（腳掌貼地 ↔ 腳跟離地、屁股低於膝蓋 ↔ 深度）', async () => {
     const dir = await folder({
         squat: [sample('squat'), sample('squat', 0.3), sample('squat'), [ZERO, ZERO, ...sample('squat').slice(2)].map((f, i) => (i > 2 ? ZERO : f))],
@@ -204,21 +229,21 @@ test('ALEX-GYM-1：報告的每一段（規則對評分、腳跟門檻試算、�
     const squat = {
         ex: EXERCISES[0], skipped: [{ index: 9, why: '骨架的格式不對' }], videos: 2, results: [
             res({ heel: 'bad' }, true, [it(['heel'], 55, 'good', 31)]),
-            res({ heel: 'bad' }, false, [it([], 95, 'close', 12)]),
+            res({ heel: 'bad' }, false, [it([], 95, 'close', 11)]),
             res({ heel: 'ok' }, false, [it(['heel'], 85, 'good', 22)], '4'),
             res({ heel: 'ok' }, false, [it([], 65, 'good', 3)], '4'),
-            // 規則報了、特徵四捨五入剛好是 14.0：現在的門檻要照規則算（和第 2 段一樣）
-            res({ heel: 'ok' }, false, [it(['heel'], 80, 'good', 14)], '4'),
+            // 規則報了、特徵四捨五入剛好是 12.0：現在的門檻要照規則算（和第 2 段一樣）
+            res({ heel: 'ok' }, false, [it(['heel'], 80, 'good', 12)], '4'),
             res({ heel: 'ok' }, true, [], '4'),
             res({ heel: null }, true, [it([], 72)])
         ]
     };
     assert.deepEqual(checkRows(squat), [{ rule: 'heel', name: '腳掌整個貼地', bad: 2, caught: 1, ok: 3, false: 2 }]);
-    assert.equal(HEEL_TRIALS[0], HEEL_LIMIT);
-    assert.equal(HEEL_LIMIT, 14);
+    assert.ok(HEEL_TRIALS.includes(HEEL_LIMIT));
+    assert.equal(HEEL_LIMIT, 12);
     const heel = heelTrials(squat);
-    assert.deepEqual(heel.find(t => t.limit === 14), { limit: 14, bad: 2, caught: 1, ok: 3, false: 2 }, '現在的門檻和規則一樣');
-    assert.deepEqual(heel.find(t => t.limit === 25), { limit: 25, bad: 2, caught: 1, ok: 3, false: 0 });
+    assert.deepEqual(heel.find(t => t.limit === 12), { limit: 12, bad: 2, caught: 1, ok: 3, false: 2 }, '現在的門檻和規則一樣');
+    assert.deepEqual(heel.find(t => t.limit === 20), { limit: 20, bad: 2, caught: 1, ok: 3, false: 1 });
     const depth = depthRows(squat);
     assert.deepEqual([depth[0].n, depth[0].median, depth[0].good], [2, 72, 2], '有數到的才算：屁股低於膝蓋 55°、72°');
     assert.deepEqual([depth[1].n, depth[1].p25, depth[1].median, depth[1].p75, depth[1].good], [4, 80, 85, 95, 3]);
@@ -228,8 +253,8 @@ test('ALEX-GYM-1：報告的每一段（規則對評分、腳跟門檻試算、�
 
     const text = reportLines([squat], { seconds: { squat: 2, lunge: 4 } }).join('\n');
     for (const s of ['深蹲：7 下（2 段側面影片），跳過 1 下（骨架的格式不對）；每一下作者取樣 16 格，照 2 秒一下補成每秒 30 格。',
-        '| 深蹲 | 7 下 | 1 | 6 | 0 | 0 |', '| 深蹲 | 腳掌整個貼地 | 腳跟離地 | 1／2（50%） | 2／3（66.7%） |', '| 14%（現在） | 1／2（50%） | 2／3（66.7%） |',
-        '| 25% | 1／2（50%） | 0／3（0%） |', '| 深蹲 | 屁股低於膝蓋：有 | 2 下 | 55°／72°／72° | 2／2（100%） |', '| 70° | 1／2（50%） | 1／4（25%） |']) {
+        '| 深蹲 | 7 下 | 1 | 6 | 0 | 0 |', '| 深蹲 | 腳掌整個貼地 | 腳跟離地 | 1／2（50%） | 2／3（66.7%） |', '| 12%（現在） | 1／2（50%） | 2／3（66.7%） |',
+        '| 20% | 1／2（50%） | 1／3（33.3%） |', '| 深蹲 | 屁股低於膝蓋：有 | 2 下 | 55°／72°／72° | 2／2（100%） |', '| 70° | 1／2（50%） | 1／4（25%） |']) {
         assert.ok(text.includes(s), '報告裡要有：' + s);
     }
 });
