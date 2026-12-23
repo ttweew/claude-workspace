@@ -144,7 +144,7 @@ test('成績單：沒有內夾的是藍色（不知道蹲多深，不算「做�
 
 test('下次先改哪一件事、教練建議：有內夾先說膝蓋；都好就說換側身還看得到什麼，不說「只數得出次數」', () => {
     const facts = items => coachFacts(sum(items), null);
-    assert.deepEqual(topFix(facts(BAD), BAD), { kind: 'fix', title: '膝蓋往外打開', why: '第 2、4 下：膝蓋往內夾了，往腳尖的方向打開。' });
+    assert.deepEqual(topFix(facts(BAD), BAD), { kind: 'fix', title: '膝蓋往外打開', why: '第 2、4 下：膝蓋往內夾了，往腳尖的方向打開。', id: 'cave' });
     const fix = topFix(facts(GOOD), GOOD);
     assert.equal(fix.title, '下一組側身做');
     assert.ok(fix.why.startsWith('膝蓋都沒有往內夾。'), fix.why);

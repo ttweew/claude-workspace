@@ -11,6 +11,7 @@ import { averagePhases, savedPhases, phasesText } from './phases.js';
 import { sidesOf } from './sides.js';
 import { rateChanged } from './progress.js';
 import { lastWord } from './set-number.js';
+import { learnedIn } from './learned.js';
 
 const KEY = 'workoutHistory';
 const MAX = 50;
@@ -49,6 +50,8 @@ export function summarize(workoutId, items, startMs, endMs) {
     }
     const s = { workout: workoutId, date: startMs, minutes: Math.max(0, (endMs - startMs) / 60000), count: items.length, clean, errors };
     if (Object.keys(peaks).length) s.peaks = peaks;
+    const learned = learnedIn(workoutId, items);      // 前面有錯、後來就改過來的（12/24）
+    if (learned.length) s.learned = learned;
     if (w.kind === 'hold') {
         // 無條件捨去：和鏡頭畫面上的秒數、每一次的提示（「撐了 0:12」）一樣，12.6 秒不會在總結變成 13 秒
         s.seconds = items.map(h => Math.floor(h.seconds));

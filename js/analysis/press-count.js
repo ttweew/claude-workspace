@@ -52,6 +52,7 @@ const LOOSE = 0.5;
 
 const near = (q, edge) => Number.isFinite(q?.x) && Number.isFinite(q.y) && q.x >= -edge && q.x <= 1 + edge && q.y >= -edge && q.y <= 1 + edge;
 const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
+const lastOf = list => list[list.length - 1];      // 不用 .at(-1)：iOS 15.4 以前沒有
 const middle = list => [...list].sort((a, b) => a - b)[list.length >> 1];
 const range = list => Math.max(...list) - Math.min(...list);
 
@@ -131,11 +132,11 @@ export class PressCounter {
     // 只和這一下裡面的最高、最低比，不看撐直的高度：那個量錯時，側面拍的手肘才不會跟著數不到
     // 最多往回看 MAX_REP_MS：趴著往後挪、手機被移動以後，以前比較高的那一格不會一直留著，後面每一下都數不到（12/23）
     stillLow(from) {
-        const last = this.track.length ? this.track.at(-1).t : 0;
+        const last = this.track.length ? lastOf(this.track).t : 0;
         const v = this.track.filter(x => x.t >= Math.max(from, last - MAX_REP_MS)).map(x => x.height);
         if (v.length < 3) return false;
         const high = Math.max(...v), low = Math.min(...v);
-        return high - low > PRESS.DROP * high && v.at(-1) - low < PRESS.BACK * (high - low);
+        return high - low > PRESS.DROP * high && lastOf(v) - low < PRESS.BACK * (high - low);
     }
 
     // from（毫秒）以後，肩膀有沒有再往下過；量得到的格子太少時不知道（true：不擋）
@@ -153,12 +154,12 @@ export class PressCounter {
         const out = { ratio: null, posed: false, rep: null };
         const now = pressPoints(landmarks, aspect);
         if (!now) return out;
-        if (this.track.length && timeMs - this.track.at(-1).t > LOST_MS) this.clearLow();
+        if (this.track.length && timeMs - lastOf(this.track).t > LOST_MS) this.clearLow();
         this.recent.push({ ...now, t: timeMs });
         while (this.recent[0].t <= timeMs - SMOOTH_MS) this.recent.shift();
         const avg = key => mean(this.recent.map(r => r[key]));
         // step：這一格代表多久（和上一格隔多久；第一格不知道，算每秒 30 格的）
-        const step = this.track.length ? Math.max(0, Math.min(STEP_MS, timeMs - this.track.at(-1).t)) : 33;
+        const step = this.track.length ? Math.max(0, Math.min(STEP_MS, timeMs - lastOf(this.track).t)) : 33;
         const row = { t: timeMs, step, height: avg('height'), wrist: avg('wrist'), shoulder: avg('shoulder'), legs: now.legs, flat: now.flat };
         // 這一格手是不是撐在地上（用這一格自己的高度當單位）
         row.floor = row.height > 0 && onFloor([row], row.height);

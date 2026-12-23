@@ -1,8 +1,10 @@
 # 每次推送、每個 PR 都自動跑一次測試（tests/ 資料夾），結果顯示在 GitHub 的 Actions 頁面和 PR 上
 name: Tests
 
+# PR 的分支由 pull_request 跑就好（12/24）：以前每次推送都跑兩遍一樣的
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -41,8 +43,14 @@ jobs:
 
   # 瀏覽器端到端測試（tests/browser/，10/30）：真的 Chromium 打開網站，鏡頭、AI 換成假的（合成資料，不用連 MediaPipe）
   # Playwright、axe-core 只在這裡臨時下載，專案本身還是不用安裝套件
-  browser:
+  # 分三組同時跑（12/24）：160 項一個一個跑要 40 分鐘，分開約 15 分鐘。每一組裡面還是一個檔案一個檔案跑，跟時間有關的測試才不會互相影響
+  browser-part:
+    name: browser ${{ matrix.part }}/3
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -50,4 +58,12 @@ jobs:
           node-version: 22
       - run: npm install --no-save playwright@1.63.0 axe-core@4.14.0
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - run: node --test --test-concurrency=1 --test-shard=${{ matrix.part }}/3 tests/browser/*.test.mjs
+
+  # 三組都過才算過：名字還是 browser，合併前看的一樣是 test、rules、browser 三個
+  browser:
+    needs: browser-part
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.browser-part.result }}" = success

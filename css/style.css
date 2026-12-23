@@ -1259,6 +1259,17 @@ h2 {
     stroke-linecap: round;
     opacity: 0.5;
 }
+/* 椅子、牆、門框、桌子（js/ui/figures.js 的練習）：比人暗，不搶眼 */
+.demo-props {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.demo-chip[hidden] {
+    display: none;
+}
 .demo-bones {
     fill: none;
     stroke: var(--accent);
@@ -3052,6 +3063,97 @@ code {
     #placeGuide:not([hidden]) { opacity: 0; }
 }
 #stage.placing :is(#hud, #labels, #banner, #formTip) {
+    visibility: hidden;
+}
+/* 課表先暖身（12/24，js/ui/warm-card.js）：影像上面蓋一張大卡片（這時候不用看自己），名稱和火柴人越大越好，站在 2～3 公尺外才看得到
+   角度、課表的小卡片先收起來；次數框留著，倒數這一個動作剩幾秒 */
+#warmCard {
+    position: absolute;
+    top: calc(max(8px, env(safe-area-inset-top)) + 104px);
+    right: max(8px, env(safe-area-inset-right));
+    bottom: calc(var(--view-bottom, 0px) + 8px);
+    left: max(8px, env(safe-area-inset-left));
+    display: flex;
+    flex-direction: column;
+    padding: 8px 16px 16px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: rgba(15, 17, 19, 0.92);
+    text-align: center;
+}
+#warmCard[hidden] {
+    display: none;
+}
+#warmCard p {
+    margin: 0;
+}
+.warm-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+}
+.warm-step {
+    color: var(--muted-2);
+    font-size: 16px;
+}
+.warm-skip {
+    min-height: 44px;
+    margin-right: -12px;
+    padding: 0 12px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 16px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+}
+.warm-name {
+    font-size: clamp(28px, min(11vw, calc(var(--vh) * 0.06)), 64px);
+    font-weight: 800;
+    line-height: 1.2;
+}
+.warm-art {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    background: none;
+}
+.warm-how {
+    align-self: center;
+    max-width: 24em;
+    font-size: clamp(18px, calc(var(--vh) * 0.028), 28px);
+    text-wrap-style: balance;
+}
+/* 橫拿：火柴人在左邊、字在中間，右下角留給倒數的圈 */
+@media (orientation: landscape) {
+    #warmCard {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto auto 1fr;
+        column-gap: 16px;
+        padding: 8px 16px;
+        text-align: left;
+    }
+    .warm-art {
+        grid-area: 1 / 1 / -1 / 2;
+        height: 100%;
+    }
+    .warm-top { grid-area: 1 / 2; }
+    .warm-name { grid-area: 2 / 2; }
+    .warm-how {
+        grid-area: 3 / 2;
+        align-self: start;
+        max-width: calc(100% - var(--ring, 0px));
+        margin-top: 8px !important;
+    }
+    .warm-name {
+        font-size: clamp(28px, min(5vw, calc(var(--vh) * 0.11)), 64px);
+    }
+}
+#stage.warming :is(#activity, #labels, #banner, #formTip, .hud-side > .metric:not(#hudRepsBox)) {
     visibility: hidden;
 }
 #stage.placing #poseStatus {

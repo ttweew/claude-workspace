@@ -69,6 +69,7 @@ export const FACING = 0.34;
 
 const clear = q => !!q && q.visibility >= MIN_VISIBILITY && Number.isFinite(q.x) && Number.isFinite(q.y);
 const mean = v => v.reduce((a, b) => a + b, 0) / v.length;
+const lastOf = v => v[v.length - 1];                 // 不用 .at(-1)：iOS 15.4 以前沒有
 
 // 一格的點（33 點，網站的 pose.landmarks 或錄製檔的原始點）→ 畫面高度、寬度的比例（畫面座標往下是正的）：
 //   { hip（兩邊屁股的 y 平均）, torso（屁股離肩膀多高）, wide（肩膀多寬）, leg（屁股離腳踝多高） }
@@ -114,7 +115,7 @@ export class FrontCounter {
 
     // 現在這一格有沒有正對手機（FACING）。aspect：畫面的寬 ÷ 高（座標是畫面寬、高的比例，要換成一樣的單位才能比）
     facing(aspect) {
-        const row = this.track.at(-1);
+        const row = lastOf(this.track);
         return !!row && this.leg > 0 && row.wide * aspect >= FACING * this.leg;
     }
 
@@ -129,7 +130,7 @@ export class FrontCounter {
         const out = { ratio: null, rep: null };
         const now = landmarks ? hipPoints(landmarks) : null;
         if (!now) return out;
-        if (this.track.length && timeMs - this.track.at(-1).t > LOST_MS) this.reset();
+        if (this.track.length && timeMs - lastOf(this.track).t > LOST_MS) this.reset();
         const row = this.push(now, timeMs);
         if (!(this.leg > 0)) return out;
         if (this.standing(row)) {
@@ -170,7 +171,7 @@ export class FrontCounter {
         if (row.leg === null) return;
         const first = legs.length ? legs[0].t : row.t;
         // 剛開始還沒有半秒的資料時每一格都記，才能快一點開始數
-        if (row.t - first < 2 * KNOW_MS || row.t - legs.at(-1).t >= TALL_STEP_MS) {
+        if (row.t - first < 2 * KNOW_MS || row.t - lastOf(legs).t >= TALL_STEP_MS) {
             legs.push(row);
             while (legs[0].t < row.t - TALL_MS) legs.shift();
             if (legs.length > 4 && row.t - first >= KNOW_MS) this.tall = [...legs].sort((a, b) => a.leg - b.leg)[Math.floor(legs.length * 0.95)];

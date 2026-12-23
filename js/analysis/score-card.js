@@ -8,6 +8,7 @@ import { FRONT_HOLD_TEXT, KNEES_OK_TEXT, hasKnees } from './front-count.js';
 import { changed } from './progress.js';
 import { setNumber, lastWord } from './set-number.js';
 import { amountOf } from './sets.js';
+import { followUp } from './follow-up.js';
 
 // 每一下在圓環上的一格：一個字母（存進運動紀錄用，以前的紀錄也畫得出圓環）
 //   g 做對、c 再改一點（有錯誤，或再低一點就到位）、s 太淺、f 只數次數（看不到姿勢）；棒式一次一格：g 做對、c 有錯誤、f 只計時
@@ -93,7 +94,12 @@ export function setText(s, earlier) {
 }
 // 和以前比的一句話。earlier：這一次以前的全部紀錄（舊的在前面）；幾分鐘前剛做完的叫「上一組」（set-number.js）
 //   record：是不是目前最好的一次
+//   上次要改的這次改好了（12/24，follow-up.js）：接在後面；做得比較少但是改好了，用「但是」：動作做好比多做幾下要緊
 export function news(s, earlier) {
+    const n = compared(s, earlier), better = n.trend === 'first' ? '' : followUp(s, earlier);
+    return better ? { ...n, text: n.text + (n.trend === 'down' ? '，但是' : '，') + better } : n;
+}
+function compared(s, earlier) {
     const w = WORKOUTS[s.workout], hold = w.kind === 'hold', unit = hold ? ' 秒' : ' 下';
     const same = earlier.filter(x => x.workout === s.workout);
     if (!same.length) return { trend: 'first', record: false, text: '第一次做' + w.name + '，下次就有得比了' };

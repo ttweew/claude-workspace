@@ -74,7 +74,7 @@ test('手機上的數字表一格一行，不會擠成直的；詳細分析全�
     }).map(cell => cell.textContent));
     assert.deepEqual(wrapped, []);
     const rows = await page.$$eval('#analysisRows > details', list => list.filter(d => !d.hidden).map(d => { d.open = true; return [d.querySelector('summary > span').textContent, d.querySelector('.rs-val').textContent]; }));
-    assert.deepEqual(rows.map(r => r[0]), ['這次的數字', '每一下的圖表', '節奏', '身體晃動', 'AI 怎麼判的']);
+    assert.deepEqual(rows.map(r => r[0]), ['怎麼練', '這次的數字', '每一下的圖表', '節奏', '身體晃動', 'AI 怎麼判的']);
     assert.ok(rows.every(r => r[1].length > 0 && r[1].length <= 10), '右邊是短短的結果：' + JSON.stringify(rows));
     await page.waitForTimeout(200);
     // 打開之後圖照那一列的寬度重畫（收著的時候量不到寬度）

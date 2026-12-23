@@ -150,6 +150,7 @@
                         <p id="rsNews" class="rs-news" hidden><span id="rsNewsText"></span></p>
                         <section id="rsFix" class="rs-fix" aria-labelledby="rsFixHead" hidden>
                             <h4 id="rsFixHead"></h4>
+                            <button id="rsHow" type="button" class="rs-how" hidden>怎麼練</button>
                             <p id="rsFixTitle" class="rs-fix-title"></p>
                             <p id="rsFixWhy" class="rs-fix-why"></p>
                         </section>
@@ -162,6 +163,8 @@
                 </div>
                 <!-- 詳細分析：和首頁的成績單一樣，一列一種，右邊是短短的結果，點開看完整的一句（同一個錄製檔兩邊寫的一字不差） -->
                 <div id="analysisRows" class="rs-rows" hidden>
+                    <!-- 怎麼練（12/24，js/analysis/drills.js、js/ui/drill-card.js）：和首頁的成績單同一個 -->
+                    <details class="rs-row" id="rowDrill" hidden><summary><span>怎麼練</span><span class="rs-val"></span></summary><div id="drillBox" class="drill"></div></details>
                     <details class="rs-row" id="rowNumbers"><summary><span>這次的數字</span><span class="rs-val"></span></summary><p id="squatSummary" class="fluency"></p></details>
                     <!-- 每一下的圖表（10/27，js/ui/rep-chart.js）：每下幾秒、棒式每一次撐幾秒；和首頁的運動總結同一套 -->
                     <details class="rs-row" id="rowReps"><summary><span id="rowRepsName">每一下的圖表</span><span class="rs-val"></span></summary><div id="repChart" class="rep-chart" hidden></div></details>

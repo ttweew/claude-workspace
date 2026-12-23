@@ -105,6 +105,7 @@ test('智慧課表換到下一個動作：手機和位置都要重新擺，框�
         await page.addInitScript(() => {
             localStorage.setItem('workoutGoals', JSON.stringify({ squat: 3, pushup: 3 }));
             localStorage.setItem('planPicks', JSON.stringify(['squat', 'pushup']));
+            localStorage.setItem('planWarm', '0');
         });
         await page.goto(site.base + 'index.html');
         await ready(page);

@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { demoLandmarks } from '../helpers.mjs';
+import { P } from '../../js/skeleton/landmarks.js';
 
 // 網站的資料夾：預設是這個專案；SITE_ROOT 可以換成別的資料夾（例如改之前的程式，比較改前改後）
 export const ROOT = normalize(process.env.SITE_ROOT || join(dirname(fileURLToPath(import.meta.url)), '..', '..'));
@@ -116,6 +117,17 @@ export function rep(id, { half = 30, hold = 0, rest = 30, move, yaw = 0, edit } 
         { id, depth: 0, frames: rest, yaw, edit }
     ];
 }
+
+// 上身太前傾（給 rep 的 edit）：上半身（肩膀以上、手）繞著髖部往前轉幾度；28 度時蹲到一半以下就會說「上身太前傾」
+export const leaning = degrees => lm => {
+    const hx = (lm[P.LEFT_HIP].x + lm[P.RIGHT_HIP].x) / 2 * 640, hy = (lm[P.LEFT_HIP].y + lm[P.RIGHT_HIP].y) / 2 * 480;
+    const r = Math.sign(lm[P.LEFT_FOOT_INDEX].x - lm[P.LEFT_HEEL].x) * degrees * Math.PI / 180;
+    return lm.map((p, k) => {
+        if (k > P.RIGHT_THUMB) return p;
+        const dx = p.x * 640 - hx, dy = p.y * 480 - hy;
+        return { ...p, x: (hx + dx * Math.cos(r) - dy * Math.sin(r)) / 640, y: (hy + dx * Math.sin(r) + dy * Math.cos(r)) / 480 };
+    });
+};
 
 // 假的 MediaPipe：第一次偵測時開始算時間，每 1000/30 毫秒換下一格；排完了就是「沒有人」
 //   self.__fakeUsed：網站真的拿到的每一格 [第幾格, 時間]（測試用 usedFrames() 讀，在 node 照一樣的格子重算）

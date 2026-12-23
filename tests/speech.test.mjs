@@ -1,8 +1,10 @@
 // 說話規則（js/ui/speech-plan.js）、語音模式的記憶（js/ui/voice.js）、計次準確率（js/analysis/session.js）、複製手機資訊（js/ui/phone-info.js）
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SpeechPlan, ErrorStreak, LastingError, speaks, spokenHint, repLine, VOICE_MODES, KINDS, SCORE_PRAISE, framingWords } from '../js/ui/speech-plan.js';
-import { FORM_RULES } from '../js/analysis/form.js';
+import { SpeechPlan, ErrorStreak, DepthStreak, LastingError, speaks, spokenHint, repLine, VOICE_MODES, KINDS, SCORE_PRAISE, framingWords } from '../js/ui/speech-plan.js';
+import { FORM_RULES, cueWords } from '../js/analysis/form.js';
+import { DEPTH_AGAIN } from '../js/analysis/coach.js';
+import { FAST } from '../js/analysis/phases.js';
 import { HANDS_READY, hintCategory, LEGS_BLOCKED, LIE_DOWN, NO_PERSON } from '../js/analysis/framing.js';
 import { LUNGE_CONFIG, PUSHUP_CONFIG, PLANK_CONFIG } from '../js/analysis/workouts.js';
 import { SQUAT_CONFIG } from '../js/analysis/squat.js';
@@ -108,6 +110,35 @@ test('錯誤連續兩下才講；一直錯每 3 下再提醒；改好了重新�
     assert.deepEqual(s.update(['lean']), []);
 });
 
+test('提醒了還是一樣就換說法，第三次請人先做簡單的（12/24）；改好了說「改好了」；說要怎麼做，不說「不要怎樣」', () => {
+    const lean = FORM_RULES.squat.find(r => r.id === 'lean'), sag = FORM_RULES.pushup.find(r => r.id === 'sag');
+    const s = new ErrorStreak(), said = [];
+    for (let n = 1; n <= 11; n++) for (const id of s.update(['lean'])) said.push([n, cueWords(lean, s.times(id))]);
+    assert.deepEqual(said, [[2, '胸口挺起來'], [5, '肚臍對著正前方'], [8, '先蹲淺一點'], [11, '胸口挺起來']]);
+    assert.equal(cueWords(sag, 3), '先跪著做');
+    assert.equal(cueWords(sag, 3, true), '收緊腹部', '已經跪著的人不叫他跪著');
+    // 改好了：要提醒過（連續兩下以上）才說；只錯一下就好了的、還有別的錯的，不說
+    const fixed = lists => { const e = new ErrorStreak(); return lists.map(ids => { e.update(ids); return e.fixed; }); };
+    assert.deepEqual(fixed([['lean'], ['lean'], [], []]), [[], [], ['lean'], []]);
+    assert.deepEqual(fixed([['lean'], [], ['lean'], []]), [[], [], [], []]);
+    // 講得出來的每一句都短、都是「要怎麼做」
+    for (const rule of [...Object.values(FORM_RULES).flat(), FAST]) {
+        const words = [rule.speech, rule.again, rule.easy].filter(Boolean);
+        assert.ok(rule.again && new Set(words).size === words.length, rule.id + ' 要有第二種說法');
+        for (const w of words) assert.ok(w.length <= 10 && !/不要|別/.test(w), w);
+    }
+    for (const w of Object.values(DEPTH_AGAIN)) assert.ok(w.length <= 10 && !/不要|別/.test(w), w);
+});
+
+test('一直不夠低：第 3、6 下換一種說法；做到了說「夠低了」；面對手機那幾下不影響', () => {
+    const d = new DepthStreak(), run = list => list.map(x => d.update(x));
+    assert.deepEqual(run(['close', 'shallow', 'close', 'good', 'good']).map(x => [x.again, x.deep]), [[false, false], [false, false], [true, false], [false, true], [false, false]]);
+    assert.deepEqual(run(['close', 'front', 'good']).map(x => x.deep), [false, false, true]);
+    d.update('close');
+    d.reset();
+    assert.equal(d.update('good').deep, false);
+});
+
 test('棒式：錯誤持續 2 秒才講，沒改每 8 秒再提醒；收起來重新算', () => {
     const e = new LastingError();
     const out = [];
@@ -115,6 +146,17 @@ test('棒式：錯誤持續 2 秒才講，沒改每 8 秒再提醒；收起來�
     assert.deepEqual(out, [['sag', 2000], ['sag', 10000]]);
     assert.deepEqual(e.update(['sag'], 21000), []);       // 收起來之後重新出現：又要等 2 秒
     assert.deepEqual(e.update(['sag'], 23000), ['sag']);
+    // 提醒過、改好的那一格（12/24）：說「改好了」；還沒提醒就好了的不說
+    e.reset();
+    e.update(['sag'], 0);
+    e.update([], 1000);
+    assert.deepEqual(e.fixed, []);
+    for (const t of [2000, 4000, 12000]) e.update(['sag'], t);
+    assert.equal(e.times('sag'), 2, '這一輪提醒了兩次：第二次換一種說法');
+    e.update([], 12100);
+    assert.deepEqual([e.fixed, e.times('sag')], [['sag'], 0]);
+    e.update([], 12200);
+    assert.deepEqual(e.fixed, []);
 });
 
 test('運動中只講短句：站位提示換成短的；網站上每一句站位提示都講得出來', () => {
@@ -144,6 +186,14 @@ test('一下做完講的那一句：次數＋最多一個提醒；只講錯誤�
     assert.deepEqual(repLine('errors', 3, 'close', []), null);
     assert.deepEqual(repLine('errors', 3, 'good', ['胸口挺起來']), { kind: 'form', text: '胸口挺起來' });
     assert.equal(repLine('off', 3, 'good', ['胸口挺起來']), null);
+    // 12/24：改好了、夠低了、換一種說法；還有別的錯先講錯，破紀錄比「改好了」難得
+    const line = (depth, words, more, record = false) => repLine('full', 4, depth, words, null, record, more).text;
+    assert.equal(line('good', [], { fixed: true }), '4 下，改好了');
+    assert.equal(line('good', [], { deep: true }), '4 下，夠低了');
+    assert.equal(line('close', [], { low: '往後坐，像坐椅子' }), '4 下，往後坐，像坐椅子');
+    assert.equal(line('good', ['腳跟踩穩'], { fixed: true }), '4 下，腳跟踩穩');
+    assert.equal(line('good', [], { fixed: true }, true), '4 下，新紀錄');
+    assert.equal(repLine('errors', 4, 'good', [], null, false, { fixed: true }), null);
     // 每一種錯誤都有短句可以講（運動中只講短句）
     for (const rule of Object.values(FORM_RULES).flat()) assert.ok(rule.speech && rule.speech.length <= 10, rule.id);
 });

@@ -11,15 +11,15 @@ export const EXERCISES = [
     { id: 'lunge', name: '弓箭步', metric: '前腳膝蓋角度', cues: ['前腳、後腳的膝蓋都彎到約 90°', '上身保持直立'] }
 ];
 
-// ---------- 姿勢（座標：寬 240、高 180，地面在 y = 162，人面向右邊） ----------
-const FLOOR = 162;
-const L = { thigh: 42, shank: 43, torso: 46, head: 17, upper: 30, fore: 28 };
+// ---------- 姿勢（座標：寬 240、高 180，地面在 y = 162，人面向右邊；js/ui/figures.js 的練習、暖身用同一套） ----------
+export const FLOOR = 162;
+export const L = { thigh: 42, shank: 43, torso: 46, head: 17, upper: 30, fore: 28 };
 const rad = d => d * Math.PI / 180;
-const lerp = (a, b, t) => a + (b - a) * t;
-const add = (p, len, deg) => [p[0] + len * Math.sin(rad(deg)), p[1] - len * Math.cos(rad(deg))];  // deg：0 朝上、90 朝前（右）
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const add = (p, len, deg) => [p[0] + len * Math.sin(rad(deg)), p[1] - len * Math.cos(rad(deg))];  // deg：0 朝上、90 朝前（右）
 
 // 兩節骨頭（大腿＋小腿、上臂＋前臂）：已知兩端，求中間的關節；front：關節往前（右）凸還是往後凸
-function joint(a, c, l1, l2, front) {
+export function joint(a, c, l1, l2, front) {
     const d = Math.min(Math.hypot(c[0] - a[0], c[1] - a[1]), l1 + l2 - 0.01);
     const t = Math.atan2(c[1] - a[1], c[0] - a[0]);
     const k = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
@@ -98,20 +98,23 @@ export const POSES = {
     }
 };
 
-// 一下的節奏（秒）：往下、最低點停一下、往上、起始姿勢停一下；棒式撐 30 秒再從 0 開始
-const DOWN = 1.3, HOLD_BOTTOM = 0.4, UP = 1.3, HOLD_TOP = 0.6;
-const PERIOD = DOWN + HOLD_BOTTOM + UP + HOLD_TOP;
-const PLANK_SECONDS = 30;
+// 一下的節奏（秒）：往下、最低點停一下、往上、起始姿勢停一下
+const PACE = { down: 1.3, low: 0.4, up: 1.3, top: 0.6 };
 const ease = t => t * t * (3 - 2 * t);
-function depthAt(t) {
-    t %= PERIOD;
-    if (t < DOWN) return ease(t / DOWN);
-    t -= DOWN;
-    if (t < HOLD_BOTTOM) return 1;
-    t -= HOLD_BOTTOM;
-    if (t < UP) return 1 - ease(t / UP);
+function depthAt(t, { down, low, up, top }) {
+    t %= down + low + up + top;
+    if (t < down) return ease(t / down);
+    t -= down;
+    if (t < low) return 1;
+    t -= low;
+    if (t < up) return 1 - ease(t / up);
     return 0;
 }
+
+// 每個示範：pose(d) 是姿勢；另外可以有
+//   hold：撐著不動的（棒式），撐幾秒再從 0 開始；pace：不一樣的節奏（慢慢下去）；count：往下時數 1、2、3…（數到 pace.down）
+//   loop：一直重複的動作（踏步、手繞圈），一圈幾秒，pose 拿到的是這一圈的幾分之幾；props：椅子、牆、門框、桌子（不會動的線）
+const EXERCISE_FIGURES = { squat: { pose: POSES.squat }, pushup: { pose: POSES.pushup }, lunge: { pose: POSES.lunge }, plank: { pose: POSES.plank, hold: 30 } };
 
 // ---------- 畫圖 ----------
 const NS = 'http://www.w3.org/2000/svg';
@@ -125,35 +128,40 @@ function el(parent, tag, attrs) {
 
 // 一個示範動畫：svg 是空的 <svg viewBox="0 0 240 180">；setExercise 換動作、start／stop 播放
 // 看不到時不畫（呼叫的地方負責 start／stop）；系統設定「減少動態效果」時停在最低點（棒式停在撐住的樣子）
+// figures：有哪些動作可以放（沒給就是上面四個；練習和暖身是 js/ui/figures.js 的）
 export class DemoFigure {
-    constructor(svg, id) {
+    constructor(svg, id, figures = EXERCISE_FIGURES) {
         this.svg = svg;
+        this.figures = figures;
         this.frame = null;
         this.startTime = null;
         this.reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
         el(svg, 'path', { class: 'demo-floor', d: `M8 ${FLOOR}H232` });
+        this.props = el(svg, 'path', { class: 'demo-props' });
         this.bones = el(svg, 'path', { class: 'demo-bones' });
         this.arc = el(svg, 'path', { class: 'demo-arc' });
         this.head = el(svg, 'circle', { class: 'demo-head', r: 9 });
         this.jointGroup = el(svg, 'g', { class: 'demo-joints' });
-        const chip = el(svg, 'g', { class: 'demo-chip' });
+        const chip = this.chip = el(svg, 'g', { class: 'demo-chip' });
         this.chipBox = el(chip, 'rect', { height: 28, rx: 14 });
         this.chipText = el(chip, 'text', {});
         this.setExercise(id);
     }
 
     setExercise(id) {
-        this.id = POSES[id] ? id : 'squat';
-        this.exercise = EXERCISES.find(e => e.id === this.id);
+        this.id = Object.prototype.hasOwnProperty.call(this.figures, id) ? id : Object.keys(this.figures)[0];
+        this.figure = this.figures[this.id];
+        this.props.setAttribute('d', this.figure.props || '');
         this.jointGroup.replaceChildren();
         this.joints = null;
         this.startTime = null;
-        this.draw(this.id === 'plank' ? 0 : 1, PLANK_SECONDS);
+        const { hold, loop, still = 0.25, count, pace } = this.figure;
+        this.draw(hold ? 0 : loop ? still : 1, hold || (count ? pace.down : undefined));
     }
 
-    // depth：0～1（棒式不用）；seconds：棒式撐了幾秒
+    // depth：0～1（撐著不動的不用；一直重複的是這一圈的幾分之幾）；seconds：撐了幾秒，或往下時數到幾
     draw(depth, seconds) {
-        const pose = POSES[this.id](depth);
+        const pose = this.figure.pose(depth);
         this.bones.setAttribute('d', pose.lines.map(line => 'M' + line.map(p => f(p[0]) + ' ' + f(p[1])).join('L')).join(''));
         if (!this.joints) this.joints = pose.joints.map(() => el(this.jointGroup, 'circle', { r: 3.5 }));
         pose.joints.forEach((p, i) => {
@@ -162,8 +170,11 @@ export class DemoFigure {
         });
         this.head.setAttribute('cx', f(pose.head[0]));
         this.head.setAttribute('cy', f(pose.head[1]));
-        let text, at;
-        if (pose.angle) {
+        let text = '', at;
+        if (this.figure.count) {
+            at = [120, 40];
+            text = seconds ? '數 ' + seconds : '站起來';
+        } else if (pose.angle) {
             const { at: b, from: a, to: c } = pose.angle;
             at = b;
             text = Math.round(angleAt(a, b, c)) + '°';
@@ -175,11 +186,13 @@ export class DemoFigure {
             const p1 = toward(a, 12), p2 = toward(c, 12);
             const cross = (a[0] - b[0]) * (c[1] - b[1]) - (a[1] - b[1]) * (c[0] - b[0]);
             this.arc.setAttribute('d', `M${f(p1[0])} ${f(p1[1])}A12 12 0 0 ${cross > 0 ? 1 : 0} ${f(p2[0])} ${f(p2[1])}`);
-        } else {
+        } else if (this.figure.hold) {
             at = [120, 40];
-            text = '撐住 ' + Math.floor(seconds) + ' 秒';
-            this.arc.setAttribute('d', '');
+            text = (this.figure.word || '撐住') + ' ' + Math.floor(seconds) + ' 秒';
         }
+        if (!pose.angle || this.figure.count) this.arc.setAttribute('d', '');
+        this.chip.toggleAttribute('hidden', !text);
+        if (!text) return;
         // 數字標籤：放在關節上方，不超出圖框
         const w = text.length > 4 ? 92 : 52;
         const x = Math.max(4, Math.min(236 - w, at[0] - w / 2)), y = Math.max(4, at[1] - 44);
@@ -193,10 +206,17 @@ export class DemoFigure {
 
     start() {
         if (this.frame !== null || this.reduceMotion) return;
+        const { hold = 0, loop = 0, still = 0.25, count, pace = PACE } = this.figure;
+        const from = hold ? 0 : loop ? still * loop : pace.down;     // 從最低點開始，和靜止的畫面接得上
         const tick = now => {
-            if (this.startTime === null) this.startTime = now - (this.id === 'plank' ? 0 : DOWN * 1000);  // 從最低點開始，和靜止的畫面接得上
+            if (this.startTime === null) this.startTime = now - from * 1000;
             const t = (now - this.startTime) / 1000;
-            this.draw(depthAt(t), t % PLANK_SECONDS);
+            if (hold) this.draw(0, t % hold);
+            else if (loop) this.draw((t % loop) / loop);
+            else {
+                const at = t % (pace.down + pace.low + pace.up + pace.top);
+                this.draw(depthAt(t, pace), count ? (at < pace.down + pace.low ? Math.min(pace.down, Math.floor(at) + 1) : 0) : undefined);
+            }
             this.frame = requestAnimationFrame(tick);
         };
         this.frame = requestAnimationFrame(tick);

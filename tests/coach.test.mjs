@@ -20,15 +20,21 @@ test('給教練看的數字：只有數字和動作名稱，沒有日期、時�
     const f = squat([[85, 2, ['lean']], [85, 2, ['lean', 'constructor']], [85, 2], [85, 2], [85, 2]]);
     assert.deepEqual(Object.keys(f).sort(), ['average', 'clean', 'close', 'count', 'errors', 'fatigue', 'front', 'good', 'kind', 'lowest', 'name', 'next', 'rhythm', 'shallow', 'similarity', 'stability', 'stalls', 'tempo', 'workout'].sort());
     assert.equal(f.front, 0, '沒有正面數的是 0');
-    assert.deepEqual(f.errors, [{ id: 'lean', name: '上身前傾', count: 2 }]);
+    assert.deepEqual(f.errors, [{ id: 'lean', name: '上身前傾', count: 2, learned: true }], '前兩下錯、後三下都對：後來就改過來了');
     assert.equal(f.name, '深蹲');
     assert.equal(coachFacts(summarize('free', [{}], 0, 1), null), null);
     assert.equal(coachFacts(null, null), null);
 });
 
 test('固定句子：最常出現的錯誤用畫面上的紅字；只出現 1 下（不到三成）不說', () => {
-    const f = squat([[85, 2, ['lean']], [85, 2, ['lean']], [85, 2, ['lean']], [85, 2], [85, 2], [85, 2]]);
+    const f = squat([[85, 2, ['lean']], [85, 2, ['lean']], [85, 2], [85, 2], [85, 2, ['lean']], [85, 2]]);
     assert.equal(fixedAdvice(f)[0], '「上身前傾」出現 3 下：上身太前傾，胸口挺起來。');
+    // 後來就改過來的（12/24）：說法不一樣，不是叫他「改」，是下次從第一下就注意；還沒改好的錯先說
+    const late = squat([[85, 2, ['lean']], [85, 2, ['lean']], [85, 2, ['lean']], [85, 2], [85, 2], [85, 2]]);
+    assert.deepEqual(late.errors, [{ id: 'lean', name: '上身前傾', count: 3, learned: true }]);
+    assert.equal(fixedAdvice(late)[0], '「上身前傾」出現 3 下，後來就改過來了：下次從第一下就注意。');
+    const both = squat([[85, 2, ['lean']], [85, 2, ['lean']], [85, 2, ['lean']], [85, 2], [85, 2, ['heel']], [85, 2, ['heel']], [85, 2]]);
+    assert.deepEqual(fixedAdvice(both).map(l => l.slice(0, 6)), ['「腳跟離地」', '「上身前傾」']);
     const once = squat([[85, 2, ['lean']], [85, 2], [85, 2], [85, 2], [85, 2], [85, 2]]);
     assert.ok(!fixedAdvice(once).some(l => l.includes('上身前傾')), fixedAdvice(once).join(''));
 });

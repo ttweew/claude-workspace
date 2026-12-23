@@ -6,6 +6,7 @@
 //   3. 先講重要的：課表的下一項 ＞ 站位（看不到人、請往後退、倒數）＞ 動作錯誤 ＞ 次數（鼓勵併在次數那句：「5 下，很好」）
 //   4. 同一種錯誤連續兩下才講（ErrorStreak）：偶爾一下沒做好不用唸；一直錯就每 3 下再提醒一次
 //      棒式沒有「一下」：錯誤持續 2 秒才講，一直沒改每 8 秒再提醒（LastingError）
+//      12/24：再提醒時換一種說法，第三次請人先做簡單一點的（form.js 的 cueWords）；提醒過、改好了就說「改好了」，做的人才知道這樣是對的
 //   5. 在一下做完的空檔講：計次的動作，錯誤和次數都等這一下做完才講（做到一半不插話）
 //   6. 運動中只講短句：畫面上的長句換成短的（spokenHint），一下做完只講「3 下」加一個提醒
 // 使用者可以選三種模式（首頁「語音提示」）：完整、只講錯誤、不講話；不用講的就照舊嗶聲
@@ -76,19 +77,45 @@ export class SpeechPlan {
 // 計次的動作：同一種錯誤連續兩下才講；一直錯就每 3 下再提醒一次（連續第 2、5、8…下），改好了重新算
 export class ErrorStreak {
     constructor() {
-        this.count = new Map();
+        this.reset();
     }
 
     reset() {
-        this.count.clear();
+        this.count = new Map();
+        this.fixed = [];       // 提醒過、這一下沒有了的錯誤（說「改好了」）
     }
 
     // ids：這一下出現過的錯誤代號；回傳這一下做完要講的錯誤（照 ids 的順序）
     update(ids) {
         const next = new Map();
         for (const id of ids) next.set(id, (this.count.get(id) || 0) + 1);
+        this.fixed = [...this.count.keys()].filter(id => this.count.get(id) >= 2 && !next.has(id));
         this.count = next;
         return [...next.keys()].filter(id => (next.get(id) - 2) % 3 === 0);
+    }
+
+    // 這種錯誤這一輪提醒到第幾次（第 2 下是第 1 次、第 5 下是第 2 次）
+    times(id) {
+        return Math.floor(((this.count.get(id) || 0) + 1) / 3);
+    }
+}
+
+// 沒到位（再低一點、太淺）：每一下都會講；連續第 3、6…下換一種說法（again），做到的那一下說「夠低了」（deep）
+export class DepthStreak {
+    constructor() {
+        this.reset();
+    }
+
+    reset() {
+        this.low = 0;
+    }
+
+    // depth：'good'、'close'、'shallow'；面對手機、只數次數的（'front'）看不到深度，不影響
+    update(depth) {
+        if (depth !== 'good' && depth !== 'close' && depth !== 'shallow') return { again: false, deep: false };
+        const deep = depth === 'good' && this.low > 0;
+        this.low = depth === 'good' ? 0 : this.low + 1;
+        return { again: this.low > 0 && this.low % 3 === 0, deep };
     }
 }
 
@@ -104,14 +131,22 @@ export class LastingError {
     reset() {
         this.since = new Map();   // 每種錯誤從什麼時候開始
         this.said = new Map();    // 上次講的時間
+        this.told = new Map();    // 這一輪講過幾次
+        this.fixed = [];          // 提醒過、這一格沒有了的錯誤（說「改好了」）
+    }
+
+    times(id) {
+        return this.told.get(id) || 0;
     }
 
     // ids：這一格畫面上的錯誤；now：毫秒；回傳現在要講的錯誤
     update(ids, now) {
+        this.fixed = [...this.said.keys()].filter(id => !ids.includes(id));
         for (const id of [...this.since.keys()]) {
             if (!ids.includes(id)) {
                 this.since.delete(id);
                 this.said.delete(id);
+                this.told.delete(id);
             }
         }
         const out = [];
@@ -120,6 +155,7 @@ export class LastingError {
             const last = this.said.get(id);
             if (last === undefined ? now - this.since.get(id) >= this.firstMs : now - last >= this.repeatMs) {
                 this.said.set(id, now);
+                this.told.set(id, this.times(id) + 1);
                 out.push(id);
             }
         }
@@ -161,8 +197,9 @@ export function framingWords(name, text, lying = false) {
 //   score（11/14）：這一下的 AI 評分（0～100 的整數）；首頁勾了「每一下也唸 AI 分數」才給，完整語音才唸：「3 下，92 分」
 //   record（12/24）：這一下破紀錄（js/analysis/record.js；做錯的那一下不會有）：「11 下，新紀錄」
 //     有分數時，分數不到 80 就不加「很好」（AI 覺得這一下不太對，規則要連續兩下才提醒：「5 下，15 分，很好」聽起來前後矛盾）
+//   fixed（12/24）：剛才提醒的錯，這一下沒有了：「改好了」；low：「再低一點」講了幾下還是一樣，換成這一句；deep：剛才不夠低、這一下到位了：「夠低了」
 export const SCORE_PRAISE = 80;
-export function repLine(mode, n, depth, errorWords, score = null, record = false) {
+export function repLine(mode, n, depth, errorWords, score = null, record = false, { fixed = false, low = '', deep = false } = {}) {
     const error = errorWords.length ? errorWords[0] : '';
     if (mode === 'errors') return error ? { kind: 'form', text: error } : null;
     if (mode !== 'full') return null;
@@ -170,9 +207,11 @@ export function repLine(mode, n, depth, errorWords, score = null, record = false
     const count = n + ' 下' + (scored ? '，' + score + ' 分' : '');
     if (error) return { kind: 'form', text: count + '，' + error };
     if (record) return { kind: 'count', text: count + '，新紀錄' };
+    if (fixed) return { kind: 'count', text: count + '，改好了' };
     // 正面數的那一下（12/14）：只數次數，不說「很好」（沒判斷姿勢）
     if (depth === 'front') return { kind: 'count', text: count };
-    if (depth === 'close') return { kind: 'count', text: count + '，再低一點' };
-    if (depth === 'shallow') return { kind: 'count', text: count + '，太淺了' };
+    if (depth === 'close') return { kind: 'count', text: count + '，' + (low || '再低一點') };
+    if (depth === 'shallow') return { kind: 'count', text: count + '，' + (low || '太淺了') };
+    if (deep) return { kind: 'count', text: count + '，夠低了' };
     return { kind: 'count', text: n % 5 === 0 && (!scored || score >= SCORE_PRAISE) ? count + '，很好' : count };
 }

@@ -14,10 +14,10 @@
 | 3 | 站起來沒站直、身體偏一邊：研究裡專家會說、App 看不到的 [15] | 沒有 | 看過資料，不做（#205）。偏一邊：人只要斜站 15°，往後坐看起來就偏了腿長的 9%，標「做對」的深蹲十下就有一下這樣，分不出來。沒站直：不到 150° 本來就不算一下，標「做對」的也有 5% 只伸到 155°；留給「測驗模式」要求站直 |
 | 4 | 下去、上來各幾秒，太快太慢當場說：Kaia、Tempo [15] | 每一下幾秒，做完才說 | ✓ 12/24（#205）：每一下分成下去、停、上來。順便發現以前的「每下幾秒」少算三成。快慢不算做錯，只有快到像掉下去才說（[standards.md](standards.md)） |
 | **教得更好** | | | |
-| 5 | 提示的說法：要人注意「往外的效果」比注意自己的身體學得好，而且每次都講才好（Wulf 等人，2010） | 多半在講身體的哪裡 | |
-| 6 | 哪裡弱就給練那裡的動作，每次 5～10 分鐘、一週三次，2～4 週後再測：Amazon Halo | 只說哪裡錯 | |
-| 7 | 開始前暖身、做完收操 | 沒有 | |
-| 8 | 太難就換簡單的版本，要用椅子會先說：Hinge Health、Freeletics | 認得跪姿伏地挺身，不會主動建議 | |
+| 5 | 提示的說法：有一派說，要人注意「往外的效果」比注意自己的身體學得好（Wulf 等人，2010） | 多半在講身體的哪裡 | ✓ 12/24（#207）：查到更新的研究（2024）說平均幾乎沒有差，所以沒有全部換掉；改成講了一次還是一樣，就換另一種說法，改好了說「改好了」（[standards.md](standards.md)） |
+| 6 | 哪裡弱就給練那裡的動作，每次 5～10 分鐘、一週三次，2～4 週後再測：Amazon Halo | 只說哪裡錯 | ✓ 12/24（#207）：成績單多一列「怎麼練」，12 個在家就能做的練習，有會動的示範。提醒了就改好的不給；上次要改的這次改好了，也會說 |
+| 7 | 開始前暖身、做完收操 | 沒有 | ✓ 12/24（#207）：智慧課表先暖身 2 分鐘，可以跳過。收操看過研究，不做：大多沒有用，也不會比較不痠 |
+| 8 | 太難就換簡單的版本，要用椅子會先說：Hinge Health、Freeletics | 認得跪姿伏地挺身，不會主動建議 | ✓ 12/24（#207）：做不到起步的一半、又說快沒力了，就建議簡單的版本；每個練習都寫太難、太簡單怎麼換；要準備椅子的先說 |
 | **練得下去** | | | |
 | 9 | 做完問「還能再做幾下」，拿來排下一組：Tempo、Freeletics | 只看次數和對錯 | ✓ 12/24（#206）：成績單最下面問一題，馬上排下一組做幾下；下次的課表也照這個答案（[standards.md](standards.md)） |
 | 10 | 分組、休息倒數：Peloton | 沒有 | ✓ 12/24（#206）：成績單倒數休息、寫第幾組；智慧課表可以做 1～3 輪，中間自動休息、用講的叫你回來 |
@@ -78,4 +78,4 @@
 
 Tonal 的 [Smart View](https://www.tonal.com/blog/tonal-smart-view/) 和 [Form Feedback](https://www.tonal.com/blog/introducing-form-feedback/)、Hinge Health 的 [動作分析](https://www.businesswire.com/news/home/20251021731830/en/Hinge-Health-unveils-new-AI-powered-care-tools) 和 [怎麼量進步](https://rnd.hingehealth.com/blog/tracking-progress-measuring-movement)、[Peloton IQ](https://www.onepeloton.com/peloton-iq)、[Tempo](https://reviewed.com/health/content/review-tempo-studio-workout-mirror)、[Amazon Halo](https://www.geekwire.com/2021/new-amazon-halo-feature-will-assess-routine-body-movement-offer-exercises-improvement/)、[Freeletics](https://www.freeletics.com/en/blog/posts/coach-feedback/)、[Kemtai](https://kemtai.com/api-integration/)、[Nex](https://radii.co/article/nex-playground-co-founder-ceo-david-lee-interview-beyond-expo-2024)、[AIFLY](https://www.inside.com.tw/article/21711-aigo-interview-aifly)、[連續天數的缺點](https://www.mindtheproduct.com/designing-streaks-for-long-term-user-growth/)：看的是搜尋結果的摘要。
 
-Wulf G, Chiviacowsky S, Schiller E, Ávila LTG. Frequent external-focus feedback enhances motor learning. *Frontiers in Psychology*. 2010;1:190. doi:10.3389/fpsyg.2010.00190（讀過全文；做的是足球擲球入場，不是深蹲）。
+第 5 項的出處（後來 2024 年的重算說平均沒有差，見 [standards.md](standards.md)「提示怎麼說」）：Wulf G, Chiviacowsky S, Schiller E, Ávila LTG. Frequent external-focus feedback enhances motor learning. *Frontiers in Psychology*. 2010;1:190. doi:10.3389/fpsyg.2010.00190（讀過全文；做的是足球擲球入場，不是深蹲）。

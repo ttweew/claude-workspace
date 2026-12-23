@@ -33,12 +33,12 @@ import { isWakeLockSupported, isScreenKeptOn, keepScreenOn, allowScreenOff } fro
 import { getWorkout, onWorkoutChange, setWorkoutLocked, formatSeconds, setWorkout, onWorkoutLock, isWorkout, WORKOUTS } from '../analysis/workouts.js';
 import { WorkoutTracker } from '../analysis/tracker.js';
 import { BalanceMeter, balanceOf, BALANCE } from '../analysis/balance.js';
-import { errorShort, errorRule, whyText, unjudgedRules } from '../analysis/form.js';
+import { canSee, cueWords, errorShort, errorRule, whyText, unjudgedRules } from '../analysis/form.js';
 import { makeSnapshot, addSnapshot, loadSnapshots } from '../analysis/validate.js';
 import { setupCloudPanel } from '../ui/cloud-panel.js';
 import { setupGrowth } from '../ui/growth-chart.js';
 import { setupCoach } from '../ui/coach-view.js';
-import { coachFacts, topFix } from '../analysis/coach.js';
+import { coachFacts, topFix, DEPTH_AGAIN } from '../analysis/coach.js';
 import { bestBefore, marksOf, savedMarks, savedScore, shortFatigue, shortFluency, shortStability, shortAi } from '../analysis/score-card.js';
 import { setupScoreCard, setupLastCard, setRow as setRowOf } from '../ui/score-card.js';
 import { setupNextSet } from '../ui/next-set.js';
@@ -68,7 +68,7 @@ import { ActivityMeter, ActivityDisplay, ACTIVITY_NAMES, hasActivityModel } from
 import { AutoSwitch, dropRecounted } from '../analysis/auto-mode.js';
 import { RaiseHand, HOLD_MS, SHOW_AFTER_MS } from '../analysis/gesture.js';
 import { Voice, loadVoiceMode } from '../ui/voice.js';
-import { SpeechPlan, ErrorStreak, LastingError, speaks, spokenHint, framingWords, repLine } from '../ui/speech-plan.js';
+import { SpeechPlan, ErrorStreak, DepthStreak, LastingError, speaks, spokenHint, framingWords, repLine } from '../ui/speech-plan.js';
 import { setupVoicePick } from '../ui/voice-pick.js';
 import { LightMeter, averageLuma } from '../analysis/light.js';
 import { setupOffline, forgetAiFiles } from '../platform/offline.js';
@@ -84,10 +84,14 @@ import { setupGoalPick } from '../ui/goal-pick.js';
 import { loadGoals, HoldCaller, repGoalText, goalLabel } from '../analysis/goal.js';
 import { repGauge, holdGauge } from '../analysis/depth-gauge.js';
 import { PlanRun, stepSpeech, restSpeech, soonSpeech } from '../analysis/plan.js';
+import { WarmUp } from '../analysis/warmup.js';
+import { setupWarmCard } from '../ui/warm-card.js';
 import { setupPlanCard } from '../ui/plan-card.js';
 import { shareText } from '../analysis/share-text.js';
 import { shareOrCopy } from '../ui/share.js';
 import { cardPlan } from '../analysis/share-card.js';
+import { pickDrill } from '../analysis/drills.js';
+import { setupDrillRow } from '../ui/drill-card.js';
 import { setupShareDialog } from '../ui/share-dialog.js';
 import { TestBar } from '../ui/test-bar.js';
 import { setupLibraryPanel } from '../ui/library-panel.js';
@@ -253,6 +257,7 @@ const voice = new Voice(() => sound.level);  // 講話（站位、倒數、動�
 const speech = new SpeechPlan(voice);
 voice.onIdle = () => speech.tick(performance.now());
 const errorStreak = new ErrorStreak();    // 計次的動作：同一種錯誤連續兩下才講
+const depthStreak = new DepthStreak();    // 一直不夠低：換一種說法；夠低了說一聲（12/24）
 const fatigueWatch = new FatigueWatch();  // 疲勞提醒（10/28）：每組最多一次
 const lastingError = new LastingError();  // 棒式：錯誤持續 2 秒才講
 let voiceMode = loadVoiceMode();          // 首頁「語音提示」：完整、只講錯誤、不講話
@@ -307,7 +312,14 @@ function answerVoice(intent, text) {
         case 'time': reply = countReply(workout, lastCount, currentGoal()); break;
         case 'report': reply = reportReply(workout, tracker.items, errorShort); break;
         case 'help': reply = HELP_TEXT; break;
-        case 'skip': reply = skipRest() ? stepSpeech(plan.step, false) : '現在沒有在休息'; break;
+        case 'skip':
+            // 跳過了就會自己講下一項做什麼（skipRest），不用再回答一次
+            if (skipRest()) {
+                flashGesture('🎤 ' + text + ' → 好');
+                return;
+            }
+            reply = '現在沒有在休息';
+            break;
         case 'repeat': reply = lastVoiceReply || '我還沒說過話'; break;
         case 'record': reply = voiceRecord(intent.on); break;
         case 'shadow': reply = voiceShadow(intent.on); break;
@@ -1200,7 +1212,7 @@ function showResult(result, now) {
         hud.update(landmarks, anglesHidden(processed) ? {} : angles, processed.near);
         // 依拍到的部位提示怎麼站，全身入鏡時顯示綠色「已偵測到全身」
         const framed = readyHint(framing.update(framingAdvice(landmarks, processed.width / processed.height), now), !!tracker.counter && tracker.counter.posed === true);
-        const hint = resting ? RESTING : framed;
+        const hint = resting ? awayHint() : framed;
         // 運動模式：站位沒問題時，換成計算次數的提示（例如正面拍時請側身、伏地挺身請趴下）
         const counting = workout;
         const prompt = showCount(tracked);
@@ -1227,7 +1239,8 @@ function showResult(result, now) {
         const hint = framing.update(NO_PERSON, now);
         watchFrame({ person: false }, now);
         if (plan && plan.resting(now)) {
-            setPoseStatus(RESTING.text, RESTING.kind);      // 走開喝水：不叫他回來、不逼逼叫
+            const hint = awayHint();
+            setPoseStatus(hint.text, hint.kind);      // 走開喝水：不叫他回來、不逼逼叫
         } else {
             const told = placeTick(hint, null, null, now) || hint;
             showHint(told.text, told.kind, now);
@@ -1457,7 +1470,8 @@ function planAdvance() {
     return true;
 }
 // 輪和輪中間的休息（12/24）：不提醒站位、不數，次數框倒數；人可以走開喝水。剩 10 秒講下一項是什麼，時間到講「開始」
-const RESTING = { text: '休息中', kind: 'ok' };
+const RESTING = { text: '休息中', kind: 'ok' }, WARMING = { text: '暖身中', kind: 'ok' };
+const awayHint = () => (plan.warming ? WARMING : RESTING);
 function showRest(left) {
     gauge.number(formatSeconds(left));
     if (hudRepsName.textContent !== '休息') hudRepsName.textContent = '休息';
@@ -1466,8 +1480,38 @@ function showRest(left) {
     gauge.show({ fill: left / plan.step.rest, tone: 'front', word: '' });
     return null;
 }
-// 「跳過休息」：按卡片上的按鈕，或叫「教練，跳過休息」
+// 課表先暖身（12/24，js/analysis/warmup.js）：時間到自動換下一個動作，次數框倒數；不提醒站位、不數
+const warmCard = setupWarmCard(document.getElementById('warmCard'), { onSkip: () => skipRest() });
+function showWarm() {
+    const left = plan.warm.left(performance.now());
+    gauge.number(formatSeconds(left));
+    if (hudRepsName.textContent !== '暖身') hudRepsName.textContent = '暖身';
+    hudRepsBox.classList.remove('holding', 'goal-done');
+    hudRoot.classList.add('keep');
+    gauge.show({ fill: left / plan.warm.move.sec, tone: 'front', word: '' });
+    return null;
+}
+// 課表結束（自己換了動作、關鏡頭）：暖身的卡片也收起來
+function endPlan() {
+    plan = null;
+    warmCard.hide();
+}
+// 暖身完（或跳過）：馬上講第一項做什麼
+function warmDone(head) {
+    warmCard.hide();
+    sessionStart = Date.now();       // 「做了幾分鐘」不算暖身
+    plan.introduced = true;
+    setActivityCard('智慧課表', plan.cardText(workoutLocked), '', null);
+    showGoal(null);
+    planSay(head + stepSpeech(plan.step, !head));
+}
+// 「跳過休息」「跳過暖身」：按畫面上的按鈕，或叫「教練，跳過」
 function skipRest() {
+    if (plan && plan.warming) {
+        plan.warm.skip();
+        warmDone('');
+        return true;
+    }
     if (!plan || !plan.skipRest()) return false;
     sessionStart = Date.now();
     restSkip.hidden = true;      // 馬上收起來，不等下一格
@@ -1481,6 +1525,13 @@ restSkip.addEventListener('click', skipRest);
 function planTick(ok) {
     if (!plan || plan.finished) return;
     const now = performance.now();
+    if (plan.warming) {
+        const call = plan.warm.tick(now);
+        if (call && call.kind === 'done') return warmDone(call.say + '。');
+        if (call) planSay(call.say);
+        warmCard.show(plan.warm);
+        return;
+    }
     if (plan.waiting) {
         if (!workoutLocked) planAdvance();
         return;
@@ -1507,8 +1558,9 @@ function planTick(ok) {
     }
 }
 // 首頁按「開始課表」：選好第一項、開鏡頭（和按四個大按鈕一樣，開鏡頭前的準備都在 #startBtn）
-function startPlan(steps, rounds) {
-    plan = new PlanRun(steps, rounds);
+// warm：先暖身（12/24）
+function startPlan(steps, rounds, warm = false) {
+    plan = new PlanRun(steps, rounds, warm ? new WarmUp() : null);
     planOkSince = null;
     if (plan.finished) {
         plan = null;
@@ -1596,6 +1648,7 @@ function showCount(tracked) {
     const result = tracked.count;
     if (!result) return null;
     lastCount = result;
+    if (plan && plan.warming) return showWarm();
     // 智慧課表輪和輪中間（12/24）：次數框倒數；最後幾秒提早開始做的，馬上換成次數
     const left = plan ? plan.restLeft(performance.now()) : 0;
     if (left && !result.reps && !result.holding) return showRest(left);
@@ -1695,17 +1748,21 @@ function finishRep(rep, depth) {
     const wrong = [shorts.join('、'), tired ? TIRED_WORDS[tired] : '', fast ? FAST.short : ''].filter(Boolean).join(' · ');
     // 破紀錄（12/24）：做錯、太淺的那一下不說，等做好的那一下
     const record = workout.kind === 'reps' && breaksRecord(rep.n) && !wrong && depth !== 'shallow' && recordWatch.take();
-    showRepToast([workout.toast(rep), wrong, (stall + similar).replace(/^ · /, '')], kind, ai,
-        rateText(synced) || null, record ? '新紀錄，以前最多 ' + recordWatch.best + ' 下' : null);
-    sayRep(rep, depth, { tired, score, fast, record });
+    // 要提醒的錯誤（同一種連續兩下才講）；剛才提醒過、這一下沒有了的：說「改好了」（12/24）。這一下看不到的（例如轉成面對手機）不算改好
+    //   實測的一組不講話、也不說改好了：錄的時候不能影響做的人
+    const cues = workout.kind === 'reps' && !testSet ? errorStreak.update([...(rep.errors || []), ...(fast ? [FAST.id] : [])]) : [];
+    const fixed = cues.length || testSet ? [] : errorStreak.fixed.filter(id => (id === FAST.id ? !rep.front : canSee(workout.id, id, rep)));
+    showRepToast([workout.toast(rep), wrong, (stall + similar).replace(/^ · /, '')], kind, ai, rateText(synced) || null,
+        record ? '新紀錄，以前最多 ' + recordWatch.best + ' 下' : fixed.length ? fixed.map(id => (id === FAST.id ? FAST.short : errorShort(id))).join('、') + '改好了' : null);
+    sayRep(rep, depth, { tired, score, cues, record, fixed: fixed.length > 0 && !wrong });
 }
 
 // 一下做完的空檔才講話（js/ui/speech-plan.js）：「3 下」＋最多一個提醒；同一種錯誤連續兩下才講
 // 棒式撐完一次：「撐了 30 秒」（棒式的錯誤在撐的時候講，見 showForm）
 // score：這一下的 AI 評分（首頁勾了「每一下也唸 AI 分數」才唸，11/14）
-// fast：下去太快（連續兩下才講，和錯誤一樣）
-// record：這一下破紀錄（12/24）
-function sayRep(rep, depth, { tired = null, score = null, fast = false, record = false } = {}) {
+// cues：這一下要提醒的錯誤（包括下去太快）；提醒了還是一樣，下一次換一種說法（form.js 的 cueWords）
+// record：這一下破紀錄（12/24）；fixed：剛才提醒的改好了
+function sayRep(rep, depth, { tired = null, score = null, cues = [], record = false, fixed = false } = {}) {
     speech.started();
     if (testSet) return;
     let line;
@@ -1714,7 +1771,8 @@ function sayRep(rep, depth, { tired = null, score = null, fast = false, record =
         const sec = Math.floor(rep.seconds);
         line = voiceMode === 'full' ? { kind: 'count', text: sec ? '撐了 ' + sec + ' 秒' : '這次身體沒有一直線，沒有計時' } : null;
     } else {
-        const words = errorStreak.update([...(rep.errors || []), ...(fast ? [FAST.id] : [])]).map(id => (id === FAST.id ? FAST : errorRule(workout.id, id) || {}).speech).filter(Boolean);
+        const words = cues.map(id => (id === FAST.id ? FAST : errorRule(workout.id, id))).filter(Boolean).map(rule => cueWords(rule, errorStreak.times(rule.id), rep.kneel === true));
+        const low = depthStreak.update(depth);
         // 疲勞提醒和錯誤一樣講（「8 下，越來越淺了」；只講錯誤時也講）：這一下沒有錯誤才會有
         if (tired) words.push(TIRED_WORDS[tired]);
         // 做到目標的那一下：「10 下，完成目標」（這一下的提醒下一下再講；錯誤一直沒改會再提醒）
@@ -1724,7 +1782,7 @@ function sayRep(rep, depth, { tired = null, score = null, fast = false, record =
             if (!(plan && !workoutLocked)) sayGoal({ kind: 'done', text: done + (record ? '，新紀錄' : '') });
             return;
         }
-        line = repLine(voiceMode, rep.n, depth, words, scoreVoiceOn ? score : null, record);
+        line = repLine(voiceMode, rep.n, depth, words, scoreVoiceOn ? score : null, record, { fixed, deep: low.deep, low: low.again ? DEPTH_AGAIN[workout.id] : '' });
     }
     if (line && canSpeak(line.kind)) speech.offer(line.kind, line.text, performance.now());
 }
@@ -1759,8 +1817,11 @@ function showForm(formResult) {
     const errors = formResult ? formResult.errors : [];
     if (workout.kind === 'hold') {
         for (const id of lastingError.update(errors.map(e => e.id), performance.now())) {
-            if (!testSet && canSpeak('form')) speech.offer('form', errors.find(e => e.id === id).speech, performance.now());
+            const words = cueWords(errors.find(e => e.id === id), lastingError.times(id), !!formResult.m && formResult.m.kneel === true);
+            if (!testSet && canSpeak('form')) speech.offer('form', words, performance.now());
         }
+        // 提醒過、改好了，而且還在撐（12/24）：說一聲，撐的人才知道現在這樣是對的；站起來、走出畫面紅字也會不見，那不算
+        if (lastingError.fixed.length && formResult && lastCount && lastCount.holding && !testSet && canSpeak('count')) speech.offer('count', '改好了，繼續撐', performance.now());
     }
     formShown = new Set(errors.map(e => e.id));
     for (const id of [...whyPeak.keys()]) if (!formShown.has(id)) whyPeak.delete(id);
@@ -1826,6 +1887,7 @@ function resetSpeech() {
     speech.clear();
     voice.stop();
     errorStreak.reset();
+    depthStreak.reset();
     lastingError.reset();
 }
 
@@ -1943,6 +2005,7 @@ const scoreCard = setupScoreCard({
     fix: byId('rsFix'), fixHead: byId('rsFixHead'), fixTitle: byId('rsFixTitle'), fixWhy: byId('rsFixWhy')
 });
 const lastCard = setupLastCard({ card: lastCardEl, ring: byId('lastRing'), title: byId('lastTitle'), sub: byId('lastSub'), week: byId('lastWeek'), weekText: byId('lastWeekText') }, { onOpen: openLast });
+const drillRow = setupDrillRow({ row: byId('rowDrill'), box: byId('drillBox'), jump: byId('rsHow') });   // 怎麼練（12/24）
 let againPlan = null;      // 課表做完了：「再做一組」換成「再做一次課表」{ steps, rounds }（12/24；以前會變成自由模式，不計次）
 // 還能再做幾下（12/24）：答案記進這次開鏡頭做的每一筆（智慧課表一次好幾筆），「下次可以試試」、固定的教練建議、課表跟著換成同一個數字
 let runSessions = [];
@@ -1953,7 +2016,9 @@ const nextSetRow = setupNextSet({
     onAnswer(effort) {
         saveEffort(runSessions, effort);
         const { s, series, card } = shownSummary, facts = factsOf(s, series, card.earlier);
-        scoreCard.fix(topFix(facts, card.items));
+        const fix = topFix(facts, card.items);
+        scoreCard.fix(fix);
+        drillRow.show(pickDrill(facts, fix));      // 說「快做到底了」、又做不多：換成簡單的版本
         if (!coach.enabled()) coach.show(facts, { quiet: true });
         planCard.refresh();
         showHistory();
@@ -2023,9 +2088,10 @@ function showSummary(s, previous, { fromDemo = false, series = null, goal = null
     shownSummary = { s, previous, model: old ? null : currentModel(), series, goal, card };
     askAdvice(null);   // 剛做完的由 closeCamera 再放上來
     writeSummary();
-    const facts = factsOf(s, series, card && !fromDemo ? card.earlier : []), items = card ? card.items : [];
+    const items = card ? card.items : [], facts = factsOf(s, series, card && !fromDemo ? card.earlier : []), fix = topFix(facts, items);
     nextSetRow.hide();   // 剛做完的由 closeCamera 再放上來
-    scoreCard.show({ s, marks: savedMarks(s), score: savedScore(s), earlier: card ? card.earlier : [], fix: topFix(facts, items), demo: fromDemo, sway: shortStability(stabilityOf(series, s.workout)), week: old || fromDemo ? '' : weekNews(loadHistory(), weekGoal, runSessions.length) });
+    scoreCard.show({ s, marks: savedMarks(s), score: savedScore(s), earlier: card ? card.earlier : [], fix, demo: fromDemo, sway: shortStability(stabilityOf(series, s.workout)), week: old || fromDemo ? '' : weekNews(loadHistory(), weekGoal, runSessions.length) });
+    drillRow.show(pickDrill(facts, fix));
     // AI 全自動做了兩個以上的動作：最上面一句列出來（每個動作各存成一次運動，下面是最後一個的總結）；超過 6 段每種加起來（session.js 的 autoList）
     const n = old ? 0 : aiAutoDone.length;
     autoSummaryBox.hidden = n < 2;
@@ -2320,7 +2386,7 @@ onWorkoutChange(next => {
     if (testSet) cancelCountdown();
     finishSession();
     // 智慧課表進行中，使用者自己換了動作（鏡頭畫面的「選擇動作」）：不照課表走了（上面那一筆還算課表的）
-    if (plan && !planSwitching) plan = null;
+    if (plan && !planSwitching) endPlan();
     resetActivity();
     workout = next;
     tracker = new WorkoutTracker(next.id);
@@ -2590,7 +2656,7 @@ function closeCamera({ quiet = false } = {}) {
         againPlan = { steps: plan.once, rounds: plan.rounds };
         rsAgain.textContent = '再做一次課表';
     }
-    plan = null;
+    endPlan();
     planOkSince = null;
     if (demo) {
         demo = null;
@@ -3269,7 +3335,7 @@ startBtn.addEventListener('click', () => {
     aiAutoDone = [];
     runSessions = [];
     // 不是按「開始課表」開的鏡頭（四個大按鈕、自由模式、示範影片）：就算之前有沒走完的課表也不算
-    if (!planStarting) plan = null;
+    if (!planStarting) endPlan();
     startCamera(cameraSelect.value);
 });
 stopBtn.addEventListener('click', () => closeCamera());
@@ -3510,6 +3576,7 @@ if (!isCameraSupported()) {
 planCard = setupPlanCard({
     line: document.getElementById('planLine'),
     list: document.getElementById('planSteps'),
+    warm: document.getElementById('planWarm'),
     rounds: document.getElementById('planRounds'),
     start: document.getElementById('planStart'),
     hint: document.getElementById('planHint')

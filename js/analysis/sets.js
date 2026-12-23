@@ -34,6 +34,10 @@ export function formOf(s) {
     return s.clean / judged >= GOOD && s.good / judged >= GOOD ? 'good' : 'ok';
 }
 
+// 沒有紀錄時從幾下開始（課表用）：實測模式做對的一組是 10 下（10/20 受測者 A、B 都做得完）；伏地挺身比較吃力少 2 下；
+//   棒式用組員 10/25 提的目標（10、20、30、40 秒）裡第二個。做不到一半又很累，就是太難了（drills.js）
+export const PLAN_START = { squat: 10, pushup: 8, plank: 20, lunge: 10 };
+
 // 建議的範圍：一組最多排到 30 下、120 秒（自己多做沒關係，只是不會叫人再加）；棒式最少 10 秒：最後 5 秒要倒數，太短倒數講不完
 export const SET_RANGE = { reps: [3, 30], hold: [10, 120] };
 const HOLD_STEP = 5;                                          // 棒式以 5 秒為一格：數字好記、倒數也整齊
