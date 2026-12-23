@@ -1,7 +1,7 @@
 // 教練建議（10/31，計畫書研究目標 3 的「個人化建議」）：每組做完，從這組的數字挑最要緊的兩三點，寫成兩三句建議
 //   coachFacts：這組要給教練看的數字（只有數字和動作名稱，沒有影像、沒有骨架座標、沒有時間日期）
 //     AI 教練（js/cloud/ai-coach.js）把這些數字給 Gemini；沒打開、沒網路、出錯時用下面的固定句子（fixedAdvice）
-//   fixedAdvice：固定句子，照順序挑：最常出現的錯誤 → 沒蹲到位 → 疲勞 → 節奏 → 中途卡住；都沒有就說做得好的地方和下一步
+//   fixedAdvice：固定句子，照順序挑：最常出現的錯誤 → 沒蹲到位 → 下去太快 → 左右不一樣深 → 疲勞 → 節奏 → 中途卡住；都沒有就說做得好的地方和下一步
 //     錯誤的說法用畫面上的紅字（form.js 的 text），和運動中看到、聽到的一樣
 import { WORKOUTS, isWorkout, formatSeconds } from './workouts.js';
 import { errorRule, errorShort } from './form.js';
@@ -9,6 +9,8 @@ import { fatigueOf } from './fatigue.js';
 import { fluencyOf, repList, LIST_MAX } from './fluency.js';
 import { stabilityOf } from './stability.js';
 import { frontCount, kneesCount } from './session.js';
+import { savedPhases, FAST } from './phases.js';
+import { savedSides, compareSides } from './sides.js';
 
 export const COACH = {
     MAX_LINES: 3,
@@ -48,6 +50,12 @@ export function coachFacts(s, series) {
         Object.assign(f, { good: s.good, close: s.close, shallow: s.shallow, lowest: s.best, average: s.average, tempo: s.tempo, similarity: isNum(s.similarity) ? s.similarity : null });
         // 正面也數（12/14）：正面數的那幾下只數次數，沒有深度、沒判斷錯誤；全部是正面數的沒有最低、平均的角度
         f.front = frontCount(s);
+        // 下去、停、上來各幾秒（12/24，phases.js）；下去太快、像掉下去的是第幾下。看不出來、沒有的就不寫
+        if (savedPhases(s)) f.phases = s.phases;
+        const fast = series && Array.isArray(series.reps) ? series.reps.filter(r => r.fast).map(r => r.n) : [];
+        if (fast.length) f.fast = fast;
+        // 弓箭步左右比一比（12/24，sides.js）
+        if (savedSides(s)) f.sides = { ...s.sides, ...compareSides(s.sides) };
         if (kneesCount(s)) f.knees = kneesCount(s);     // 裡面看了膝蓋有沒有內夾的（12/24，深蹲正對手機；有才寫）
         if (!isNum(f.lowest)) f.lowest = null;
         if (!isNum(f.average)) f.average = null;
@@ -122,6 +130,15 @@ function points(f, items = []) {
         // 2. 到位的不到六成
         if (total && f.good / total < COACH.GOOD_SHARE && DEPTH_CUE[f.workout]) {
             out.push(depthPoint(f, total));
+        }
+        // 下去太快、像掉下去（12/24）：和錯誤同一套門檻（2 下以上、三成以上），但是不算錯誤
+        if (f.fast && f.fast.length >= COACH.ERROR_REPS && total && f.fast.length / total >= COACH.ERROR_SHARE) {
+            out.push({ title: FAST.speech, why: repList(f.fast) + '下去太快，像掉下去一樣。下去數 1、2，再起來。', line: repList(f.fast) + '下去太快，像掉下去一樣：下去數 1、2，再起來。' });
+        }
+        // 弓箭步一邊比較淺（12/24）
+        if (f.sides && f.sides.shallow) {
+            const [low, deep] = f.sides.shallow === 'LEFT' ? ['左腳', '右腳'] : ['右腳', '左腳'];
+            out.push({ title: low + '在前時，再低一點', why: low + '在前只蹲到' + deep + '的 ' + f.sides.ratio + '%。後膝往地面放，兩邊一樣深。', line: low + '在前時蹲得比較淺，只有' + deep + '的 ' + f.sides.ratio + '%：後膝往地面放，兩邊一樣深。' });
         }
         // 3. 疲勞分析看到的跡象
         if (f.fatigue) out.push({ title: '下一組前多休息', why: '後段' + f.fatigue.join('、') + '，可能累了。', line: '後段' + f.fatigue.join('、') + '，可能累了：下一組前多休息一下，或少做幾下。' });

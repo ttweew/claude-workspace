@@ -52,8 +52,8 @@ test('深蹲 6 下：總結、流暢度、穩定度（後 3 下晃得多）、�
     const s = await summary(page);
     assert.match(s.lines[0], /^深蹲 6 下：/);
     assert.match(s.fluency, /^動作流暢度：節奏穩（6 下有 6 下/);
-    assert.deepEqual(s.head, ['第幾下', '膝蓋最低', '深度', '秒數', '順不順', '晃動', '錯誤']);
-    const sway = s.rows.map(r => parseFloat(r[5]));
+    assert.deepEqual(s.head, ['第幾下', '膝蓋最低', '深度', '秒數', '下-停-上（秒）', '順不順', '晃動', '錯誤']);
+    const sway = s.rows.map(r => parseFloat(r[s.head.indexOf('晃動')]));
     const expected = inNode('squat', SQUAT, await usedFrames(page)).map(r => r.sway);
     assert.equal(expected.length, 6);
     sway.forEach((v, i) => assert.ok(Math.abs(v - expected[i]) <= 0.1, '第 ' + (i + 1) + ' 下：瀏覽器 ' + sway + '，node ' + expected));

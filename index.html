@@ -238,7 +238,7 @@
                 <div class="place-card">
                     <svg class="place-art" viewBox="0 0 318 128" role="img" aria-label="手機立直放在腰的高度，離人 2 到 3 公尺，人側身站"><path class="floor" d="M8 112H310"/><path class="stand" d="M40 112V64"/><rect x="33" y="40" width="14" height="26" rx="3"/><path class="view" d="M56 50L252 10M56 56L252 110"/><path class="body" d="M264 36L262 64L266 86L264 110H274M264 36L272 52L282 64"/><circle cx="266" cy="22" r="8"/><path class="stand" d="M52 122H252"/><text x="152" y="104">2～3 公尺</text></svg>
                     <ol class="steps">
-                        <li><strong>立直，放在腰的高度</strong>離你 2～3 公尺，螢幕朝著你</li>
+                        <li><strong>立直，放在腰的高度</strong>離你 2～3 公尺，螢幕朝著你；旁邊不要有鏡子</li>
                         <li><strong>側身站</strong>從側面拍，角度最準</li>
                         <li><strong>頭到腳都拍到</strong>還沒站好時畫面會一步一步告訴你，變綠就開始</li>
                     </ol>
@@ -472,6 +472,8 @@
                     <details class="rs-row" id="rowFatigue"><summary><span>後半段</span><span class="rs-val"></span></summary><div id="fatigueBox" class="fatigue" hidden></div></details>
                     <!-- 動作穩定度（10/30，js/analysis/stability.js）：深蹲、弓箭步重心前後晃動，棒式髖部上下晃動；只顯示數字 -->
                     <details class="rs-row" id="rowStability"><summary><span>身體晃動</span><span class="rs-val"></span></summary><p id="stabilityBox" class="fluency" hidden></p></details>
+                    <!-- 左右比一比（12/24，js/analysis/sides.js）：弓箭步左腳在前、右腳在前各蹲多深；兩邊都 3 下以上才有 -->
+                    <details class="rs-row" id="rowSides"><summary><span>左右比一比</span><span class="rs-val"></span></summary><p id="sidesBox" class="fluency" hidden></p></details>
                     <!-- 影子跟練（12/1，js/analysis/shadow.js）：同步平均幾分、最好和最差的一下；只在畫面上，不存、不上傳 -->
                     <details class="rs-row" id="rowShadow"><summary><span>影子跟練</span><span class="rs-val"></span></summary><p id="shadowSummaryBox" class="fluency shadow-line" hidden></p></details>
                     <!-- AI 判斷（11/7，js/analysis/ai-judge.js）：AI 模型判成哪幾種各幾下、和規則一樣幾下；和重播分析那一句一字不差

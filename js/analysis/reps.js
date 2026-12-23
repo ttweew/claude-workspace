@@ -58,7 +58,12 @@ export function clearerAngle(pose, counter, joint) {
 
 // 這一下花幾秒（12/24）：開始、結束的時間相減會多出很小的誤差（1.85 變成 1.8499999），剛好在四捨五入邊上時
 //   運動中寫 1.8 秒、重播寫 1.9 秒。先取到 0.01 毫秒（錄製檔的位數）再拿去用
-export const repSeconds = rep => Math.round((rep.end - rep.start) * 1e5) / 1e5;
+const exact = seconds => Math.round(seconds * 1e5) / 1e5;
+// 從角度過了門檻（深蹲 150°）到伸直：AI 模型訓練時看的是這個，不能換算法
+export const bentSeconds = rep => exact(rep.end - rep.start);
+// 畫面上寫的：從開始往下到回到最高（phases.js）。只看門檻的話，站直到 150° 那一段沒算到，真人一下 1.6 秒會寫成 1.2 秒
+//   面對手機數的那幾下沒有角度，用計次的開始、結束（屁股離開站直的高度算起，本來就幾乎是整下）
+export const repSeconds = rep => (rep.phases && Number.isFinite(rep.phases.total) ? exact(rep.phases.total) : bentSeconds(rep));
 
 // config：{ up, down, good, close, metric(pose, counter), level?, aux(pose, counter)?, position(pose)?, shallowMs?, quick?, frontPrompt, decorate(rep)? }
 //   up：角度 ≥ 這個算伸直；down：≤ 這個才算有彎下去；good／close：判斷深度

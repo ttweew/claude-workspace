@@ -19,6 +19,7 @@ import { fatigueOf } from '../analysis/fatigue.js';
 import { renderFatigue } from '../ui/fatigue-view.js';
 import { fluencyOf, fluencyLine } from '../analysis/fluency.js';
 import { stabilityOf, stabilityLine } from '../analysis/stability.js';
+import { savedSides, sidesLine, shortSides, leadName } from '../analysis/sides.js';
 import { errorShort, errorRule, unjudgedRules } from '../analysis/form.js';
 import { keyOfFile, hasFeet, shortName } from '../ai/models.js';
 import { parseRecording, needsFrameSize as metaNeedsFrameSize, analyzeRecording, ANGLE_KEYS, SIGNED_KEYS, VIEW_CODES,
@@ -100,6 +101,10 @@ function showScore(id, reps, judged, series, s, message) {
     renderRepPick($('repPick'), { workout: id, items: reps.map(r => ({ ...r, pose: replayFrame(r) })), scores: reps.map((r, k) => (judged && judged[k] ? repScore(id, r, judged[k].ai) : null)),
         start: Math.max(0, worstIndex(id, reps, judged)), onPick: k => { stopPlaying(); selectTime(reps[k].bottom); } });
     squatSummary.textContent = describe(s).join('。') + '。';
+    const sides = savedSides(s);
+    $('sidesBox').hidden = !sides;
+    $('sidesBox').textContent = sides ? sidesLine(sides) + '。' : '';
+    setRow($('rowSides'), shortSides(sides));
     $('rowRepsName').textContent = '每一' + unit + '的圖表';
     setRow($('rowReps'), unit === '下' ? '每下 ' + s.tempo + ' 秒' : s.count + ' 次');
     setRow($('rowNumbers'), Number.isFinite(s.best) && unit === '下' ? lowestText(s) : '');
@@ -532,8 +537,11 @@ function showSquats() {
     // 深蹲（重心算的動作）多一欄「重心（最低時）」，放在錯誤前面；有 AI 模型的動作最後多一欄「AI 判斷（把握）」（11/4），
     // 前面一欄「AI 評分」（11/10，0～100 分，和首頁運動中提示的分數一樣）
     const balanced = BALANCE.workouts.includes(id);
+    // 下去、停、上來各幾秒（12/24）：和首頁「每一下的數字」同一個；一下都分不出來就不寫這一欄
+    const pace = new Map((series && series.kind === 'reps' ? series.reps : []).filter(r => r.phases).map(r => [r.n, [r.phases.down, r.phases.hold, r.phases.up].join('-')]));
+    const paced = !hold && pace.size > 0, sided = reps.some(leadName);
     const head = (hold ? ['第幾次', '時間', '撐了幾秒', '錯誤']
-        : ['第幾下', '時間', '最小角度', '判斷', '相似度', ...(balanced ? ['重心（最低時）'] : []), '錯誤']).concat(judged ? ['AI 評分', 'AI 判斷（把握）'] : []);
+        : ['第幾下', '時間', '最小角度', '判斷', ...(paced ? ['下-停-上（秒）'] : []), ...(sided ? ['前腳', '屁股往下'] : []), '相似度', ...(balanced ? ['重心（最低時）'] : []), '錯誤']).concat(judged ? ['AI 評分', 'AI 判斷（把握）'] : []);
     const thead = document.createElement('thead');
     const htr = document.createElement('tr');
     head.forEach(h => { const th = document.createElement('th'); th.textContent = h; htr.appendChild(th); });
@@ -546,10 +554,11 @@ function showSquats() {
         const cells = hold
             ? [r.n, r.start.toFixed(1) + '～' + r.end.toFixed(1) + ' 秒', formatSeconds(r.seconds) + (r.front ? '（' + FRONT_HOLD_TEXT + '）' : ''), errors]
             // 正面數的那一下（12/14）：沒有角度、深度（AI 也沒判）
-            : [r.n, r.start.toFixed(1) + '～' + r.end.toFixed(1) + ' 秒', r.front ? '—' : Math.round(r.min) + '°',
+            // 時間：從開始往下到回到最高（12/24），和「每下約幾秒」同一段；分不出來的寫計次的開始、結束
+            : [r.n, (r.phases ? r.phases.from : r.start).toFixed(1) + '～' + (r.phases ? r.phases.to : r.end).toFixed(1) + ' 秒', r.front ? '—' : Math.round(r.min) + '°',
                 // 深蹲沒到位的寫大腿還差幾度（判斷深度看的是大腿，不是前面那一欄的膝蓋角度）
                 r.front ? frontText(r) : depthText[r.depth] + (id === 'squat' && r.depth !== 'good' ? '（大腿' + levelText(r.level) + '）' : '') + (r.oblique ? '（斜側面）' : ''),
-                r.similarity === null || r.similarity === undefined ? '—' : r.similarity + '%', ...(balanced ? [lowestBalance(r.bottom)] : []), errors];
+                ...(paced ? [pace.get(r.n) || '—'] : []), ...(sided ? [leadName(r) || '—', Number.isFinite(r.drop) ? r.drop + '%' : '—'] : []), r.similarity === null || r.similarity === undefined ? '—' : r.similarity + '%', ...(balanced ? [lowestBalance(r.bottom)] : []), errors];
         const errorsAt = cells.length - 1;
         // 正面數的那一下 AI 沒判（judged[k] 是 null）
         const jk = judged ? judged[k] : null;

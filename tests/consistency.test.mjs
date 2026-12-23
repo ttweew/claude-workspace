@@ -13,7 +13,7 @@ import { summarize, describe } from '../js/analysis/session.js';
 import { stabilityOf, stabilityLine } from '../js/analysis/stability.js';
 import { fatigueOf, fatigueLine } from '../js/analysis/fatigue.js';
 import { fluencyOf, fluencyLine } from '../js/analysis/fluency.js';
-import { PoseRecorder } from '../js/data/recorder.js';
+import { PoseRecorder, recordedTime, recordedPoints } from '../js/data/recorder.js';
 import { parseRecording, analyzeRecording } from '../js/data/replay-core.js';
 
 // 棒式：先站 2 秒，前 13 秒撐得穩，後 13 秒髖部上下晃（和瀏覽器測試一樣）
@@ -24,7 +24,7 @@ const PLANK = script([{ id: 'squat', depth: 0, frames: 60 }, { id: 'plank', dept
 const rock = px => (p, k, n) => (k < 25 ? { ...p, x: p.x + px / 640 * Math.sin(n / 30 * 2 * Math.PI) } : p);
 const SQUAT = script([{ id: 'squat', depth: 0, frames: 75 }, ...[0, 0, 0, 0, 0, 10, 10, 10].flatMap(px => rep('squat', { hold: 15, rest: 40, move: px ? rock(px) : undefined }))]);
 
-// 像瀏覽器一樣的時間：每格約 33.3 毫秒、±6 毫秒、有小數（seed 固定，每次一樣）；格子照時間拿
+// 像瀏覽器一樣的時間：每格約 33.3 毫秒、±6 毫秒、有小數（seed 固定，每次一樣），照首頁取到錄製檔的位數（recordedTime，12/24）；格子照時間拿
 function browserTimes(frames, seed) {
     let rnd = seed;
     const r = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
@@ -32,11 +32,11 @@ function browserTimes(frames, seed) {
     for (let t = t0; ; t += 33.3 + (r() - 0.5) * 12) {
         const i = Math.floor((t - t0) / (1000 / 30));
         if (i >= frames.length) break;
-        out.push([i, t]);
+        out.push([i, recordedTime(t)]);
     }
     return out;
 }
-const points = f => f.map(([x, y, z, visibility]) => ({ x, y, z, visibility }));
+const points = f => recordedPoints(f.map(([x, y, z, visibility]) => ({ x, y, z, visibility })));
 
 // 首頁：照時間一格一格算（js/pages/main.js：pipeline.process、tracker.update 用同一個時間）
 function atHome(workout, frames, times) {

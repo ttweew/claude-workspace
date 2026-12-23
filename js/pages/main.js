@@ -53,9 +53,11 @@ import { historyCsv, historyFileName } from '../data/history-csv.js';
 import { repSeries } from '../analysis/rep-series.js';
 import { renderRepChart } from '../ui/rep-chart.js';
 import { fatigueOf, FatigueWatch, TIRED_WORDS } from '../analysis/fatigue.js';
+import { dropped, FAST } from '../analysis/phases.js';
 import { renderFatigue } from '../ui/fatigue-view.js';
 import { fluencyOf, fluencyLine } from '../analysis/fluency.js';
 import { stabilityOf, stabilityLine } from '../analysis/stability.js';
+import { savedSides, sidesLine, shortSides } from '../analysis/sides.js';
 import { judgeRep, judgeReps, judgeCell, aiLine, repScore, scoreLine, scoreAverage, explainLine, worstIndex } from '../analysis/ai-judge.js';
 import { userFigure, renderCompare } from '../ui/pose-compare.js';
 import { ActivityMeter, ActivityDisplay, ACTIVITY_NAMES, hasActivityModel } from '../analysis/activity.js';
@@ -1604,6 +1606,8 @@ function finishRep(rep, depth) {
     const tired = workout.kind === 'reps' && !shorts.length && !rep.front ? fatigueWatch.check(workout.id, tracker.items) : null;
     // 動作流暢度（10/29，js/analysis/fluency.js）：這一下中途卡住，提示寫出來（不講話：說話規則只講要緊的）
     const stall = rep.stalls > 0 ? ' · 卡了一下' : '';
+    // 下去太快、像掉下去（12/24，js/analysis/phases.js）：寫在做錯了什麼那一行，但是不算錯誤（顏色、分數都不變）；連續兩下才講
+    const fast = workout.kind === 'reps' && dropped(workout.id, rep);
     // AI 判斷（11/7，js/analysis/ai-judge.js）：提示的第二行寫 AI 模型判成什麼（「AI：做對（97%）」），和規則判的不一樣時藍色
     // 只寫在畫面上、不講話（講話只講要緊的；AI 現在是用合成資料訓練的示範）；這個動作沒有模型就沒有這一行
     // 你這一下 vs 標準動作（11/12）：記下這一下最低點那一格的骨架，總結畫分數最差的那一下
@@ -1618,16 +1622,17 @@ function finishRep(rep, depth) {
     // 圈亮一下這一下的顏色、數字彈一下（和提示同一個顏色）：不看提示的字也知道算了、好不好
     gauge.bank(kind);
     // 三行：第幾下多深、做錯了什麼（或越來越淺）、其他（卡了一下、相似幾 %）
-    const wrong = [shorts.join('、'), tired ? TIRED_WORDS[tired] : ''].filter(Boolean).join(' · ');
+    const wrong = [shorts.join('、'), tired ? TIRED_WORDS[tired] : '', fast ? FAST.short : ''].filter(Boolean).join(' · ');
     showRepToast([workout.toast(rep), wrong, (stall + similar).replace(/^ · /, '')], kind, ai,
         rateText(synced) || null);
-    sayRep(rep, depth, tired, score);
+    sayRep(rep, depth, { tired, score, fast });
 }
 
 // 一下做完的空檔才講話（js/ui/speech-plan.js）：「3 下」＋最多一個提醒；同一種錯誤連續兩下才講
 // 棒式撐完一次：「撐了 30 秒」（棒式的錯誤在撐的時候講，見 showForm）
 // score：這一下的 AI 評分（首頁勾了「每一下也唸 AI 分數」才唸，11/14）
-function sayRep(rep, depth, tired = null, score = null) {
+// fast：下去太快（連續兩下才講，和錯誤一樣）
+function sayRep(rep, depth, { tired = null, score = null, fast = false } = {}) {
     speech.started();
     if (testSet) return;
     let line;
@@ -1636,7 +1641,7 @@ function sayRep(rep, depth, tired = null, score = null) {
         const sec = Math.floor(rep.seconds);
         line = voiceMode === 'full' ? { kind: 'count', text: sec ? '撐了 ' + sec + ' 秒' : '這次身體沒有一直線，沒有計時' } : null;
     } else {
-        const words = errorStreak.update(rep.errors || []).map(id => (errorRule(workout.id, id) || {}).speech).filter(Boolean);
+        const words = errorStreak.update([...(rep.errors || []), ...(fast ? [FAST.id] : [])]).map(id => (id === FAST.id ? FAST : errorRule(workout.id, id) || {}).speech).filter(Boolean);
         // 疲勞提醒和錯誤一樣講（「8 下，越來越淺了」；只講錯誤時也講）：這一下沒有錯誤才會有
         if (tired) words.push(TIRED_WORDS[tired]);
         // 做到目標的那一下：「10 下，完成目標」（這一下的提醒下一下再講；錯誤一直沒改會再提醒）
@@ -1837,7 +1842,7 @@ let shownSummary = null;
 const repChart = document.getElementById('repChart');
 const fatigueBox = document.getElementById('fatigueBox');
 const fluencyBox = document.getElementById('fluencyBox');
-const stabilityBox = document.getElementById('stabilityBox');
+const stabilityBox = document.getElementById('stabilityBox'), sidesBox = document.getElementById('sidesBox');
 const aiSummaryBox = document.getElementById('aiSummaryBox');
 const scoreSummaryBox = document.getElementById('scoreSummaryBox');   // AI 動作評分（11/10）
 const explainSummaryBox = document.getElementById('explainSummaryBox');   // AI 解釋（11/11）
@@ -1941,6 +1946,10 @@ function showSummary(s, previous, { fromDemo = false, series = null, goal = null
     const stability = stabilityOf(series, s.workout);
     stabilityBox.hidden = !stability;
     stabilityBox.textContent = stabilityLine(stability);
+    // 左右比一比（12/24）：弓箭步兩邊都 3 下以上才有
+    const sides = savedSides(s);
+    sidesBox.hidden = !sides;
+    sidesBox.textContent = sides ? sidesLine(sides) + '。' : '';
     // AI 判斷（11/7）：AI 模型判成哪幾種各幾下、和規則一樣幾下、不一樣的是第幾下（和重播分析一字不差）
     aiSummaryBox.hidden = !ai;
     aiSummaryBox.textContent = ai ? ai + '。' : '';
@@ -1964,6 +1973,7 @@ function showSummary(s, previous, { fromDemo = false, series = null, goal = null
     setRow('rowFluency', shortFluency(fluency));
     setRow('rowFatigue', shortFatigue(fatigue));
     setRow('rowStability', shortStability(stability));
+    setRow('rowSides', shortSides(sides));
     setRow('rowShadow', shadow ? '看同步幾分' : null);
     setRow('rowAi', ai ? shortAi(card && card.judged, unit) : null);
     setRow('rowActual', actualForm.hidden ? null : Number.isInteger(s.actual) ? '你數的 ' + s.actual + ' 下' : '告訴網站');

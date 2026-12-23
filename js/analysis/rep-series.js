@@ -7,6 +7,8 @@ import { depthScale, depthValue, depthOf, repSeconds } from './reps.js';
 import { errorName, PAUSE_REP } from './session.js';
 import { errorRule, CAVE } from './form.js';
 import { hasKnees } from './front-count.js';
+import { repPhases, averagePhases, dropped } from './phases.js';
+import { leadName } from './sides.js';
 
 // 每個計次動作「到位」「再低一點」的門檻：和計次時判斷深度用的一樣（js/analysis/reps.js 的 depthScale）
 //   thigh：看的是大腿離水平幾度（深蹲），不是關節的角度；of(rep)：這一下在這把尺上是多少
@@ -50,6 +52,8 @@ function errorNames(workoutId, list) {
 // 回傳 null（不是計次或棒式、沒有可以畫的）或
 //   計次：{ kind: 'reps', joint, thigh, good, close, reps: [{ n, angle, level, depth, seconds, errors, similarity }], tempo }
 //   level：深蹲才有，大腿最低時離水平幾度（整數；沒有、或被改壞的是 null）。深蹲的 good、close 是這個的門檻，不是 angle 的
+//   phases（12/24，phases.js）：下去、停、上來各幾秒 { down, hold, up }，加起來是 seconds；看不出來的是 null。整組平均的在 series.phases；fast：下去太快、像掉下去
+//   lead、drop（12/24，sides.js）：弓箭步哪隻腳在前（'左腳'、'右腳'）、屁股往下腿長的幾 %；看不出來是 null
 //   similarity：和示範動作相似幾分（0～100 的整數；沒有算、或被改壞的是 null），疲勞分析（fatigue.js）用
 //   start、end：這一下開始、結束是第幾秒（壞掉的是 null），疲勞分析找中途休息用
 //   stalls：中途卡住幾次（fluency.js；這個動作不看、或被改壞的是 null），動作流暢度用
@@ -73,17 +77,18 @@ export function repSeries(workoutId, items) {
     }
     const lines = Object.prototype.hasOwnProperty.call(DEPTH_LINES, workoutId) ? DEPTH_LINES[workoutId] : null;
     if (!lines) return null;
-    const reps = [];
-    const raw = [];
+    const reps = [], raw = [], kept = [];
     items.forEach((r, i) => {
         if (!r || !isNum(r.min) || r.min < 0 || r.min > 180) return;
         const angle = Math.round(r.min), value = lines.of(r);
         const level = lines.thigh && value !== null && Math.abs(value) <= 90 ? Math.round(value) : null;
         const depth = DEPTHS.includes(r.depth) ? r.depth : value !== null ? depthOf(value, lines) : 'close';
         const ok = isNum(r.start) && isNum(r.end) && r.end >= r.start;
+        const seconds = ok ? Math.round(repSeconds(r) * 10) / 10 : null;
         if (ok) raw.push(repSeconds(r));
+        if (ok && seconds <= PAUSE_REP) kept.push(r);
         const similarity = isNum(r.similarity) && r.similarity >= 0 && r.similarity <= 100 ? Math.round(r.similarity) : null;
-        reps.push({ n: i + 1, angle, ...(lines.thigh ? { level } : {}), depth, seconds: ok ? Math.round(repSeconds(r) * 10) / 10 : null, errors: errorNames(workoutId, r.errors), similarity,
+        reps.push({ n: i + 1, angle, ...(lines.thigh ? { level } : {}), depth, seconds, phases: ok ? repPhases(r, seconds) : null, fast: dropped(workoutId, r), ...(workoutId === 'lunge' ? { lead: leadName(r), drop: within(r.drop, 1, 200) } : {}), errors: errorNames(workoutId, r.errors), similarity,
             start: ok ? r.start : null, end: ok ? r.end : null,
             stalls: Number.isInteger(r.stalls) && r.stalls >= 0 && r.stalls <= 99 ? r.stalls : null,
             sway: within(r.sway, 0, 100) });
@@ -92,5 +97,5 @@ export function repSeries(workoutId, items) {
     const normal = raw.filter(d => Math.round(d * 10) / 10 <= PAUSE_REP);
     const use = normal.length ? normal : raw;
     const tempo = use.length ? Math.round(use.reduce((a, b) => a + b, 0) / use.length * 10) / 10 : null;
-    return { kind: 'reps', joint: lines.joint, thigh: lines.thigh, good: lines.good, close: lines.close, reps, tempo };
+    return { kind: 'reps', joint: lines.joint, thigh: lines.thigh, good: lines.good, close: lines.close, reps, tempo, phases: tempo === null ? null : averagePhases(kept, tempo) };
 }

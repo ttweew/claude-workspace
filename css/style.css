@@ -873,6 +873,10 @@ h2 {
 .rep-swatch.close, .rep-mark.close { background: var(--attn); fill: var(--attn); }
 .rep-swatch.shallow, .rep-mark.shallow { background: var(--danger); fill: var(--danger); }
 .rep-mark.time { fill: var(--info); }
+/* 一下分成下去、停、上來（12/24）：同一個藍，由深到淺，分得出先後；停是灰的（沒有在動） */
+.rep-swatch.down, .rep-mark.down { background: var(--info); fill: var(--info); }
+.rep-swatch.hold, .rep-mark.hold { background: #7C838D; fill: #7C838D; }
+.rep-swatch.up, .rep-mark.up { background: #BCE8FF; fill: #BCE8FF; }
 /* 圖例裡的參考線：短短一條，和圖上的線一樣 */
 .rep-swatch.line { width: 14px; height: 2px; border-radius: 0; background: rgba(255, 255, 255, 0.6); }
 .rep-svg {

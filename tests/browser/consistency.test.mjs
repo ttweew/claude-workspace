@@ -12,6 +12,7 @@ import { P } from '../../js/skeleton/landmarks.js';
 import { cloudSession, sessionId } from '../../js/cloud/sync.js';
 import { parseRecording, analyzeRecording } from '../../js/data/replay-core.js';
 import { aiJudge, judgeText, modelSource } from '../../js/analysis/ai-judge.js';
+import { phasesText } from '../../js/analysis/phases.js';
 
 const stand = (id, frames) => ({ id, depth: 0, frames });
 // 整個人（腳不動）每秒前後晃一次（和 workout.test.mjs 一樣）
@@ -175,7 +176,9 @@ test('深蹲 8 下：手機上（總結、圖、CSV、成長曲線）、雲端�
     assert.deepEqual(cloud.errors, s.errors);
     // 總結那幾行的數字就是紀錄的數字
     assert.equal(home.lines[0], '深蹲 8 下：到位 ' + s.good + '、再低一點 ' + s.close + '、太淺 ' + s.shallow);
-    assert.equal(home.lines[1], '膝蓋最低 ' + s.best + '°、平均 ' + s.average + '°，每下約 ' + s.tempo + ' 秒；和示範動作相似 ' + s.similarity + '%');
+    // 下去、停、上來（12/24）加起來就是每下幾秒
+    assert.equal(Math.round((s.phases.down + s.phases.hold + s.phases.up) * 10) / 10, s.tempo);
+    assert.equal(home.lines[1], '膝蓋最低 ' + s.best + '°、平均 ' + s.average + '°，每下約 ' + s.tempo + ' 秒（' + phasesText(s.phases) + '）；和示範動作相似 ' + s.similarity + '%');
     const col = await csvLast(page);
     assert.deepEqual(['次數', '沒有錯誤的', '到位', '再低一點', '太淺', '最低角度', '平均角度', '每下秒數', '相似度'].map(col),
         [s.count, s.clean, s.good, s.close, s.shallow, s.best, s.average, s.tempo, s.similarity].map(String));

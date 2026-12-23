@@ -13,6 +13,7 @@
 import { WORKOUTS, isWorkout } from './workouts.js';
 import { judgedCount } from './session.js';
 import { PARALLEL_SINCE } from './squat.js';
+import { changed, rateChanged } from './progress.js';
 
 export const GROWTH = {
     MAX_DAYS: 30   // 最多畫最近 30 天（有紀錄的天）：手機上 30 個點還分得開；更早的看表格、CSV
@@ -104,7 +105,9 @@ export function growthSeries(records, workoutId, metricId) {
     }
     const all = [...byDay.keys()].sort().map(day => {
         const list = byDay.get(day);
-        return { day, label: dayLabel(day), value: dayValue(list, metric.id), sessions: list.length };
+        // 比例還要記是幾下裡的幾下：下數多，差一點就算數（progress.js）
+        const share = metric.id === 'good' || metric.id === 'clean' ? { k: sum(list, s => s[metric.id]), n: sum(list, judgedCount) } : {};
+        return { day, label: dayLabel(day), value: dayValue(list, metric.id), sessions: list.length, ...share };
     }).filter(d => d.value !== null);
     if (!all.length) return null;
     const days = all.slice(-GROWTH.MAX_DAYS);
@@ -118,6 +121,14 @@ function ruleNote(g) {
     return g.workout === 'squat' && g.metric.id === 'good' && g.first.day < since && g.last.day >= since ? '。12/24 起要蹲到大腿平行才算到位，比較嚴，前後不能直接比' : '';
 }
 
+// 第一天到最後一天，是真的變了，還是誤差（12/24，progress.js）。次數、撐幾秒不用說：多 2 下就是多 2 下
+function realNote(g) {
+    const { first, last, metric } = g, rate = metric.id === 'good' || metric.id === 'clean';
+    if (!(rate || metric.id === 'similarity') || first.value === last.value || ruleNote(g)) return '';
+    const real = rate ? rateChanged(first, last) : changed(metric.id, first.value, last.value);
+    return !real ? '。第一天和最後一天的差距還在誤差裡，先不算進步或退步' : last.value > first.value ? '。進步大過誤差，是真的' : '。退步大過誤差';
+}
+
 // 一句話（圖的標題下面、螢幕閱讀器念的）：例如「深蹲 一次最多幾下：10/20 8 下 → 11/1 15 下（6 天），最多是 11/1 的 15 下」
 export function growthLine(g) {
     if (!g) return '';
@@ -125,5 +136,5 @@ export function growthLine(g) {
     const name = WORKOUTS[g.workout].name + ' ' + g.metric.name;
     if (g.days.length === 1) return name + '：只有 ' + g.first.label + ' 一天（' + v(g.first) + '），再做一天就畫得出曲線';
     return name + '：' + g.first.label + ' ' + v(g.first) + ' → ' + g.last.label + ' ' + v(g.last) + '（' + g.days.length + ' 天）'
-        + '，最' + (g.metric.unit === '%' ? '高' : g.metric.id === 'best' ? '久' : '多') + '是 ' + g.best.label + ' 的 ' + v(g.best) + ruleNote(g);
+        + '，最' + (g.metric.unit === '%' ? '高' : g.metric.id === 'best' ? '久' : '多') + '是 ' + g.best.label + ' 的 ' + v(g.best) + ruleNote(g) + realNote(g);
 }

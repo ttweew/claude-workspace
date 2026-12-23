@@ -27,6 +27,10 @@ export function coachPrompt(f) {
         if (f.front) data['只計時的（看不到姿勢）'] = f.front;
     } else {
         Object.assign(data, { 到位: f.good, 再低一點: f.close, 太淺: f.shallow, 平均每下幾秒: f.tempo });
+        // 下去、停、上來（12/24）：快慢不算做錯，Gemini 不要說成錯誤
+        if (f.phases) data['其中下去、停、上來各幾秒'] = [f.phases.down, f.phases.hold, f.phases.up];
+        if (f.fast) data['下去太快、像掉下去的是第幾下'] = f.fast;
+        if (f.sides) data['屁股往下腿長的幾 %'] = { 左腳在前: f.sides.left.drop, 右腳在前: f.sides.right.drop, 左右: f.sides.shallow ? '不一樣深' : '差不多' };
         // 全部是正面數的（12/14）沒有角度：不送 null，免得 Gemini 編角度
         // 深蹲到不到位看的是大腿（squat.js），送的角度是膝蓋：不講清楚的話，Gemini 會照「膝蓋 90° 就是蹲到位」誇人蹲得夠深
         const squat = f.workout === 'squat', joint = squat ? '膝蓋' : '';

@@ -51,18 +51,19 @@ test('正面也數：全部是正面數的沒有最低、平均的角度，寫�
 });
 
 test('正面也數：和上次比，到位比例、沒有錯誤的比例只算側面數的；有一次全部是正面數的就不比', () => {
-    const now = summarize('squat', [rep(80, 'good'), rep(80, 'good'), frontRep(), frontRep()], 0, 1000);
-    const before = summarize('squat', [rep(80, 'good'), rep(120, 'shallow', ['lean'])], 0, 1000);
+    const many = (n, make) => Array.from({ length: n }, make);
+    const now = summarize('squat', [...many(10, () => rep(80, 'good')), frontRep(), frontRep()], 0, 1000);
+    const before = summarize('squat', [...many(5, () => rep(80, 'good')), ...many(5, () => rep(120, 'shallow', ['lean']))], 0, 1000);
     const lines = compare(now, before);
     assert.ok(lines.includes('到位比例 100%，比上次進步 50%'), lines.join('｜'));
     assert.ok(lines.includes('沒有錯誤的比例 100%（上次 50%）'), lines.join('｜'));
-    const allFront = summarize('squat', [frontRep(), frontRep()], 0, 1000);
+    const allFront = summarize('squat', many(10, frontRep), 0, 1000);
     const only = compare(allFront, before);
     assert.deepEqual(only, ['次數和上次一樣']);
 });
 
 test('深蹲到位的標準 12/23 變嚴：和以前的紀錄不直接比到位比例；兩次都是新的、別的動作照樣比', () => {
-    const day = (d, w = 'squat', depth = 'good') => summarize(w, [rep(80, 'good'), rep(80, depth)], new Date(2026, 11, d, 20).getTime(), 0);
+    const day = (d, w = 'squat', depth = 'good') => summarize(w, Array.from({ length: 10 }, (_, i) => rep(80, i % 2 ? depth : 'good')), new Date(2026, 11, d, 20).getTime(), 0);
     const over = compare(day(25, 'squat', 'close'), day(20));
     assert.ok(over.includes('到位比例 50%（12/24 起要蹲到大腿平行才算，比較嚴，先不和上次比）'), over.join('｜'));
     assert.ok(compare(day(26, 'squat', 'close'), day(25)).includes('到位比例 50%，比上次少 50%'));
@@ -107,7 +108,8 @@ test('和上一次比較；紀錄只比同一個動作、最多 50 次', () => {
     const b = summarize('squat', [rep(85, 'good'), rep(88, 'good', ['lean']), rep(90, 'good')], 0, 1);
     const prev = saveSession(b);
     assert.equal(prev.count, 2, '上一次深蹲（不是伏地挺身）');
-    assert.deepEqual(compare(b, prev), ['比上次多 1 下', '到位比例 100%，比上次進步 50%', '沒有錯誤的比例 67%（上次 100%）']);
+    // 只做 2、3 下，差一下就差五成：不說進步（12/24，js/analysis/progress.js）
+    assert.deepEqual(compare(b, prev), ['比上次多 1 下', '到位比例 100%（上次 50%，差距還在誤差裡）', '沒有錯誤的比例 67%（上次 100%）']);
     for (let i = 0; i < 60; i++) saveSession(a);
     assert.equal(loadHistory().length, 50);
     const p1 = summarize('plank', [{ seconds: 30, errors: [] }], 0, 1), p2 = summarize('plank', [{ seconds: 42, errors: [] }], 0, 1);

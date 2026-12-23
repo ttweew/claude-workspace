@@ -83,6 +83,14 @@
 - 再嚴的話，身體已經直的人會被說做錯。所以標準是「一直線」，網站等到明顯不直才開口。
 - 公開資料 EC3D 標「做對」的棒式，屁股比直線高約 13 公分。照專業的標準那是屁股太高，所以網站說它們做錯（33 次裡 25 次），我們不跟著放寬。
 
+## 一下要做多快：快慢不算做錯
+
+- 美國運動醫學會（ACSM）2026 年把 137 篇回顧整理在一起：一下做 0.5 秒還是 8 秒，長肌肉的效果沒有差；肌肉出力多久，對其他結果也沒有一致的影響 [11]。
+- 另一篇專門看速度的回顧說，下去慢一點、上來快一點「可能」最好，但是結果還不一致 [12]。
+- 所以網站寫出每一下**下去、停、上來**各幾秒，不拿快慢當錯誤、不扣分。只有快到像掉下去才提醒：深蹲、弓箭步下去不到 0.35 秒，伏地挺身不到 0.25 秒（從站直自由落到深蹲的底部要 0.29 秒），那時候控制不住姿勢。
+- 真人聽得到幾次：標「做對」的深蹲 515 下裡 14 下、伏地挺身 527 下裡 11 下（Mendeley）；整組會被教練建議提到的，Mendeley、MM-Fit 合起來 356 組裡 8 組。
+- 同一篇 ACSM 還說：每個動作至少做 2 組、一週 2 天以上；不用做到完全沒力氣，留 2～3 下就夠 [11]。之後的分組、「還能再做幾下」照這個做。
+
 ## 真人做得到嗎
 
 照同一把尺重算公開資料裡標「做對」的深蹲：
@@ -107,5 +115,7 @@ Mendeley 的「做對」沒有要求蹲多深，中間的那一下差 10°；134
 8. U.S. Army. Army Fitness Test: Plank。[測驗規定](https://www.goarmy.com/how-to-join/requirements/fitness/aft-plank)
 9. Gál-Pottyondy A, Petró B, Takács M, et al. Compensatory muscle activation and spinal curve changes in response to fatigue among adolescent male athletes. *BMC Sports Science, Medicine and Rehabilitation*. 2023;15:57. doi:10.1186/s13102-023-00668-6。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC10103397)
 10. Strand SL, Hjelm J, Shoepe TC, Fajardo MA. Norms for an isometric muscle endurance test. *Journal of Human Kinetics*. 2014;40:93–102. doi:10.2478/hukin-2014-0011。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC4096102)
+11. Currier BS, D'Souza AC, Singh MAF, et al. American College of Sports Medicine position stand. Resistance training prescription for muscle function, hypertrophy, and physical performance in healthy adults: An overview of reviews. *Medicine and Science in Sports and Exercise*. 2026;58(4). doi:10.1249/MSS.0000000000003897。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823)
+12. Wilk M, Zajac A, Tufano JJ. The influence of movement tempo during resistance training on muscular strength and hypertrophy responses: A review. *Sports Medicine*. 2021;51(8):1629–1650. doi:10.1007/s40279-021-01465-2。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485)
 
-1～7、9、10 是免費公開的論文，12/23 下載全文、核對過上面引用的句子。8 是官方網頁，從搜尋結果看到的摘要；IPF 的規則也是（[2026 年規則修正案](https://www.powerlifting.sport/fileadmin/ipf/data/rules/technical-rules/english/IPF_TECHNICAL_RULE_BOOK_CHANGES_PROPOSAL_v2_2026_v2-2.pdf)）。寫進期末報告前，自己再點開核對一次。
+1～7、9、10 是免費公開的論文，12/23 下載全文、核對過上面引用的句子；11、12 是 12/24 核對的。8 是官方網頁，從搜尋結果看到的摘要；IPF 的規則也是（[2026 年規則修正案](https://www.powerlifting.sport/fileadmin/ipf/data/rules/technical-rules/english/IPF_TECHNICAL_RULE_BOOK_CHANGES_PROPOSAL_v2_2026_v2-2.pdf)）。寫進期末報告前，自己再點開核對一次。
