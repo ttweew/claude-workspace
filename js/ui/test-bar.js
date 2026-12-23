@@ -13,6 +13,7 @@ export class TestBar {
         this.action = root.querySelector('#testAction');
         this.pauseBtn = root.querySelector('#testPause');
         this.file = root.querySelector('#testFile');
+        this.warn = root.querySelector('#testWarn');
         this.onPick = onPick;
         this.done = new Set();    // 錄過的組：「代號|動作|這組要做的」
         this.key = '';
@@ -55,6 +56,7 @@ export class TestBar {
         this.action.hidden = true;
         this.pauseBtn.hidden = true;
         this.setState(note, '');
+        this.warn.textContent = '';
         if (refocus) (this.picks.querySelector('button:not(.done)') || this.picks.firstElementChild).focus();
     }
 
@@ -65,6 +67,7 @@ export class TestBar {
         this.action.textContent = '✕ 取消';
         this.action.hidden = false;
         this.setState('倒數中：' + label(c), '');
+        this.warn.textContent = '';
         // 按的那一組藏起來了：焦點移到「取消」，用鍵盤的人不會掉到網頁最上面
         if (refocus) this.action.focus();
     }
@@ -85,19 +88,21 @@ export class TestBar {
         this.setState((on ? '❚❚ 暫停中：' : '● 錄製中：') + label(c), this.clock.textContent);
     }
 
-    // 錄製中每秒更新已錄多久（和數據面板的「錄製中 0:07」同一個數字）
+    // 錄製中每秒更新已錄多久（和數據面板的「錄製中 0:07」同一個數字）、網站數到這一組的第幾下
     tick(text) {
         if (this.clock.textContent !== text) this.clock.textContent = text;
     }
 
     // 這組存好了：打勾、寫出檔名；count：網站算了幾下（棒式是 null）；how：已存好（存進錄製檔）、已存好、已下載、已下載
-    saved(c, fileName, count, how) {
+    // note：這一組拍得不好的地方（js/analysis/set-check.js），主持人當場就知道要重錄；沒有是空字串
+    saved(c, fileName, count, how, note = '') {
         this.done.add(this.recKey + c.id);
         if (this.recKey !== this.key) return;   // 已經換到別的動作（例如關鏡頭後馬上選下一個）：只打勾
         this.action.classList.remove('stop');
         this.file.textContent = fileName;
         this.file.hidden = false;
         this.idle('✓ ' + how + '：' + label(c) + (count === null ? '' : '（網站算 ' + count + ' 下）'));
+        this.warn.textContent = note;
     }
 
     // 下載失敗（例如手機記憶體不夠）：資料還在，請主持人從數據面板再匯出一次

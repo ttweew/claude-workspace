@@ -2683,6 +2683,16 @@ code {
 #testClock {
     font-variant-numeric: tabular-nums;
 }
+/* 這一組拍得不好，要重錄：黃字（主持人站在手機旁邊看得到，不用很大） */
+.test-warn {
+    margin: 0 0 8px;
+    color: var(--attn);
+    font-size: 14px;
+    line-height: 1.5;
+}
+.test-warn:empty {
+    display: none;
+}
 .test-picks {
     display: flex;
     flex-wrap: wrap;

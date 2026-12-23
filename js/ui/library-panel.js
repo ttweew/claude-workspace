@@ -102,7 +102,7 @@ export function setupLibraryPanel({ recBar, testBar, recordSaved, clock, onAvail
             recordSaved.textContent = download ? '這個瀏覽器不能存錄製檔：已直接下載' : '這個瀏覽器不能存錄製檔：請按「下載 JSON」';
             recBar.say(recordSaved.textContent);
         }
-        if (set) testBar.saved(set.condition, name + '.json', reps, id ? (download ? '已存好、已下載' : '已存好') : '已下載');
+        if (set) testBar.saved(set.condition, name + '.json', reps, id ? (download ? '已存好、已下載' : '已存好') : '已下載', set.note);
     }
 
     return {
