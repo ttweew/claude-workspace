@@ -5,6 +5,7 @@
 //   每一段有正面、側面、斜側面三支手機（同一次動作，各自開始、停止錄：多半只差 1～2 秒，少數差很多，例如 s021 做對的深蹲側面 12 秒、正面 30 秒）。
 //   伏地挺身有幾位三支手機不是同一次動作（12/22 看曲線：s001 做錯的，正面每一下 2.2 秒、側面 1.3 秒），三支手機的下數不能直接比。
 //   只標了做對或做錯，沒寫哪一種錯、做了幾下；臉作者打了馬賽克
+//   有 13 支放錯（重複、標籤矛盾），不用：見 misfiled
 // 原始影片、錄製檔不放進 repo（.gitignore 的 datasets/）；怎麼做、結果、限制見 docs/mendeley.md
 // 用法（在專案資料夾）：
 //   node tools/mendeley.mjs 錄製檔資料夾 [--out 報告.md]
@@ -44,6 +45,25 @@ export function parseName(name) {
     return m ? { subject: 's' + m[1], exercise: m[2], quality: m[3], camera: m[4], side: m[5] } : null;
 }
 
+// 資料集自己放錯的影片（12/23）：比對 294 支影片檔的指紋，有 9 對一模一樣（骨架對齊時間再比一次，沒有剪過、重新壓過的重複）
+//   放成別人的：看衣服和同一個人另外兩支手機的影片，認得出是誰，只留本人那一支
+//   同一個人的同一支影片又放在「做對」又放在「做錯」：不知道哪一個對，兩支都不用
+// 不處理的話，同一個人算兩次；AI「只考沒看過的人」時，考的那一支其實訓練時看過
+const COPIED = [   // [放錯的, 本人]
+    [['s005', 'squat', 'good', 'side'], 's006'], [['s005', 'squat', 'bad', 'side'], 's006'],
+    [['s026', 'squat', 'bad', 'side'], 's015', 'good'],   // s015 做對的那一支，放成 s026 做錯的
+    [['s013', 'push_up', 'good', 'side'], 's010'], [['s014', 'push_up', 'bad', 'side'], 's020']
+];
+const BOTH_LABELS = [['s003', 'squat', 'diagonal'], ['s023', 'squat', 'side'], ['s019', 'push_up', 'side'], ['s023', 'push_up', 'front']];
+const MISFILED = new Map([
+    ...COPIED.map(([key, owner, quality = key[2]]) => [key.join('|'), '資料集放錯：和 ' + owner + ' 的「' + (quality === 'good' ? '做對' : '做錯') + '」是同一支影片，看衣服是 ' + owner]),
+    ...BOTH_LABELS.flatMap(([s, ex, cam]) => ['good', 'bad'].map(q => [[s, ex, q, cam].join('|'), '資料集放錯：「做對」和「做錯」是同一支影片，不知道哪一個對']))
+]);
+// 檔名的資訊（parseName）→ 不能用的原因；可以用的是空字串
+export const misfiled = info => MISFILED.get([info.subject, info.exercise, info.quality, info.camera].join('|')) || '';
+// 只看在做什麼動作、不看做得對不對時（認動作的 AI，real-activity.mjs）：標籤矛盾的那幾支動作還是對的，留「做對」那一支，不要算兩次就好
+export const repeated = info => (info.quality === 'good' && BOTH_LABELS.some(([s, ex, cam]) => s === info.subject && ex === info.exercise && cam === info.camera) ? '' : misfiled(info));
+
 // 一個錄製檔 → { model（js/ai/models.js 的代號）, found（看得到人的格子比例，經過擋鬼點）, view（網站判斷的拍攝角度）,
 //   items（網站數到的每一下）, seconds（錄了幾秒：最後一格的時間）, hip（深蹲：看屁股的高度數到幾下，tools/hip-count.mjs；量不到是 null） } 或 { why }
 // 檔案先用網站的 parseRecording 檢查（和重播分析同一套），不是那個動作、沒記畫面大小的不算
@@ -80,6 +100,11 @@ export async function collect(dir, keep = () => true) {
             continue;
         }
         if (!keep(info)) continue;
+        const wrong = misfiled(info);
+        if (wrong) {
+            skipped.push({ file: name, why: wrong });
+            continue;
+        }
         const path = join(dir, name);
         const st = await stat(path);
         if (!st.isFile() || st.size > MAX_BYTES) {
@@ -298,7 +323,7 @@ export function reportLines({ videos, skipped, trials = [] }) {
     const people = new Set(videos.map(v => v.subject));
     const per = Object.keys(EXERCISES).map(e => EXERCISES[e].name + ' ' + videos.filter(v => v.exercise === e).length + ' 段').join('、');
     lines.push(people.size + ' 人、' + videos.length + ' 段（' + per + '）'
-        + (skipped.length ? '；跳過 ' + skipped.length + ' 個（' + [...new Set(skipped.map(s => s.why))].join('、') + '）' : ''));
+        + (skipped.length ? '；跳過 ' + skipped.length + ' 個（' + [...new Set(skipped.map(s => s.why.split('：')[0]))].join('、') + '）' : ''));
     lines.push('', '模型：' + SIDES.filter(s => s in models).map(who).join('、') + '（模型對照頁算的，每秒 15 格）。資料集只標了做對或做錯，沒寫哪一種錯、做了幾下。', '');
 
     lines.push('## 1. 找到人（看得到人的格子比例，中位數）', '', '| 模型 | 動作 | 手機 | 段數 | 找到人（中位數） | 不到一半的段數 |', '|---|---|---|---|---|---|');

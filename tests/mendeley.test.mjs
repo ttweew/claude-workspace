@@ -5,7 +5,7 @@ import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-    parseName, analyzeFile, collect, sideModels, foundRows, viewRows, squatCountRows, standRows, withStand, pushupCountRows, repRows, reportLines, main,
+    parseName, misfiled, repeated, analyzeFile, collect, sideModels, foundRows, viewRows, squatCountRows, standRows, withStand, pushupCountRows, repRows, reportLines, main,
     MAX_LENGTH_GAP_S, REF_MIN_FOUND
 } from '../tools/mendeley.mjs';
 import { SQUAT_CONFIG } from '../js/analysis/squat.js';
@@ -18,6 +18,35 @@ test('Mendeley：檔名照資料集的固定格式（代號、動作、做對做
         'subject_007_squat_bad_top_B.json', 'subject_007_squat_bad_side_C.json', 'subject_007_squat_bad_side_B.json.txt', '../subject_007_squat_bad_side_B.json',
         'subject_007_squat_bad_side_run.json', 'constructor', '']) {
         assert.equal(parseName(bad), null, bad);
+    }
+});
+
+// 12/23 比對影片檔的指紋：294 支裡有 9 對一模一樣（作者放錯檔案）。同一個人算兩次、做對和做錯是同一支，量出來的數字都不能信
+test('Mendeley：資料集自己放錯的 13 支不用：別人的影片只留本人那一支；又標做對又標做錯的兩支都不用', () => {
+    const why = name => misfiled(parseName('subject_' + name + '_A.json'));
+    // 看衣服是誰的：留本人的
+    for (const [copy, owner, id] of [['005_squat_good_side', '006_squat_good_side', 's006'], ['005_squat_bad_side', '006_squat_bad_side', 's006'],
+        ['026_squat_bad_side', '015_squat_good_side', 's015'], ['013_push_up_good_side', '010_push_up_good_side', 's010'],
+        ['014_push_up_bad_side', '020_push_up_bad_side', 's020']]) {
+        assert.match(why(copy), new RegExp('和 ' + id + ' 的.*同一支'), copy);
+        assert.equal(why(owner), '', owner + ' 是本人的，要留著');
+    }
+    // 同一個人的同一支，兩個標籤：不知道哪一個對
+    for (const pair of ['023_squat_*_side', '003_squat_*_diagonal', '019_push_up_*_side', '023_push_up_*_front']) {
+        for (const q of ['good', 'bad']) assert.match(why(pair.replace('*', q)), /做對.*做錯.*同一支/, pair + q);
+    }
+    // 只有這 13 支；同一個人的其他手機、模型 B 照規則
+    let n = 0;
+    for (let s = 1; s <= 26; s++) for (const ex of ['squat', 'push_up']) for (const q of ['good', 'bad']) for (const cam of ['front', 'side', 'diagonal']) {
+        if (why([String(s).padStart(3, '0'), ex, q, cam].join('_'))) n++;
+    }
+    assert.equal(n, 13);
+    assert.equal(why('005_squat_good_front'), '');
+    assert.ok(misfiled(parseName('subject_005_squat_good_side_B.json')), '兩個模型看的是同一支影片，都不用');
+    assert.equal(misfiled({ subject: 'constructor', exercise: 'squat', quality: 'good', camera: 'side' }), '');
+    // 認動作的 AI 不看做得對不對：標籤矛盾的留一支，別人的影片一樣不用
+    for (const [name, use] of [['023_squat_good_side', true], ['023_squat_bad_side', false], ['019_push_up_good_side', true], ['005_squat_good_side', false], ['006_squat_good_side', true]]) {
+        assert.equal(repeated(parseName('subject_' + name + '_A.json')) === '', use, name);
     }
 });
 
@@ -48,7 +77,8 @@ test('Mendeley：資料夾裡每一段對到模型 A、B；_run.json 不看；�
     const files = {
         'subject_001_squat_good_side_A.json': squat, 'subject_001_squat_good_side_B.json': squat, 'subject_001_squat_good_front_A.json': squat,
         'subject_001_push_up_bad_side_A.json': push, 'subject_001_squat_good_side_run.json': '{"clip":"x"}',
-        'notes.json': '{}', 'subject_002_squat_bad_side_A.json': push, 'readme.txt': 'x'
+        'notes.json': '{}', 'subject_002_squat_bad_side_A.json': push, 'readme.txt': 'x',
+        'subject_005_squat_good_side_A.json': squat   // 資料集放錯的（和 s006 同一支）
     };
     try {
         for (const [name, text] of Object.entries(files)) await writeFile(join(dir, name), text);
@@ -58,12 +88,13 @@ test('Mendeley：資料夾裡每一段對到模型 A、B；_run.json 不看；�
         assert.deepEqual(Object.keys(side.sides), ['A', 'B']);
         assert.equal(side.sides.B.items.length, 10);
         assert.deepEqual(Object.keys(videos.find(v => v.camera === 'front').sides), ['A']);
-        assert.deepEqual(skipped, [{ file: 'notes.json', why: '檔名不對' }, { file: 'subject_002_squat_bad_side_A.json', why: '不是深蹲的錄製檔' }]);
+        const copy = { file: 'subject_005_squat_good_side_A.json', why: misfiled(parseName('subject_005_squat_good_side_A.json')) };
+        assert.deepEqual(skipped, [{ file: 'notes.json', why: '檔名不對' }, { file: 'subject_002_squat_bad_side_A.json', why: '不是深蹲的錄製檔' }, copy]);
         assert.deepEqual(sideModels(videos), { A: '', B: '' });
         // 只算要的檔（站直的門檻試算只重算側面的深蹲）：不要的不算跳過；檔名不對的照樣寫
         const only = await collect(dir, info => info.exercise === 'squat' && info.camera === 'side');
         assert.deepEqual(only.videos.map(v => v.camera + v.exercise), ['sidesquat']);
-        assert.deepEqual(only.skipped, [{ file: 'notes.json', why: '檔名不對' }, { file: 'subject_002_squat_bad_side_A.json', why: '不是深蹲的錄製檔' }]);
+        assert.deepEqual(only.skipped, [{ file: 'notes.json', why: '檔名不對' }, { file: 'subject_002_squat_bad_side_A.json', why: '不是深蹲的錄製檔' }, copy]);
     } finally {
         await rm(dir, { recursive: true, force: true });
     }

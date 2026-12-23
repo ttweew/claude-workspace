@@ -16,8 +16,8 @@ import { withoutFeet } from '../tools/train.mjs';
 
 // AI 判斷那一句的開頭（12/15：深蹲、伏地挺身另外用了 Mendeley 公開資料的真人；12/23：伏地挺身、弓箭步再加 MM-Fit 的；棒式只用火柴人）
 const DEMO = 'AI 判斷（示範：模型是用合成資料訓練的，不是真人）：';
-const SQUAT = 'AI 判斷（模型用火柴人和 24 段真人錄影（公開資料）訓練）：';
-const PUSHUP = 'AI 判斷（模型用火柴人和 37 段真人錄影（公開資料）訓練）：';
+const SQUAT = 'AI 判斷（模型用火柴人和 22 段真人錄影（公開資料）訓練）：';
+const PUSHUP = 'AI 判斷（模型用火柴人和 35 段真人錄影（公開資料）訓練）：';
 const LUNGE = 'AI 判斷（模型用火柴人和 14 段真人錄影（公開資料）訓練）：';
 const table = async name => readRowsTable(await readFile(new URL('../tools/data/' + name, import.meta.url), 'utf8'));
 
@@ -35,19 +35,19 @@ test('模型檔：四個動作各一個，特徵、標記照 features.js、form.
     assert.equal(AI_MODEL.synthetic, true);
     assert.deepEqual(AI_MODEL.subjects, ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
     // 公開資料的真人（tools/train.mjs --real）：只記幾段，代號是資料集的（s001、m00），和實測的代號分得開
-    assert.deepEqual(AI_MODEL.real, { squat: 24, pushup: 37, lunge: 14 });
+    assert.deepEqual(AI_MODEL.real, { squat: 22, pushup: 35, lunge: 14 });
     assert.deepEqual(Object.fromEntries(Object.entries(MODELS.real).map(([w, r]) => [w, r.dataset])), { squat: 'Mendeley', pushup: 'Mendeley、MM-Fit', lunge: 'MM-Fit' });
     assert.ok([MODELS.real, MODELS.yolo.real].every(o => Object.values(o).every(r => r.subjects.every(s => /^(s\d{3}|m\d{2})$/.test(s)))));
     const said = n => '模型用火柴人和 ' + n + ' 段真人錄影（公開資料）訓練', demo = '示範：模型是用合成資料訓練的，不是真人';
-    assert.deepEqual(['squat', 'pushup', 'lunge', 'plank'].map(w => modelSource(w)), [said(24), said(37), said(14), demo]);
+    assert.deepEqual(['squat', 'pushup', 'lunge', 'plank'].map(w => modelSource(w)), [said(22), said(35), said(14), demo]);
     for (const id of ['free', 'constructor', '__proto__', '', null]) for (const f of [undefined, 'yolo']) assert.equal(modelSource(id, f), demo);
     // 選 YOLO 時用的（12/23）：三個動作各一個，標記一樣（要看腳的那種 YOLO 永遠不會說）；棒式沒有真人的，和 MediaPipe 用同一個
     assert.deepEqual(MODELS.yolo.models.map(m => m.workout), ['squat', 'lunge', 'pushup']);
     for (const m of MODELS.yolo.models) {
         assert.deepEqual([m.features, m.classes, m.trees.length], [featureColumns(m.workout).map(c => c.key), modelClasses(m.workout), 100]);
     }
-    assert.deepEqual(AI_MODEL.yolo, { squat: 24, lunge: 11, pushup: 35 });
-    assert.deepEqual(['squat', 'pushup', 'lunge', 'plank'].map(w => modelSource(w, 'yolo')), [said(24), said(35), said(11), demo]);
+    assert.deepEqual(AI_MODEL.yolo, { squat: 22, lunge: 11, pushup: 33 });
+    assert.deepEqual(['squat', 'pushup', 'lunge', 'plank'].map(w => modelSource(w, 'yolo')), [said(22), said(33), said(11), demo]);
 });
 
 // 改了特徵、合成資料或訓練的程式卻沒重新產生 ai-model.js，網站上的 AI 判斷就和訓練時比的不一樣：這裡重新訓練一次比對

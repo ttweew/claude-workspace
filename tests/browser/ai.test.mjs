@@ -55,7 +55,7 @@ test('重播分析：每一下的 AI 判斷和 node 算的一樣、和規則不�
     // AI 判成哪幾種各幾下（11/7 加的，照模型的標記順序：做對、上身前傾、腳跟離地；0 下的不寫）
     const counts = ['good', 'lean', 'heel'].map(l => [l, judged.filter(j => j.ai.label === l).length]).filter(([, n]) => n > 0)
         .map(([l, n]) => judgeText(l) + ' ' + n + ' 下').join('、');
-    assert.equal(await page.textContent('#aiBox'), 'AI 判斷（模型用火柴人和 24 段真人錄影（公開資料）訓練）：' + counts + '；和規則一樣 ' + (5 - differ.length) + ' 下'
+    assert.equal(await page.textContent('#aiBox'), 'AI 判斷（模型用火柴人和 22 段真人錄影（公開資料）訓練）：' + counts + '；和規則一樣 ' + (5 - differ.length) + ' 下'
         + (differ.length ? '、不一樣 ' + differ.length + ' 下（第 ' + differ.join('、') + ' 下）' : '')
         + '。這組要做的是「故意腳跟離地」：AI 猜對 ' + hit(j => j.ai.label) + '／5 下、規則 ' + hit(j => j.rule) + '／5 下。');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));

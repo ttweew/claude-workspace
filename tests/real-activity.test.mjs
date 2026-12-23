@@ -41,12 +41,13 @@ test('資料夾 → 列：照檔名認動作和人、頭尾 2 秒不用、休息
         await put('w03_squats_120_run.json', '{}');
         await put('w04_pushups_90_B.json', '{"meta":');
         await put('subject_007_push_up_good_side_B.json', recording('pushup'));
+        await put('subject_013_push_up_good_side_B.json', recording('pushup'));   // 資料集放錯的（和 s010 同一支）：不用
         await put('w03_squats_rest_300_A.json', recording('lunge'));   // 這段的動作是什麼不重要：休息的一律當休息
         await put('constructor.json', recording('squat'));
         const clips = join(dir, 'clips.json');
         await writeFile(clips, JSON.stringify([{ name: 'w03_squats_rest_300', a: 10, rest: [11, 25] }]));
         const { rows, skipped } = await realRows({ sets: [dir], rests: dir, clips, mendeley: dir }, { every: 2 });
-        assert.deepEqual(skipped.map(s => s.file), ['w04_pushups_90_B.json']);
+        assert.deepEqual(skipped.map(s => s.file), ['subject_013_push_up_good_side_B.json', 'w04_pushups_90_B.json']);
         const kinds = [...new Set(rows.map(r => [r.s, r.y, r.k, r.l].join(' ')))].sort();
         assert.deepEqual(kinds, ['m03 0 hold stand', 'm03 0 rest stand', 'm03 0 set squat', 's007 1 hold plank', 's007 1 set pushup']);
         assert.ok(rows.every(r => Object.keys(r.x).join() === ACTIVITY_FEATURES.join()));
