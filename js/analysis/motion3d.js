@@ -5,7 +5,10 @@
 //
 // MediaPipe 的 3D 座標：單位公尺、原點在兩邊髖關節中間；x 往畫面右邊、y 往下、z 往鏡頭後面（越小越靠近鏡頭）
 //   原點跟著髖走，所以「髖怎麼動」在原始座標裡永遠在原點，看不出來
-//   改用兩腳踝中間當原點：深蹲、伏地挺身、棒式、弓箭步的腳都踩著不動，身體其他地方怎麼動就看得出來
+//   改用兩腳踝中間當原點：深蹲、弓箭步的腳踩著不動，身體其他地方怎麼動就看得出來
+//   趴著做的（伏地挺身、棒式）用兩手中間（12/23）：手也撐著不動，而且離肩膀近。以前用腳踝，斜著拍、面對手機時腳離鏡頭最遠，AI 猜得最不準：
+//   Mendeley 三支手機同時拍 24 個人的伏地挺身，肩膀上下移動側面 20、斜側面 30、正面 34 公分，差到 1.8 倍；改用手、把地板拉平（levelFloor）是 22、25、23 公分
+//   （深蹲用腳踝，三支手機的髖部上下移動 31、32、27 公分，本來就差不多）。怎麼算的在 docs/mendeley.md「3D 移動距離」
 // 前後深度（z）是 AI 從一個畫面猜的：這裡用網站處理過（平滑＋骨頭長度限制，js/skeleton/world.js）的那一份，
 //   算出來的移動距離也標出哪個方向是「鏡頭前後」（AI 估計的，參考就好）
 // 上下：假設鏡頭大約水平（y 往下就是重力方向）；手機斜著拍時「上下」會有一點偏
@@ -13,7 +16,9 @@
 export const POINTS = 33;
 const NOSE = 0, L_EAR = 7, R_EAR = 8;
 const L_SHOULDER = 11, R_SHOULDER = 12, L_HIP = 23, R_HIP = 24, L_KNEE = 25, R_KNEE = 26;
-const L_WRIST = 15, R_WRIST = 16, L_ANKLE = 27, R_ANKLE = 28, L_HEEL = 29, R_HEEL = 30, L_TOE = 31, R_TOE = 32;
+const L_WRIST = 15, R_WRIST = 16, L_INDEX = 19, R_INDEX = 20, L_ANKLE = 27, R_ANKLE = 28, L_HEEL = 29, R_HEEL = 30, L_TOE = 31, R_TOE = 32;
+const LYING = ['pushup', 'plank'];
+export const isLying = workoutId => LYING.includes(workoutId);
 
 const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
 const midOf = (p, a, b) => (p[a] && p[b] ? mid(p[a], p[b]) : null);
@@ -68,17 +73,40 @@ export function smoothWorld(world, n, times, half = SMOOTH_S) {
     return out;
 }
 
-// 原點：兩腳踝中間；只剩一隻腳踝時用那一隻
-export function anchorOf(points) {
+// 原點：兩腳踝中間；趴著做的（lying）是兩手腕中間。只看得到一邊就用那一邊，都沒有回傳 null
+export function anchorOf(points, lying = false) {
     if (!points) return null;
-    const a = points[L_ANKLE], b = points[R_ANKLE];
+    const [a, b] = lying ? [points[L_WRIST], points[R_WRIST]] : [points[L_ANKLE], points[R_ANKLE]];
     return a && b ? mid(a, b) : a || b || null;
 }
 
-// 以腳為原點的 33 點：每一點減掉 anchorOf；沒有腳踝回傳 null
-export function footFrame(points) {
-    const o = anchorOf(points);
+// 以腳（趴著做的是手）為原點的 33 點：每一點減掉 anchorOf；沒有原點回傳 null
+export function footFrame(points, lying = false) {
+    const o = anchorOf(points, lying);
     return o ? points.map(p => (p ? sub(p, o) : null)) : null;
+}
+
+// 趴著做的動作把地板拉平（12/23）：手和腳都撐在地上，AI 估計的 3D 裡腳卻比手高（側面 9 公分、斜側面 21 公分，手機沒擺平也會），
+//   畫出來手會陷到地板下面、或腳飄在空中。整段看「手到腳」平均斜了幾度，全部轉回來；斜超過 MAX_TILT 多半是骨架亂掉，不轉
+export const MAX_TILT = 35 * Math.PI / 180;
+export function levelFloor(world, n) {
+    const tilts = [];
+    for (let i = 0; i < n; i++) {
+        const p = pointsAt(world, i), hand = p && anchorOf(p, true), foot = p && midOf(p, L_TOE, R_TOE);
+        if (hand && foot) tilts.push(sub(foot, hand));
+    }
+    if (!tilts.length) return world;
+    const part = k => quantile(tilts.map(v => v[k]).sort((a, b) => a - b), 0.5), [x, y, z] = [part(0), part(1), part(2)], flat = Math.hypot(x, z), tilt = Math.atan2(y, flat);
+    if (!(flat > 0.2) || Math.abs(tilt) > MAX_TILT) return world;
+    // 在「往腳的水平方向」和「上下」這個平面裡轉 -tilt
+    const [dx, dz] = [x / flat, z / flat], c = Math.cos(tilt), s = Math.sin(tilt), out = new Float32Array(world.length);
+    for (let k = 0; k < world.length; k += 3) {
+        const along = world[k] * dx + world[k + 2] * dz, up = world[k + 1], turned = along * c + up * s - along;
+        out[k] = world[k] + turned * dx;
+        out[k + 1] = up * c - along * s;
+        out[k + 2] = world[k + 2] + turned * dz;
+    }
+    return out;
 }
 
 // 軌跡可以選的點：兩邊中間的點（髖、肩）比較穩；左右膝、手腕給看單邊
@@ -168,10 +196,10 @@ function quantile(sorted, q) {
 }
 
 // 整段錄影的場景（只算一次）：{ axes, center（轉的中心）, radius（身體加動作的範圍，畫面縮放用）, floor（地板的 y）, frames（看了幾格）}
-// 都以腳為原點（footFrame）；範圍用 2%～98% 的點，不怕幾格跳開；地板是腳跟、腳尖最低的地方（y 往下，取大的）
+// 都以腳為原點（footFrame；lying 是以手為原點）；範圍用 2%～98% 的點，不怕幾格跳開；地板是腳跟、腳尖（趴著做的加上手）最低的地方（y 往下，取大的）
 // 只是決定畫面怎麼擺：最多平均挑 SCENE_FRAMES 格來看（20 分鐘的檔案有 3 萬多格，全部排序手機上要好幾秒）
 export const SCENE_FRAMES = 3000;
-export function sceneOf(world, n) {
+export function sceneOf(world, n, lying = false) {
     const axes = bodyAxes(world, n);
     if (!axes) return null;
     const xs = [], ys = [], zs = [], floors = [];
@@ -179,7 +207,7 @@ export function sceneOf(world, n) {
     const step = Math.max(1, Math.ceil(n / SCENE_FRAMES));
     for (let i = 0; i < n; i += step) {
         const p = pointsAt(world, i);
-        const f = p && footFrame(p);
+        const f = p && footFrame(p, lying);
         if (!f) continue;
         frames++;
         for (const q of f) {
@@ -188,7 +216,7 @@ export function sceneOf(world, n) {
             ys.push(q[1]);
             zs.push(q[2]);
         }
-        const feet = [L_HEEL, R_HEEL, L_TOE, R_TOE].map(j => f[j]).filter(Boolean).map(q => q[1]);
+        const feet = [L_HEEL, R_HEEL, L_TOE, R_TOE, ...(lying ? [L_WRIST, R_WRIST, L_INDEX, R_INDEX] : [])].map(j => f[j]).filter(Boolean).map(q => q[1]);
         if (feet.length) floors.push(Math.max(...feet));
     }
     if (!frames) return null;
@@ -208,13 +236,13 @@ export function headOf(points) {
     return midOf(points, L_EAR, R_EAR) || points[NOSE] || null;
 }
 
-// 一段時間的軌跡：第 from～to 格（含）trackId 那一點的位置（以腳為原點），[{ i, p }]；拿不到的格子跳過
-export function trackPoints(world, from, to, trackId) {
+// 一段時間的軌跡：第 from～to 格（含）trackId 那一點的位置（以腳為原點；lying 是以手為原點），[{ i, p }]；拿不到的格子跳過
+export function trackPoints(world, from, to, trackId, lying = false) {
     if (!isTrack(trackId)) return [];
     const out = [];
     for (let i = Math.max(0, from); i <= to; i++) {
         const p = pointsAt(world, i);
-        const f = p && footFrame(p);
+        const f = p && footFrame(p, lying);
         const q = f && TRACKS[trackId].of(f);
         if (q) out.push({ i, p: q });
     }

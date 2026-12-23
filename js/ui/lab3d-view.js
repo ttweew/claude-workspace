@@ -22,7 +22,7 @@ const ARROW_COLOR = 'rgba(255, 255, 255, 0.45)';
 const HEAD_R = 0.1;                         // 頭的半徑（公尺，大約）
 const MARGIN = 14;                          // 畫布四邊留的空間（CSS 像素）
 
-// opts：{ scene（sceneOf）, view（{ yaw, pitch }）, points（這一格以腳為原點的 33 點，沒有是 null）, seen(j)（第 j 點畫面上看得到）,
+// opts：{ scene（sceneOf）, view（{ yaw, pitch }）, points（這一格以腳（趴著做的是手）為原點的 33 點，沒有是 null）, seen(j)（第 j 點畫面上看得到）,
 //         track（[{ i, p }]，以腳為原點）, now（目前第幾格）, width、height（CSS 像素）, dpr（像素密度）}
 export function drawLab(ctx, { scene, view, points, seen = () => true, track = [], now = -1, width, height, dpr = 1 }) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
