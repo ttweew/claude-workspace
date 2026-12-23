@@ -1,6 +1,6 @@
 // 「每一下」的圖表（10/27）：首頁的運動總結（js/pages/main.js）和重播分析（js/pages/replay.js）共用
 // 數字由 js/analysis/rep-series.js 算好，這裡只畫：
-//   計次：每一下蹲多深（越高代表越低；顏色＝到位／再低一點／太淺，和鏡頭畫面每一下的提示同色）、每一下花幾秒（平均線）
+//   計次：每一下蹲多深（越高代表越低；顏色＝到位／再低一點／太淺，和鏡頭畫面每一下的提示同色）、每一下花幾秒（平均線；12/24 起一條分成下去、停、上來）
 //     深蹲畫大腿離平行幾度（和判斷深度看的一樣，squat.js），其他動作畫最低的角度
 //   棒式：每一次撐幾秒（有目標時畫目標線）
 // 兩張分開畫，不共用一個縱軸（角度和秒數單位不同）。字一律用文字的顏色，顏色只在長條上；
@@ -10,6 +10,7 @@
 import { PAUSE_REP } from '../analysis/session.js';
 import { levelText } from '../analysis/squat.js';
 import { FRONT_HOLD_TEXT } from '../analysis/front-count.js';
+import { phasesText } from '../analysis/phases.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const DEPTH_TEXT = { good: '到位', close: '再低一點', shallow: '太淺' };
@@ -39,6 +40,17 @@ function barPath(x, w, yTop, yBase) {
     const r = Math.min(4, w / 2, h);
     return 'M' + x + ',' + yBase + 'V' + (yBase - h + r) + 'Q' + x + ',' + (yBase - h) + ' ' + (x + r) + ',' + (yBase - h)
         + 'H' + (x + w - r) + 'Q' + (x + w) + ',' + (yBase - h) + ' ' + (x + w) + ',' + (yBase - h + r) + 'V' + yBase + 'Z';
+}
+
+// 一條分成幾段往上疊：段和段之間留 1 像素的空隙，最上面那一段的角是圓的。太細的（不到 1 像素）不畫
+function stackPaths(x, w, parts, y, base) {
+    const out = [];
+    let from = 0;
+    for (const p of parts) {
+        const bottom = y(from), top = y(from += p.value);
+        if (bottom - top >= 1) out.push({ cls: p.cls, top, bottom });
+    }
+    return out.map((p, i) => ({ cls: p.cls, d: i === out.length - 1 ? barPath(x, w, p.top, p.bottom) : 'M' + x + ',' + p.bottom + 'V' + (p.top + (p.bottom - p.top > 3 ? 1 : 0)) + 'H' + (x + w) + 'V' + p.bottom + 'Z' }));
 }
 
 // 橫軸的編號：每個至少隔 24 像素；一定標第一下和最後一下
@@ -78,7 +90,8 @@ function columns(box, width, { label, items, count, scale, lines, peak, peakText
         el('title', {}, g, it.title);
         // 摸得到的範圍：整個欄位（比長條大），滑鼠不用剛好對準細細的長條
         el('rect', { class: 'rep-hit', x: cx - band / 2, y: PAD.top, width: band, height: plotH }, g);
-        el('path', { class: 'rep-mark ' + it.cls, d: barPath(cx - barW / 2, barW, y(it.value), base) }, g);
+        // parts：這一條分成幾段（下去、停、上來）；沒有就是一整條
+        for (const s of it.parts ? stackPaths(cx - barW / 2, barW, it.parts, y, base) : [{ cls: it.cls, d: barPath(cx - barW / 2, barW, y(it.value), base) }]) el('path', { class: 'rep-mark ' + s.cls, d: s.d }, g);
     }
     // 只寫一個數字（最深的、最久的）：每一條都寫會擠成一團，其他的看表格
     if (peak) el('text', { class: 'rep-peak', x: PAD.left + (peak.n - 0.5) * band, y: Math.max(11, y(peak.value) - 5), 'text-anchor': 'middle' }, svg, peakText);
@@ -179,10 +192,14 @@ export function renderRepChart(box, series, { goal = null, table: withTable = tr
         const slowest = timed.reduce((a, b) => (b.seconds > a.seconds ? b : a));
         // 平均不算中途停住的那一下（和總結的「每下約幾秒」一樣），圖例寫出來
         const avgText = '平均 ' + series.tempo + ' 秒' + (normal.length && normal.length < timed.length ? '（不算停住的）' : '');
-        const fig2 = figure(box, '每一下花幾秒', series.tempo !== null ? [['line', avgText]] : null);
+        // 下去、停、上來（12/24，js/analysis/phases.js）：看得出來的那幾下分三段；整組都沒有停就不寫「停」
+        const split = timed.filter(r => r.phases), held = split.some(r => r.phases.hold > 0);
+        const parts = r => (r.phases ? [['down', r.phases.down], ['hold', r.phases.hold], ['up', r.phases.up]].map(([cls, value]) => ({ cls, value })) : null);
+        const say = r => r.seconds + ' 秒' + (r.phases ? '（' + phasesText(r.phases) + (r.fast ? '，下去太快' : '') + '）' : '');
+        const fig2 = figure(box, '每一下花幾秒', [...(split.length ? [['down', '下去'], ...(held ? [['hold', '停']] : []), ['up', '上來']] : []), ...(series.tempo !== null ? [['line', avgText]] : [])]);
         columns(fig2, width, {
-            label: '平均每下 ' + series.tempo + ' 秒，最慢 ' + slowest.seconds + ' 秒（第 ' + slowest.n + ' 下）',
-            items: timed.map(r => ({ n: r.n, value: r.seconds, cls: 'time', title: '第 ' + r.n + ' 下：' + r.seconds + ' 秒' + (r.seconds > max ? '（中途停住，超出圖的範圍）' : '') })),
+            label: '平均每下 ' + series.tempo + ' 秒' + (series.phases ? '（' + phasesText(series.phases) + '）' : '') + '，最慢 ' + slowest.seconds + ' 秒（第 ' + slowest.n + ' 下）',
+            items: timed.map(r => ({ n: r.n, value: r.seconds, cls: 'time', parts: r.seconds > max ? null : parts(r), title: '第 ' + r.n + ' 下：' + say(r) + (r.seconds > max ? '（中途停住，超出圖的範圍）' : '') })),
             count, scale: v => Math.min(1, v / max),
             lines: series.tempo !== null ? [series.tempo] : [],
             peak: { n: slowest.n, value: slowest.seconds }, peakText: slowest.seconds + ' 秒',
@@ -195,6 +212,10 @@ export function renderRepChart(box, series, { goal = null, table: withTable = tr
     // 「晃動」（動作穩定度，10/30，js/analysis/stability.js）：重心前後晃動幾 %；伏地挺身不看，整欄不畫
     const swayed = reps.some(r => r.sway !== null && r.sway !== undefined);
     const sway = r => (r.sway === null || r.sway === undefined ? '—' : r.sway + '%');
-    if (withTable) table(box, ['第幾下', thigh ? '膝蓋最低' : '最低角度', '深度', '秒數', ...(fluent ? ['順不順'] : []), ...(swayed ? ['晃動'] : []), '錯誤'],
-        reps.map(r => [String(r.n), r.angle + '°', depthCell(r), r.seconds === null ? '—' : String(r.seconds), ...(fluent ? [smooth(r)] : []), ...(swayed ? [sway(r)] : []), r.errors.join('、') || '—']));
+    // 「下-停-上」（12/24）：教練寫節奏的方式，例如 0.8-0.1-0.7；一下都分不出來就整欄不畫
+    const phased = reps.some(r => r.phases), pace = r => (r.phases ? [r.phases.down, r.phases.hold, r.phases.up].join('-') : '—');
+    // 弓箭步（12/24，js/analysis/sides.js）：哪隻腳在前、屁股往下腿長的幾 %
+    const sided = reps.some(r => r.lead);
+    if (withTable) table(box, ['第幾下', thigh ? '膝蓋最低' : '最低角度', '深度', '秒數', ...(phased ? ['下-停-上（秒）'] : []), ...(sided ? ['前腳', '屁股往下'] : []), ...(fluent ? ['順不順'] : []), ...(swayed ? ['晃動'] : []), '錯誤'],
+        reps.map(r => [String(r.n), r.angle + '°', depthCell(r), r.seconds === null ? '—' : String(r.seconds), ...(phased ? [pace(r)] : []), ...(sided ? [r.lead || '—', r.drop ? r.drop + '%' : '—'] : []), ...(fluent ? [smooth(r)] : []), ...(swayed ? [sway(r)] : []), r.errors.join('、') || '—']));
 }

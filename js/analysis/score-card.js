@@ -5,6 +5,7 @@ import { WORKOUTS, isWorkout, formatSeconds } from './workouts.js';
 import { judgedCount, frontCount, kneesCount } from './session.js';
 import { validGoal } from './goal.js';
 import { FRONT_HOLD_TEXT, KNEES_OK_TEXT, hasKnees } from './front-count.js';
+import { changed } from './progress.js';
 
 // 每一下在圓環上的一格：一個字母（存進運動紀錄用，以前的紀錄也畫得出圓環）
 //   g 做對、c 再改一點（有錯誤，或再低一點就到位）、s 太淺、f 只數次數（看不到姿勢）；棒式一次一格：g 做對、c 有錯誤、f 只計時
@@ -87,8 +88,8 @@ export function news(s, earlier) {
     const record = same.length > 1 && amount(s) > Math.max(...same.map(amount));
     if (d > 0) return { trend: 'up', record, text: (hold ? '比上次多撐 ' : '比上次多 ') + d + unit + (record ? '，是目前最' + (hold ? '久' : '多') + '的一次' : '') };
     if (d < 0) return { trend: 'down', record: false, text: (hold ? '比上次少撐 ' : '比上次少 ') + -d + unit };
-    // 一樣多的時候看分數：進步了要說出來
-    const up = savedScore(s) !== null && savedScore(last) !== null ? savedScore(s) - savedScore(last) : 0;
+    // 一樣多的時候看分數：進步了要說出來。差不到 20 分可能只是誤差，不說（12/24，progress.js；以前多 3 分也寫進步）
+    const [now, was] = [savedScore(s), savedScore(last)], up = now !== null && was !== null && changed('score', was, now) ? now - was : 0;
     return { trend: up > 0 ? 'up' : 'same', record: false, text: (hold ? '和上次撐一樣久' : '和上次一樣 ' + s.count + ' 下') + (up > 0 ? '，分數多 ' + up + ' 分' : '') };
 }
 

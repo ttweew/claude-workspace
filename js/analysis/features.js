@@ -8,7 +8,7 @@
 // 模型可以自己學門檻、幾個數字一起看；看不到那幾個點、這一下沒有要檢查的時候是 null（CSV 留空）
 import { sideRules, FORM_HOLD } from './form.js';
 import { WORKOUTS, isWorkout } from './workouts.js';
-import { repSeconds } from './reps.js';
+import { bentSeconds } from './reps.js';
 
 const round1 = v => Math.round(v * 10) / 10;
 
@@ -86,7 +86,7 @@ export class FeatureMeter {
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const COMMON = {
     min: { name: '最低角度（°）', of: it => (num(it.min) === null ? null : Math.round(it.min)) },
-    seconds: { name: '秒數', of: it => (num(it.start) !== null && num(it.end) !== null ? round1(repSeconds(it)) : null) },
+    seconds: { name: '秒數', of: it => (num(it.start) !== null && num(it.end) !== null ? round1(bentSeconds(it)) : null) },
     similarity: { name: '和示範動作相似（0～100）', of: it => num(it.similarity) },
     sway: { name: '晃動（%）', of: it => num(it.sway) },
     stalls: { name: '中途卡住（次）', of: it => (Number.isInteger(it.stalls) ? it.stalls : null) },

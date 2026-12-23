@@ -8,6 +8,8 @@ import { FormChecker, HOLD_WAIT_MS } from './form.js';
 import { repSimilarity } from './similarity.js';
 import { repStalls } from './fluency.js';
 import { StabilityMeter } from './stability.js';
+import { PhaseMeter } from './phases.js';
+import { SideMeter } from './sides.js';
 import { FeatureMeter, heldMax } from './features.js';
 import { Calibrator, personalThresholds } from './calibrate.js';
 
@@ -35,12 +37,21 @@ export class WorkoutTracker {
         this.posture = { all: 0, kneel: 0 };
         // 動作穩定度（10/30）：做這一下的期間每一格的重心（棒式：撐著時髖部彎幾度），做完算好就清掉
         this.stability = new StabilityMeter(this.workout.id);
+        // 每一下分成下去、停、上來（12/24，phases.js）：看角度變化的速度，每一格都記
+        this.phases = this.workout.kind === 'reps' ? new PhaseMeter() : null;
+        // 弓箭步：這一下哪隻腳在前、屁股往下多少（12/24，sides.js），整組做完左右比一比
+        this.sides = new SideMeter(this.workout.id);
         // AI 模型的資料（11/2，features.js）：做這一下的期間每條規則量到的數字，做完算出「持續 0.4 秒的最大值」（rep.features）
         this.featureMeter = new FeatureMeter(this.workout.id);
         // 個人校正（calibrate.js）：站直不動約 2 秒後，「站直」的門檻和上身前傾的判斷依這個人調整
         this.calibrator = CALIBRATED.includes(this.workout.id) ? new Calibrator() : null;
         this.waiting = false;     // 重播分析：知道後面哪一格才校正好，之前不要自己校正（waitBaseline）
         this.defaults = this.counter ? { up: this.counter.config.up, down: this.counter.config.down } : null;
+    }
+
+    // 站直的腿長（畫面高度的比例）：正面也數那邊一直在量（front-count.js）；還不知道是 null
+    get standingLeg() {
+        return (this.counter && this.counter.front && this.counter.front.leg) || null;
     }
 
     get baseline() {
@@ -82,6 +93,8 @@ export class WorkoutTracker {
 
     reset() {
         if (this.counter) this.counter.reset();
+        if (this.phases) this.phases.clear();
+        this.sides.clear();
         this.form.reset();
         this.clearErrors();
         this.clearFaced();
@@ -93,6 +106,8 @@ export class WorkoutTracker {
     interrupt() {
         const hold = this.counter ? this.counter.interrupt() : null;
         if (hold) this.attach(hold);
+        if (this.phases) this.phases.clear();
+        this.sides.clear();
         this.form.reset();
         this.clearErrors();
         this.clearFaced();
@@ -127,6 +142,8 @@ export class WorkoutTracker {
         if (!this.counter) return { form: this.form.update(pose, timeMs), count: null, done: null, calibrated };
         if (pose) this.family = pose.family || null;
         const count = this.counter.update(pose, timeMs);
+        if (this.phases) this.phases.add(count.value, timeMs);
+        this.sides.add(pose, timeMs, this.standingLeg);
         // 做這一下的期間：彎下去到站起來；棒式是這一次（趴好開始到起身結束）
         const hold = this.workout.kind === 'hold';
         const during = hold ? !!this.counter.current : count.state === 'down' || count.state === 'squat';
@@ -245,6 +262,8 @@ export class WorkoutTracker {
         if (this.posture.all && this.posture.kneel * 2 >= this.posture.all) item.kneel = true;
         this.clearErrors();
         this.clearFaced();
+        if (this.phases) this.phases.rep(item);
+        if (this.sides.on) Object.assign(item, this.sides.take(item, this.standingLeg));
         if (item.samples) {
             item.similarity = repSimilarity(this.workout.id, item.samples);
             item.stalls = repStalls(this.workout.id, item.samples);

@@ -100,7 +100,9 @@ test('和以前比：第一次、進步、目前最好、一樣多但分數高�
     assert.deepEqual(news(s(10), [s(8)]), { trend: 'up', record: false, text: '比上次多 2 下' });
     assert.deepEqual(news(s(10), [s(9), s(8)]), { trend: 'up', record: true, text: '比上次多 2 下，是目前最多的一次' });
     assert.equal(news(s(10), [s(12), s(8)]).text, '比上次多 2 下');
-    assert.deepEqual(news(s(10, { score: 85 }), [s(10, { score: 80 })]), { trend: 'up', record: false, text: '和上次一樣 10 下，分數多 5 分' });
+    // 分數差不到 20 分可能只是誤差，不說進步（12/24，js/analysis/progress.js）
+    assert.deepEqual(news(s(10, { score: 85 }), [s(10, { score: 65 })]), { trend: 'up', record: false, text: '和上次一樣 10 下，分數多 20 分' });
+    assert.deepEqual(news(s(10, { score: 85 }), [s(10, { score: 66 })]), { trend: 'same', record: false, text: '和上次一樣 10 下' });
     assert.deepEqual(news(s(10, { score: 70 }), [s(10, { score: 80 })]), { trend: 'same', record: false, text: '和上次一樣 10 下' });
     assert.equal(news(s(7), [s(10)]).text, '比上次少 3 下');
     const plank = best => ({ workout: 'plank', count: 1, best, total: best, clean: 1, errors: {}, date: START });

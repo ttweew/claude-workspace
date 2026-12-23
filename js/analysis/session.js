@@ -7,6 +7,9 @@ import { sameDepthRule } from './squat.js';
 import { goalLine } from './goal.js';
 import { hasKnees } from './front-count.js';
 import { repSeconds } from './reps.js';
+import { averagePhases, savedPhases, phasesText } from './phases.js';
+import { sidesOf } from './sides.js';
+import { rateChanged } from './progress.js';
 
 const KEY = 'workoutHistory';
 const MAX = 50;
@@ -70,10 +73,15 @@ export function summarize(workoutId, items, startMs, endMs) {
         }
         // 每一下花幾秒（從彎下去到站起來）；中途停住的不算，每一下都停住的話只好全部算
         // 比的是四捨五入到 0.1 秒的數字（和每一下的表格一樣：表格寫 10 秒的那一下不算停住）
-        const durs = items.map(repSeconds);
-        const normal = durs.filter(d => Math.round(d * 10) / 10 <= PAUSE_REP);
-        const use = normal.length ? normal : durs;
-        s.tempo = Math.round(use.reduce((a, d) => a + d, 0) / use.length * 10) / 10;
+        const normal = items.filter(r => Math.round(repSeconds(r) * 10) / 10 <= PAUSE_REP);
+        const use = normal.length ? normal : items;
+        s.tempo = Math.round(use.reduce((a, r) => a + repSeconds(r), 0) / use.length * 10) / 10;
+        // 平均下去、停、上來幾秒（12/24，phases.js）；一半以上看不出來就沒有。只存在這台裝置
+        const phases = averagePhases(use, s.tempo);
+        if (phases) s.phases = phases;
+        // 弓箭步左腳在前、右腳在前各蹲多深（12/24，sides.js）；兩邊都 3 下以上才有。只存在這台裝置
+        const sides = sidesOf(items);
+        if (sides) s.sides = sides;
         // 和示範動作的相似度（similarity.js）平均幾分
         const sims = items.map(r => r.similarity).filter(v => v !== null && v !== undefined);
         s.similarity = sims.length ? Math.round(sims.reduce((a, b) => a + b, 0) / sims.length) : null;
@@ -96,7 +104,9 @@ export function compare(s, previous) {
         if (judgedCount(s) && judgedCount(previous)) {
             const rate = x => Math.round(x.good / judgedCount(x) * 100);
             const r = rate(s), p = rate(previous);
-            out.push('到位比例 ' + r + '%' + (!sameDepthRule(s.workout, s.date, previous.date) ? '（12/24 起要蹲到大腿平行才算，比較嚴，先不和上次比）' : r > p ? '，比上次進步 ' + (r - p) + '%' : r < p ? '，比上次少 ' + (p - r) + '%' : '，和上次一樣'));
+            // 差距大過誤差才說進步（12/24，progress.js）：一組 10 下，多一兩下到位就差兩成
+            const real = rateChanged({ k: previous.good, n: judgedCount(previous) }, { k: s.good, n: judgedCount(s) });
+            out.push('到位比例 ' + r + '%' + (!sameDepthRule(s.workout, s.date, previous.date) ? '（12/24 起要蹲到大腿平行才算，比較嚴，先不和上次比）' : r === p ? '，和上次一樣' : !real ? '（上次 ' + p + '%，差距還在誤差裡）' : r > p ? '，比上次進步 ' + (r - p) + '%' : '，比上次少 ' + (p - r) + '%'));
         }
     }
     // 沒有錯誤的比例也只算有判斷姿勢的
@@ -154,7 +164,7 @@ export function describe(s) {
             !front ? '' : !knees ? '只數次數的 ' + front + ' 下' : '面對手機的 ' + front + ' 下' + (knees === front ? '只看膝蓋' : '，看得到膝蓋的 ' + knees + ' 下')].filter(Boolean).join('；'));
         // 相似度是 0～100 的數字才寫（10/24 安全複查：存的紀錄被改過時，以前會寫出「相似 [object Object]%」）
         const sim = s.similarity;
-        lines.push((isNum(s.best) && isNum(s.average) ? lowestText(s) + '、平均 ' + s.average + '°，' : '') + '每下約 ' + s.tempo + ' 秒'
+        lines.push((isNum(s.best) && isNum(s.average) ? lowestText(s) + '、平均 ' + s.average + '°，' : '') + '每下約 ' + s.tempo + ' 秒' + (savedPhases(s) ? '（' + phasesText(s.phases) + '）' : '')
             + (isNum(sim) && sim >= 0 && sim <= 100 ? '；和示範動作相似 ' + Math.round(sim) + '%' : ''));
     }
     // 計次準確率（10/20）：填了實際做幾下才有這一行
