@@ -537,6 +537,7 @@
 }
 /* 收在這一列裡的教練建議：標題和這一列一樣，只留「（固定建議）」 */
 #rowCoach .coach-advice {
+    margin-bottom: 16px;   /* 上面 .result-screen .coach-advice 設成 0，最後一行會貼到分隔線（12/23） */
     padding: 0;
     border: 0;
     background: none;

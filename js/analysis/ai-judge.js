@@ -263,7 +263,7 @@ export function aiLimit(workoutId, features, error, family) {
 }
 
 // 這一下 AI 為什麼這樣判（一句，不含句號）；這個動作沒有模型、這一下沒有判斷時 ''
-//   判成某種錯：「腳跟比站直時高 21%，AI 覺得超過約 12% 就算腳跟離地（規則是 14%）」
+//   判成某種錯：「腳跟比站直時高 21%，AI 覺得超過約 10% 就算腳跟離地（規則是 12%）」
 //   判成做對：每一種錯誤的數字和 AI 的界線：「上身前傾 32°（AI 覺得超過約 41° 才算上身前傾）、腳跟比站直時高 3%（約 9%）」
 // 數字是 AI 看的（每一下持續 0.4 秒的最大值，features.js），和錯誤那一欄最嚴重的那一瞬間可能差一點；寫法和紅字的原因一樣四捨五入到整數
 export function explainRep(workoutId, rep, ai) {
@@ -301,7 +301,7 @@ export function worstIndex(workoutId, reps, judged) {
 }
 
 // 一組的 AI 解釋那一句（不含句號）：AI 評分最差的那一下（一樣低時最前面那一下；只有一下就是那一下）為什麼這樣判
-// 例：「AI 解釋（最差的第 5 下，判成腳跟離地）：腳跟比站直時高 21%，AI 覺得超過約 12% 就算腳跟離地（規則是 14%）」
+// 例：「AI 解釋（最差的第 5 下，判成腳跟離地）：腳跟比站直時高 21%，AI 覺得超過約 10% 就算腳跟離地（規則是 12%）」
 // 重播分析和首頁的運動總結共用，同一個錄製檔兩邊一字不差；沒有判斷時 ''
 export function explainLine(workoutId, reps, judged) {
     if (!hasAiModel(workoutId) || !Array.isArray(judged) || !judged.length || !Array.isArray(reps) || reps.length !== judged.length) return '';

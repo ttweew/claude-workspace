@@ -19,7 +19,7 @@ const row = (workout, condition, features, ruleErrors = []) => ({ workout, condi
 test('規則的判斷：沒報錯是做對；報了好幾種取超過門檻最多的；不認得的代號不算', () => {
     assert.equal(rulePrediction(row('squat', 'good', { lean: 30, heel: 2 })), 'good');
     assert.equal(rulePrediction(row('squat', 'heel', { lean: 30, heel: 20 }, ['heel'])), 'heel');
-    // 上身前傾 55°（門檻 50°，1.1 倍）、腳跟 21%（門檻 14%，1.5 倍）→ 腳跟離地
+    // 上身前傾 55°（門檻 50°，1.1 倍）、腳跟 21%（門檻 12%，1.75 倍）→ 腳跟離地
     assert.equal(rulePrediction(row('squat', 'heel', { lean: 55, heel: 21 }, ['lean', 'heel'])), 'heel');
     assert.equal(rulePrediction(row('squat', 'lean', { lean: 70, heel: 15 }, ['heel', 'lean'])), 'lean');
     // 數字看不到的排後面
@@ -90,7 +90,7 @@ test('合成的三位受測者：用兩位訓練、拿第三位比；規則的�
     const lines = resultLines(results);
     assert.equal(lines[0], '深蹲（訓練 40 下、測試 20 下）');
     assert.match(lines[1], /^ {2}AI 模型：猜對種類 \d+／20/);
-    assert.match(lines[2], /^ {2}AI 模型學到的門檻：上身前傾 .*（規則 50°）、腳跟離地 .*（規則 14%）；最常看：/);
+    assert.match(lines[2], /^ {2}AI 模型學到的門檻：上身前傾 .*（規則 50°）、腳跟離地 .*（規則 12%）；最常看：/);
     assert.ok(lines.includes('全部的動作'));
 });
 

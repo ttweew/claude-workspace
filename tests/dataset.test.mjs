@@ -16,7 +16,7 @@ const info = (workout, condition, subject = 'B') => testInfo({ workout, test: { 
 test('一組 → 每一下一列：標記是這組要做的，規則的判斷另外放', () => {
     const items = [
         { errors: ['heel'], min: 81.4, start: 2, end: 4.06, similarity: 92, sway: 1.2, stalls: 0, features: { lean: 30.2, heel: 21.5 } },
-        { errors: [], min: 85, start: 6, end: 8, similarity: 90, sway: 0.8, stalls: 1, features: { lean: 29.9, heel: 12.1 } }
+        { errors: [], min: 85, start: 6, end: 8, similarity: 90, sway: 0.8, stalls: 1, features: { lean: 29.9, heel: 11.1 } }
     ];
     const rows = datasetRows(info('squat', 'heel'), items, { file: 'test_B_squat_heel_20261020_210000.json' });
     assert.deepEqual(rows.map(r => [r.file, r.subject, r.workout, r.condition, r.conditionName, r.n, r.synthetic]), [
@@ -24,7 +24,7 @@ test('一組 → 每一下一列：標記是這組要做的，規則的判斷另
         ['test_B_squat_heel_20261020_210000.json', 'B', 'squat', 'heel', '故意腳跟離地', 2, false]
     ]);
     assert.deepEqual(rows[0].features, { min: 81, seconds: 2.1, similarity: 92, sway: 1.2, stalls: 0, lean: 30.2, heel: 21.5 });
-    // 第二下規則沒報（腳跟 12.1% 沒超過 14%），標記還是「故意腳跟離地」：這是實測資料的限制，要抽查
+    // 第二下規則沒報（腳跟 11.1% 沒超過 12%），標記還是「故意腳跟離地」：這是實測資料的限制，要抽查
     assert.deepEqual(rows.map(r => r.ruleErrors), [['heel'], []]);
     // 規則的判斷是另外一份：改資料表不會改到報表
     rows[0].ruleErrors.push('lean');
