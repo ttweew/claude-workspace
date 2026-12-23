@@ -1,0 +1,28 @@
+const R = process.argv[2], OUT = process.argv[3];
+const { launch, serve, open } = await import(R + '/tests/browser/harness.mjs');
+const { film, FRAME, hump, PHONES, squat } = await import(R + '/tests/person.mjs');
+const far = { x: 0, z: 2.6, yaw: 90 }, still = sec => [sec, () => ({ pose: squat(), ...far })];
+const rep = cave => [[2.8, u => { const v = hump(u); return { pose: squat({ knee: 174 - 112 * v, cave: cave * v }), ...far }; }], still(0.5)];
+const SCRIPT = [still(3), ...[0, 0, 0.07, 0.08, 0.06].flatMap(rep), still(30)], squeeze = FRAME.w / FRAME.h * 480 / 640;
+const FRAMES = film(SCRIPT, PHONES.桌上).frames.map(f => f.landmarks);
+const site = await serve(), browser = await launch();
+const { context, page } = await open(browser, FRAMES, { width: 390, height: 844, mobile: true });
+await context.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { const c = document.createElement('canvas'); [c.width, c.height] = [480, 640]; const g = c.getContext('2d'); const draw = () => { g.fillStyle = '#3c4a58'; g.fillRect(0, 0, 480, 640); }; draw(); setInterval(draw, 33); return c.captureStream(30); };
+  window.__log = []; document.addEventListener('DOMContentLoaded', () => { const w = (id, name) => { const el = document.getElementById(id); if (el) new MutationObserver(() => { const t = el.hidden ? '' : el.textContent.trim(); if (t && window.__log.at(-1) !== name + t) window.__log.push(name + t); }).observe(el, { attributes: true, childList: true, characterData: true, subtree: true }); }; w('poseStatus', '狀態 '); w('formTip', '紅字 '); w('repToast', '提示 '); }); });
+await page.goto(site.base + 'index.html?workout=squat');
+await page.waitForFunction(() => /已就緒|失敗/.test(document.getElementById('poseStatus').textContent), null, { timeout: 60000 });
+await page.click('#startBtn');
+await page.waitForFunction(() => document.getElementById('hudReps').textContent === '1', null, { timeout: 30000 });
+await page.waitForTimeout(250); await page.screenshot({ path: OUT + '/1_good_toast.png' });
+await page.waitForFunction(() => !document.getElementById('formTip').hidden, null, { timeout: 30000 });
+await page.waitForTimeout(150); await page.screenshot({ path: OUT + '/2_red.png' });
+await page.waitForFunction(() => document.getElementById('hudReps').textContent === '3', null, { timeout: 30000 });
+await page.waitForTimeout(250); await page.screenshot({ path: OUT + '/3_bad_toast.png' });
+await page.waitForFunction(() => document.getElementById('hudReps').textContent === '5', null, { timeout: 30000 });
+await page.waitForTimeout(3000); await page.screenshot({ path: OUT + '/4_idle.png' });
+await page.click('#stopBtn'); await page.waitForFunction(() => !document.getElementById('summary').hidden, null, { timeout: 10000 });
+await page.waitForTimeout(1500); await page.screenshot({ path: OUT + '/5_card.png' });
+const pick = await page.$('#repPick, .rep-pick, [id*=epPick]'); if (pick) { await pick.scrollIntoViewIfNeeded(); await page.waitForTimeout(400); }
+await page.screenshot({ path: OUT + '/6_pick.png', fullPage: false });
+console.log(JSON.stringify({ log: await page.evaluate(() => window.__log), said: await page.evaluate(() => window.__said), errors: page.errors }, null, 1));
+await context.close(); await browser.close(); await site.close();

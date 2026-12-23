@@ -1,0 +1,26 @@
+// 首頁課表卡片、休息中的鏡頭畫面（合成的火柴人）：node shot_plan.mjs <專案> <輸出資料夾>
+import { pathToFileURL } from 'node:url';
+const [, , root, out] = process.argv;
+const H = await import(pathToFileURL(root + '/tests/browser/harness.mjs').href);
+const site = await H.serve(), browser = await H.launch();
+const hold = (id, frames) => ({ id, depth: 0, frames });
+const FR = H.script([hold('squat', 90), ...Array.from({ length: 2 }, () => H.rep('squat', { hold: 10, rest: 20 })).flat(), hold('squat', 4000)]);
+const { context, page } = await H.open(browser, FR, { width: 390, height: 844, mobile: true });
+await context.addInitScript(`(() => { try { localStorage.setItem('workoutGoals', JSON.stringify({ squat: 2 })); localStorage.setItem('planPicks', JSON.stringify(['squat'])); localStorage.setItem('planRounds', '2'); } catch (e) {} })();`);
+await page.goto(site.base + 'index.html');
+await page.waitForFunction(() => /已就緒|失敗/.test(document.getElementById('poseStatus').textContent), null, { timeout: 60000 });
+await page.click('#planBox .plan-more summary');
+await page.waitForTimeout(300);
+await (await page.$('#planBox')).screenshot({ path: out + '/plan_home.png' });
+console.log(await page.textContent('#planLine'));
+await page.click('#planStart');
+await page.waitForFunction(() => /^休息/.test(document.getElementById('activityText').textContent), null, { timeout: 60000 });
+await page.waitForTimeout(1500);
+await page.screenshot({ path: out + '/plan_rest.png' });
+console.log(await page.evaluate(() => [document.getElementById('activityText').textContent, document.getElementById('hudReps').textContent, document.getElementById('hudRepsName').textContent, document.getElementById('restSkip').hidden, document.getElementById('poseStatus').textContent, window.__said]));
+await page.click('#restSkip');
+await page.waitForTimeout(600);
+console.log(await page.evaluate(() => [document.getElementById('activityText').textContent, document.getElementById('hudReps').textContent, document.getElementById('hudRepsName').textContent, document.getElementById('restSkip').hidden, window.__said.slice(-2)]));
+await page.screenshot({ path: out + '/plan_after.png' });
+console.log('errors', page.errors);
+await browser.close(); await site.close();

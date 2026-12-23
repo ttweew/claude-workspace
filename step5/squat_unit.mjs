@@ -1,6 +1,6 @@
 import { makeDemoRecording } from '/home/user/claude-workspace/js/data/synth.js';
 import { PosePipeline } from '/home/user/claude-workspace/js/skeleton/pipeline.js';
-import { SquatCounter, depthOf } from '/home/user/claude-workspace/js/analysis/squat.js';
+import { SquatCounter, SQUAT, depthOf } from '/home/user/claude-workspace/js/analysis/squat.js';
 let fail = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
 function run(opts, skip = null) {
@@ -18,14 +18,21 @@ function run(opts, skip = null) {
 const fmt = reps => reps.map(r => Math.round(r.minKnee) + '°' + r.depth[0]).join(' ');
 // 1. 不同拍攝角度（側面 → 斜側面）都要算對
 const D = [95, 85, 125, 80, 92];
+// 合成的人（synth.js）：膝蓋彎 flex 度時小腿前傾 0.26 × flex，大腿離垂直 0.74 × flex
+const thigh = knee => 90 - 0.74 * (180 - knee);
 for (const yaw of [0, 8, 20, 28, 180, 200]) {
     const { reps } = run({ yaw, depths: D });
     const err = reps.length === D.length ? Math.max(...reps.map((r, i) => Math.abs(r.minKnee - D[i]))) : 999;
-    // 深度判斷：真實深度離門檻（90°、110°）很近時，誤差範圍內判成哪一邊都合理，不算錯
+    // 深度判斷（12/24 #202 起看大腿離水平幾度，5° 以內到位、30° 以內再低一點）：真實深度離門檻很近時，誤差範圍內判成哪一邊都合理，不算錯
     const tol = yaw % 180 > 20 ? 12 : 5;
-    const nearLine = d => [90, 110].some(line => Math.abs(d - line) <= tol);
-    const depthOk = reps.length === D.length && reps.every((r, i) => nearLine(D[i]) || r.depth === depthOf(D[i]));
+    const nearLine = d => [SQUAT.PARALLEL, SQUAT.HALF].some(line => Math.abs(thigh(d) - line) <= tol);
+    const depthOk = reps.length === D.length && reps.every((r, i) => nearLine(D[i]) || r.depth === depthOf(thigh(D[i])));
     ok(reps.length === 5 && err < (yaw % 180 > 20 ? 12 : 5) && depthOk, `yaw ${yaw}°：${reps.length} 下（應為 5），最低膝蓋 ${fmt(reps)}，最大誤差 ${err.toFixed(1)}°`);
+}
+// 1b. 三種深度各一下：大腿 -2°（到位）、19°（再低一點）、46°（太淺）
+for (const yaw of [0, 8, 180]) {
+    const { reps } = run({ yaw, depths: [56, 84, 120] }), got = reps.map(r => r.depth).join(' ');
+    ok(got === 'good close shallow', `三種深度 yaw ${yaw}°：${got}`);
 }
 // 2. 正面拍（12/14 起正面也數，js/analysis/front-count.js）：看屁股的高度只數次數（125° 那一下太淺、屁股沒降到門檻，不算），
 //    沒有角度、深度；提醒是說明（只數次數，側身才看得到姿勢），大部分的格子都有

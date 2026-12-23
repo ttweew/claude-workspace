@@ -65,7 +65,7 @@ with sync_playwright() as p:
         pg.set_input_files("#fileInput", files=[{"name": "r.json", "mimeType": "application/json", "buffer": open(path, 'rb').read()}])
         pg.wait_for_function("document.getElementById('squatTable').rows.length > 1", timeout=30000)
         head_ = pg.evaluate("[...document.querySelectorAll('#squatTable thead th')].map(c => c.textContent)")
-        col = pg.evaluate("[...document.querySelectorAll('#squatTable tbody tr')].map(tr => tr.children[4].textContent)")
+        col = pg.evaluate("(() => { const i = [...document.querySelectorAll('#squatTable thead th')].findIndex(c => c.textContent === '相似度'); return [...document.querySelectorAll('#squatTable tbody tr')].map(tr => tr.children[i].textContent); })()")   # 12/24 起多了「下-停-上」：照欄名找
         check('相似度' in head_ and len(col) == len(sims) and all(abs(int(c.rstrip('%')) - v) <= 1 for c, v in zip(col, sims)), f'{kind} 重播分析的相似度和鏡頭畫面一樣：{col} vs {sims}')
         check(not pg.errs, '沒有錯誤 ' + str(pg.errs[:2]))
         ctx.close()

@@ -367,3 +367,11 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - `node std_exp/unused.mjs <檔案…>`：找引入了沒用到、用到沒引入的名字。
   - `og21.mjs`＋`ogshot.mjs`：分享預覽圖的火柴人照 `demo.js` 重畫、截圖。`shot_*.mjs`：研究成果頁、首頁、成績單的截圖。
   - `std_exp/map_202.py`、`deck_std/make.py`：進度地圖、簡報最後一頁的更新。
+- 12/24 向前輩學的細節、證據工具（#204～#210）：`knee_exp/`、`detail2/`、`keep_exp/`、`teach_exp/`、`proof_exp/`、`check_exp/`、`lit_exp/` 都放回 `$S/` 底下（只有程式，資料集要另外下載）。
+  - `bash proof_exp/units.sh <專案> <名字>`：單元測試分三組同時跑（約 70 秒）。`bash results_run/fulltest.sh <commit> <名字>`：全部瀏覽器測試＋完整回歸（約 1 小時）。
+  - `node proof_exp/shards.mjs <三個輸出檔>`：瀏覽器測試每個檔案花多久、分幾組會多不平均。
+  - `bash flake_exp/recheck.sh <專案> <輸出資料夾> <基準>`：改了計次、錯誤規則以後，五份公開資料重算、和基準比。
+  - `node detail2/retest.mjs <專案>`、`node check_exp/noise.mjs <專案> <thigh|knees|sides>`、`node check_exp/place_noise.mjs <專案>`：同一個人量兩次會差多少（進步要大過這個才說）。
+  - `node proof_exp/place_sim.mjs <專案>`：模擬的人照論文的 12 種手機擺法走一遍。`node check_exp/try.mjs <專案> '<選項>'`：模擬的人做一次動作體檢。
+  - `*/shot_*.mjs`：各功能的截圖。`proof_exp/map_next.py <PR> <地圖> <輸出>`：進度地圖 #206～#210 的更新。
+  - `/usr/bin/python3 -I keep_exp/oa.py <doi…>`：用 OpenAlex 查論文的書目。

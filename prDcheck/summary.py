@@ -56,7 +56,7 @@ with sync_playwright() as p:
     check(pg.is_hidden("#summary") and len(hist(pg)) == 1, '重新整理後紀錄還在')
     pg.click("#startBtn"); pg.wait_for_timeout(15000); pg.click("#stopBtn"); pg.wait_for_timeout(500)
     ls = lines(pg)
-    check('次數和上次一樣' in ls and any(l.startswith('到位比例 75%，和上次一樣') for l in ls), '和上一次比較：' + str(ls))
+    check('次數和上一組一樣' in ls and any(l.startswith('到位比例 75%，和上一組一樣') for l in ls), '和上一次比較：' + str(ls))   # 12/24 起幾分鐘前剛做完的叫「上一組」
     # 沒做任何一下就關：不記
     pg.click("#startBtn"); pg.wait_for_timeout(1500); pg.click("#stopBtn"); pg.wait_for_timeout(300)
     check(len(hist(pg)) == 2, '沒做就關不記：' + str(len(hist(pg))))
