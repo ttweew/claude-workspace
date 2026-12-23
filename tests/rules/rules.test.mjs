@@ -71,6 +71,8 @@ const PLANK = cloudSession(summarize('plank', [{ seconds: 32.4, errors: ['sag'] 
 const frontRep = () => ({ min: null, depth: null, errors: [], start: 0, end: 1.6, front: true });
 const MIXED = cloudSession(summarize('squat', [rep(85, 'good'), frontRep(), frontRep()], T + 2000, T + 60000));
 const ALL_FRONT = cloudSession(summarize('lunge', [frontRep(), frontRep()], T + 3000, T + 60000));
+// 棒式面對手機、只計時的（12/23）：兩次裡有一次
+const HOLD_FRONT = cloudSession(summarize('plank', [{ seconds: 30.2, front: true, errors: [] }, { seconds: 20.8, errors: [] }], T + 4000, T + 90000));
 const idOf = d => sessionId(d);
 
 test('自己的紀錄：計次、計時都收，讀得到、重傳蓋掉自己、刪得掉', { skip }, async () => {
@@ -90,7 +92,12 @@ test('正面也數（格式第 2 版）：有正面數的、全部是正面數�
     assert.equal(await write('alice', idOf(SQUAT), SQUAT), 200);
     assert.equal(await write('alice', idOf(SQUAT), { ...SQUAT, v: 2 }), 403, '第 2 版一定有正面數的');
     assert.equal(await write('alice', idOf(MIXED), { ...MIXED, v: 1 }), 403, '第 1 版不能有正面數的');
-    assert.equal(await write('alice', idOf(PLANK), { ...PLANK, v: 2 }), 403, '棒式沒有第 2 版');
+    assert.equal(await write('alice', idOf(PLANK), { ...PLANK, v: 2 }), 403, '棒式第 2 版一定有只計時的');
+    assert.deepEqual([HOLD_FRONT.v, HOLD_FRONT.front, HOLD_FRONT.clean, PLANK.v], [2, 1, 1, 1]);
+    assert.equal(await write('alice', idOf(HOLD_FRONT), HOLD_FRONT), 200, '棒式面對手機、只計時的（12/23）');
+    for (const [why, change] of [['第 1 版', { v: 1 }], ['比次數多', { front: 3 }], ['是 0', { front: 0 }], ['沒有錯誤的比有判斷的多', { clean: 2 }]]) {
+        assert.equal(await write('alice', idOf(HOLD_FRONT), { ...HOLD_FRONT, ...change }), 403, '棒式只計時的：' + why);
+    }
     const bad = {
         '正面數的比次數多': { ...MIXED, front: 4 },
         '正面數的是 0': { ...MIXED, front: 0, good: 3 },
@@ -161,7 +168,8 @@ test('網站算出來的每一筆總結，雲端都收（四個動作各 25 筆�
             const n = 1 + Math.floor(rnd() * 40);
             const errs = () => ids.filter(() => rnd() < 0.3);
             const items = workout === 'plank'
-                ? Array.from({ length: n }, () => ({ seconds: rnd() * 120, errors: errs() }))
+                // 面對手機、只計時的（12/23）：每 5 筆有 1 筆全部都是，其他每一次 2 成是
+                ? Array.from({ length: n }, () => (k % 5 === 0 || rnd() < 0.2 ? { seconds: rnd() * 120, front: true, errors: [] } : { seconds: rnd() * 120, errors: errs() }))
                 : Array.from({ length: n }, () => {
                     const start = rnd() * 600;
                     // 正面也數（12/14）：每 5 筆有 1 筆全部是正面數的，其他每一下 2 成是正面數的

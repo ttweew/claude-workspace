@@ -122,8 +122,8 @@ export class WorkoutTracker {
         if (during && hold) this.collectHold(form, timeMs);
         // 畫面上出現過的才記：YOLO 在一下的頭尾（手肘還沒彎下去）常常把髖部估高，總結說「屁股太高」、當下卻沒有紅字
         else if (during) this.collect(form, form.bad.filter(e => form.errors.includes(e)), this.errors, this.peaks);
-        // 棒式只記撐著（正在計時）的格子：趴下準備、姿勢跑掉的那幾秒不算晃動
-        const counted = !hold || this.counter.lastGood === timeMs;
+        // 棒式只記撐著（正在計時）的格子：趴下準備、姿勢跑掉的那幾秒不算晃動；面對手機時量不到身體彎幾度，也不記
+        const counted = !hold || (this.counter.lastGood === timeMs && !count.front);
         if (during && counted) this.stability.add(pose, timeMs);
         if (during) this.featureMeter.add(form.m, timeMs, counted);
         // 跪姿（12/14，form.js 的 KneelState）：這一下有幾格是跪著做的（還不確定的格子算沒有跪）

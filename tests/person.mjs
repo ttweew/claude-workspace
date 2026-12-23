@@ -82,6 +82,34 @@ export function plank({ sag = 0 } = {}) {
     }
     return out;
 }
+// 兩隻手臂放在哪裡：手肘在肩膀前面 f 公尺、離地 u、左右 l；手腕一樣（趴平、棒式用）
+const arms = (pose, elbow, wrist) => {
+    for (const [k, s] of SIDES) {
+        const x = pose[k + '_SHOULDER'][0];
+        pose[k + '_ELBOW'] = [x + elbow[0], elbow[1], s * elbow[2]];
+        pose[k + '_WRIST'] = [x + wrist[0], wrist[1], s * wrist[2]];
+        for (const name of ['_PINKY', '_INDEX', '_THUMB']) pose[k + name] = [x + wrist[0] + 0.06, wrist[1], s * wrist[2]];
+    }
+    return pose;
+};
+// 趴平在地上休息（12/23）：手放在頭旁邊、往前伸、放在身體旁邊
+export const FLAT_ARMS = { 頭旁: [[0.08, 0.05, 0.36], [0.3, 0.03, 0.22]], 往前: [[0.26, 0.06, 0.22], [0.5, 0.03, 0.2]], 身旁: [[-0.28, 0.06, 0.26], [-0.5, 0.03, 0.28]] };
+export const flat = (where = '頭旁') => arms(pushup({ high: 0.16 }), ...FLAT_ARMS[where]);
+// 跪姿棒式：膝蓋著地，肩、髖、膝一直線；shin 小腿翹起幾度；sag 屁股往下幾公尺
+export function kneelPlank({ shin = 60, sag = 0 } = {}) {
+    const out = plank(), neck = out.LEFT_SHOULDER, len = BONE.torso + BONE.thigh, low = 0.06;
+    const x = neck[0] - Math.sqrt(len ** 2 - (neck[1] - low) ** 2), at = BONE.thigh / len, a = rad(shin);
+    for (const [k, s] of SIDES) {
+        out[k + '_KNEE'] = [x, low, s * 0.1];
+        out[k + '_HIP'] = [lerp(x, neck[0], at), lerp(low, neck[1], at) - sag, s * BONE.hip];
+        const ankle = out[k + '_ANKLE'] = [x - Math.cos(a) * BONE.shank, low + Math.sin(a) * BONE.shank, s * 0.1];
+        out[k + '_HEEL'] = [ankle[0] - 0.03, ankle[1] + 0.05, s * 0.1];
+        out[k + '_FOOT_INDEX'] = [ankle[0] - 0.12, ankle[1] - 0.02, s * 0.1];
+    }
+    return out;
+}
+// 坐在矮凳上往前彎、手碰到腳邊（MM-Fit w15 組間這樣休息）
+export const sitBent = () => body({ hip: [0, 0.42, 0], lean: 75, ankles: both(s => [0.42, 0.11, s * 0.14]), knees: both(s => [0.4, 0.5, s * 0.16]), wrists: both(s => [0.5, 0.1, s * 0.2]) });
 // 走路：phase 是步伐（弧度），擺盪的那隻腳膝蓋彎約 60°
 export function walk(phase, amp = 1) {
     const h = BONE.ankle + (BONE.thigh + BONE.shank) * 0.975, knees = {}, ankles = {};
@@ -93,9 +121,11 @@ export function walk(phase, amp = 1) {
     const swing = 0.18 * Math.sin(phase) * amp;
     return body({ hip: [0, h, 0], lean: 3, ankles, knees, wrists: both(s => [-s * swing, h + BONE.torso - 0.54, s * 0.24]) });
 }
+// 趴著的動作：身體中間離手機 d 公尺、方向 yaw（腳往後移半個身體）
+export const lyingAt = (d, yaw = 0) => ({ x: -Math.cos(rad(yaw)) * 0.65, z: d + Math.sin(rad(yaw)) * 0.65, yaw });
 // 蹲下手撐地（站著和趴著中間）
 const crouch = () => body({ hip: [-0.15, 0.35, 0], lean: 65, ankles: both(s => [0, 0.11, s * 0.1]), wrists: both(s => [0.62, 0.05, s * 0.2]) });
-const between = (a, b, u) => Object.fromEntries(KEYS.map(k => [k, a[k].map((x, i) => lerp(x, b[k][i], u))]));
+export const between = (a, b, u) => Object.fromEntries(KEYS.map(k => [k, a[k].map((x, i) => lerp(x, b[k][i], u))]));
 
 // ---------- 鏡頭 ----------
 // 手機放在哪裡：h 鏡頭高度（公尺）、pitch 往上仰幾度（放低要往上仰才拍得到頭，放高要往下）

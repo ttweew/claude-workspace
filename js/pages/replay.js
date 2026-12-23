@@ -10,7 +10,7 @@ import { makeDemoRecording } from '../data/synth.js';
 import { setupLab3d } from '../ui/lab3d.js';
 import { downloadText } from '../data/recorder.js';
 import { DEPTH_TEXT } from '../analysis/squat.js';
-import { FRONT_WORKOUTS, FRONT_REP_TEXT } from '../analysis/front-count.js';
+import { FRONT_WORKOUTS, FRONT_REP_TEXT, FRONT_HOLD_TEXT } from '../analysis/front-count.js';
 import { WORKOUTS, isWorkout, formatSeconds } from '../analysis/workouts.js';
 import { summarize, describe, autoList, AUTO_LIST_MAX } from '../analysis/session.js';
 import { repSeries } from '../analysis/rep-series.js';
@@ -179,7 +179,7 @@ function showAi(id, reps, judged) {
     // 只數次數的、身體沒拍清楚的那幾下 AI 沒判（judged[k] 是 null）：寫「只數次數，AI 沒判斷」「看不清楚姿勢，AI 沒判斷」
     explainList.replaceChildren(...(explain ? reps.map((r, k) => {
         const li = document.createElement('li');
-        li.textContent = '第 ' + r.n + ' ' + each + ' ' + (judged[k] ? judgeText(judged[k].ai.label) + '：' + (explainRep(id, r, judged[k].ai) || '—') : (r.front ? FRONT_REP_TEXT : '看不清楚姿勢') + '，AI 沒判斷');
+        li.textContent = '第 ' + r.n + ' ' + each + ' ' + (judged[k] ? judgeText(judged[k].ai.label) + '：' + (explainRep(id, r, judged[k].ai) || '—') : (r.front ? (WORKOUTS[id].kind === 'hold' ? FRONT_HOLD_TEXT : FRONT_REP_TEXT) : '看不清楚姿勢') + '，AI 沒判斷');
         return li;
     }) : []));
     // 你這一下 vs 標準動作（11/12）：分數最差的那一下最低點那一格的骨架（和首頁的運動總結同一下）
@@ -544,7 +544,7 @@ function showSquats() {
         const tr = document.createElement('tr');
         const errors = (r.errors || []).map(e => errorShort(e) + peakText(id, e, r.peaks)).join('、') || '—';
         const cells = hold
-            ? [r.n, r.start.toFixed(1) + '～' + r.end.toFixed(1) + ' 秒', formatSeconds(r.seconds), errors]
+            ? [r.n, r.start.toFixed(1) + '～' + r.end.toFixed(1) + ' 秒', formatSeconds(r.seconds) + (r.front ? '（' + FRONT_HOLD_TEXT + '）' : ''), errors]
             // 正面數的那一下（12/14）：沒有角度、深度（AI 也沒判）
             : [r.n, r.start.toFixed(1) + '～' + r.end.toFixed(1) + ' 秒', r.front ? '—' : Math.round(r.min) + '°',
                 r.front ? FRONT_REP_TEXT : depthText[r.depth] + (r.oblique ? '（斜側面）' : ''),

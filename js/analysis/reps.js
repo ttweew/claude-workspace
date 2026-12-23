@@ -6,7 +6,8 @@
 //   每一下記錄最小的角度，判斷深度：≤ good 到位、≤ close 再低一點、更大是太淺
 //   只在側面、斜側面拍時計算：正面拍的角度誤差太大（見 view.js），會提示使用者側身
 //   有設 config.front 的動作（12/14 起，見 front-count.js）：正面拍時改看屁股往下多少，只數次數（rep.front，沒有角度、深度）
-// HoldTimer：趴好就算開始這一次（棒式），姿勢對（一直線）的時候才計時；姿勢跑掉時暫停，起身就結束這一次
+// HoldTimer：撐好就算開始這一次（棒式），姿勢對（一直線）的時候才計時；姿勢跑掉時暫停，起身、趴平在地上就結束這一次
+//   面對手機撐著時看不出身體直不直：只計時（hold.front，12/23），和計次的 rep.front 同一個意思
 
 import { P, isVisible, clearerSide, poseSide } from '../skeleton/landmarks.js';
 import { FrontCounter, VIEW_KEEP_MS } from './front-count.js';
@@ -305,68 +306,97 @@ export const SHALLOW_QUICK_MS = 800;
 
 export const HOLD_DEFAULTS = {
     graceMs: 1000,   // 姿勢跑掉不到這麼久：畫面上還是「撐住中」（偵測跳一下不會一直閃），但這段時間不算秒數
-    endMs: 3000,     // 起身（不是趴著）超過這麼久：這一次結束
+    endMs: 3000,     // 起身、趴平在地上超過這麼久：這一次結束
     minHoldMs: 3000, // 趴不到這麼久的不記成一次（例如剛趴下就起來）
     frontMs: 700,
+    unsureMs: 2500,  // 面對手機也計時的：看不出撐好了沒，持續這麼久才說「請側身」（趴下去準備要 1～2 秒）
     lostMs: 1500,
     maxStepMs: 200   // 兩格之間最多算這麼久（中間漏掉的畫面不算秒數）
 };
 
 // config：{ position(pose)（不對時回傳提示文字）, good(pose)（姿勢對時回傳 true）, frontPrompt, front(pose)（太偏正面、看不出姿勢；可省略，照 view.js）,
-//   upright(pose)（正面拍時人還站著，看不出來是 null；可省略） }
+//   upright(pose)（正面拍時人還站著，看不出來是 null；可省略）,
+//   下面這幾個 12/23 起，都可省略：
+//   createProp()（撐起來了沒，prop.js）, flatPrompt（趴平在地上時的提示）, faced(pose)（面對手機、手撐在地上）, frontInfo（面對手機計時的說明）,
+//   createKneel()、kneeling(pose)（跪著做，form.js 的 KneelState；good 的第二個參數是「現在是跪姿」） }
 export class HoldTimer {
     constructor(config) {
         this.config = { ...HOLD_DEFAULTS, ...config };
+        this.prop = this.config.createProp ? this.config.createProp() : null;
+        this.kneel = this.config.createKneel ? this.config.createKneel() : null;
+        this.front = !!this.config.faced;   // 正面也計時（站位引導用，和計次的 counter.front 一樣）
         this.reset();
     }
 
     reset() {
-        this.holds = [];          // 每一次：{ n, start, end（秒）, seconds }
-        this.current = null;      // 這一次：{ start, ms（一直線、有計時的毫秒）, lyingMs（趴著的毫秒） }
+        this.holds = [];          // 每一次：{ n, start, end（秒）, seconds, front（面對手機、只計時） }
+        this.current = null;      // 這一次：{ start, ms（一直線、有計時的毫秒）, frontMs（其中面對手機的）, lyingMs（撐著的毫秒） }
+        if (this.prop) this.prop.reset();
+        if (this.kneel) this.kneel.reset();
         this.lastGood = null;
+        this.lastFaced = false;   // 最後一次計時是面對手機的
+        this.posed = false;
         this.lastLying = null;
         this.lastTime = null;
-        this.offSince = null;     // 從什麼時候開始沒有趴著
+        this.offSince = null;     // 從什麼時候開始沒有撐著
         this.frontSince = null;
+        this.unsureSince = null;  // 從什麼時候開始面對手機、看不出撐好了沒
     }
 
     get best() {
         return this.holds.reduce((m, h) => Math.max(m, h.seconds), this.current ? this.current.ms / 1000 : 0);
     }
 
-    // 回傳 { seconds（這一次撐了幾秒）, holding（現在姿勢對、正在計時）, prompt, promptKind, hold（這一格剛結束的一次）, lying（趴好了，深度計用） }
+    // 回傳 { seconds（這一次撐了幾秒）, holding（現在姿勢對、正在計時）, prompt, promptKind, hold（這一格剛結束的一次）,
+    //   lying（撐好了，深度計用）, flat（趴平在地上，還沒撐起來）, front（現在是面對手機計時的，看不到姿勢） }
     update(pose, timeMs) {
         const c = this.config;
         const dt = this.lastTime === null ? 0 : Math.min(Math.max(timeMs - this.lastTime, 0), c.maxStepMs);
         this.lastTime = timeMs;
-        const out = { seconds: 0, holding: false, prompt: null, promptKind: '', hold: null };
+        const out = { seconds: 0, holding: false, prompt: null, promptKind: '', hold: null, flat: false, front: false };
         let good = false;
         const view = pose ? pose.view.view : null;
         const front = c.front ? !!pose && c.front(pose) : view === 'front';
-        if (front) {
+        // 撐起來了沒：false 是趴平在地上；看不到手肘是 null，照以前的只看身體直不直
+        const prop = this.prop ? this.prop.update(pose, timeMs) : null;
+        // 面對手機、手撐在地上、身體撐起來了：看不出身體直不直，只計時
+        const faced = front && prop === true && !!c.faced && c.faced(pose);
+        // 趴好了沒（站位提示、語音用，和伏地挺身的 counter.posed 一樣）：面對手機時看不準身體的角度，會一下趴好一下沒有，改看是不是還站著
+        this.posed = !!pose && (front ? !!c.upright && c.upright(pose) === false : !c.position(pose));
+        if (front && !faced) {
             if (this.frontSince === null) this.frontSince = timeMs;
             if (timeMs - this.frontSince >= c.frontMs) {
                 // 看不出來時：這次已經撐過了，多半是做完站起來、走回手機
-                const up = (c.upright ? c.upright(pose) : false) ?? (!!this.current || this.holds.length > 0);
-                out.prompt = (up && c.position(pose)) || c.frontPrompt;
-                out.promptKind = up ? '' : 'warn';
+                const off = c.position(pose), up = !!off && ((c.upright ? c.upright(pose) : false) ?? (!!this.current || this.holds.length > 0));
+                out.flat = !up && prop === false;
+                if (up || out.flat) this.unsureSince = null;
+                else if (this.unsureSince === null) this.unsureSince = timeMs;
+                const warn = this.unsureSince !== null && timeMs - this.unsureSince >= (c.faced ? c.unsureMs : 0);
+                out.prompt = warn ? c.frontPrompt : (up && off) || c.flatPrompt || c.frontPrompt;
+                out.promptKind = warn ? 'warn' : '';
             }
         } else {
             this.frontSince = null;
+            this.unsureSince = null;
         }
-        if (pose && view !== null && !front) {
-            const off = c.position(pose);
+        if (pose && view !== null && (!front || faced)) {
+            const away = faced ? null : c.position(pose);
+            // 趴平在地上和起身一樣，不算撐著（12/23）：撐完累了，大多數人是直接趴下來休息，以前會一直算下去
+            out.flat = !away && prop === false;
+            const off = away || (out.flat ? c.flatPrompt : null);
+            const kneel = !!this.kneel && this.kneel.update(off || faced ? null : c.kneeling(pose), timeMs) === true;
             if (off) {
                 if (this.offSince === null) this.offSince = timeMs;
-                // 起身超過 endMs：這一次結束；還沒開始撐就說明怎麼開始
+                // 起身、趴平超過 endMs：這一次結束；還沒開始撐就說明怎麼開始
                 if (this.current && timeMs - this.offSince >= c.endMs) out.hold = this.end(timeMs);
                 if (!this.current) out.prompt = off;
             } else {
-                // 趴好了：這一次開始（還沒一直線也算，只是不計時）
+                // 撐好了：這一次開始（還沒一直線也算，只是不計時）
                 // 以前要一直線才開始：10/20 實測受測者 B 故意屁股太高的那組一直沒開始，紀錄裡沒有這一次（畫面上有紅字）
                 this.offSince = null;
-                good = c.good(pose);
-                if (!this.current) this.current = { start: timeMs, ms: 0, lyingMs: 0 };
+                good = faced || c.good(pose, kneel);
+                if (faced) out.prompt = c.frontInfo;
+                if (!this.current) this.current = { start: timeMs, ms: 0, frontMs: 0, lyingMs: 0 };
                 else this.current.lyingMs += dt;
                 this.lastLying = timeMs;
             }
@@ -375,12 +405,17 @@ export class HoldTimer {
             out.hold = this.end(timeMs);
         }
         if (good) {
-            if (this.lastGood !== null && timeMs - this.lastGood <= c.graceMs) this.current.ms += dt;
+            if (this.lastGood !== null && timeMs - this.lastGood <= c.graceMs) {
+                this.current.ms += dt;
+                if (faced) this.current.frontMs += dt;
+            }
             this.lastGood = timeMs;
+            this.lastFaced = faced;
         }
         out.holding = !!this.current && this.lastGood !== null && timeMs - this.lastGood <= c.graceMs;
+        out.front = out.holding && this.lastFaced;
         out.seconds = this.current ? this.current.ms / 1000 : 0;
-        out.lying = !!this.current;   // 趴好了（這一次開始了），深度計用
+        out.lying = !!this.current;   // 撐好了（這一次開始了），深度計用
         return out;
     }
 
@@ -390,6 +425,7 @@ export class HoldTimer {
         this.lastTime = null;
         this.offSince = null;
         this.frontSince = null;
+        this.unsureSince = null;
         return hold;
     }
 
@@ -403,6 +439,8 @@ export class HoldTimer {
         // lying：最後一格趴著的時間（秒）。起身 3 秒才算結束（endMs），鏡頭關掉、檔案結束時 end 是最後一格；
         // 重播分析用 lying 看「停止錄製時還在撐」（11/1 保養），不是用 end
         const hold = { n: this.holds.length + 1, start: cur.start / 1000, end: timeMs / 1000, lying: (lying ?? timeMs) / 1000, seconds: cur.ms / 1000 };
+        // 一半以上的時間是面對手機計的：這一次只計時（沒有判斷姿勢）
+        if (cur.frontMs * 2 > cur.ms) hold.front = true;
         this.holds.push(hold);
         return hold;
     }

@@ -72,10 +72,12 @@ export function suggestStep(workoutId, history = [], goals = {}) {
     if (hold) {
         // 棒式看最久的一次（秒數無條件捨去，和畫面、總結一樣）；以 5 秒為一格，數字好記、倒數也整齊
         const best = Math.floor(last.best);
-        const steady = last.clean === last.count;
+        // 面對手機、只計時的（12/23）沒判斷姿勢：全部都是就不知道撐得穩不穩，撐一樣久
+        const judged = judgedCount(last), steady = !!judged && last.clean === judged;
         const step = Math.floor(best / 5) * 5;
         const goal = clamp(steady ? step + 5 : step, range);
         const head = '上次最久 ' + best + ' 秒';
+        if (!judged) return { workout: workoutId, goal, why: head + '，只計時、看不到姿勢；這次側身做，網站才能判斷', focus };
         if (goal > best) return { workout: workoutId, goal, why: head + (steady && best >= range[0] ? '、撐得穩，這次 ' : '，這次試試 ') + goal + ' 秒', focus };
         if (best >= range[1]) return { workout: workoutId, goal, why: head + (steady ? '、撐得穩' : '') + '；課表每一項最多 ' + range[1] + ' 秒', focus };
         return { workout: workoutId, goal, why: head + '、姿勢有跑掉，這次 ' + goal + ' 秒、撐穩一點', focus };

@@ -11,9 +11,10 @@ import { RepCounter, HoldTimer, REP_DEFAULTS, SHALLOW_QUICK_MS, bodyTilt, cleare
 import { SquatCounter, SQUAT, DEPTH_TEXT as SQUAT_DEPTH } from './squat.js';
 import { PushupCounter } from './pushup.js';
 import { P, isVisible, poseSide } from '../skeleton/landmarks.js';
-import { hipSag, SAG, PIKE, LINE_WIDE } from './form.js';
-import { HIP_RULES, FRONT_INFO, FRONT_REP_TEXT } from './front-count.js';
-import { PRESS } from './press-count.js';
+import { hipSag, SAG, PIKE, LINE_WIDE, KneelState, kneelingNow } from './form.js';
+import { HIP_RULES, FRONT_INFO, FRONT_REP_TEXT, FRONT_HOLD_TEXT } from './front-count.js';
+import { PRESS, pressPoints, onFloor } from './press-count.js';
+import { PropMeter } from './prop.js';
 
 // 趴著：身體和地面的夾角在這個以內（伏地挺身最高點約 25°，棒式約 10°；站著約 90°）
 const LYING = 45;
@@ -66,8 +67,10 @@ export const PUSHUP_CONFIG = {
 };
 
 // 棒式：趴著，而且肩、髖、膝一直線（髖部角度 ≥ 160°）、腳伸直（膝蓋 ≥ 150°）
-// 捷徑：跪姿棒式不計時（要腳伸直）。12/14 跪姿只做到不誤報塌腰、這一次的提示寫「（跪姿）」（form.js 的 KneelState）；
-//   要計時的話，跪姿時不看膝蓋、只看肩、髖、膝一直線，計時器要拿得到 FormChecker 判斷的跪姿。教練最推薦初學先做跪姿棒式（docs/coach-notes.md）
+// 跪姿（12/23 起也計時）：教練最推薦初學先做跪姿棒式（docs/coach-notes.md），以前一直是 0:00。跪著 1.5 秒確定是跪姿（form.js 的 KneelState）之後，
+//   不看膝蓋，只看肩、髖、膝一直線；提示寫「（跪姿）」
+// 趴平在地上不算（12/23，prop.js）：身體也是一直線，以前撐完趴下來休息，時間會一直跑
+// 面對手機（12/23）：看不出身體直不直，撐起來了就計時（hold.front，只計時、不判斷姿勢）
 // 用 YOLO 時（pose.near 有值）改看肩、髖、腳踝，和塌腰、屁股太高同一個量法、同樣的門檻：YOLO 常把趴著的人的膝蓋放到地板上（form.js 的 KNEEL），
 //   看膝蓋的話撐得很直也不計時。公開資料沒有棒式，拿伏地挺身撐在上面的時候來量（12/23，MM-Fit 標準姿勢、側面拍的 17 組，docs/mmfit.md）：
 //   被當成一直線的時間，一半的組不到 34% → 四分之三的組 100%
@@ -75,18 +78,38 @@ export const PUSHUP_CONFIG = {
 //   直線從哪個方向拍都是直線；MediaPipe 真人伏地挺身 0.3～0.45 的 16 組，撐在上面被當成一直線的時間也是 100%。
 //   YOLO 斜著拍時屁股的點偏高，不放寬
 export const PLANK = { HIP: 160, KNEE: 150, WIDE: LINE_WIDE };
+// 面對手機撐著時，手比腳靠近手機，在畫面上會比腳踝低一截（肩膀到手腕的這麼多以上；看不到腳踝就不管）
+//   坐著往前彎、手碰到腳邊時手和腳一樣低：MM-Fit w15 深蹲的組間這樣休息，沒有這一條會算成撐了 11 秒
+//   真的撐著：MM-Fit 的伏地挺身低 17% 以上（press-count.js 的 ANKLE 那一段）
+const FEET = 0.15;
 export const PLANK_CONFIG = {
     position: pose => (lying(pose) ? null : '棒式：趴下撐好、側面對著鏡頭就開始計時'),
+    createProp: () => new PropMeter(),
+    flatPrompt: '撐起來就開始計時',
+    createKneel: () => new KneelState(),
+    kneeling: kneelingNow,
     front: pose => pose.view.view === 'front' && !(pose.view.ratio <= PLANK.WIDE && !pose.near && lying(pose)),
-    good: pose => {
-        const side = poseSide(pose);
+    // kneel：現在是跪姿（看肩到膝蓋，不管膝蓋彎幾度）
+    good: (pose, kneel = false) => {
+        const side = poseSide(pose), other = side === 'LEFT' ? 'RIGHT' : 'LEFT', end = kneel ? 'KNEE' : 'ANKLE';
         if (pose.near) {
-            const sag = hipSag(pose, side);
+            const sag = hipSag(pose, side, end);
             return sag !== null && sag >= -PIKE && sag <= SAG;
         }
-        const hip = pose.angles[side + '_HIP'], knee = pose.angles[side + '_KNEE'];
-        return hip !== null && hip !== undefined && hip >= PLANK.HIP && (knee === null || knee === undefined || knee >= PLANK.KNEE);
+        // 靠近鏡頭的那一側算不出來（跪著斜斜拍，膝蓋常被擋住）就用另一側
+        const at = (pose.angles[side + '_HIP'] ?? null) === null ? other : side;
+        const hip = pose.angles[at + '_HIP'] ?? null, knee = pose.angles[at + '_KNEE'] ?? null;
+        return hip !== null && hip >= PLANK.HIP && (kneel || knee === null || knee >= PLANK.KNEE);
     },
+    // 面對手機、手撐在地上（和伏地挺身同一個看法，press-count.js）；還站著、坐著、跪直的不算
+    faced: pose => {
+        if (upright(pose)) return false;
+        const now = pressPoints(pose.landmarks, pose.width / pose.height);
+        if (!now || !(now.height > 0) || !onFloor([{ ...now, t: 0 }], now.height)) return false;
+        // 腿在畫面上是平的（斜後面拍，腳比較靠近手機）：不可能是坐著，手本來就會比腳高
+        return now.flat === true || now.legs.ANKLE === null || now.wrist - now.legs.ANKLE >= FEET * now.height;
+    },
+    frontInfo: '面對手機只計時，側身才看得到姿勢',
     // 還站著（剛走到定位、撐完起身在轉身）：先說怎麼開始，不要說「請側身」（12/23，語音也會跟著唸）
     upright,
     frontPrompt: '請側身對著鏡頭，正面拍看不出身體有沒有一直線'
@@ -101,7 +124,7 @@ const frontToast = (rep, angled) => (rep.front ? '第 ' + rep.n + ' 下 · ' + F
 //   kind：'reps' 計次、'hold' 計時、null 不計；create()：建立計算的物件
 //   toast(rep)：完成一下時的短提示
 //   gauge：深度計下面的字（12/22，depth-gauge.js）：off 還沒擺好姿勢、ready 還沒伸直過、down 往下、up 起身要伸直；
-//     棒式：off 還沒趴好、up 趴著但是沒一直線、down 撐著
+//     棒式：off 還沒趴好、flat 趴平在地上還沒撐起來、up 撐著但是沒一直線、down 撐著
 const STANDING = { ready: '先站直', down: '往下蹲', up: '站直' };
 export const WORKOUTS = {
     free: {
@@ -126,9 +149,9 @@ export const WORKOUTS = {
     plank: {
         id: 'plank', name: '棒式', kind: 'hold', hud: ['HIP', 'KNEE'], labels: ['HIP', 'KNEE'],
         hint: '肩、髖、膝一直線時計時',
-        gauge: { off: '先趴下', up: '身體打直', down: '撐住' },
+        gauge: { off: '先趴下', flat: '撐起來', up: '身體打直', down: '撐住' },
         create: () => new HoldTimer(PLANK_CONFIG),
-        toast: hold => '第 ' + hold.n + ' 次 · 撐了 ' + formatSeconds(hold.seconds) + (hold.kneel ? '（跪姿）' : '')
+        toast: hold => '第 ' + hold.n + ' 次 · 撐了 ' + formatSeconds(hold.seconds) + (hold.kneel ? '（跪姿）' : '') + (hold.front ? ' · ' + FRONT_HOLD_TEXT : '')
     },
     lunge: {
         id: 'lunge', name: '弓箭步', kind: 'reps', hud: ['KNEE', 'HIP'], labels: ['KNEE', 'HIP'],

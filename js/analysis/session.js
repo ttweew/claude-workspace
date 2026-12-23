@@ -44,6 +44,9 @@ export function summarize(workoutId, items, startMs, endMs) {
         s.seconds = items.map(h => Math.floor(h.seconds));
         s.best = Math.max(...s.seconds);
         s.total = s.seconds.reduce((a, b) => a + b, 0);
+        // 面對手機、只計時的那幾次（12/23）：和計次一樣另外記 front（有才記）
+        const front = items.filter(h => h.front).length;
+        if (front) s.front = front;
     } else {
         // 正面也數的那幾下（12/14）另外記 front（有才記，舊的格式不變）；到位幾下、最低和平均的角度只算有角度的那幾下
         // 全部都是正面數的：沒有最低、平均的角度（best、average 不記）
@@ -88,7 +91,7 @@ export function compare(s, previous) {
             out.push('到位比例 ' + r + '%' + (r > p ? '，比上次進步 ' + (r - p) + '%' : r < p ? '，比上次少 ' + (p - r) + '%' : '，和上次一樣'));
         }
     }
-    // 沒有錯誤的比例也只算有判斷姿勢的（棒式沒有正面數，judgedCount 就是 count）
+    // 沒有錯誤的比例也只算有判斷姿勢的
     if (judgedCount(s) && judgedCount(previous)) {
         const cleanRate = x => Math.round(x.clean / judgedCount(x) * 100);
         const c = cleanRate(s), pc = cleanRate(previous);
@@ -129,7 +132,9 @@ export function describe(s) {
     const w = WORKOUTS[s.workout];
     const lines = [];
     if (w.kind === 'hold') {
-        lines.push(w.name + ' ' + s.count + ' 次，最久 ' + formatSeconds(s.best) + '，總共 ' + formatSeconds(s.total));
+        const front = frontCount(s);
+        lines.push(w.name + ' ' + s.count + ' 次，最久 ' + formatSeconds(s.best) + '，總共 ' + formatSeconds(s.total)
+            + (front && front < s.count ? '；面對手機只計時的 ' + front + ' 次' : ''));
     } else {
         // 只數次數的那幾下（12/14 正面也數；12/22 伏地挺身看不到手肘時也是），另外寫；全部都是的話沒有深度、角度
         const front = frontCount(s), judged = judgedCount(s);
@@ -216,10 +221,10 @@ export function validSession(s) {
     if (!s || typeof s !== 'object' || !isWorkout(s.workout) || !WORKOUTS[s.workout].kind) return false;
     if (!isCount(s.count) || !s.count || !isCount(s.clean) || s.clean > s.count || !isNum(s.date)) return false;
     if (!s.errors || typeof s.errors !== 'object' || Array.isArray(s.errors) || !Object.values(s.errors).every(isCount)) return false;
-    if (WORKOUTS[s.workout].kind === 'hold') return isNum(s.best) && isNum(s.total);
-    // 正面也數（12/14）：front 有的話要是 1～count 的整數；到位＋再低一點＋太淺＋正面＝總下數；全部是正面數的沒有最低、平均的角度
+    // 正面也數（12/14；棒式 12/23 起）：front 有的話要是 1～count 的整數；到位＋再低一點＋太淺＋正面＝總下數；全部是正面數的沒有最低、平均的角度
     if (s.front !== undefined && !(isCount(s.front) && s.front > 0 && s.front <= s.count)) return false;
     const front = frontCount(s);
+    if (WORKOUTS[s.workout].kind === 'hold') return isNum(s.best) && isNum(s.total) && s.clean <= s.count - front;
     if (![s.good, s.close, s.shallow].every(isCount) || s.good + s.close + s.shallow + front !== s.count || !isNum(s.tempo)) return false;
     if (s.clean > s.count - front) return false;
     return front === s.count ? s.best === undefined && s.average === undefined : [s.best, s.average].every(isNum);

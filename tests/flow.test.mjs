@@ -111,9 +111,9 @@ test('真的用法：站位提示只唸該唸的，做的時候畫面上沒有�
         assert.deepEqual(r.said, want, name);
         assert.deepEqual(r.during, [], name);
     }
-    // 面對手機撐棒式不計時：趴好了才說「請側身」，不是還在走就說
-    const plank = heard('plank', { n: 1, yaw: 90 }, '桌上').said;
-    assert.deepEqual(plank.slice(0, 3), [...near, LIE_DOWN, '請側身']);
+    // 面對手機撐棒式也計時（12/23）：不叫他側身。離太近、手拍不到，撐了一陣子還是看不出來才說「請側身」
+    assert.deepEqual(heard('plank', { n: 1, yaw: 90, d: 3.2 }, '桌上'), { said: [...near, LIE_DOWN, '趴好了'], during: [] });
+    assert.deepEqual(heard('plank', { n: 1, yaw: 90, d: 2.3 }, '桌上').said.slice(0, 4), [...near, LIE_DOWN, '趴好了', '請側身']);
 });
 
 // 以前：斜著拍、面對手機做伏地挺身時，當下跳出紅字，總結卻什麼都沒寫

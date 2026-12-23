@@ -395,6 +395,7 @@ const lyingWorkout = () => !!tracker.counter && !!tracker.counter.config.positio
 const HOLD_STARTED_S = 3;      // 棒式撐過這麼久就算做過了：之後站起來、走回手機，不再唸站位（FramingSound 的 started）
 // 開鏡頭（換鏡頭）時從頭教。不教的時候：自由模式沒有姿勢可以比；示範影片裡的人聽不到；實測模式由主持人擺手機；已經做過幾下，換個鏡頭不用再教
 function startPlacing() {
+    hudRoot.classList.remove('keep');   // 上一次開鏡頭留下的（placeTick 每一格會再設）
     if (!tracker.counter || demo || testMode.on || tracker.items.length) placing.stop();
     else placing.start({ frontCounts: !!tracker.counter.front, lying: lyingWorkout() });
 }
@@ -418,6 +419,9 @@ function placeTick(hint, pose, count, now) {
         posed: isPosed(pose), pitch: cameraPitch(tilt.value, mirrored),
         started: !!count && (count.state === 'squat' || count.reps > 0 || count.holding === true)
     }, now);
+    // 站好之後次數、時間一直看得到，角度量不到（面對手機撐棒式、走回來太近）也一樣；還沒站好時先不出現，免得閃一下又換成人形框
+    const keep = !!tracker.counter && r.state === 'done';
+    if (hudRoot.classList.contains('keep') !== keep) hudRoot.classList.toggle('keep', keep);
     const facing = r.state === 'done' ? 0 : bodyFacing(pose, lying) * (mirrored ? -1 : 1);
     placeGuide.show(r, { id: workout.id, lying, at: r.state === 'done' ? null : viewRect(), flip: facing ? facing < 0 : null, canAsk: tilt.needsAsk, covered: !dataPanel.hidden });
     return r.tilted ? { text: r.say, kind: 'warn' } : null;
@@ -1149,7 +1153,7 @@ function showResult(result, now) {
         const prompt = showCount(tracked);
         // 智慧課表這一格剛換下一項：這一格的計次結果是上一項的，不拿來判斷「已經開始做了」
         const count = workout === counting ? tracked.count : null;
-        setWatch.add({ person: true, hint, view: processed.view.view, posed: isPosed(processed), value: count ? count.value : null }, now);
+        setWatch.add({ person: true, hint, view: processed.view.view, posed: isPosed(processed), flat: !!count && count.flat === true, value: count ? count.value : null }, now);
         const told = placeTick(hint, processed, count, now) || (prompt && hint.kind === 'ok' ? prompt : hint);
         showHint(told.text, told.kind, now, hint.kind !== 'ok' || !lyingWorkout() ? null : isPosed(processed) ? 'down' : 'up');
         // 站位沒問題時才顯示動作錯誤（站位不對時先處理站位）
@@ -1504,9 +1508,10 @@ function showCount(tracked) {
     let text;
     if (workout.kind === 'hold') {
         text = formatSeconds(result.seconds);
-        // 姿勢對、正在計時：數字變綠；姿勢跑掉暫停時恢復白色
-        if (hudRepsBox.classList.contains('holding') !== result.holding) hudRepsBox.classList.toggle('holding', result.holding);
-        if (result.hold) finishRep(result.hold, 'good');
+        // 姿勢對、正在計時：數字變綠；姿勢跑掉暫停時恢復白色。面對手機只計時（看不到姿勢）：數字不變綠，圈是藍色的
+        const sure = result.holding && !result.front && !result.flat;
+        if (hudRepsBox.classList.contains('holding') !== sure) hudRepsBox.classList.toggle('holding', sure);
+        if (result.hold) finishRep(result.hold, result.hold.front ? 'front' : 'good');
         // 報時（設了目標才有）：目標換了（首頁改了、實測的一組開始或結束）就重新來
         const goal = currentGoal();
         if (holdCaller.goal !== goal) holdCaller = new HoldCaller(goal);
