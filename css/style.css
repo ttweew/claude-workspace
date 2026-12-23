@@ -2796,8 +2796,13 @@ code {
     inset: 0;
     pointer-events: none;
 }
-#hud[hidden], #hud.empty {
+#hud[hidden], #hud.empty:not(.keep) {
     display: none;
+}
+/* 選了動作、站好之後（.keep，js/pages/main.js 的 placeTick）：角度一個都量不到時只收角度那幾格，次數、時間留著。
+   以前整塊一起收：面對手機撐棒式看不到撐了幾秒，做完走回手機旁邊（太近）次數就不見了（12/23） */
+#hud.empty .metric:not(#hudRepsBox) {
+    visibility: hidden;
 }
 .hud-side {
     position: absolute;

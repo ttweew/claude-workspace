@@ -13,7 +13,7 @@ const RISING = 0.5;     // 從最低點往伸直走了這麼多，才改寫「�
 const QUIET = 0.04;     // 圈填不到這麼多就當作 0：站著時膝蓋角度會小晃動，圈的開頭不會一直冒出一小點
 const LAP = 60;         // 棒式沒設目標：一分鐘轉一圈，像碼錶
 
-// 正面拍但是這個動作正面不數（伏地挺身、棒式）：和狀態列的「請側身對著鏡頭」同一件事
+// 正面拍、看不出有沒有撐好（例如手肘沒拍到）：和狀態列的「請側身對著鏡頭」同一件事
 const TURN = { fill: 0, tone: 'close', word: '請側身' };
 const DONE = { fill: 1, tone: 'good', word: '完成目標' };
 const clamp = x => Math.min(1, Math.max(0, x));
@@ -49,15 +49,17 @@ export function repGauge(out, config, words, done = false) {
     return { fill, tone, word };
 }
 
-// 棒式。out：HoldTimer.update 的結果；goal：目標幾秒（沒設是 null）
+// 棒式。out：HoldTimer.update 的結果；goal：目標幾秒（沒設是 null）。面對手機計時（out.front）是藍色，和計次的「只數次數」一樣
 // 設了目標：圈＝撐到目標的幾分之幾，字寫還剩幾秒（和中間的時間一樣無條件捨去，兩個數字加起來剛好是目標）
+// 趴下去（out.flat）馬上換：holding 會多留 1 秒（偵測跳一下不會閃），但是趴平是平滑過才算的，這時候時間已經停了
 export function holdGauge(out, goal, words) {
     if (out.promptKind === 'warn') return TURN;
-    if (!out.lying) return { fill: 0, tone: '', word: words.off };
+    if (!out.lying) return { fill: 0, tone: '', word: out.flat ? words.flat : words.off };
     const s = Math.floor(out.seconds);
     const fill = goal === null ? (out.seconds % LAP) / LAP : clamp(out.seconds / goal);
-    const tone = out.holding ? 'good' : s > 0 ? 'close' : '';
+    const up = out.holding && !out.flat;
+    const tone = up ? (out.front ? 'front' : 'good') : s > 0 ? 'close' : '';
     if (goal !== null && s >= goal) return DONE;
-    if (!out.holding) return { fill, tone, word: words.up };
+    if (!up) return { fill, tone, word: out.flat ? words.flat : words.up };
     return { fill, tone, word: goal === null ? words.down : '剩 ' + (goal - s) + ' 秒' };
 }

@@ -7,6 +7,7 @@
 // 字的大小照實際的像素：畫的時候量框的寬度當 viewBox 的寬，字不會跟著放大縮小
 
 import { PAUSE_REP } from '../analysis/session.js';
+import { FRONT_HOLD_TEXT } from '../analysis/front-count.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const DEPTH_TEXT = { good: '到位', close: '再低一點', shallow: '太淺' };
@@ -134,7 +135,7 @@ export function renderRepChart(box, series, { goal = null, table: withTable = tr
         const fig = figure(box, '每一次撐幾秒', Number.isInteger(goal) ? [['line', '目標 ' + goal + ' 秒']] : null);
         columns(fig, width, {
             label: holds.length + ' 次，最久 ' + best.seconds + ' 秒（第 ' + best.n + ' 次）',
-            items: holds.map(h => ({ n: h.n, value: h.seconds, cls: 'time', title: '第 ' + h.n + ' 次：' + h.seconds + ' 秒' + (h.errors.length ? '，' + h.errors.join('、') : '') })),
+            items: holds.map(h => ({ n: h.n, value: h.seconds, cls: 'time', title: '第 ' + h.n + ' 次：' + h.seconds + ' 秒' + (h.front ? '，' + FRONT_HOLD_TEXT : h.errors.length ? '，' + h.errors.join('、') : '') })),
             count: holds[holds.length - 1].n, scale: v => v / max,
             lines: Number.isInteger(goal) ? [goal] : [],
             peak: { n: best.n, value: best.seconds }, peakText: best.seconds + ' 秒',
@@ -143,7 +144,7 @@ export function renderRepChart(box, series, { goal = null, table: withTable = tr
         // 「晃動」（動作穩定度，10/30，js/analysis/stability.js）：髖部上下晃動幾度；一次都沒算到就整欄不畫
         const swayed = holds.some(h => h.sway !== null && h.sway !== undefined);
         const holdSway = h => (h.sway === null || h.sway === undefined ? '—' : '±' + h.sway + '°');
-        if (withTable) table(box, ['第幾次', '秒數', ...(swayed ? ['晃動'] : []), '錯誤'], holds.map(h => [String(h.n), String(h.seconds), ...(swayed ? [holdSway(h)] : []), h.errors.join('、') || '—']), '每一次的數字');
+        if (withTable) table(box, ['第幾次', '秒數', ...(swayed ? ['晃動'] : []), '錯誤'], holds.map(h => [String(h.n), String(h.seconds), ...(swayed ? [holdSway(h)] : []), h.front ? FRONT_HOLD_TEXT : h.errors.join('、') || '—']), '每一次的數字');
         return;
     }
     const reps = series.reps;

@@ -2,6 +2,8 @@
 // 只有算字（node 測試：tests/voice-intent.test.mjs）；什麼時候講、做什麼在 js/pages/main.js
 // 數字和畫面上一樣：次數就是大字儀表板的數字；秒數一律無條件捨去（和儀表板、總結一樣）
 
+import { FRONT_HOLD_TEXT, FRONT_REP_TEXT } from './front-count.js';
+
 // workout：js/analysis/workouts.js 的動作 { id, name, kind（'reps' 或 'hold'）}
 // count：最近一格 tracker 的 count（{ reps } 或 { seconds }），還沒有是 null；goal：這次的目標（下數或秒數），沒有是 null
 export function countReply(workout, count, goal = null) {
@@ -27,8 +29,8 @@ export function reportReply(workout, items, names) {
     if (!list.length) return '還沒有做完一下，做完再問我';
     const hold = workout.kind === 'hold';
     const head = hold ? workout.name + '撐了 ' + list.length + ' 次' : workout.name + ' ' + list.length + ' 下';
-    // 只數次數的那幾下（12/14 正面也數）：到位只看有判斷姿勢的，另外說幾下只數次數
-    const front = hold ? 0 : list.filter(r => r.front === true).length;
+    // 只數次數（棒式是只計時）的那幾下：到位、有沒有做錯只看有判斷姿勢的，另外說幾下
+    const front = list.filter(r => r.front === true).length;
     const judged = list.length - front;
     const good = hold || !judged ? null : list.filter(r => r.depth === DEPTH_GOOD).length;
     // 最常出現的錯誤（一樣多時先出現的那一種）
@@ -38,7 +40,8 @@ export function reportReply(workout, items, names) {
     for (const [id, n] of tally) if (!worst || n > worst.n) worst = { id, n };
     const parts = [head];
     if (good !== null) parts.push(good === judged ? (front ? '看得到姿勢的每一下都到位' : '每一下都到位') : '到位 ' + good + ' 下');
-    if (front) parts.push(judged ? front + ' 下只數次數' : '只數次數');
-    parts.push(worst ? '最常出現的是' + names(worst.id) + ' ' + worst.n + (hold ? ' 次' : ' 下') : judged || hold ? '沒有動作錯誤' : '側身才看得到姿勢');
+    const only = hold ? FRONT_HOLD_TEXT : FRONT_REP_TEXT;
+    if (front) parts.push(judged ? front + (hold ? ' 次' : ' 下') + only : only);
+    parts.push(worst ? '最常出現的是' + names(worst.id) + ' ' + worst.n + (hold ? ' 次' : ' 下') : judged ? '沒有動作錯誤' : '側身才看得到姿勢');
     return parts.join('，');
 }

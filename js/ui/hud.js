@@ -22,7 +22,7 @@ const JOINT_NAMES = { KNEE: '膝', HIP: '髖', ELBOW: '肘' };
 export class Hud {
     // root：#hud；裡面兩個 .hud-side，第一個在畫面左邊、第二個在畫面右邊
     // 每個 .hud-side 前兩格 .metric 是兩個關節（預設膝、髖），各有 .metric-label 和 .metric-value
-    // 四個角度都算不出來時（例如太近、看不到腳）整個收起來
+    // 四個角度都算不出來時（例如太近、看不到腳）收起來；選了動作、站好之後次數那一格留著（css/style.css 的 .keep，12/23）
     constructor(root) {
         this.root = root;
         this.boxes = [...root.querySelectorAll('.hud-side')].map(box => {

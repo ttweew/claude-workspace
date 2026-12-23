@@ -33,7 +33,7 @@ async function phone(list) {
             setInterval(draw, 33);
             return c.captureStream(30);
         };
-        const seen = window.__seen = { banner: [], red: [] };
+        const seen = window.__seen = { banner: [], red: [], gone: 0 };
         document.addEventListener('DOMContentLoaded', () => {
             const watch = (box, text, list) => {
                 const el = document.getElementById(box), words = document.getElementById(text);
@@ -42,6 +42,10 @@ async function phone(list) {
             };
             watch('banner', 'banner', seen.banner);
             watch('formTip', 'formTipText', seen.red);
+            // 數到之後，次數有沒有不見過（走回手機旁邊時角度都量不到，以前下面整塊收起來，12/23）
+            const hud = document.getElementById('hud'), reps = document.getElementById('hudReps');
+            new MutationObserver(() => { if (!document.getElementById('stage').hidden && !hud.hidden && reps.textContent !== '0' && !reps.checkVisibility({ visibilityProperty: true })) seen.gone++; })
+                .observe(hud, { attributes: true });
         });
     });
     return { context, page };
@@ -56,6 +60,7 @@ test('深蹲（手機在桌上、側身 3 公尺）：只聽到「請往後退�
     const { said, seen } = await page.evaluate(() => ({ said: window.__said, seen: window.__seen }));
     assert.deepEqual(setup(said), ['看不到腳，請往後退', '站好了'], said.join('｜'));
     assert.deepEqual(seen.red, []);
+    assert.equal(seen.gone, 0, '走回手機旁邊時次數還在');
     assert.match((await summary(page)).lines[0], /^深蹲 3 下/);
     await context.close();
 });

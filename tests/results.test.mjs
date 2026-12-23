@@ -111,8 +111,7 @@ test('手機放哪裡：模擬的人那張表，是 docs/phone-placement.md 每�
     assert.equal(page.length, 4);
     for (const [, name, before, of, after, of2] of page) {
         const cells = place.match(new RegExp('\\| ' + name + '(?:（計時）)? \\| (\\d+)／(\\d+) → (\\d+)／\\d+ \\| (\\d+)／(\\d+) → (\\d+)／\\d+ \\| (\\d+)／(\\d+) → (\\d+)／')).slice(1).map(Number);
-        const use = name === '棒式' ? 2 : 3;    // 棒式面對手機本來就不計時，頁面上只算側面、斜 30°
-        const add = k => Array.from({ length: use }, (_, i) => cells[i * 3 + k]).reduce((a, b) => a + b, 0);
+        const add = k => cells[k] + cells[k + 3] + cells[k + 6];
         assert.deepEqual([before, after, of, of2].map(Number), [add(0), add(2), add(1), add(1)], name);
     }
 });

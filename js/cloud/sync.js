@@ -8,6 +8,7 @@ import { validSession, frontCount } from '../analysis/session.js';
 
 // 雲端資料的格式版本（欄位改了就加 1，舊的資料看得出來是哪一版）；雲端兩版都收（手機上舊版的網站還會送 1）
 //   2（12/14）：計次多了 front（正面也數的下數，有才送）；全部是正面數的沒有 best、average（沒有角度）
+//     12/23 起棒式也有 front（面對手機、只計時的次數，有才送）
 // 只有用到 front 的那幾筆送 2，其他照舊送 1（格式和以前一模一樣）：雲端的安全規則要組員在 Firebase 主控台重新發布
 //   （docs/firebase-setup.md）才收第 2 版，發布之前沒有正面數的照常上傳，有的那幾筆上傳不了、留著下次再傳
 export const SCHEMA = 2;
@@ -42,6 +43,7 @@ export function cloudSession(s) {
         // 棒式：最久、總共幾秒；每一次的秒數（數量要和次數一樣）
         if (!isNum(s.best, 0, 86400) || !isNum(s.total, 0, 864000) || s.best > s.total) return null;
         Object.assign(out, { best: s.best, total: s.total });
+        if (frontCount(s)) Object.assign(out, { v: SCHEMA, front: frontCount(s) });
         if (Array.isArray(s.seconds) && s.seconds.length === s.count && s.seconds.every(v => isInt(v, 0, 86400))) out.seconds = s.seconds;
         return out;
     }

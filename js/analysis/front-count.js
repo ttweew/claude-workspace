@@ -31,6 +31,8 @@ export const FRONT_WORKOUTS = [...Object.keys(HIP_RULES), 'pushup'];
 // 只數次數的那一下（rep.front）：提示、重播的表寫這個，和總結「只數次數的 N 下」同一個說法
 //   12/22 以前寫「正面（只數次數）」：伏地挺身側面拍、手臂沒拍清楚時也只數次數，寫「正面」就不對了
 export const FRONT_REP_TEXT = '只數次數';
+// 面對手機撐的棒式（12/23，hold.front）：同一個意思，棒式是計時
+export const FRONT_HOLD_TEXT = '只計時';
 
 const SMOOTH_MS = 150;            // 最近這麼久的平均：去掉偵測跳動（每秒 30 格時是 5 格，10 格時是 2 格）
 const KEEP_MS = 15000;            // 記最近這麼久的每一格（一下最多 MAX_REP_MS）

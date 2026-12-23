@@ -24,6 +24,7 @@ export function coachPrompt(f) {
     const data = { 動作: f.name, 次數: f.count, 沒有錯誤的: f.clean };
     if (f.kind === 'hold') {
         Object.assign(data, { 最久幾秒: f.best, 總共幾秒: f.total });
+        if (f.front) data['只計時的（看不到姿勢）'] = f.front;
     } else {
         Object.assign(data, { 到位: f.good, 再低一點: f.close, 太淺: f.shallow, 平均每下幾秒: f.tempo });
         // 全部是正面數的（12/14）沒有角度：不送 null，免得 Gemini 編角度

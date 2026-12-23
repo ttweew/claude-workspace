@@ -6,7 +6,7 @@ import { errorName, countsReps, countAccuracy, ACTUAL_MAX, frontCount } from '..
 import { errorRule } from '../analysis/form.js';
 import { validGoal, goalText } from '../analysis/goal.js';
 
-// 只數次數的（12/14 正面也數）：沒判斷姿勢的下數；到位＋再低一點＋太淺＋只數次數的＝次數
+// 只數次數的（12/14 正面也數）：沒判斷姿勢的下數；到位＋再低一點＋太淺＋只數次數的＝次數。棒式是面對手機、只計時的次數（12/23，有才寫）
 export const HISTORY_HEAD = ['日期', '時間', '動作', '次數', '沒有錯誤的', '到位', '再低一點', '太淺', '只數次數的', '最低角度', '平均角度', '每下秒數',
     '相似度', '最久（秒）', '總共（秒）', '錯誤', '目標', '達成目標', '自己數的', '計次準確率', '分鐘'];
 
@@ -46,7 +46,7 @@ export function historyRow(s) {
         reps && isCount(s.good) ? s.good : '',
         reps && isCount(s.close) ? s.close : '',
         reps && isCount(s.shallow) ? s.shallow : '',
-        reps ? frontCount(s) : '',
+        reps || frontCount(s) ? frontCount(s) : '',
         reps && isNum(s.best) ? s.best : '',
         reps && isNum(s.average) ? s.average : '',
         reps && isNum(s.tempo) ? s.tempo : '',

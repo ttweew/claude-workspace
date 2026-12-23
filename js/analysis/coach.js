@@ -42,7 +42,8 @@ export function coachFacts(s, series) {
         .sort((a, b) => b.count - a.count);
     const f = { workout: s.workout, name: w.name, kind: w.kind, count: s.count, clean: s.clean, errors };
     if (w.kind === 'hold') {
-        Object.assign(f, { best: s.best, total: s.total });
+        // front：面對手機、只計時的那幾次（12/23），沒判斷姿勢
+        Object.assign(f, { best: s.best, total: s.total, front: frontCount(s) });
     } else {
         Object.assign(f, { good: s.good, close: s.close, shallow: s.shallow, lowest: s.best, average: s.average, tempo: s.tempo, similarity: isNum(s.similarity) ? s.similarity : null });
         // 正面也數（12/14）：正面數的那幾下只數次數，沒有深度、沒判斷錯誤；全部是正面數的沒有最低、平均的角度
@@ -90,6 +91,14 @@ function points(f, items = []) {
             title: rule.speech,
             why: which(f, items, top.id, top.count) + '：' + rule.text + '。',
             line: '「' + top.name + '」出現 ' + top.count + (f.kind === 'hold' ? ' 次' : ' 下') + '：' + rule.text + '。'
+        });
+    }
+    // 棒式只計時的佔一半以上：和下面計次的同一個意思
+    if (f.kind === 'hold' && f.front && f.front / f.count >= COACH.FRONT_SHARE) {
+        out.push({
+            title: '側身對著手機',
+            why: '有 ' + f.front + ' 次只計時。側身拍，才看得到腰有沒有塌、屁股有沒有太高。',
+            line: '有 ' + f.front + ' 次看不到姿勢：側身對著手機，才能判斷腰有沒有塌、屁股有沒有太高。'
         });
     }
     if (f.kind === 'reps') {

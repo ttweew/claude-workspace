@@ -136,6 +136,10 @@ test('棒式：設了目標寫還剩幾秒，和中間的秒數加起來剛好�
     assert.equal(holdGauge({ ...hold(0), holding: false }, 30, w).tone, '', '剛趴好、還沒開始：不是警告');
     assert.equal(holdGauge({ ...hold(0), holding: false, lying: false }, 30, w).word, '先趴下');
     assert.equal(holdGauge({ ...hold(0), promptKind: 'warn' }, 30, w).word, '請側身');
+    // 趴平在地上：時間停了，馬上換成黃色的「撐起來」（holding 會多留 1 秒）；還沒開始撐的時候是白色
+    assert.deepEqual(holdGauge({ ...hold(8), flat: true }, null, w), { fill: 8 / 60, tone: 'close', word: '撐起來' });
+    assert.deepEqual(holdGauge({ ...hold(0), holding: false, lying: false, flat: true }, 30, w), { fill: 0, tone: '', word: '撐起來' });
+    assert.deepEqual(holdGauge({ ...hold(8), front: true }, null, w), { fill: 8 / 60, tone: 'front', word: '撐住' }, '面對手機：藍色');
     assert.equal(new HoldTimer(PLANK_CONFIG).update(null, 0).lying, false);
 });
 

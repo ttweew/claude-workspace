@@ -81,13 +81,16 @@ service cloud.firestore {
   }
 
   // 計時的動作（棒式）：最久不超過總共；每一次的秒數有幾個要和次數一樣
+  // front（12/23，第 2 版）：面對手機、只計時的次數（有才有，1～次數），沒判斷姿勢，不能算在「沒有錯誤的」裡
   // 每一個秒數是不是 0～86400 的整數，安全規則檢查不了（規則的語言沒有迴圈、清單最長可到 10 萬個）：
   // 網站上傳前（js/cloud/sync.js 的 cloudSession）、讀回來時（fromCloud）都會檢查，格式不對的那一筆不用（11/17 大翻查）
   function validHold(d) {
     return d.keys().hasOnly(['v', 'workout', 'date', 'minutes', 'count', 'clean', 'errors', 'savedAt',
-                             'seconds', 'best', 'total'])
+                             'seconds', 'best', 'total', 'front'])
       && d.keys().hasAll(['best', 'total'])
-      && d.v == 1
+      && ('front' in d) == (d.v == 2)
+      && (!('front' in d) || (isCount(d.front, d.count) && d.front >= 1))
+      && d.clean <= d.count - d.get('front', 0)
       && inRange(d.best, 0, 86400) && inRange(d.total, 0, 864000) && d.best <= d.total
       && (!('seconds' in d) || (d.seconds is list && d.seconds.size() == d.count));
   }

@@ -4,9 +4,10 @@
 import { WORKOUTS, isWorkout, formatSeconds } from './workouts.js';
 import { judgedCount, frontCount } from './session.js';
 import { validGoal } from './goal.js';
+import { FRONT_HOLD_TEXT } from './front-count.js';
 
 // 每一下在圓環上的一格：一個字母（存進運動紀錄用，以前的紀錄也畫得出圓環）
-//   g 做對、c 再改一點（有錯誤，或再低一點就到位）、s 太淺、f 只數次數（看不到姿勢）；棒式一次一格：g 做對、c 有錯誤
+//   g 做對、c 再改一點（有錯誤，或再低一點就到位）、s 太淺、f 只數次數（看不到姿勢）；棒式一次一格：g 做對、c 有錯誤、f 只計時
 // 顏色照畫面上每一下的提示（main.js 的 finishRep）：到位但有錯誤的也算「再改一點」
 export const MARKS = {
     g: { name: '做對', cls: 'good' },
@@ -16,8 +17,8 @@ export const MARKS = {
 };
 export function markOf(workoutId, item) {
     const wrong = Array.isArray(item.errors) && item.errors.length > 0;
-    if (WORKOUTS[workoutId].kind === 'hold') return wrong ? 'c' : 'g';
     if (item.front) return 'f';
+    if (WORKOUTS[workoutId].kind === 'hold') return wrong ? 'c' : 'g';
     if (item.depth === 'shallow') return 's';
     return item.depth === 'good' && !wrong ? 'g' : 'c';
 }
@@ -49,7 +50,7 @@ export function goalState(s) {
 export function ringPlan(s, marks) {
     const goal = validGoal(s.workout, s.goal) ? s.goal : null;
     if (WORKOUTS[s.workout].kind === 'hold') {
-        if (goal !== null) return { fill: Math.min(1, amount(s) / goal), mark: marks && marks.includes('g') ? 'g' : marks ? 'c' : 'g' };
+        if (goal !== null) return { fill: Math.min(1, amount(s) / goal), mark: !marks || marks.includes('g') ? 'g' : /^f+$/.test(marks) ? 'f' : 'c' };
         return { cells: marks ? [...marks] : [null] };
     }
     if (!marks) return { cells: [null] };
@@ -134,7 +135,7 @@ export function ringPaths(n, { cx, cy, r }) {
 
 // 圖例：圓環上有的顏色各幾下（顏色一定配字和數字）
 export function legend(marks, unit) {
-    return Object.keys(MARKS).map(k => ({ ...MARKS[k], key: k, n: [...marks].filter(m => m === k).length })).filter(x => x.n).map(x => ({ cls: x.cls, text: x.name + ' ' + x.n + ' ' + unit }));
+    return Object.keys(MARKS).map(k => ({ ...MARKS[k], key: k, n: [...marks].filter(m => m === k).length })).filter(x => x.n).map(x => ({ cls: x.cls, text: (x.key === 'f' && unit === '次' ? FRONT_HOLD_TEXT : x.name) + ' ' + x.n + ' ' + unit }));
 }
 
 // 首頁「上次的成績」那一行：「深蹲 10 下，85 分」

@@ -14,14 +14,14 @@ export class SetWatch {
     }
     reset() {
         this.last = null;
-        // 各有多少毫秒：total 有在看、seen 有人、body 全身入鏡、posed 趴好（站著的動作一直算）、angled 側面或斜側面
-        this.ms = { total: 0, seen: 0, body: 0, posed: 0, angled: 0 };
+        // 各有多少毫秒：total 有在看、seen 有人、body 全身入鏡、posed 趴好（站著的動作一直算）、flat 趴好但是沒撐起來（棒式）、angled 側面或斜側面
+        this.ms = { total: 0, seen: 0, body: 0, posed: 0, flat: 0, angled: 0 };
         this.hints = new Map();     // 站位提示各出現多久
         this.low = null;            // 側面看到的角度：最彎、最直
         this.high = null;
     }
-    // person：這一格有沒有人；hint：入鏡提示（framing.js）；view：拍攝方向；posed：趴好了沒；value：計次看的那個角度（沒有是 null）
-    add({ person, hint = null, view = null, posed = true, value = null }, now) {
+    // person：這一格有沒有人；hint：入鏡提示（framing.js）；view：拍攝方向；posed：趴好了沒；flat：趴平在地上（棒式）；value：計次看的那個角度（沒有是 null）
+    add({ person, hint = null, view = null, posed = true, flat = false, value = null }, now) {
         const dt = this.last === null ? 0 : Math.max(0, Math.min(STEP_MS, now - this.last));
         this.last = now;
         this.ms.total += dt;
@@ -32,6 +32,7 @@ export class SetWatch {
         this.ms.body += dt;
         if (!posed) return;
         this.ms.posed += dt;
+        if (flat) this.ms.flat += dt;
         if (view !== 'side' && view !== 'oblique') return;
         this.ms.angled += dt;
         if (typeof value === 'number' && Number.isFinite(value)) {
@@ -64,9 +65,14 @@ export function whyEmpty(watch, workoutId, config = {}, hintText = t => t) {
         id: 'stand', title: '沒有看到你趴下', text: '趴下撐好之後才開始' + (hold ? '計時' : '數') + '。',
         steps: ['側面對著鏡頭趴下，手撐好', '手機放低一點，整個身體都要拍到']
     };
+    // 棒式趴平在地上不算（12/23，prop.js）
+    if (hold && watch.ms.flat > posed / 2) return {
+        id: 'flat', title: '沒有看到你撐起來', text: '整個人趴在地上不算，身體離開地面才開始計時。',
+        steps: ['手肘放在肩膀正下方，把身體撐起來', '撐不久沒關係，膝蓋著地做也會計時']
+    };
     // 面對鏡頭也會數（config.front）：深蹲、弓箭步看屁股往下多少，要蹲得明顯；伏地挺身看肩膀離手的高度，兩隻手要拍到
     if (angled < posed * LITTLE) return {
-        id: 'front', title: config.front ? '面對鏡頭比較難數到' : '要側面對著鏡頭',
+        id: 'front', title: config.front ? '面對鏡頭比較難' + (hold ? '計時' : '數到') : '要側面對著鏡頭',
         text: config.front ? (lying ? '面對鏡頭要拍得到兩邊肩膀和撐在地上的手，側身比較準。' : '面對鏡頭要蹲得更低才看得出來，側身比較準。') : '面對鏡頭時看不出' + (hold ? '身體有沒有一直線' : '彎了多少') + '。',
         steps: ['轉 90 度，讓鏡頭看到你的側面', '一整組都維持同一個方向']
     };
