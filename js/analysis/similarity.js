@@ -5,7 +5,7 @@
 // 分數：對齊後平均每一點差幾度，差 0° 是 100 分，每差 1° 扣 2.5 分（平均差 4° 約 90 分、12° 約 70 分、40° 以上 0 分）
 // 對齊時最多偏移一下的 20%（Sakoe-Chiba 限制）：底部停久一點、上下快慢不同都對得起來，但蹲得淺不能靠「拉長對齊」混過去
 //   實測（合成曲線，12/22 起）：標準深蹲約 99 分、底部停 2 秒約 97 分、最低 100° 約 86 分、110° 約 77 分、125° 約 59 分
-// 標準曲線取自示範動畫（js/ui/demo.js）的標準姿勢，和使用者看到的示範一樣
+// 標準曲線取自示範動畫（js/ui/demo.js）的標準姿勢，和使用者看到的示範一樣；深蹲只到膝蓋 85°（見 SQUAT_LOW）
 // 只比同一段（12/22）：每一下的曲線從「站直／伸直的門檻」開始、回到門檻就結束（reps.js），標準曲線也剪成一樣的頭尾再比
 //   門檻放寬後（深蹲 150°、伏地挺身 140°），沒剪的話標準曲線多出頭尾 168°→150° 那一段，同一下平白少 3～4 分；
 //   剪了以後真人的同一下和以前差不多（中位數 +1 分），做到位的高一點、太淺的低一點，分得更開
@@ -75,9 +75,12 @@ function standardCurve(angleOf, per) {
     for (let i = UP; i >= 0; i--) out.push(angleOf(ease(i / UP)));
     return out;
 }
-const knee = pose => { const [, hip, k, ankle] = pose.lines[0]; return angleAt(hip, k, ankle); };
+// 深蹲：膝蓋從 168° 到 85°。12/24 起示範動畫蹲到大腿平行（膝蓋 60°），相似度照舊只比形狀（快慢、順不順）：
+//   夠不夠深另外看大腿（squat.js），成績單、AI 評分都有算；標準曲線也跟著改深的話，沒蹲到平行的人同一件事會被扣兩次
+//   比 85° 深的照樣拉到一樣深再比（deeper）
+const SQUAT_TOP = 168, SQUAT_LOW = 85;
 const CURVES = {
-    squat: standardCurve(d => knee(POSES.squat(d)), 10),
+    squat: standardCurve(d => SQUAT_TOP + (SQUAT_LOW - SQUAT_TOP) * d, 10),
     pushup: standardCurve(d => { const [sh, el, hand] = POSES.pushup(d).lines[1]; return angleAt(sh, el, hand); }, 10),
     lunge: standardCurve(d => {
         const p = POSES.lunge(d);

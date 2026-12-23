@@ -108,7 +108,13 @@
     line-height: 1.6;
 }
 
-/* 蹲多深（給老師看的圖）：左邊 40°、右邊 110°，90° 是網站現在的標準 */
+/* 動作標準（12/23）：一個動作一張卡，上面是專業的標準、下面是網站怎麼判斷 */
+.std-list dl { display: grid; gap: 12px; margin: 0; }
+.std-list dt { color: var(--muted-2); font-size: 14px; }
+.std-list dd { margin: 2px 0 0; line-height: 1.6; }
+.std-list dd small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; }
+
+/* 蹲多深：大腿離水平幾度，最左邊低 30°、最右邊差 30°（--lo、--span）；虛線是網站的標準（差 5° 以內，--limit） */
 .deg-chart {
     max-width: 760px;
     margin: 16px 0;
@@ -130,8 +136,11 @@
 }
 /* 一排三格：名稱、刻度、幾度；手機上名稱和幾度在上面、刻度自己一排（--name、--value 歸零） */
 .deg-plot {
+    --lo: -30;
+    --span: 60;
+    --limit: 5;
     --name: 10em;
-    --value: 2.6em;
+    --value: 3.6em;
     --gap: 14px;
     position: relative;
 }
@@ -141,7 +150,7 @@
     position: absolute;
     top: 22px;
     bottom: 28px;
-    left: calc(var(--name) + var(--gap) + (100% - var(--name) - var(--value) - 2 * var(--gap)) * 50 / 70);
+    left: calc(var(--name) + var(--gap) + (100% - var(--name) - var(--value) - 2 * var(--gap)) * (var(--limit) - var(--lo)) / var(--span));
     border-left: 1px dashed var(--muted);
 }
 .deg-row {
@@ -170,15 +179,15 @@
 .deg-row.good { --deg-color: var(--accent); }
 .deg-row.shallow { --deg-color: var(--attn); }
 .deg-half {
-    left: calc((var(--from) - 40) / 70 * 100%);
-    width: calc((var(--to) - var(--from)) / 70 * 100%);
+    left: calc((var(--from) - var(--lo)) / var(--span) * 100%);
+    width: calc((var(--to) - var(--from)) / var(--span) * 100%);
     height: 6px;
     margin-top: -3px;
     border-radius: 8px;
     opacity: 0.4;
 }
 .deg-dot {
-    left: calc((var(--at) - 40) / 70 * 100%);
+    left: calc((var(--at) - var(--lo)) / var(--span) * 100%);
     width: 14px;
     height: 14px;
     margin: -7px 0 0 -7px;
@@ -194,13 +203,13 @@
     font-size: 14px;
 }
 .deg-limit {
-    left: calc((90 - 40) / 70 * 100%);
+    left: calc((var(--limit) - var(--lo)) / var(--span) * 100%);
     padding: 0 6px;
     background: var(--surface);
     font-weight: 700;
 }
 .deg-axis .deg-track span {
-    left: calc((var(--at) - 40) / 70 * 100%);
+    left: calc((var(--at) - var(--lo)) / var(--span) * 100%);
     color: var(--muted);
     font-variant-numeric: tabular-nums;
 }
@@ -250,8 +259,8 @@
     .results h2, .results h3, .bar-table caption { break-after: avoid; }
     .bar-cols, .ba-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .ba-row.was .bar > span { background: #9AA0A6; }
-    /* 「要問老師的」自己一頁：可以只印這一頁帶去問 */
-    #depth { break-before: page; }
+    /* 動作標準和蹲多深自己一頁：老師問「標準哪裡來的」時，可以只印這一頁 */
+    #standards { break-before: page; }
     #depth + section { break-before: page; }
     /* 紙上按不到連結：出處把網址印出來 */
     .results .note a[href^="http"]::after {

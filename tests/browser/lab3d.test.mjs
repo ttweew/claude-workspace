@@ -93,7 +93,7 @@ test('側面拍的深蹲：五個視角、正面時左半身在畫面右邊；�
     await seek(page, 291);
     await page.waitForFunction(() => /^9\.70 秒（第 291 格）/.test(document.getElementById('readout').textContent));
     assert.equal(await page.textContent('#labClock'), '9.70 秒');
-    assert.match(await page.textContent('#labReadout'), /^第 4 下 髖部（兩邊中間）移動：上下 2\d、前後 \d 公分（左右是鏡頭前後的方向，AI 猜的深度不準，不列出）$/);
+    assert.match(await page.textContent('#labReadout'), /^第 4 下 髖部（兩邊中間）移動：上下 4\d、前後 1\d 公分（左右是鏡頭前後的方向，AI 猜的深度不準，不列出）$/);
     assert.ok((await labStats(page)).gold > 20, '畫出軌跡');
     // 軌跡選單：不顯示 → 沒有金色、沒有那一句；被改成不在清單裡的值 → 改回原本的；換左膝
     await page.selectOption('#labTrack', 'none');

@@ -8,7 +8,8 @@ import { predictModel } from './forest.js';
 import { itemFeatures } from './features.js';
 import { errorRule, errorShort, FORM_RULES } from './form.js';
 import { isWorkout, WORKOUTS, PUSHUP_CONFIG, LUNGE_CONFIG } from './workouts.js';
-import { SQUAT } from './squat.js';
+import { SQUAT_CONFIG } from './squat.js';
+import { depthScale, depthValue } from './reps.js';
 
 // 模型檔被改壞（不是這個格式）的不用：那個動作就沒有 AI 判斷
 const valid = m => !!m && m.type === 'random-forest' && m.version === 1 && Array.isArray(m.trees) && m.trees.length > 0
@@ -177,17 +178,18 @@ function blindNote(workoutId, reps, judged, unit) {
 //     公開資料裡做對的 782 下只有 17% 拿得到 90 分。用沒看過的人量：AI 有 7 成以上把握時，深蹲 90%、伏地挺身 100% 真的做對，
 //     所以 7 成以上就不扣分，不到的照比例扣。改完做對的 67% 有 90 分以上，教練說腳跟離地的 45 下還是只有 4 下超過 80 分
 //   為什麼還要看深度（12/23）：只差 5° 沒到位時相似度還有 91，成績單會寫「到位 0／6」、AI 評分卻 90 分，兩邊對不起來。
-//     沒到位的每差 1° 再少 1.5%（算到位的角度在 workouts.js、squat.js 的 good）：這樣算出來，到位又做對的 90 分以上、
-//     「再低一點」60～90 分、「太淺」60 分以下，和成績單的綠、黃、紅同一件事（深蹲 105° 64 分、伏地挺身 110° 62 分、弓箭步 115° 63 分）
+//     沒到位的每差 1° 再少 1.5%（算到位的門檻在 workouts.js、squat.js 的 good）：這樣算出來，到位又做對的 90 分以上、
+//     「再低一點」60～90 分、「太淺」60 分以下，和成績單的綠、黃、紅同一件事（深蹲大腿差 30° 60 分、伏地挺身 110° 62 分、弓箭步 115° 63 分）
 //   例：做對（把握 98%）、相似 96%、到位 → 96 分；一半一半（50%）→ 69 分；故意上身前傾（3%）→ 4 分；相似 87%、差 10° 才到位 → 74 分
 //   棒式沒有相似度、深度（不是一下一下的角度曲線）：只看 AI 覺得做對的把握；某一下算不出相似度（太短）也一樣
 // 只在畫面上（運動中的提示、總結、重播分析），不存進紀錄、不上傳；同一下在首頁和重播分析是同一個數字（同一個 AI 判斷、同一個相似度）
 export const SURE = 0.7, PER_DEGREE = 0.015;
-const GOOD_AT = { squat: SQUAT.GOOD, pushup: PUSHUP_CONFIG.good, lunge: LUNGE_CONFIG.good };
+// 差幾度和判斷深度同一把尺（reps.js 的 depthScale）：深蹲是大腿離水平幾度，伏地挺身、弓箭步是計次的角度
+const DEPTH_OF = { squat: SQUAT_CONFIG, pushup: PUSHUP_CONFIG, lunge: LUNGE_CONFIG };
 const deepEnough = (workoutId, rep) => {
-    const min = rep && typeof rep.min === 'number' && Number.isFinite(rep.min) ? rep.min : null;
-    if (min === null || !Object.prototype.hasOwnProperty.call(GOOD_AT, workoutId)) return 1;
-    return Math.max(0, 1 - PER_DEGREE * Math.max(0, min - GOOD_AT[workoutId]));
+    if (!Object.prototype.hasOwnProperty.call(DEPTH_OF, workoutId)) return 1;
+    const config = DEPTH_OF[workoutId], value = depthValue(rep, config);
+    return value === null ? 1 : Math.max(0, 1 - PER_DEGREE * Math.max(0, value - depthScale(config).good));
 };
 export function repScore(workoutId, rep, ai) {
     if (!ai || typeof ai.good !== 'number' || !Number.isFinite(ai.good)) return null;

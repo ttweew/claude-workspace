@@ -52,13 +52,14 @@ test('深蹲 6 下：總結、流暢度、穩定度（後 3 下晃得多）、�
     const s = await summary(page);
     assert.match(s.lines[0], /^深蹲 6 下：/);
     assert.match(s.fluency, /^動作流暢度：節奏穩（6 下有 6 下/);
-    assert.deepEqual(s.head, ['第幾下', '最低角度', '深度', '秒數', '順不順', '晃動', '錯誤']);
+    assert.deepEqual(s.head, ['第幾下', '膝蓋最低', '深度', '秒數', '順不順', '晃動', '錯誤']);
     const sway = s.rows.map(r => parseFloat(r[5]));
     const expected = inNode('squat', SQUAT, await usedFrames(page)).map(r => r.sway);
     assert.equal(expected.length, 6);
     sway.forEach((v, i) => assert.ok(Math.abs(v - expected[i]) <= 0.1, '第 ' + (i + 1) + ' 下：瀏覽器 ' + sway + '，node ' + expected));
-    assert.ok(Math.max(...sway.slice(0, 3)) <= 2.5 && Math.min(...sway.slice(3)) >= 5, '前 3 下沒晃、後 3 下晃得多：' + sway);
-    const m = s.stability.match(/^動作穩定度：重心前後晃動平均 ([\d.]+)%（小腿長 100%；示範動畫 1\.6%），最多的是第 \d 下（[\d.]+%）；前段（第 1～2 下）([\d.]+)% → 後段（第 5～6 下）([\d.]+)%$/);
+    // 示範動畫蹲到平行、底部停一下時本來就有 2.5～2.7%（stability.js）
+    assert.ok(Math.max(...sway.slice(0, 3)) <= 3 && Math.min(...sway.slice(3)) >= 5, '前 3 下沒晃、後 3 下晃得多：' + sway);
+    const m = s.stability.match(/^動作穩定度：重心前後晃動平均 ([\d.]+)%（小腿長 100%；示範動畫 1\.9%），最多的是第 \d 下（[\d.]+%）；前段（第 1～2 下）([\d.]+)% → 後段（第 5～6 下）([\d.]+)%$/);
     assert.ok(m, s.stability);
     assert.equal(+m[1], Math.round(sway.reduce((a, b) => a + b, 0) / 6 * 10) / 10, '平均就是表格的平均');
     assert.equal(+m[3], Math.round((sway[4] + sway[5]) / 2 * 10) / 10, '後段是第 5、6 下的平均');
@@ -68,7 +69,7 @@ test('深蹲 6 下：總結、流暢度、穩定度（後 3 下晃得多）、�
         fatigue: [...document.querySelectorAll('#fatigueBox .fatigue-list li')].map(li => li.textContent),
         region: document.querySelector('#repChart .table-wrap').getAttribute('aria-label')
     }));
-    assert.match(read.charts[0], /^每一下最低的膝蓋角度：6 下，最深 \d+°（第 \d 下），到位 6 下$/);
+    assert.match(read.charts[0], /^每一下蹲到最低時，大腿離平行幾度：6 下，最深的大腿(平行|[差低] \d+°)（第 \d 下），到位 6 下$/);
     assert.match(read.charts[1], /^每一下花幾秒：平均每下 [\d.]+ 秒/);
     assert.match(read.fatigue[0], /^每下幾秒：[\d.]+ 秒 → /);
     assert.equal(read.region, '每一下的數字（表格，可以左右捲動）');

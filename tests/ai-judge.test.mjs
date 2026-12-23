@@ -215,7 +215,8 @@ test('AI 動作評分（11/10）：每一下 = AI 覺得做對的把握（7 成�
     assert.equal(repScore('squat', { similarity: -5 }, { good: -1 }), 0);
     assert.equal(repScore('squat', null, { good: 0.5 }), 71);
     // 夠不夠深（12/23）：到位的不扣，沒到位的每差 1° 少 1.5%；棒式、沒有角度的不看
-    assert.deepEqual([80, 90, 91, 100, 160].map(min => repScore('squat', { similarity: 100, min }, { good: 1 })), [100, 100, 99, 85, 0]);
+    // 深蹲看大腿離水平幾度，不看膝蓋（12/23，docs/standards.md）
+    assert.deepEqual([-20, 5, 6, 15, 30, 80].map(level => repScore('squat', { similarity: 100, min: 100, level }, { good: 1 })), [100, 100, 99, 85, 63, 0]);
     assert.deepEqual(['pushup', 'lunge', 'plank', 'free', 'constructor'].map(w => repScore(w, { similarity: 100, min: 105 }, { good: 1 })), [85, 93, 100, 100, 100]);
     assert.equal(repScore('squat', { similarity: 90, min: NaN }, { good: 1 }), 90);
     for (const bad of [null, {}, { good: NaN }, { good: '1' }, { good: Infinity }]) assert.equal(repScore('squat', { similarity: 90 }, bad), null);

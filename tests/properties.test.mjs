@@ -9,6 +9,7 @@ import { P } from '../js/skeleton/landmarks.js';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
 import { WORKOUTS, formatSeconds } from '../js/analysis/workouts.js';
 import { WorkoutTracker } from '../js/analysis/tracker.js';
+import { depthOf, depthScale, depthValue } from '../js/analysis/reps.js';
 import { TEMPLATES, repSimilarity, resample } from '../js/analysis/similarity.js';
 import { summarize, describe, validSession } from '../js/analysis/session.js';
 import { stats } from '../js/analysis/validate.js';
@@ -64,7 +65,8 @@ for (const id of ['squat', 'pushup', 'lunge']) {
                 assert.ok(r.start < r.bottom + 1e-9 && r.bottom <= r.end && r.end - r.start >= 0.5, `seed ${seed} 第 ${r.n} 下的時間 ${r.start}～${r.bottom}～${r.end}`);
                 assert.ok(r.similarity === null || (Number.isInteger(r.similarity) && r.similarity >= 0 && r.similarity <= 100), '相似度 ' + r.similarity);
                 assert.ok(r.errors.every(e => ruleIds.has(e)), '錯誤代號 ' + r.errors);
-                assert.equal(r.depth, r.min <= WORKOUTS[id].create().config.good ? 'good' : r.min <= WORKOUTS[id].create().config.close ? 'close' : 'shallow');
+                const { config } = WORKOUTS[id].create();
+                assert.equal(r.depth, depthOf(depthValue(r, config), depthScale(config)));
             });
             const s = summarize(id, items, 0, 60000);
             assert.ok(validSession(s), JSON.stringify(s));

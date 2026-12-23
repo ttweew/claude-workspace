@@ -1,13 +1,14 @@
 // 深度計（第二輪打磨 2，12/22）：次數外面那一圈填多少、什麼顏色、下面寫哪幾個字
 //   站在 2～3 公尺外、動作做到一半時，看不了一堆角度；這一圈只回答一個問題：「還差多少？」
-//   往下蹲，圈跟著填滿；膝蓋到「再低一點」變黃、到位變綠（綠色留到站起來為止，不會一起身就不見）；站起來圈跟著退回去
-//   用的門檻就是計次、判斷深度的那幾個（counter.config，含個人校正過的），圈滿＝這一下會被判到位，不會兩邊不一樣
+//   往下蹲，圈跟著填滿；到「再低一點」變黃、到位變綠（綠色留到站起來為止，不會一起身就不見）；站起來圈跟著退回去
+//   用的尺就是判斷深度的那一把（reps.js 的 depthScale：深蹲看大腿離水平幾度，其他動作看計次的角度），圈滿＝這一下會被判到位，不會兩邊不一樣
 //   只是把計次的結果畫出來，不影響計次；純計算，畫面在 js/ui/gauge.js
 // 字（每個動作自己的說法在 workouts.js 的 gauge）：
-//   往下蹲 → 再低 45°（這一下到目前最低的角度離到位還差幾度，起身時不會倒著跳回去）→ 到位 → 站直
+//   往下蹲 → 再低 45°（這一下到目前最低的時候還差幾度，深蹲是離大腿平行幾度，起身時不會倒著跳回去）→ 到位 → 站直
 //   「站直」：起身過了一半才寫。真人連續做時常常沒有完全站直就再蹲下去，網站不算那一下（12/9 MM-Fit）；寫出來他才知道差這一步
 
 import { HIP_RULES } from './front-count.js';
+import { depthScale, toGo } from './reps.js';
 
 const RISING = 0.5;     // 從最低點往伸直走了這麼多，才改寫「站直」：在底部晃一下不會換字
 const QUIET = 0.04;     // 圈填不到這麼多就當作 0：站著時膝蓋角度會小晃動，圈的開頭不會一直冒出一小點
@@ -19,7 +20,7 @@ const DONE = { fill: 1, tone: 'good', word: '完成目標' };
 const clamp = x => Math.min(1, Math.max(0, x));
 const quiet = x => (x < QUIET ? 0 : x);
 
-// 計次的動作。out：RepCounter.update 的結果；config：計次用的門檻 { up, good, close }；words：這個動作的說法
+// 計次的動作。out：RepCounter.update 的結果；config：計次用的門檻（counter.config，含個人校正過的）；words：這個動作的說法
 // done：做到目標了：站著時整圈是綠的、寫「完成目標」；再往下蹲就照常量
 // 回傳 { fill（0～1）, tone（'' 白、'close' 黃、'good' 綠、'front' 藍）, word }；null：暫時看不到，維持上一格的樣子
 export function repGauge(out, config, words, done = false) {
@@ -34,18 +35,17 @@ export function repGauge(out, config, words, done = false) {
     if (out.promptKind === 'warn') return TURN;
     if (out.off) return { fill: 0, tone: '', word: words.off };
     if (out.state === 'wait') return { fill: 0, tone: '', word: words.ready };
-    if (out.value === null) return null;
+    if (out.level === null) return null;
     if (out.low === null) return idle;
-    const { up, good, close } = config;
+    const scale = depthScale(config), { top, good, close } = scale;
     const tone = out.low <= good ? 'good' : out.low <= close ? 'close' : '';
-    const fill = quiet(clamp((up - out.value) / (up - good)));
+    const fill = quiet(clamp((top - out.level) / (top - good)));
     if (!fill && out.state === 'down') return idle;   // 站著的時候膝蓋小晃動
     let word;
     if (out.state === 'down') word = words.down;   // 才剛開始彎，還沒到「有蹲下去」
-    else if (out.value - out.low >= (up - out.low) * RISING) word = words.up;
+    else if (out.level - out.low >= (top - out.low) * RISING) word = words.up;
     else if (tone === 'good') word = '到位';
-    // 差幾度和旁邊顯示的角度一樣取整數再減；90.4° 顯示 90° 但還沒到位，寫「再低 1°」
-    else word = '再低 ' + Math.max(1, Math.round(out.low) - good) + '°';
+    else word = '再低 ' + toGo(out.low, scale) + '°';
     return { fill, tone, word };
 }
 

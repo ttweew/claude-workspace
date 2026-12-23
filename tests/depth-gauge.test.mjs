@@ -1,18 +1,18 @@
 // 深度計（12/22，js/analysis/depth-gauge.js）：次數外面那一圈填多少、什麼顏色、下面寫什麼
 //   用真的計次程式（reps.js、squat.js）跑一串角度，圈和計次的結果要說同一件事：圈滿＝這一下會被判到位
+//   深蹲的圈看大腿離水平幾度（12/23）：squatPose 的膝蓋 60°＝大腿差 1°、65.5°＝差 5.3°、85°＝差 20°、118°＝差 44°
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { repGauge, holdGauge } from '../js/analysis/depth-gauge.js';
 import { SquatCounter, SQUAT_CONFIG, depthOf } from '../js/analysis/squat.js';
 import { RepCounter, HoldTimer } from '../js/analysis/reps.js';
-import { WORKOUTS, PUSHUP_CONFIG, PLANK_CONFIG } from '../js/analysis/workouts.js';
+import { WORKOUTS, PUSHUP_CONFIG, PLANK_CONFIG, LUNGE_CONFIG } from '../js/analysis/workouts.js';
 import { P } from '../js/skeleton/landmarks.js';
-import { random } from './helpers.mjs';
+import { random, squatPose } from './helpers.mjs';
 
 const SQUAT = WORKOUTS.squat.gauge;
-// 側面拍的一格：膝蓋幾度（髖部跟著彎）；view 可以換成正面
 const LM = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.99 }));
-const pose = (knee, view = 'side') => ({ angles: { LEFT_KNEE: knee, RIGHT_KNEE: knee, LEFT_HIP: knee - 5, RIGHT_HIP: knee - 5 }, view: { view }, landmarks: LM });
+const pose = squatPose;
 // 一串角度（每格 33 毫秒）→ 每一格的深度計
 function play(counter, angles, words = SQUAT, done = false) {
     return angles.map((a, i) => {
@@ -24,11 +24,12 @@ const ramp = (from, to, n) => Array.from({ length: n }, (_, i) => from + (to - f
 const words = list => list.map(x => x.g && x.g.word).filter((w, i, all) => w !== all[i - 1]);
 
 test('一下深蹲：往下蹲 → 再低幾度（一路變小）→ 到位 → 站直 → 數一下、圈歸零', () => {
-    const run = play(new SquatCounter(), [...Array(10).fill(170), ...ramp(170, 85, 40), ...Array(10).fill(85), ...ramp(85, 170, 40), ...Array(10).fill(170)]);
+    const run = play(new SquatCounter(), [...Array(10).fill(170), ...ramp(170, 60, 40), ...Array(10).fill(60), ...ramp(60, 170, 40), ...Array(10).fill(170)]);
     const seen = words(run), low = seen.filter(w => w.startsWith('再低 ')).map(w => Number(w.match(/\d+/)[0]));
     assert.equal(seen[0], '往下蹲');
     assert.deepEqual(low, [...low].sort((x, y) => y - x), '再低幾度只會變小');
-    assert.ok(low[0] <= 45 && low[low.length - 1] <= 3, low.join(' '));
+    // 寫的是離平行幾度，差 5° 以內就是到位，所以最後寫的大約是 6、7°
+    assert.ok(low[0] <= 57 && low[low.length - 1] >= 5 && low[low.length - 1] <= 8, low.join(' '));
     assert.deepEqual(seen.slice(-3), ['到位', '站直', '往下蹲']);
     // 往下時圈一路變滿，到位時剛好滿、變綠；起身時退回去但是還是綠的
     const down = run.slice(10, 50).map(x => x.g.fill);
@@ -46,7 +47,7 @@ test('一下深蹲：往下蹲 → 再低幾度（一路變小）→ 到位 → 
 test('圈滿、綠色＝這一下會被判到位；黃色＝再低一點（隨機 300 下，三種深度都有）', () => {
     const next = random(1222), seen = { good: 0, close: 0, shallow: 0 };
     for (let k = 0; k < 300; k++) {
-        const bottom = 70 + next() * 60;
+        const bottom = 45 + next() * 85;
         const run = play(new SquatCounter(), [...Array(5).fill(170), ...ramp(170, bottom, 20 + Math.floor(next() * 20)), ...Array(8).fill(bottom), ...ramp(bottom, 170, 25), 170]);
         const rep = run.find(x => x.rep).rep, at = run.filter(x => x.a !== null && x.reps === 0 && x.g).reduce((m, x) => (x.g.fill >= m.g.fill ? x : m));
         const tones = new Set(run.map(x => x.g && x.g.tone));
@@ -59,18 +60,17 @@ test('圈滿、綠色＝這一下會被判到位；黃色＝再低一點（隨�
     assert.ok(Math.min(...Object.values(seen)) > 40, JSON.stringify(seen));
 });
 
-test('差幾度照「這一下最低的角度」：起身時不會倒著跳回去；90.4° 看起來是 90° 但還沒到位，寫再低 1°', () => {
-    const run = play(new SquatCounter(), [...Array(5).fill(170), ...ramp(170, 118, 25), ...ramp(118, 128, 8), 90.4]);
+test('差幾度照「這一下最低的時候」：起身時不會倒著跳回去；差 5.3° 還沒到位（要 5° 以內），寫再低 5°', () => {
+    const run = play(new SquatCounter(), [...Array(5).fill(170), ...ramp(170, 118, 25), ...ramp(118, 128, 8), 65.5]);
     const near = run.slice(29, 38).map(x => x.g.word);
-    assert.ok(near.every(w => w === '再低 28°'), near.join('／'));
-    assert.equal(run[run.length - 1].g.word, '再低 1°');
-    assert.equal(depthOf(90.4), 'close');
+    assert.ok(near.every(w => w === '再低 44°'), near.join('／'));
+    assert.equal(run[run.length - 1].g.word, '再低 5°');
+    assert.equal(depthOf(5.3), 'close');
 });
 
 test('沒有完全站直就再蹲（真人常常這樣，網站不算那一下）：起身過一半寫「站直」，一直寫到真的站直', () => {
-    const run = play(new SquatCounter(), [...Array(5).fill(170), ...ramp(170, 85, 25), ...ramp(85, 143, 20), ...Array(15).fill(143)]);
+    const run = play(new SquatCounter(), [...Array(5).fill(170), ...ramp(170, 60, 25), ...ramp(60, 140, 20), ...Array(15).fill(140)]);
     assert.ok(run.slice(-15).every(x => x.g.word === '站直' && x.reps === 0));
-    assert.ok(run.slice(-15).every(x => x.g.fill > 0), '圈還沒退完，看得出差一點');
 });
 
 test('站著時膝蓋小晃動、剛開始彎：圈不冒出一小點、不閃「再低 60°」', () => {
@@ -95,7 +95,7 @@ test('還沒站直過寫「先站直」；看不到膝蓋時維持上一格；�
 });
 
 test('伏地挺身：還沒趴下、趴好還沒撐直、正面拍（正面不數）各寫各的', () => {
-    const w = WORKOUTS.pushup.gauge, base = { reps: 0, state: 'wait', value: 120, low: null, hip: null, promptKind: '' };
+    const w = WORKOUTS.pushup.gauge, base = { reps: 0, state: 'wait', value: 120, level: 120, low: null, hip: null, promptKind: '' };
     assert.deepEqual(repGauge({ ...base, off: true }, PUSHUP_CONFIG, w), { fill: 0, tone: '', word: '先趴下' });
     assert.equal(repGauge(base, PUSHUP_CONFIG, w).word, '先撐直');
     assert.deepEqual(repGauge({ ...base, promptKind: 'warn' }, PUSHUP_CONFIG, w), { fill: 0, tone: 'close', word: '請側身' });
@@ -108,16 +108,18 @@ test('伏地挺身：還沒趴下、趴好還沒撐直、正面拍（正面不�
     assert.equal(repGauge(out, counter.config, w).word, '先趴下');
 });
 
-test('個人校正改了門檻，圈跟著改（和計次同一份門檻）', () => {
-    const config = { ...SQUAT_CONFIG, up: 140, down: 125 };
-    const at = value => repGauge({ state: 'squat', value, low: value, hip: null, promptKind: '' }, config, SQUAT);
-    assert.equal(at(115).fill, 0.5);
-    assert.equal(at(90).fill, 1);
-    assert.equal(repGauge({ state: 'down', value: 139.5, low: 139.5, hip: null, promptKind: '' }, config, SQUAT).fill, 0);
+test('個人校正改了門檻，圈跟著改（和計次同一份門檻；弓箭步看膝蓋角度，深蹲看大腿，和站直的門檻沒有關係）', () => {
+    const config = { ...LUNGE_CONFIG, up: 140, down: 125 };
+    const at = (level, c = config, state = 'squat') => repGauge({ state, value: level, level, low: level, hip: null, promptKind: '' }, c, SQUAT);
+    assert.equal(at(120).fill, 0.5);
+    assert.equal(at(100).fill, 1);
+    assert.equal(at(139.5, config, 'down').fill, 0);
+    const squat = { ...SQUAT_CONFIG, up: 140, down: 125 }, { top, good } = SQUAT_CONFIG.level;
+    assert.deepEqual([at((top + good) / 2, squat).fill, at(good, squat).fill, at(-20, squat).fill, at(top, squat, 'down').fill], [0.5, 1, 1, 0]);
 });
 
 test('做到目標：站著時整圈綠色、「完成目標」；繼續做就照常量', () => {
-    const run = play(new SquatCounter(), [...Array(5).fill(170), ...ramp(170, 85, 25)], SQUAT, true);
+    const run = play(new SquatCounter(), [...Array(5).fill(170), ...ramp(170, 60, 25)], SQUAT, true);
     assert.deepEqual(run[2].g, { fill: 1, tone: 'good', word: '完成目標' });
     assert.ok(run.some(x => /^再低 \d+°$/.test(x.g.word)));
     assert.equal(run[run.length - 1].g.word, '到位');

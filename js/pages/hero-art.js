@@ -7,12 +7,12 @@ const svg = document.querySelector('.hero-art');
 
 // 骨架長度（和 index.html 裡蹲到底的樣子相同）
 const THIGH = 77.25, SHANK = 79.12, TORSO = 78.43, HEAD = 108.2, ARM_FROM = 61.4;
-const ANKLE = [200, 305];
+const ANKLE = [178, 305];   // 蹲到底時膝蓋往前、角度的標籤在膝蓋右邊：再往右會壓到外框的角
 // 站著（上）與蹲到底（下）：膝蓋角度、小腿往前傾、上身往前傾（度）
 // 上面的膝蓋角度停在 168°：完全站直時頭會超出圖框
 const TOP = { knee: 168, shank: 4, torso: 6 };
-// 蹲到底停在 85°：老師 10/12 決定 90° 以下才算「蹲到位」，示意圖要示範蹲到位的樣子
-const BOTTOM = { knee: 85, shank: 19, torso: 25 };
+// 蹲到底：大腿和地面平行才算「蹲到位」（squat.js），示意圖要示範蹲到位的樣子；和示範動畫（js/ui/demo.js）同樣的角度
+const BOTTOM = { knee: 60, shank: 28, torso: 36 };
 // 一下的節奏（秒）：往下、底部停一下、往上、站著停一下
 const DOWN = 1.3, HOLD_BOTTOM = 0.35, UP = 1.3, HOLD_TOP = 0.6;
 const PERIOD = DOWN + HOLD_BOTTOM + UP + HOLD_TOP;
@@ -36,7 +36,7 @@ function depthAt(t) {
 function draw(depth) {
     const knee = lerp(TOP.knee, BOTTOM.knee, depth);
     const shank = rad(lerp(TOP.shank, BOTTOM.shank, depth));
-    const torso = rad(lerp(TOP.torso, BOTTOM.torso, depth));
+    const torso = rad(lerp(TOP.torso, BOTTOM.torso, Math.sin(depth * Math.PI / 2)));   // 上身先往前傾，重心才會在腳上面（demo.js）
     const k = [ANKLE[0] + SHANK * Math.sin(shank), ANKLE[1] - SHANK * Math.cos(shank)];
     // 大腿方向：從「膝蓋 → 腳踝」轉過膝蓋角度
     const a = Math.atan2(ANKLE[1] - k[1], ANKLE[0] - k[0]) + rad(knee);

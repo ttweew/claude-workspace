@@ -1,4 +1,4 @@
-// 研究成果頁（12/22）：在瀏覽器裡量，長條真的照比例畫、深度的圖圓點和 90° 的虛線在對的位置；印出來是白底黑字、長條和圖都在
+// 研究成果頁（12/22）：在瀏覽器裡量，長條真的照比例畫、深度的圖圓點和「差 5°」的虛線在對的位置；印出來是白底黑字、長條和圖都在
 // 數字對不對（和出處的總表一樣）在 tests/results.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,14 +14,15 @@ test.after(async () => {
     await site.close();
 });
 
-// 在網頁裡量：每一條長條（該多長、真的多長）、每一個圓點（該在哪、真的在哪）、90° 的虛線
+// 在網頁裡量：每一條長條（該多長、真的多長）、每一個圓點（該在哪、真的在哪）、網站標準的虛線（刻度的左邊、寬度、標準寫在 css/results.css 的 --lo、--span、--limit）
 function measure() {
     const box = e => e.getBoundingClientRect();
     const bars = [...document.querySelectorAll('.bar')].map(b => {
         const fill = b.firstElementChild;
         return { want: Number(getComputedStyle(fill).getPropertyValue('--v')), got: box(fill).width / box(b).width * 100, width: box(b).width };
     });
-    const at = (track, deg) => box(track).left + (deg - 40) / 70 * box(track).width;
+    const scale = name => Number(getComputedStyle(document.querySelector('.deg-plot')).getPropertyValue('--' + name)), lo = scale('lo'), span = scale('span'), limit = scale('limit');
+    const at = (track, deg) => box(track).left + (deg - lo) / span * box(track).width;
     const tracks = [...document.querySelectorAll('.deg-row.good .deg-track, .deg-row.shallow .deg-track')];
     const dots = tracks.map(t => {
         const d = t.querySelector('.deg-dot'), h = t.querySelector('.deg-half'), css = getComputedStyle(h);
@@ -35,13 +36,13 @@ function measure() {
     const plot = document.querySelector('.deg-plot'), line = parseFloat(getComputedStyle(plot, '::before').left);
     const label = document.querySelector('.deg-limit');
     return {
-        bars, dots, line: tracks.map(t => box(plot).left + line - at(t, 90)),
-        label: (box(label).left + box(label).right) / 2 - at(tracks[0], 90),
+        bars, dots, line: tracks.map(t => box(plot).left + line - at(t, limit)),
+        label: (box(label).left + box(label).right) / 2 - at(tracks[0], limit),
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
     };
 }
 
-test('長條照比例、圓點和 90° 的虛線在對的位置（手機最窄 320 到電腦）', async () => {
+test('長條照比例、圓點和「差 5° 以內」的虛線在對的位置（手機最窄 320 到電腦）', async () => {
     for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1280, 900]]) {
         const { page, context } = await open(browser, [], { width, height, mobile: width < 500 });
         await page.goto(site.base + 'results.html');
@@ -59,14 +60,14 @@ test('長條照比例、圓點和 90° 的虛線在對的位置（手機最窄 3
             assert.ok(d.width >= 200, at + '刻度夠寬');
         }
         for (const off of m.line) assert.ok(Math.abs(off) < 1.5, at + '虛線差 ' + off + ' 像素');
-        assert.ok(Math.abs(m.label) < 1.5, at + '「網站：90°」在虛線上面，差 ' + m.label);
+        assert.ok(Math.abs(m.label) < 1.5, at + '「網站：差 5° 以內」在虛線上面，差 ' + m.label);
         assert.equal(m.overflow, 0, at + '不用左右捲動');
         assert.deepEqual(page.errors, []);
         await context.close();
     }
 });
 
-test('印出來（存成 PDF）：白底黑字、長條和圖照印、只留內容；「要問老師的」自己一頁', async () => {
+test('印出來（存成 PDF）：白底黑字、長條和圖照印、只留內容；動作標準和蹲多深自己一頁', async () => {
     const { page, context } = await open(browser, [], { width: 720, height: 1000 });
     await page.goto(site.base + 'results.html');
     // 螢幕上：深色底，有教人怎麼存成 PDF 的那一句
@@ -77,7 +78,7 @@ test('印出來（存成 PDF）：白底黑字、長條和圖照印、只留內�
             page: css('body', 'backgroundColor'), text: css('.results h2', 'color'), prose: css('.prose', 'color'), bar: css('.ba-row:not(.was) .bar > span', 'backgroundColor'),
             exact: ['.bar', '.bar > span', '.deg-half', '.deg-dot'].map(s => css(s, 'printColorAdjust')),
             shown: ['.site-nav', '.toc', '.results footer', '.screen-only', '.stat-grid', '.deg-chart'].map(shown),
-            breaks: css('#depth', 'breakBefore')
+            breaks: css('#standards', 'breakBefore')
         };
     });
     const light = c => { const [r, g, b] = c.match(/\d+/g).map(Number); return (r + g + b) / 3; };

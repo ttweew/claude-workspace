@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readXlsx } from '../tools/xlsx.mjs';
 import {
-    EXERCISES, FPS, HEEL_LIMIT, HEEL_TRIALS, DEPTH_TRIALS, parsePose, toRecording, columnOf, analyzeExercise, countDist, checkRows, heelTrials,
-    depthRows, depthTrials, aiRows, reportLines, main
+    EXERCISES, FPS, HEEL_LIMIT, HEEL_TRIALS, parsePose, toRecording, columnOf, analyzeExercise, countDist, checkRows, heelTrials,
+    depthRows, aiRows, reportLines, main
 } from '../tools/alexgym.mjs';
 import { demoLandmarks } from './helpers.mjs';
 import { P } from '../js/skeleton/landmarks.js';
@@ -225,7 +225,7 @@ test('ALEX-GYM-1：每一下丟進網站的算法，評分表對到每一下（�
 const it = (errors = [], min = 80, depth = 'good', heel = 0) => ({ errors, min, depth, features: { heel } });
 const res = (labels, deep, items, video = '2') => ({ index: 0, video, labels, depth: deep, items });
 
-test('ALEX-GYM-1：報告的每一段（規則對評分、腳跟門檻試算、深度和到位門檻試算、AI、只寫我們算的數字）', () => {
+test('ALEX-GYM-1：報告的每一段（規則對評分、腳跟門檻試算、深度、AI、只寫我們算的數字）', () => {
     const squat = {
         ex: EXERCISES[0], skipped: [{ index: 9, why: '骨架的格式不對' }], videos: 2, results: [
             res({ heel: 'bad' }, true, [it(['heel'], 55, 'good', 31)]),
@@ -247,14 +247,13 @@ test('ALEX-GYM-1：報告的每一段（規則對評分、腳跟門檻試算、�
     const depth = depthRows(squat);
     assert.deepEqual([depth[0].n, depth[0].median, depth[0].good], [2, 72, 2], '有數到的才算：屁股低於膝蓋 55°、72°');
     assert.deepEqual([depth[1].n, depth[1].p25, depth[1].median, depth[1].p75, depth[1].good], [4, 80, 85, 95, 3]);
-    assert.deepEqual(depthTrials(depth).map(t => [t.limit, t.deep, t.shallow]), DEPTH_TRIALS.map(l => [l, [55, 72].filter(m => m <= l).length, [95, 85, 65, 80].filter(m => m <= l).length]));
     const ai = aiRows(squat);
     assert.deepEqual(ai.map(r => [r.label, r.n]), [['bad', 2], ['ok', 3]]);
 
     const text = reportLines([squat], { seconds: { squat: 2, lunge: 4 } }).join('\n');
     for (const s of ['深蹲：7 下（2 段側面影片），跳過 1 下（骨架的格式不對）；每一下作者取樣 16 格，照 2 秒一下補成每秒 30 格。',
         '| 深蹲 | 7 下 | 1 | 6 | 0 | 0 |', '| 深蹲 | 腳掌整個貼地 | 腳跟離地 | 1／2（50%） | 2／3（66.7%） |', '| 12%（現在） | 1／2（50%） | 2／3（66.7%） |',
-        '| 20% | 1／2（50%） | 1／3（33.3%） |', '| 深蹲 | 屁股低於膝蓋：有 | 2 下 | 55°／72°／72° | 2／2（100%） |', '| 70° | 1／2（50%） | 1／4（25%） |']) {
+        '| 20% | 1／2（50%） | 1／3（33.3%） |', '| 深蹲 | 屁股低於膝蓋：有 | 2 下 | 55°／72°／72° | 2／2（100%） |', '到位：深蹲看大腿離水平 5° 以內']) {
         assert.ok(text.includes(s), '報告裡要有：' + s);
     }
 });

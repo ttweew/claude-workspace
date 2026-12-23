@@ -20,7 +20,7 @@ import { keyOfFile, profileOf, hasFeet } from '../js/ai/models.js';
 import { judgeRep, modelSource } from '../js/analysis/ai-judge.js';
 import { errorShort, unjudgedRules } from '../js/analysis/form.js';
 import { VIEW_NAMES } from '../js/analysis/view.js';
-import { SQUAT_CONFIG } from '../js/analysis/squat.js';
+import { SQUAT_CONFIG, DEPTH_RULE } from '../js/analysis/squat.js';
 import { PUSHUP_CONFIG } from '../js/analysis/workouts.js';
 import { HIP_RULES, hipHeights, hipCount } from './hip-count.mjs';
 import { mainView, VIEWS } from './mmfit.mjs';
@@ -29,8 +29,8 @@ import { mainView, VIEWS } from './mmfit.mjs';
 const FILE = /^subject_(\d{3})_(squat|push_up)_(good|bad)_(front|side|diagonal)_([AB])\.json$/;
 // 資料集的兩個動作 → 網站的動作、名字、計次看的關節、深度到位的門檻
 export const EXERCISES = {
-    squat: { workout: 'squat', name: '深蹲', jointName: '膝蓋', good: SQUAT_CONFIG.good },
-    push_up: { workout: 'pushup', name: '伏地挺身', jointName: '手肘', good: PUSHUP_CONFIG.good }
+    squat: { workout: 'squat', name: '深蹲', jointName: '膝蓋', standard: DEPTH_RULE },
+    push_up: { workout: 'pushup', name: '伏地挺身', jointName: '手肘', standard: '手肘 ' + PUSHUP_CONFIG.good + '° 以下' }
 };
 export const CAMERAS = ['front', 'side', 'diagonal'];
 export const CAMERA_NAMES = { front: '正面', side: '側面', diagonal: '斜側面' };
@@ -386,10 +386,10 @@ export function reportLines({ videos, skipped, trials = [] }) {
         '- 12/15 起網站的 AI 就是用這份資料訓練的（做對的側面影片）：這些人它看過，數字會偏高，不能拿來說 AI 有多準；沒看過的人考幾分見 docs/real-mix.md。', '', '| 模型 | 動作 | 資料集 | AI 說做對 |', '|---|---|---|---|');
     for (const r of reps) lines.push('| ' + who(r.side) + ' | ' + EXERCISES[r.exercise].name + ' | ' + QUALITY_NAMES[r.quality] + ' | ' + pct(r.aiGood, r.aiN) + ' |');
 
-    lines.push('', '## 7. 深度（側面拍、網站有數到的，最低的角度）', '', '| 模型 | 動作 | 資料集 | 到位 | 再低一點 | 太淺 | 最低的角度（中位數） | 網站的到位 |', '|---|---|---|---|---|---|---|---|');
+    lines.push('', '## 7. 深度（側面拍、網站有數到的，最低的角度）', '', '| 模型 | 動作 | 資料集 | 到位 | 再低一點 | 太淺 | 膝蓋（手肘）最低的角度（中位數） | 網站的到位 |', '|---|---|---|---|---|---|---|---|');
     for (const r of reps) {
         lines.push('| ' + who(r.side) + ' | ' + EXERCISES[r.exercise].name + ' | ' + QUALITY_NAMES[r.quality] + ' | ' + r.depth.good + ' | ' + r.depth.close + ' | ' + r.depth.shallow
-            + ' | ' + (r.median === null ? '—' : r.median + '°') + ' | ' + EXERCISES[r.exercise].jointName + ' ' + EXERCISES[r.exercise].good + '° 以下 |');
+            + ' | ' + (r.median === null ? '—' : r.median + '°') + ' | ' + EXERCISES[r.exercise].standard + ' |');
     }
 
     lines.push('', '## 8. 每一段', '', '秒：錄了幾秒（無條件捨去）；數到：網站數到幾下（報的錯）；屁股：看屁股的高度數到幾下（深蹲才有）。', '',

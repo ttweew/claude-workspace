@@ -33,6 +33,7 @@ docs/                 文件：architecture.md（程式架構）、data-format.m
                       devlog.md（開發日誌，每天一段）、yolo-training.md（YOLO 的校正和自己訓練）、
                       final-report.md（期末報告素材：五個研究目標、表格、限制、資料來源，寫書面報告時直接複製）、
                       public-data.md（五份公開資料的總表：用現在的網站重算，研究成果頁的出處）、
+                      standards.md（動作標準的出處：深蹲蹲多深、棒式多直，照哪些論文和測驗規定、怎麼換成網站的門檻）、
                       ec3d.md（公開資料集 EC3D：第一次用真人資料算準確率）、coach-notes.md（教練知識庫：教練影片怎麼說，和網站比）、
                       zenodo-squat.md（公開資料集 Zenodo 深蹲：17 位真人的 MediaPipe 骨架）、
                       mmfit.md（公開資料集 MM-Fit：21 段真人錄影的伏地挺身、深蹲、弓箭步，網站數得準不準、正面也數的試算）、

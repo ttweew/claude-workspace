@@ -175,7 +175,7 @@ test('深蹲 8 下：手機上（總結、圖、CSV、成長曲線）、雲端�
     assert.deepEqual(cloud.errors, s.errors);
     // 總結那幾行的數字就是紀錄的數字
     assert.equal(home.lines[0], '深蹲 8 下：到位 ' + s.good + '、再低一點 ' + s.close + '、太淺 ' + s.shallow);
-    assert.equal(home.lines[1], '最低 ' + s.best + '°、平均 ' + s.average + '°，每下約 ' + s.tempo + ' 秒；和示範動作相似 ' + s.similarity + '%');
+    assert.equal(home.lines[1], '膝蓋最低 ' + s.best + '°、平均 ' + s.average + '°，每下約 ' + s.tempo + ' 秒；和示範動作相似 ' + s.similarity + '%');
     const col = await csvLast(page);
     assert.deepEqual(['次數', '沒有錯誤的', '到位', '再低一點', '太淺', '最低角度', '平均角度', '每下秒數', '相似度'].map(col),
         [s.count, s.clean, s.good, s.close, s.shallow, s.best, s.average, s.tempo, s.similarity].map(String));
@@ -185,8 +185,8 @@ test('深蹲 8 下：手機上（總結、圖、CSV、成長曲線）、雲端�
     assert.equal(await growthToday(page, 'similarity'), s.similarity + '%');
     const replay = await replayOf(page, recording, '深蹲');
     sameAnalysis(home, replay, 'squat');
-    // 每一下：第幾下、最低角度、深度（重播的表格寫「蹲到位」，首頁寫「到位」）
-    const depthWord = t => t.replace(/^蹲到位/, '到位').replace(/（斜側面）$/, '');
+    // 每一下：第幾下、最低角度、深度（重播的表格寫「蹲到位」「再低一點（大腿差 12°）」，首頁寫「到位」「再低一點（差 12°）」，差幾度要一樣）
+    const depthWord = t => t.replace(/^蹲到位/, '到位').replace('（大腿', '（').replace(/（斜側面）$/, '');
     assert.deepEqual(replay.reps.map(r => [r[0], r[2], depthWord(r[3])]), home.reps.map(r => [r[0], r[1], r[2]]));
     // AI 判斷（11/4 保養）：首頁錄的檔案，重播分析每一下最後一欄和 node 用同一套程式算的一樣
     const parsed = parseRecording(recording);

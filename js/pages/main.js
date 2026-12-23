@@ -48,7 +48,7 @@ import { setupModelPick, choiceLabel } from '../ui/model-pick.js';
 import { setupModelScreen } from '../ui/model-screen.js';
 import { DemoFigure } from '../ui/demo.js';
 import { poseSide } from '../skeleton/landmarks.js';
-import { summarize, compare, describe, autoList, AUTO_LIST_MAX, saveSession, loadHistory, clearHistory, setActual, parseActual, countAccuracy, countsReps, ACTUAL_MAX } from '../analysis/session.js';
+import { summarize, compare, describe, lowestText, autoList, AUTO_LIST_MAX, saveSession, loadHistory, clearHistory, setActual, parseActual, countAccuracy, countsReps, ACTUAL_MAX } from '../analysis/session.js';
 import { historyCsv, historyFileName } from '../data/history-csv.js';
 import { repSeries } from '../analysis/rep-series.js';
 import { renderRepChart } from '../ui/rep-chart.js';
@@ -1689,7 +1689,7 @@ function showForm(formResult) {
 
 // kind：'good' 綠、'close' 黃、'shallow' 紅；ai：AI 判斷那一行 { text, differ }（11/7），沒有時 null
 // shadow：影子跟練那一行（12/1，「跟練 92 分」），沒有時 null
-// parts：[第一行, 做錯了什麼, 其他]；接起來的字和以前一樣（「第 2 下 · 98° 再低一點 · 上身前傾 · 相似 87%」），畫面上分三行
+// parts：[第一行, 做錯了什麼, 其他]；接起來的字和以前一樣（「第 2 下 · 再低 17° · 上身前傾 · 相似 87%」），畫面上分三行
 function showRepToast([main, wrong, more], kind, ai = null, shadow = null) {
     // 數據面板打開時，大字儀表板也是收起來的（近距離看數字用），提示也不顯示，避免疊在面板上
     if (!dataPanel.hidden) return;
@@ -1947,7 +1947,7 @@ function showSummary(s, previous, { fromDemo = false, series = null, goal = null
     placeCoach();
     // 詳細分析：每一列右邊寫短短的結果；沒有東西可以說的那一列不出現
     const unit = WORKOUTS[s.workout].kind === 'hold' ? '次' : '下';
-    setRow('rowNumbers', Number.isFinite(s.best) && unit === '下' ? '最低 ' + s.best + '°' : '');
+    setRow('rowNumbers', Number.isFinite(s.best) && unit === '下' ? lowestText(s) : '');
     setRow('rowCoach', facts ? document.querySelectorAll('#coachLines li').length + ' 句' : null);
     setRow('rowReps', series ? (unit === '下' ? '每下 ' + s.tempo + ' 秒' : s.count + ' 次') : null);
     document.getElementById('rowRepsName').textContent = unit === '下' ? '每一下的圖表' : '每一次的圖表';

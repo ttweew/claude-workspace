@@ -18,10 +18,10 @@ function fake(n, knee) {
     return r;
 }
 
-test('每個動作的門檻：深蹲看膝蓋（和網站的設定一樣），棒式兩個，自由模式沒有', () => {
+test('每個動作的門檻：深蹲的膝蓋只有計次用的（深度看大腿），棒式兩個，自由模式沒有', () => {
     const [squat] = thresholdsOf('squat');
     assert.equal(squat.joint, 'KNEE');
-    assert.deepEqual(squat.list.map(x => x[1]), [SQUAT_CONFIG.up, SQUAT_CONFIG.down, SQUAT_CONFIG.good, SQUAT_CONFIG.close]);
+    assert.deepEqual(squat.list.map(x => x[1]), [SQUAT_CONFIG.up, SQUAT_CONFIG.down]);
     assert.equal(thresholdsOf('pushup')[0].joint, 'ELBOW');
     assert.deepEqual(thresholdsOf('plank').map(t => t.joint), ['HIP', 'KNEE']);
     assert.deepEqual(thresholdsOf('free'), []);

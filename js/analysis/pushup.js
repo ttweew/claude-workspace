@@ -64,7 +64,7 @@ export class PushupCounter extends RepCounter {
             out.state = this.state;
         }
         this.explain(out, press, pose, timeMs);
-        out.low = this.current ? this.current.min : null;
+        out.low = this.lowest();
         return out;
     }
 

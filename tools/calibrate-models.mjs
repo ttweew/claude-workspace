@@ -19,9 +19,9 @@ import { P } from '../js/skeleton/landmarks.js';
 export const BIN = 15;
 const MIN_FRAMES = 10;   // 一段至少要這麼多格才算數（太少的段落不給建議）
 
-// 每個動作的計次門檻：要比的關節（左右都算）、門檻的名字和現在的數字
+// 每個動作的計次門檻：要比的關節（左右都算）、門檻的名字和現在的數字（深蹲的深度看大腿、不看膝蓋，所以只有伸直、往下）
 export function thresholdsOf(workoutId) {
-    const reps = (joint, c) => ({ joint, list: [['伸直（up）', c.up], ['往下（down）', c.down], ['到位（good）', c.good], ['再低一點（close）', c.close]] });
+    const reps = (joint, c) => ({ joint, list: [['伸直（up）', c.up], ['往下（down）', c.down], ['到位（good）', c.good], ['再低一點（close）', c.close]].filter(([, v]) => v !== undefined) });
     if (workoutId === 'squat') return [reps('KNEE', SQUAT_CONFIG)];
     if (workoutId === 'pushup') return [reps('ELBOW', PUSHUP_CONFIG)];
     if (workoutId === 'lunge') return [reps('KNEE', LUNGE_CONFIG)];

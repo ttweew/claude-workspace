@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 import { analyzeRecording, VIEW_CODES } from '../js/data/replay-core.js';
 import { judgeRep, modelSource } from '../js/analysis/ai-judge.js';
 import { errorShort } from '../js/analysis/form.js';
+import { DEPTH_RULE } from '../js/analysis/squat.js';
 import { VIEW_NAMES } from '../js/analysis/view.js';
 import { HIP_RULES, hipHeights, hipCount } from './hip-count.mjs';
 
@@ -237,7 +238,7 @@ export function reportLines({ results, skipped }, { aspect = ASPECT, fps = 30 } 
             + errorText(r.errors) + ' | ' + (r.right === null ? '—' : frac(r.right, r.judged)) + ' |');
     }
 
-    lines.push('', '## 3. 深度（網站：膝蓋 90° 以下到位；只有看角度數的）', '', '| 資料集的標籤 | 數到 | 到位 | 再低一點 | 太淺 | 最低膝蓋角度（中位數，最小～最大） |', '|---|---|---|---|---|---|');
+    lines.push('', '## 3. 深度（網站：' + DEPTH_RULE + '到位；只有看角度數的）', '', '| 資料集的標籤 | 數到 | 到位 | 再低一點 | 太淺 | 最低膝蓋角度（中位數，最小～最大） |', '|---|---|---|---|---|---|');
     for (const r of depthRows(results)) {
         lines.push('| ' + r.info.name + ' | ' + r.n + ' | ' + r.count.good + ' | ' + r.count.close + ' | ' + r.count.shallow + ' | '
             + (r.median === null ? '—' : r.median + '°（' + r.low + '～' + r.high + '°）') + ' |');

@@ -15,6 +15,7 @@
 // 棒式：沒有節奏，影子停在標準的一直線（看身體有沒有塌、有沒有翹），不打分
 
 import { POSES, angleAt } from '../ui/demo.js';
+import { depthScale } from './reps.js';
 
 // 節奏（秒）：往下、最低點停、往上、起始姿勢停
 // 慢：重量訓練常說的「3-1-2-1」，離心（往下）慢一點比較好控制，給初學者；
@@ -61,10 +62,14 @@ export function ghostAt(seconds, tempo) {
     return { depth: 0, phase: 'top', cycle };
 }
 
-// 示範動畫在深度 depth 時，計次看的那個角度
-// 弓箭步：計次看兩腳膝蓋大的那個（workouts.js 的 lungeKnee），這裡也一樣
+// 示範動畫在深度 depth 時，判斷深度看的那個數字（reps.js 的 depthScale）
+// 深蹲：大腿離水平幾度（squat.js）；弓箭步：兩腳膝蓋大的那個（workouts.js 的 lungeKnee）
 function countedAngle(id, depth) {
     const pose = POSES[id](depth);
+    if (id === 'squat') {
+        const [, hip, knee] = pose.lines[0];
+        return Math.atan2(knee[1] - hip[1], Math.abs(hip[0] - knee[0])) * 180 / Math.PI;
+    }
     if (id === 'lunge') {
         const [hip, kneeF, front] = [pose.lines[0][1], pose.lines[0][2], pose.lines[0][3]];
         const [kneeB, back] = [pose.lines[1][1], pose.lines[1][2]];
@@ -78,12 +83,14 @@ function countedAngle(id, depth) {
 
 const clamp = x => Math.min(1, Math.max(0, x));
 // 面對手機時的兩端：屁股離腳踝（伏地挺身是肩膀離手）剩站直時的幾成
-//   full：模擬的人（tests/person.mjs）面對手機，深蹲到膝蓋 90° 剩 0.70、弓箭步到位 0.50、伏地挺身到位 0.66；示範動畫弓箭步 0.64、伏地挺身 0.72
-//   取比較寬的那一個：真人（MM-Fit、Mendeley 正面拍的 1,000 多下）9 成都做到深蹲 0.60、弓箭步 0.51、伏地挺身 0.55 以下
+//   full：弓箭步、伏地挺身：模擬的人（tests/person.mjs）面對手機到位時剩 0.50、0.66，示範動畫 0.64、0.72，取比較寬的那一個；
+//     真人（MM-Fit、Mendeley 正面拍的 1,000 多下）9 成都做到弓箭步 0.51、伏地挺身 0.55 以下
+//   深蹲 12/23 照真人改：Mendeley 側面、正面兩支手機同時拍的 368 下，側面看到大腿平行（差 5° 以內）的那幾下，
+//     正面看屁股剩 0.46（中間值），四分之三在 0.52 以下，取寬一點 0.55。兩邊的關係很鬆（相關 0.4～0.5），所以正面還是不判斷深度
 const FRONT_TOP = 0.95;
-export const FRONT_FULL = { squat: 0.7, lunge: 0.64, pushup: 0.72 };
+export const FRONT_FULL = { squat: 0.55, lunge: 0.64, pushup: 0.72 };
 
-// 示範動畫在深度 d 時：計次看的那個角度、屁股（伏地挺身是肩膀）剩站直時的幾成高。先算好 101 格（每一格、每一下都要查很多次）
+// 示範動畫在深度 d 時：判斷深度的那個數字、屁股（伏地挺身是肩膀）剩站直時的幾成高。先算好 101 格（每一格、每一下都要查很多次）
 const heightOf = (id, d) => {
     const lines = POSES[id](d).lines;
     return id === 'pushup' ? lines[1][2][1] - lines[1][0][1] : lines[0][3][1] - lines[0][1][1];   // 手 − 肩膀、腳踝 − 屁股（y 往下是正的）
@@ -98,17 +105,17 @@ function shapeAt(id, depth, key) {
 // 影子在深度 depth 時，面對手機看，屁股（肩膀）剩站直時的幾成高（畫正面的影子用）
 export const ghostRatio = (id, depth) => shapeAt(id, depth, 'ratio');
 
-const fillOfAngle = (angle, { up, good }) => clamp((up - angle) / (up - good));
+const fillOfLevel = (level, { top, good }) => clamp((top - level) / (top - good));
 const fillOfRatio = (id, ratio) => clamp((FRONT_TOP - ratio) / (FRONT_TOP - FRONT_FULL[id]));
 
-// 計次這一格的結果（RepCounter.update 的回傳）→ 你做到哪裡 { fill（0～1）, raw（角度，或剩幾成高；越小越低）, front（看屁股、肩膀量的）}
+// 計次這一格的結果（RepCounter.update 的回傳）→ 你做到哪裡 { fill（0～1）, raw（out.level，或剩幾成高；越小越低）, front（看屁股、肩膀量的）}
 // 還沒擺好姿勢（伏地挺身還站著、還沒站直）、看不出來：null
 //   config：計次用的門檻（counter.config，含個人校正過的），和深度計一樣
 export function doneSoFar(id, out, config) {
     if (!TIMED_WORKOUTS.includes(id) || !out || !config) return null;
     if (out.hip) return Number.isFinite(out.hip.ratio) ? { fill: fillOfRatio(id, out.hip.ratio), raw: out.hip.ratio, front: true } : null;
-    if (out.promptKind === 'warn' || out.off || out.state === 'wait' || !Number.isFinite(out.value)) return null;
-    return { fill: fillOfAngle(out.value, config), raw: out.value, front: false };
+    if (out.promptKind === 'warn' || out.off || out.state === 'wait' || !Number.isFinite(out.level)) return null;
+    return { fill: fillOfLevel(out.level, depthScale(config)), raw: out.level, front: false };
 }
 
 // ---------- 影子的教練 ----------

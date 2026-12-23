@@ -8,7 +8,7 @@ import { bigText, tiles, news } from './score-card.js';
 const CAPTION = { squat: '每一下蹲多深', pushup: '每一下撐多低', lunge: '每一下蹲多深' };
 const two = n => String(n).padStart(2, '0');
 
-// 最好的一下是第幾個（0 起）：分數最高的；沒有分數就看彎得最低的。沒有做對的是 -1
+// 最好的一下是第幾個（0 起）：分數最高的；沒有分數就看膝蓋（手肘）彎得最低的。沒有做對的是 -1
 export function bestRep(marks, items, scores = []) {
     let best = -1;
     const better = (i, j) => {
@@ -26,7 +26,7 @@ export function cardPlan({ s, marks = null, score = null, items = [], scores = [
     const w = WORKOUTS[s.workout], d = new Date(s.date), n = news(s, earlier);
     const matched = !!marks && items.length === marks.length;
     // 長條要有每一下的深度；正面數的沒有深度，全部都是正面數的就不畫
-    const bars = matched && w.kind !== 'hold' && /[gcs]/.test(marks) ? items.map((r, i) => ({ mark: marks[i], height: depthHeight(r) })) : [];
+    const bars = matched && w.kind !== 'hold' && /[gcs]/.test(marks) ? items.map((r, i) => ({ mark: marks[i], height: depthHeight(s.workout, r) })) : [];
     return {
         workout: s.workout,
         title: w.name,

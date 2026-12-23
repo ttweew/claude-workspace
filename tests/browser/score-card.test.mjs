@@ -86,12 +86,12 @@ test('點長條看那一下：先選最差的，點別條換那一下；做錯�
     await workout(page, site.base, 'squat', () => document.getElementById('hudReps').textContent === '6');
     const now = () => page.evaluate(() => ({ title: document.querySelector('.rp-now').textContent, note: document.querySelector('.rp-note').textContent, wrong: document.querySelectorAll('.rp-wrong').length, you: document.querySelectorAll('.rp-you path').length, checked: document.querySelector('.rp-bars input:checked').value }));
     let r = await now();
-    assert.match(r.title, /^第 [56] 下，最低 \d+°，\d+ 分$/, '先選分數最差的（腳跟離地的那兩下之一）');
+    assert.match(r.title, /^第 [56] 下，膝蓋 \d+°，\d+ 分$/, '先選分數最差的（腳跟離地的那兩下之一）');
     assert.deepEqual([r.wrong, r.you], [1, 1]);
     await page.click('.rp-bars label:nth-child(3)');
     r = await now();
-    assert.match(r.title, /^第 3 下，最低 9\d°|^第 3 下，最低 10\d°/);
-    assert.match(r.note, /^再低 \d+° 就到位。$/);
+    assert.match(r.title, /^第 3 下，膝蓋 [78]\d°/);
+    assert.match(r.note, /^大腿再低 1\d° 就平行。$/);
     assert.equal(r.wrong, 0, '沒有做錯：沒有紅線');
     await page.keyboard.press('ArrowRight');
     r = await now();

@@ -28,7 +28,10 @@ export function coachPrompt(f) {
     } else {
         Object.assign(data, { 到位: f.good, 再低一點: f.close, 太淺: f.shallow, 平均每下幾秒: f.tempo });
         // 全部是正面數的（12/14）沒有角度：不送 null，免得 Gemini 編角度
-        if (f.lowest !== null && f.lowest !== undefined) Object.assign(data, { 最低角度: f.lowest, 平均最低角度: f.average });
+        // 深蹲到不到位看的是大腿（squat.js），送的角度是膝蓋：不講清楚的話，Gemini 會照「膝蓋 90° 就是蹲到位」誇人蹲得夠深
+        const squat = f.workout === 'squat', joint = squat ? '膝蓋' : '';
+        if (squat) data.到位的意思 = '蹲到大腿和地面平行，不是看膝蓋幾度';
+        if (f.lowest !== null && f.lowest !== undefined) Object.assign(data, { [joint + '最低角度']: f.lowest, [joint + '平均最低角度']: f.average });
         if (f.front) data['只數次數的（看不到姿勢）'] = f.front;
         if (f.similarity !== null) data['和示範動作相似（0～100）'] = f.similarity;
     }

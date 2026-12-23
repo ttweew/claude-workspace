@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { ARM_MS, doneSoFar, FRONT_FULL, ghostAt, ghostRatio, hasShadow, isTempo, LOST_MS, periodOf, rateText, ShadowCoach, shadowLine, TEMPOS } from '../js/analysis/shadow.js';
 import { repGauge } from '../js/analysis/depth-gauge.js';
 import { Settled } from '../js/analysis/settled.js';
+import { depthScale } from '../js/analysis/reps.js';
 import { SQUAT_CONFIG } from '../js/analysis/squat.js';
 import { WorkoutTracker } from '../js/analysis/tracker.js';
 import { LUNGE_CONFIG, PUSHUP_CONFIG } from '../js/analysis/workouts.js';
@@ -36,21 +37,22 @@ test('影子的節奏：往下、最低點停、往上、站直停，一個節�
 });
 
 test('你做到哪裡：側面和深度計同一把尺（站直 0、到位 1）；面對手機看屁股、肩膀剩幾成高；還沒擺好、看不出來是 null', () => {
-    const out = (value, more = {}) => ({ value, state: 'down', low: value, hip: null, promptKind: '', ...more });
+    const out = (level, more = {}) => ({ value: 120, level, state: 'down', low: level, hip: null, promptKind: '', ...more });
     for (const [id, config] of Object.entries(CONFIG)) {
-        for (const value of [config.up + 20, config.up, (config.up + config.good) / 2, config.good, config.good - 20]) {
+        const { top, good } = depthScale(config);   // 深蹲：大腿離水平幾度；弓箭步、伏地挺身：計次的角度
+        for (const value of [top + 20, top, (top + good) / 2, good, good - 20]) {
             const { fill, raw, front } = doneSoFar(id, out(value), config), ring = repGauge(out(value), config, { down: '', up: '' }).fill;
             assert.ok(near(fill, ring, 0.05), id + ' ' + value + '°：' + fill + '／圈 ' + ring);
             assert.deepEqual([raw, front], [value, false]);
         }
-        assert.equal(doneSoFar(id, out(config.up), config).fill, 0, '站直就是 0，不管膝蓋是 150° 還是 180°');
-        assert.equal(doneSoFar(id, out(config.good), config).fill, 1);
+        assert.equal(doneSoFar(id, out(top), config).fill, 0, '站直就是 0，不管膝蓋是 150° 還是 180°');
+        assert.equal(doneSoFar(id, out(good), config).fill, 1);
         // 面對手機：屁股（肩膀）剩幾成高
         const front = ratio => doneSoFar(id, out(170, { hip: { ratio, low: false } }), config);
         assert.deepEqual([front(1).fill, front(FRONT_FULL[id]).fill, front(0.3).fill, front(1).front], [0, 1, 1, true]);
         assert.equal(front(null), null, '量不到屁股');
         // 還沒擺好姿勢、正面數不到、看不到角度
-        for (const more of [{ off: true }, { state: 'wait' }, { promptKind: 'warn' }, { value: null }, { value: NaN }]) assert.equal(doneSoFar(id, out(120, more), config), null, JSON.stringify(more));
+        for (const more of [{ off: true }, { state: 'wait' }, { promptKind: 'warn' }, { level: null }, { level: NaN }]) assert.equal(doneSoFar(id, out(120, more), config), null, JSON.stringify(more));
     }
     for (const id of ['plank', 'free', 'constructor', 'toString']) assert.equal(doneSoFar(id, out(120), SQUAT_CONFIG), null, id);
     assert.equal(doneSoFar('squat', null, SQUAT_CONFIG), null);
@@ -58,15 +60,16 @@ test('你做到哪裡：側面和深度計同一把尺（站直 0、到位 1）�
     assert.deepEqual(['plank', 'free', 'constructor'].map(hasShadow), [true, false, false]);
 });
 
-// 每秒 30 格餵給 ShadowCoach：userAt(秒) 是你從最高到最低走了幾成（null 是看不到人）；top、low 是這個人站直、蹲到底的角度（面對手機時是剩幾成高；
+// 每秒 30 格餵給 ShadowCoach：userAt(秒) 是你從最高到最低走了幾成（null 是看不到人）；top、low 是這個人站直、蹲到底的角度
+//   （深蹲是大腿離水平幾度；面對手機時是剩幾成高；
 //   膝蓋彎到一半時屁股還沒降到一半，照示範動畫換算）
 // 回傳每一格的結果和每一下的分數。每一下：角度離開站直到回來（網站的計次在 reps.js）
-function play(userAt, { seconds = 30, tempo = 'normal', id = 'squat', top = 176, low = 84, front = false, still = () => true, counted = true } = {}) {
-    const coach = new ShadowCoach(id, tempo), { up } = CONFIG[id], frames = [], rates = [];
+function play(userAt, { seconds = 30, tempo = 'normal', id = 'squat', top = 85, low = 2, front = false, still = () => true, counted = true } = {}) {
+    const coach = new ShadowCoach(id, tempo), up = id === 'squat' ? 68 : CONFIG[id].up, frames = [], rates = [];   // 膝蓋 150° 時大腿離水平約 68°
     let start = null;
     for (let i = 0; i < seconds * 30; i++) {
         const t = 1000 + i * 1000 / 30, u = userAt(i / 30, frames), part = u === null ? 0 : front ? (1 - ghostRatio(id, u)) / (1 - ghostRatio(id, 1)) : u, raw = u === null ? null : top + (low - top) * part;
-        const you = u === null ? null : doneSoFar(id, { value: raw, state: 'down', hip: front ? { ratio: raw } : null }, CONFIG[id]);
+        const you = u === null ? null : doneSoFar(id, { value: raw, level: raw, state: 'down', hip: front ? { ratio: raw } : null }, CONFIG[id]);
         frames.push({ t, u, ...coach.update(t, you, still(i / 30)) });
         const down = u !== null && (front ? raw < 0.9 : raw < up);
         if (start === null && down) start = t;
@@ -130,7 +133,7 @@ test('休息：影子做完一下、你都沒有跟，就停在站直等你，�
 test('同步分：照節奏 100 分；慢 0.3 秒以內不扣（鏡頭、AI、聽到嗶聲反應）；越慢越低，寫得出慢幾秒；只蹲一半叫他再低一點；兩倍速度很低', () => {
     const avg = list => list.reduce((a, b) => a + b, 0) / list.length;
     for (const front of [false, true]) {
-        const view = front ? { front, top: 1, low: 0.6 } : {}, name = front ? '面對手機：' : '側面：';
+        const view = front ? { front, top: 1, low: 0.5 } : {}, name = front ? '面對手機：' : '側面：';
         const exact = play(follow(), view);
         assert.ok(exact.scores.length >= 5 && exact.scores.every(s => s >= 98), name + exact.scores);
         assert.ok(exact.rates.every(r => Math.abs(r.late) <= 0.1 && !r.shallow));
@@ -145,7 +148,7 @@ test('同步分：照節奏 100 分；慢 0.3 秒以內不扣（鏡頭、AI、�
     // 影子選「快」、你做得很慢
     const crawl = play(follow(0, TEMPOS.slow), { tempo: 'fast', seconds: 40 }).rates.filter(Boolean);
     assert.ok(crawl.length >= 3 && crawl.every(r => r.pace === 'slow'), JSON.stringify(crawl));
-    // 只蹲到一半（膝蓋約 130°）：節奏對，但是叫他再低一點
+    // 只蹲到一半（大腿還差 40 幾度）：節奏對，但是叫他再低一點
     const half = play(chase(0.2, 0.5)).rates.slice(1);
     assert.ok(half.length >= 4 && half.every(r => r.shallow && r.score >= 45 && r.score <= 75 && rateText(r).endsWith('再低一點')), '只蹲一半：' + JSON.stringify(half));
     const close = play(chase(0.2, 0.9)).rates.slice(1);
@@ -153,7 +156,7 @@ test('同步分：照節奏 100 分；慢 0.3 秒以內不扣（鏡頭、AI、�
     const slow = play(follow(0, TEMPOS.slow), { tempo: 'slow', seconds: 40 }).scores;
     assert.ok(slow.length >= 4 && slow.every(s => s >= 98), '慢的節奏照做：' + slow);
     // 每個人站直、蹲到底的角度不一樣，跟得上就是高分（12/23 以前手肘撐直 142° 的人跟得剛好也只有 60 幾分）
-    for (const [id, top, low] of [['pushup', 142, 80], ['pushup', 175, 92], ['squat', 158, 60], ['lunge', 178, 82]]) {
+    for (const [id, top, low] of [['pushup', 142, 80], ['pushup', 175, 92], ['squat', 75, -15], ['lunge', 178, 82]]) {
         const { scores } = play(chase(0.2), { id, top, low });
         assert.ok(scores.length >= 4 && scores.slice(2).every(s => s >= 90), id + ' ' + top + '～' + low + '°：' + scores);
     }
@@ -240,7 +243,7 @@ test('影子疊在身上：大小照你的大腿、腳踝對腳踝；你就是�
 test('面對手機的影子：站著時和你重疊；往下時腳不動、屁股往下，和真的蹲下去一樣低；腳（手）沒拍到就不畫', () => {
     const W = FRAME.w, H = FRAME.h, view = (pose, at) => shoot(pose, at, PHONES.椅子上).map(([x, y, z, visibility]) => ({ x, y, z, visibility }));
     const mid = (points, k) => (points[P['LEFT_' + k]].y + points[P['RIGHT_' + k]].y) / 2 * H;
-    for (const [id, top, low, feet, part] of [['squat', squat(), squat({ knee: 85 }), 'ANKLE', 'HIP'], ['pushup', pushup(), pushup({ bend: 1 }), 'WRIST', 'SHOULDER']]) {
+    for (const [id, top, low, feet, part] of [['squat', squat(), squat({ knee: 60 }), 'ANKLE', 'HIP'], ['pushup', pushup(), pushup({ bend: 1 }), 'WRIST', 'SHOULDER']]) {
         const at = id === 'pushup' ? lyingAt(2.6, 90) : { x: 0, z: 2.8, yaw: 90 }, stand = view(top, at), down = view(low, at), base = standingBase(id, stand, W, H);
         const figure = d => frontGhost(id, d, base), heights = f => f.lines.flat().map(q => q[1]);
         const partY = f => (id === 'pushup' ? (f.lines[0][0][1] + f.lines[0][1][1]) / 2 : (f.lines[0][1][1] + f.lines[1][1][1]) / 2), tall = Math.abs(mid(stand, feet) - mid(stand, part));
@@ -264,7 +267,7 @@ test('面對手機的影子：站著時和你重疊；往下時腳不動、屁�
 function real(id, { yaw, settle, split = false, lag = 0.25, d = 2.8, phone = '椅子上', n = 3, fps = 15 }) {
     const lying = id === 'pushup', place = lying ? lyingAt(d, yaw) : { x: 0, z: d, yaw }, near0 = { x: -0.15, z: 0.5 }, walkS = Math.hypot(place.x - near0.x, place.z - near0.z) / 1.1;
     const away = Math.atan2(-(place.z - near0.z), place.x - near0.x) * 180 / Math.PI, down = lying ? 1.6 : 0.7, ready = 1 + walkS + down;
-    const pose = { squat: v => squat({ knee: 176 - 92 * v }), lunge: v => lunge({ u: v, step: split ? 1 : v }), pushup: v => pushup({ bend: v }) }[id];
+    const pose = { squat: v => squat({ knee: 176 - 116 * v }), lunge: v => lunge({ u: v, step: split ? 1 : v }), pushup: v => pushup({ bend: v }) }[id];
     const pipeline = new PosePipeline(), tracker = new WorkoutTracker(id), coach = new ShadowCoach(id, 'normal'), settled = new Settled(), seen = [], rates = [];
     let begin = null, startedAt = null;
     for (let i = 0; i / fps < ready + settle + n * 5 + 2; i++) {

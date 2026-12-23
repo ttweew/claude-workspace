@@ -43,6 +43,16 @@ test('同一個數字：只做一組的那天，到位比例、沒有錯誤的�
     assert.equal(growthSeries([one], 'squat', 'clean').days[0].value, Math.round(5 / 6 * 100));
 });
 
+test('深蹲的到位比例跨過 12/24（標準變嚴）：說前後不能直接比；其他數字、其他動作、只有一邊的不說', () => {
+    const old = squat(at(12, 20), [[85], [85]]), now = squat(at(12, 25), [[85], [120]]), later = squat(at(12, 26), [[85]]);
+    const note = '。12/24 起要蹲到大腿平行才算到位，比較嚴，前後不能直接比';
+    assert.ok(growthLine(growthSeries([old, now], 'squat', 'good')).endsWith(note));
+    assert.ok(!growthLine(growthSeries([old, now], 'squat', 'count')).includes('12/24 起'));
+    assert.ok(!growthLine(growthSeries([now, later], 'squat', 'good')).includes('12/24 起'));
+    const lunge = s => ({ ...s, workout: 'lunge' });
+    assert.ok(!growthLine(growthSeries([lunge(old), lunge(now)], 'lunge', 'good')).includes('12/24 起'));
+});
+
 test('這台裝置＋雲端：同一筆只算一次（用這台裝置的）；只在雲端的也畫進來', () => {
     const a = squat(at(10, 20), [[85], [85]]), b = squat(at(10, 21), [[85]]), c = squat(at(9, 30), [[85], [85], [85]]);
     const cloudCopyOfA = { ...fromCloud(cloudSession(a)) };
