@@ -8,8 +8,11 @@ import { parseRecording, analyzeRecording } from '../js/data/replay-core.js';
 import { WorldStabilizer } from '../js/skeleton/world.js';
 import {
     POINTS, pointsAt, anchorOf, footFrame, bodyAxes, presetView, rotate, VIEW_IDS, isView, clampPitch, MIN_PITCH, MAX_PITCH,
-    sceneOf, trackPoints, travelOf, travelLine, trackRange, repAt, TRACK_IDS, isTrack, trackFor, headOf, WINDOW_S, smoothWorld, SMOOTH_S, SCENE_FRAMES
+    sceneOf, trackPoints, travelOf, travelLine, trackRange, repAt, TRACK_IDS, isTrack, trackFor, headOf, WINDOW_S, smoothWorld, SMOOTH_S, SCENE_FRAMES,
+    isLying, levelFloor, MAX_TILT
 } from '../js/analysis/motion3d.js';
+import { P } from '../js/skeleton/landmarks.js';
+import { plank, pushup } from './person.mjs';
 
 const deg = r => r * 180 / Math.PI;
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, (msg || '') + ' ' + a + ' ≈ ' + b + ' ± ' + tol);
@@ -208,4 +211,50 @@ test('壞掉的 3D 座標：整格 NaN 當作沒有、超出範圍、不是整�
     // 看不到髖、肩：不知道人面向哪裡
     assert.equal(bodyAxes(world, 2), null);
     assert.equal(footFrame(pointsAt(world, 0)), null);
+});
+
+// 模擬的人（person.mjs，真的 3D 位置，公尺）→ 錄製檔的 world：yaw 面向哪裡、tilt 手機斜了幾度（往下看）、
+//   far(u) 腳被 AI 猜高幾公尺（u 是這一格手肘彎了幾成；斜著拍、面對手機時腳離鏡頭最遠，猜得最不準）
+const NAMES = Object.keys(P).sort((a, b) => P[a] - P[b]).slice(0, POINTS);
+function lyingWorld(poses, { yaw = 30, tilt = 0, far = () => 0 } = {}) {
+    const rad = d => d * Math.PI / 180, f = [Math.cos(rad(yaw)), -Math.sin(rad(yaw))], l = [-f[1], f[0]], c = Math.cos(rad(tilt)), s = Math.sin(rad(tilt));
+    const world = new Float32Array(poses.length * POINTS * 3);
+    poses.forEach(({ pose, u }, i) => {
+        const pts = NAMES.map((name, j) => {
+            const [pf, pu, pl] = pose[name];
+            const x = f[0] * pf + l[0] * pl, y = -pu - (j >= 27 ? far(u) : 0), z = f[1] * pf + l[1] * pl;
+            return [x, y * c + z * s, z * c - y * s];
+        });
+        const o = [0, 1, 2].map(k => (pts[23][k] + pts[24][k]) / 2);
+        pts.forEach((p, j) => p.forEach((v, k) => { world[(i * POINTS + j) * 3 + k] = v - o[k]; }));
+    });
+    return world;
+}
+const upTravel = (world, n, lying) => travelOf(trackPoints(world, 0, n - 1, 'shoulder', lying), sceneOf(world, n, lying).axes).up;
+
+test('伏地挺身以手為原點、把地板拉平：腳被猜歪、手機斜了，肩膀上下移動照樣對；深蹲不動', () => {
+    const poses = Array.from({ length: 61 }, (_, i) => { const u = 0.5 - 0.5 * Math.cos(i / 60 * 2 * Math.PI); return { u, pose: pushup({ bend: u }) }; }), n = poses.length;
+    const shoulder = p => (p.LEFT_SHOULDER[1] + p.RIGHT_SHOULDER[1]) / 2, truth = shoulder(poses[0].pose) - shoulder(poses[30].pose);
+    assert.ok(truth > 0.15 && truth < 0.35, '真的往下 ' + truth);
+    for (const yaw of [0, 45, 90, 200]) for (const tilt of [0, 12, -8]) {
+        const world = lyingWorld(poses, { yaw, tilt, far: u => 0.05 + 0.12 * u }), level = levelFloor(world, n), name = `${yaw}° 斜 ${tilt}°`;
+        assert.ok(Math.abs(upTravel(level, n, true) - truth) < 0.02, name + '：' + upTravel(level, n, true) + ' / ' + truth);
+        assert.ok(Math.abs(upTravel(world, n, false) - truth) > 0.08, name + '：以前用腳當原點會差很多');
+        // 手和腳都在地板上；人沒有被拉長、壓扁
+        const p = footFrame(pointsAt(level, 0), true), hand = Math.max(p[15][1], p[16][1]), toe = Math.max(p[31][1], p[32][1]);
+        assert.ok(Math.abs(hand - toe) < 0.08, name + '：手和腳差 ' + (hand - toe));
+        const raw = pointsAt(world, 0), size = q => Math.hypot(...[0, 1, 2].map(k => q[11][k] - q[27][k]));
+        assert.ok(Math.abs(size(p) - size(raw)) < 1e-5);
+        const { floor } = sceneOf(level, n, true);
+        assert.ok(floor > -0.02 && floor < 0.12, '地板在手掌下面一點點：' + floor);
+    }
+    // 棒式也是趴著的；斜太多（骨架亂掉）、沒有手或腳：不動
+    assert.deepEqual(['pushup', 'plank', 'squat', 'lunge', 'constructor'].map(isLying), [true, true, false, false, false]);
+    const hold = Array.from({ length: 5 }, () => ({ u: 0, pose: plank() })), steep = lyingWorld(hold, { yaw: 90, tilt: 50 });
+    assert.equal(levelFloor(steep, 5), steep, '斜 ' + 50 + '° 超過 ' + Math.round(MAX_TILT * 180 / Math.PI) + '°');
+    const none = new Float32Array(POINTS * 3).fill(NaN);
+    assert.equal(levelFloor(none, 1), none);
+    assert.equal(anchorOf(pointsAt(none, 0), true), null);
+    const one = pointsAt(lyingWorld(hold), 0).map((p, j) => (j === 16 ? null : p));
+    assert.deepEqual(anchorOf(one, true), one[15], '只看得到一隻手就用那一隻');
 });

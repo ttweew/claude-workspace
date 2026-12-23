@@ -1,6 +1,6 @@
 // 3D 動作實驗室的操作（12/1）：視角按鈕、拖曳／方向鍵轉、軌跡選單、時間拉桿和播放
 // 數學在 js/analysis/motion3d.js、畫圖在 js/ui/lab3d-view.js；接進重播分析（游標、播放共用）在 js/pages/replay.js
-import { pointsAt, footFrame, smoothWorld, sceneOf, presetView, VIEW_IDS, VIEW_NAMES, isView, clampPitch, TRACKS, TRACK_IDS, isTrack, trackFor,
+import { pointsAt, footFrame, isLying, levelFloor, smoothWorld, sceneOf, presetView, VIEW_IDS, VIEW_NAMES, isView, clampPitch, TRACKS, TRACK_IDS, isTrack, trackFor,
     trackRange, trackPoints, travelOf, travelLine, POINTS } from '../analysis/motion3d.js';
 import { drawLab } from './lab3d-view.js';
 
@@ -130,15 +130,15 @@ export function setupLab3d(els, { onSeek, onPlay }) {
             canvas.width = W;
             canvas.height = H;
         }
-        const { world, times, reps, rawVis, scene } = data;
+        const { world, times, reps, rawVis, scene, lying } = data;
         const raw = pointsAt(world, cursor);
-        const points = raw && footFrame(raw);
+        const points = raw && footFrame(raw, lying);
         let list = [], travel = null, rep = null;
         if (trackId !== NO_TRACK) {
             const range = trackRange(times, cursor, reps);
             const key = range.from + '|' + range.to + '|' + trackId;
             if (!cache || cache.key !== key) {
-                const found = trackPoints(world, range.from, range.to, trackId);
+                const found = trackPoints(world, range.from, range.to, trackId, lying);
                 cache = { key, list: found, travel: travelOf(found, scene.axes) };
             }
             ({ list, travel } = cache);
@@ -156,11 +156,14 @@ export function setupLab3d(els, { onSeek, onPlay }) {
             stopAnimation();
             cache = null;
             // 前後一起平均一次（motion3d.js 的 smoothWorld：重播時整段都在手上，深度的抖動可以再少一半）
-            const smooth = hasWorld && world ? smoothWorld(world, n, times) : null;
-            const scene = smooth ? sceneOf(smooth, n) : null;
+            // 趴著做的動作：以手為原點、把地板拉平（motion3d.js 的 levelFloor）
+            const lying = isLying(workout);
+            let smooth = hasWorld && world ? smoothWorld(world, n, times) : null;
+            if (smooth && lying) smooth = levelFloor(smooth, n);
+            const scene = smooth ? sceneOf(smooth, n, lying) : null;
             none.hidden = !!scene;
             body.hidden = !scene;
-            data = scene ? { world: smooth, n, times, reps: Array.isArray(reps) ? reps : [], rawVis, scene } : null;
+            data = scene ? { world: smooth, n, times, reps: Array.isArray(reps) ? reps : [], rawVis, scene, lying } : null;
             if (!data) return;
             trackId = trackFor(workout);
             track.value = trackId;
