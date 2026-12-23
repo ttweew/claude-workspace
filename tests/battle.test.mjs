@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { demoLandmarks } from './helpers.mjs';
-import { assignPlayers, Battle, SIDES, isTarget, isBattleWorkout, raceSeconds, secondsText, LOST_MS, iou } from '../js/analysis/battle.js';
+import { assignPlayers, Battle, SIDES, isTarget, isBattleWorkout, raceSeconds, secondsText, tallyText, winText, LOST_MS, iou } from '../js/analysis/battle.js';
 
 const W = 640, H = 480;
 // 一個人：深度 depth 的深蹲，縮小 scale 倍、腳底放在 (ox, 0.9)
@@ -86,6 +86,28 @@ test('比賽：左邊做得快先到 5 下贏；每一下都有事件；分出�
     // 秒數：從開始（第 30 格）到做完第 5 下
     assert.ok(Math.abs(win.ms - (win.i - 30) * 1000 / 30) < 1e-6, String(win.ms));
     assert.match(battle.resultLine(), new RegExp('^左邊贏！5 下用了 ' + secondsText(win.ms) + '；右邊做了 ' + battle.players.right.count + ' 下$'));
+});
+
+test('同一格做到目標：平手，不是左邊贏；前後差一格就分得出來；連續比的比數', () => {
+    const battle = new Battle('squat', 5);
+    const events = race(battle, 60 + 60 * 5, { rightPeriod: 40 });
+    const wins = events.filter(e => e.type === 'win');
+    assert.deepEqual([wins.length, wins[0].side, battle.winner, battle.running], [1, 'tie', 'tie', false]);
+    assert.deepEqual([battle.players.left.count, battle.players.right.count], [5, 5]);
+    assert.equal(battle.resultLine(), '平手！兩位都用 ' + secondsText(wins[0].ms) + '做完 5 下');
+    assert.equal(events[events.length - 1], wins[0], '平手之後不再數');
+    // 左邊慢一格：右邊贏
+    const close = new Battle('squat', 5);
+    let last = null;
+    for (let i = 0; i < 60 + 60 * 5; i++) {
+        if (i === 0) close.start(0);
+        const at = shift => (i - shift >= 60 ? depthAt(i - shift - 60, 40) : 0);
+        for (const e of close.update(i * 1000 / 30, [person(at(1), 0.05), person(at(0), 0.55)], W, H)) last = e;
+    }
+    assert.deepEqual([last.type, last.side], ['win', 'right']);
+    assert.match(close.resultLine(), /^右邊贏！5 下用了 .+；左邊做了 4 下$/);
+    assert.deepEqual(['left', 'right', 'tie'].map(winText), ['左邊贏！', '右邊贏！', '平手！']);
+    assert.deepEqual([tallyText({ left: 1, right: 0 }), tallyText({ left: 1, right: 2 })], ['', '。目前左邊贏 1 場、右邊贏 2 場']);
 });
 
 test('開始前做的不算；中途有一位被擋住一下，計次照常；兩位都在才算到齊', () => {

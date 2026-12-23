@@ -91,36 +91,52 @@
             <ol class="battle-steps">
                 <li>手機<strong>橫放</strong>在地上或架子上，離兩個人約 3 公尺</li>
                 <li>兩個人並排、中間隔一個人寬，<strong>都側身朝同一邊</strong>，全身都要拍到</li>
-                <li>兩個人都站好不動，網站倒數 3、2、1 就開始，先做到目標的贏</li>
+                <li>按下面的按鈕，慢慢走到定位。兩個人<strong>都站好不動</strong>，網站才倒數 3、2、1；還差哪一步，畫面和語音會說</li>
             </ol>
             <button id="openBtn" type="button" class="primary-btn">開鏡頭、準備比賽</button>
             <p id="loadStatus" class="load-status" role="status" aria-live="polite"></p>
         </section>
+    </main>
 
-        <section id="arena" class="card arena" aria-label="比賽畫面" hidden>
-            <div id="arenaStage" class="arena-stage">
-                <video id="battleVideo" playsinline muted></video>
-                <canvas id="battleOverlay" aria-hidden="true"></canvas>
-                <div class="arena-side arena-left" aria-hidden="true">
-                    <span class="side-name">左邊</span>
-                    <span id="countLeft" class="side-count">0</span>
-                    <span class="side-bar"><i id="barLeft"></i></span>
-                </div>
-                <div class="arena-side arena-right" aria-hidden="true">
-                    <span class="side-name">右邊</span>
-                    <span id="countRight" class="side-count">0</span>
-                    <span class="side-bar"><i id="barRight"></i></span>
-                </div>
-                <div id="arenaBanner" class="arena-banner" aria-hidden="true"></div>
+    <!-- 比賽畫面：鏡頭開了就佔滿整個視窗（12/23，和首頁的鏡頭畫面一樣；人站在 3 公尺外，頁面裡的一小塊看不清楚）
+         放在 .page 外面：打開時 .page 和導覽列設成 inert，鍵盤、螢幕閱讀器只會到這一層（js/pages/battle.js 的 showArena） -->
+    <section id="arena" class="arena" aria-label="比賽畫面" hidden>
+        <div id="arenaStage" class="arena-stage">
+            <video id="battleVideo" playsinline muted></video>
+            <canvas id="battleOverlay" aria-hidden="true"></canvas>
+        </div>
+        <!-- 上面一排：左邊那位、比了多久、右邊那位（直拿時時間在下一排，兩位數的次數才放得下） -->
+        <div class="arena-hud" aria-hidden="true">
+            <div id="sideLeft" class="arena-side arena-left">
+                <span class="side-name">左邊</span>
+                <span id="stateLeft" class="side-state" hidden></span>
+                <span id="countLeft" class="side-count">0</span>
+                <span class="side-bar"><i id="barLeft"></i></span>
+                <span id="winsLeft" class="side-wins" hidden></span>
             </div>
-            <!-- 給螢幕閱讀器：比賽的狀態（等人、倒數、每 5 下、誰贏）用念的 -->
+            <div id="arenaTop" class="arena-top" hidden>
+                <span id="arenaClock" class="arena-clock"></span>
+                <span id="arenaGoal" class="arena-goal"></span>
+            </div>
+            <div id="sideRight" class="arena-side arena-right">
+                <span class="side-name">右邊</span>
+                <span id="stateRight" class="side-state" hidden></span>
+                <span id="countRight" class="side-count">0</span>
+                <span class="side-bar"><i id="barRight"></i></span>
+                <span id="winsRight" class="side-wins" hidden></span>
+            </div>
+        </div>
+        <div id="arenaBanner" class="arena-banner" aria-hidden="true"></div>
+        <div class="arena-foot">
+            <!-- 給螢幕閱讀器：比賽的狀態（等人、倒數、每 5 下、誰贏）用念的；倒數、比賽中畫面上已經有大字，這一行只留給螢幕閱讀器（battle.css） -->
             <p id="arenaStatus" class="arena-status" role="status" aria-live="polite"></p>
             <div class="arena-tools">
                 <button id="againBtn" type="button" class="primary-btn" hidden>再比一次</button>
-                <button id="stopBtn" type="button">結束、關鏡頭</button>
+                <button id="battleStop" type="button">結束</button>
+                <span id="againHint" class="again-hint" hidden>或在原地<strong>舉起一隻手 2 秒</strong></span>
             </div>
-        </section>
-    </main>
+        </div>
+    </section>
 
     <script type="module" src="js/pages/battle.js"></script>
     <script nomodule>
