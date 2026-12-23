@@ -1,0 +1,12 @@
+// 對戰用的影片配對：真人的一組接一組，左右各一位（不同人）。node pairs.mjs <專案> → pairs.json
+//   { id, ex, left: { file, cx（人在畫面的左右位置）, reps（標準答案）, h（人站著多高，畫面高的比例） }, right: 同左 }
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
+const W = process.argv[2], S = join(W, '..'), D = S + '/datasets/mmfit', { parseRecording } = await import(pathToFileURL(join(W, 'js/data/replay-core.js')).href);
+const truth = new Map(); for (const f of readdirSync(D + '/labels')) for (const l of readFileSync(D + '/labels/' + f, 'utf8').split('\n')) { const [a, b, n, e] = l.trim().split(','); if (e) truth.set(`${f.slice(0, 3)}_${e.trim()}_${a}`, { reps: +n, sec: (b - a) / 30 }); }
+const med = v => { const s = v.filter(Number.isFinite).sort((a, b) => a - b); return s[s.length >> 1]; };
+const L = []; for (const [rec, clips] of [['rec', 'clips'], ['rec2', 'clips2']]) for (const f of readdirSync(join(D, rec))) { const m = f.match(/^(w\d\d_(pushups|squats|lunges)_\d+)_A\.json$/); if (!m) continue; const r = parseRecording(readFileSync(join(D, rec, f), 'utf8')), xs = [], hs = [], x1 = [], x2 = [];
+    for (const fr of r.frames) if (fr.raw) { const p = fr.raw, vis = [0, 11, 12, 15, 16, 23, 24, 27, 28].map(i => p[i]); xs.push((p[23].x + p[24].x) / 2); hs.push(Math.max(...vis.map(q => q.y)) - Math.min(...vis.map(q => q.y))); x1.push(Math.min(...vis.map(q => q.x))); x2.push(Math.max(...vis.map(q => q.x))); }
+    x1.sort((a, b) => a - b); x2.sort((a, b) => a - b); L.push({ name: m[1], who: m[1].slice(0, 3), ex: m[2], file: join(D, clips, m[1] + '.mp4'), cx: med(xs), h: +[...hs].sort((a, b) => a - b)[Math.floor(hs.length * .9)].toFixed(3), x1: x1[Math.floor(x1.length * .05)], x2: x2[Math.floor(x2.length * .95)], ...truth.get(m[1]) }); }
+const by = ex => L.filter(c => c.ex === ex), out = [];
+for (const [ex, n] of [['squats', 8], ['lunges', 8], ['pushups', 6]]) { const c = by(ex); let k = 0; for (let i = 0; i < c.length && k < n; i += Math.max(1, Math.floor(c.length / n))) { const a = c[i], b = c.slice(i + 7).concat(c).find(x => x.who !== a.who); out.push({ id: ex + '_' + k++, ex, left: a, right: b }); } }
+writeFileSync('pairs.json', JSON.stringify(out, null, 1)); for (const p of out) console.log(p.id, p.left.name, p.left.reps, '下', p.left.sec.toFixed(0) + '秒', 'cx', p.left.cx.toFixed(2), 'h', p.left.h, `寬 ${(p.left.x2 - p.left.x1).toFixed(2)}`, '｜', p.right.name, p.right.reps, '下', 'cx', p.right.cx.toFixed(2), 'h', p.right.h, `寬 ${(p.right.x2 - p.right.x1).toFixed(2)}`);

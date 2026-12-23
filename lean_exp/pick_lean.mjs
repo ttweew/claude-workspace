@@ -1,0 +1,3 @@
+// 每個人前傾最大的那一下的時間（給截圖用）：node pick_lean.mjs <json...>；輸出 檔名 秒 前傾
+import { readFileSync } from 'node:fs'; const R = process.argv.slice(2).flatMap(f => JSON.parse(readFileSync(f, 'utf8'))).filter(r => r.top && Number.isFinite(r.lean));
+for (const k of ['s002 good', 's007 good', 's008 good', 's009 good', 's015 good', 's016 good', 's010 good', 's024 good', 's010 bad', 's024 bad', 's004 good', 's018 good']) { const L = R.filter(r => r.f === k).sort((a, b) => b.lean - a.lean), r = L[Math.floor(L.length / 4)]; if (r) console.log(k.slice(1, 4), k.slice(5), (r.top[0] / 1000).toFixed(2), r.lean.toFixed(0), r.top[2].toFixed(0)); }

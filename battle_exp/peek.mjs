@@ -1,0 +1,5 @@
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; const W = process.argv[2]; process.chdir(W);
+const H = await import(pathToFileURL(join(W, 'tests/browser/harness.mjs')).href), site = await H.serve(), b = await H.launch(), half = ox => p => ({ ...p, x: ox + (p.x - .1) * .5, y: .9 - (.9 - p.y) * .5 }), st = ox => H.script([{ id: 'squat', depth: 0, frames: 900, move: half(ox) }]);
+const { page, context } = await H.open(b, st(.02), { yoloOthers: [{ dx: 0, scale: 1, score: .9, frames: st(.52) }] }); await page.goto(site.base + 'battle.html'); await page.click('#openBtn'); await page.waitForFunction(() => !document.getElementById('arena').hidden, null, { timeout: 60000 });
+for (let i = 0; i < 8; i++) { await page.waitForTimeout(900); console.log(await page.evaluate(() => [document.getElementById('stateLeft').textContent, document.getElementById('stateRight').textContent, document.getElementById('arenaBanner').textContent])); }
+console.log(page.errors, await page.evaluate(() => window.__said)); if (process.argv[3]) await page.screenshot({ path: process.argv[3] }); await b.close(); await site.close();

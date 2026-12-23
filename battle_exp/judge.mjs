@@ -1,0 +1,9 @@
+// 拼好的對戰 → 網站的規則（js/analysis/battle.js）各數幾下，和標準答案比。node judge.mjs <專案> <資料夾> [倒數完開始的秒數，預設 1.5]
+import { readFileSync, readdirSync } from 'node:fs'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
+const [, , W, DIR, AT = '0.6'] = process.argv, { Battle } = await import(pathToFileURL(join(W, 'js/analysis/battle.js')).href), WK = { squats: 'squat', lunges: 'lunge', pushups: 'pushup' };
+const sum = {}; for (const f of readdirSync(DIR).filter(f => f.endsWith('.json')).sort()) { const r = JSON.parse(readFileSync(join(DIR, f), 'utf8')), b = new Battle(WK[r.pair.ex], 20); let started = false; const got = { left: [], right: [] };
+    for (const fr of r.frames) { if (!started && fr.t >= +AT * 1000) { b.start(fr.t); started = true; } const ev = b.update(fr.t, fr.people.map(p => ({ box: p.box, landmarks: p.landmarks.map(([x, y, visibility]) => ({ x, y, z: 0, visibility })) })), r.width, r.height); for (const e of ev) if (e.type === 'rep') got[e.side].push(+(fr.t / 1000).toFixed(1)); }
+    const secs = r.frames.length / r.fps, one = s => { const L = r.pair[s]; return { n: b.players[s].count, want: L.reps, cut: L.sec > secs }; }, l = one('left'), q = one('right'), k = r.pair.ex + ' ' + r.mode; const o = sum[k] ||= { n: 0, ok: 0, off: 0, over: 0 };
+    for (const x of [l, q]) { o.n++; if (x.n === x.want) o.ok++; else { o.off += Math.abs(x.n - x.want); if (x.n > x.want) o.over++; } }
+    const two = r.frames.filter(x => x.people.length >= 2).length / r.frames.length; console.log(f.replace('.json', '').padEnd(16), secs.toFixed(0) + '秒', '左', l.n + '/' + l.want, '右', q.n + '/' + q.want, '兩個人都看到', (two * 100).toFixed(0) + '%', '最多', Math.max(...r.frames.map(x => x.people.length)), l.n !== l.want ? '左 ' + got.left.join(' ') : '', q.n !== q.want ? '右 ' + got.right.join(' ') : ''); }
+console.log(sum);

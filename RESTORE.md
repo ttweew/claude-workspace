@@ -336,3 +336,12 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - `flat_sim.mjs`（撐 10 秒再趴 10 秒）、`kneel_sim.mjs`（跪姿）、`front_flow.mjs`（整套走一遍）：模擬的人，手機各種擺法算到幾秒。
   - `ec3d_time.mjs`、`ec3d_prop.mjs`：EC3D 真人的棒式，用虛擬鏡頭從各方向拍。
   - `shot_plank.mjs <專案> <輸出前面> <寬> <高> [kneel]`：從頭到尾的截圖。
+- 12/23 上身前傾、Mendeley 放錯的影片（#196，`docs/mendeley.md`）：`lean_exp/` 放回 `$S/lean_exp`。
+  - `dump_mend.mjs`、`look1.mjs`、`stand.mjs`、`thr.mjs`、`pick_lean.mjs`：每一下前傾幾度、站直時幾度、門檻試算、挑哪幾下看截圖。
+  - `dups.mjs`、`dup_alex.mjs`、`dup_ec3d.py`：找數字一模一樣的錄影（同一支影片放了兩次）；用影片檔的 md5 確認。
+  - `recompute.sh <專案> <輸出資料夾>`：報告、三個資料表、兩個 AI 模型全部重做（約 5 分鐘）；`after.sh`、`act2.sh`：換模型之後的檢查；`auto_sub.py`、`loso_sum.py`：整理數字。
+  - `map_195.py <進度地圖 html> <輸出 json> <PR 編號>`：進度地圖打勾；`../deck_dec_v4.py`：簡報 12 月那幾頁的數字。
+- 12/23 雙人對戰（#197，`docs/mmfit.md`「雙人對戰」）：`battle_exp/` 放回 `$S/battle_exp`。
+  - 真人：`pairs.mjs <專案>`（挑兩段影片配成一場）→ ffmpeg 左右拼起來 → `yolo_all.mjs`（真的 YOLO26n 一格一格找人）→ `judge.mjs <專案> <資料夾>`（照網站的規則各數幾下）。拼好的影片、骨架是真人，不放進來。
+  - 模擬的兩個人走到定位：`flow.mjs`（一場）、`flow_grid.mjs <專案> <now|new> [每秒幾格]`（144 種走法；now 是 12/23 以前的規則，new 是站好才開始）、`peek.mjs`（看某一格的狀態）。
+  - 畫面：`sheets.sh <專案> <輸出資料夾>`（三種大小各四張、拼成一張）、`foot.mjs <專案> [輸出]`（比完時七種大小有沒有疊在一起）；`mutate.sh <專案>`：故意改壞 11 個地方，看單元測試抓不抓得到。
