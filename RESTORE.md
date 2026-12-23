@@ -351,4 +351,9 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - `shot.mjs <專案> <輸出前面> <動作> <方向> <寬> <高> [慢幾秒]`：截圖；`mutate.sh <專案>`：故意改壞 17 個地方。
 - 12/23 3D 動作實驗室（#199，`docs/mendeley.md`「3D 移動距離」）：`lab3d_exp/` 放回 `$S/lab3d_exp`。
   - `cams.mjs <專案> <動作> <檔名中間> <第幾份> <共幾份>` → `sum.py <輸出前面>`：三支手機同時拍同一下，算出來的公分差多少；`floor.mjs`：手和腳在 3D 裡差多高；`shot.mjs`：截圖（真人的骨架，只在暫存區看）。
-- `battle_exp/map_197.py <進度地圖> <輸出> <197|198|199>`：這三個 PR 合併後進度地圖加的那幾列。
+- `battle_exp/map_197.py <進度地圖> <輸出> <197～201>`：這幾個 PR 合併後進度地圖加的那幾列。
+- 12/23 智慧課表（#200，`docs/mmfit.md`「智慧課表」）：`plan_exp/` 放回 `$S/plan_exp`。
+  - 模擬的人：`plan_flow.mjs <專案> <ready|prep|none> [哪一種換法] [細節]`（看網站的反應照課表做，378 種做法；`FPS=8` 是慢手機）、`page.mjs <專案> ready <課表> <輸出資料夾>`（真的頁面、照真的講話速度，列出第幾秒講什麼、畫面寫什麼）、`blink.mjs`（次數框有沒有閃）、`mutate.sh <專案>`（故意改壞 14 個地方）。
+  - 真人（錄製檔不放進來）：`real_switch.mjs`（多做一下、從頭就做）→ `rs_sum.py`；`real_rest.mjs`（做完在休息會不會亂數）→ `rr_sum.py`；`still.mjs`、`feet.mjs`、`tall.mjs`：兩下之間停多久、腳有沒有動、站直時多高。
+- 12/23 實測那天（#201）：`host_exp/host.mjs <專案> <輸出資料夾>`（設定 → 三組 → 成績單 → 錄製檔 → 報表，每一步截圖）、`warn.mjs`（要重錄的黃字）。
+- `flake_exp/scroll.mjs <專案> <電腦慢幾倍> <次數>`：重播分析點一列以後幾毫秒捲到定位（12/23 修測試用的）。
