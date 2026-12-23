@@ -167,9 +167,12 @@ test('慢的手機也數得準（每秒 5 格）：和 docs/mmfit.md 的表同�
         [['深蹲', now[2], 64], ['弓箭步', now[3], 62], ['伏地挺身', now[0], 65]]);
 });
 
+const REVIEW = /\n## 三、文獻回顧[^]*?(?=\n## )/;
+
 // 期末報告素材（docs/final-report.md，12/23）：組員直接複製到書面報告，數字要和研究成果頁一樣（改了一邊忘了另一邊會被抓到）
 test('期末報告素材的每一個數字，研究成果頁都有', () => {
-    const page = text(html).replace(/\s+/g, ''), report = read('docs/final-report.md');
+    // 第三節「文獻回顧」寫的是別人的數字，研究成果頁沒有：不比，另外檢查出處（下面那一項）
+    const page = text(html).replace(/\s+/g, ''), report = read('docs/final-report.md').replace(REVIEW, '');
     const numbers = [...new Set(report.match(/\d+／\d+|\d+(?:\.\d+)?[%°]/g))];
     assert.ok(numbers.length > 30, '讀得到 ' + numbers.length + ' 個');
     assert.deepEqual(numbers.filter(n => !page.includes(n)), []);
@@ -178,4 +181,19 @@ test('期末報告素材的每一個數字，研究成果頁都有', () => {
     const rows = [...report.matchAll(/^\| [^|]+ \| [^|]+ \| (\d+) (組|分) \| (\d+) (?:組|分) \|$/gm)].map(m => m[1] + m[2] + '→' + m[3]);
     assert.equal(rows.length, 6);
     assert.deepEqual(rows.filter(r => !pairs.includes(r)), []);
+});
+
+// 文獻回顧（12/24）：別人的數字要查得到是誰說的。每個 [編號] 都有出處、每個出處都有用到、都點得開
+test('文獻回顧：每個編號都有出處，出處都有連結、都有用到', () => {
+    const report = read('docs/final-report.md'), review = report.match(REVIEW)[0];
+    const refs = report.slice(report.indexOf('### 文獻回顧的出處')).split('\n## ')[0];
+    const cited = [...new Set([...review.matchAll(/\[(\d+)\]/g)].map(m => +m[1]))].sort((a, b) => a - b);
+    const listed = [...refs.matchAll(/^(\d+)\. (.+)$/gm)];
+    assert.ok(cited.length > 10, '讀得到 ' + cited.length + ' 個');
+    assert.deepEqual(cited, listed.map(m => +m[1]));
+    for (const [, n, line] of listed) assert.match(line, /\]\(https:\/\/[^)]+\)/, '第 ' + n + ' 個沒有連結');
+    // 表格裡每一列（產品、場合、研究）至少要有一個編號
+    const rows = review.split('\n').filter(l => l.startsWith('| ') && !/^\| (產品|場合|研究) \|/.test(l));
+    assert.equal(rows.length, 14);
+    assert.deepEqual(rows.filter(l => !/\[\d+\]/.test(l)), []);
 });
