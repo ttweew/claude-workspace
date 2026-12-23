@@ -87,8 +87,9 @@ import { setupLibraryPanel } from '../ui/library-panel.js';
 import { RecCountdown } from '../ui/rec-countdown.js';
 import { setupRecLimit } from '../ui/rec-limit.js';
 import { RecBar } from '../ui/rec-bar.js';
-import { ShadowCoach, depthOfAngle, hasShadow, shadowLine } from '../analysis/shadow.js';
-import { ghostFigure, drawGhost } from '../ui/shadow-view.js';
+import { ShadowCoach, doneSoFar, hasShadow, rateText, shadowLine } from '../analysis/shadow.js';
+import { Settled } from '../analysis/settled.js';
+import { ghostFigure, frontGhost, standingBase, drawGhost } from '../ui/shadow-view.js';
 import { setupShadowPanel } from '../ui/shadow-panel.js';
 import { VoiceChat, voiceChatSupported } from '../ui/voice-chat.js';
 import { HELP_TEXT } from '../analysis/voice-intent.js';
@@ -357,9 +358,12 @@ const framingSound = new FramingSound(cueFraming);  // 離開畫面、站位不�
 // ---------- 影子跟練（12/1，js/analysis/shadow.js、js/ui/shadow-view.js、js/ui/shadow-panel.js） ----------
 // 鏡頭畫面的示範視窗打開「跟著影子做」：畫面上一個淡藍色的影子照節奏做標準動作，你一往下影子就一起開始；
 // 影子開始往下、往上時各嗶一聲（人站遠、看不到螢幕也跟得上）；每一下的提示多一行「跟練 N 分」，總結寫平均和最好、最差的一下
+// 12/23：站好停一下影子才準備好（走到定位、趴下去的時候不會自己先動）；面對手機時畫正面的影子（要看螢幕跟，很自然會面對它）
 // 同步分只在畫面上：不存進運動紀錄、不上傳雲端（js/cloud/sync.js 的白名單沒有）、不錄進錄製檔
 let shadowCoach = null;      // 打開、而且這個動作有影子時是 ShadowCoach，不然 null
-const shadowScores = [];     // 這次運動每一下的同步分 { n, score }（總結用）
+const shadowScores = [];     // 這次運動每一下的同步分 { n, score, late, pace }（總結用）
+const settled = new Settled();   // 人停下來了嗎（影子等你站好）
+let ghostBase = null;        // 你站好時的樣子（面對手機時，影子照這個畫）
 const shadowPanel = setupShadowPanel({
     box: document.getElementById('shadowBox'),
     toggle: document.getElementById('shadowToggle'),
@@ -370,19 +374,30 @@ const shadowPanel = setupShadowPanel({
     sound.unlock();
     resetShadow();
     if (reason === 'toggle' && currentStream && shadowCoach) {
-        showAutoNote(shadowCoach.timed ? '影子跟練：往下做，影子就跟你一起開始，之後跟著影子的節奏' : '影子跟練：對著影子的一直線，看身體有沒有塌、有沒有翹');
+        showAutoNote(shadowCoach.timed ? '影子跟練：站好停一下，你往下做，影子就一起開始' : '影子跟練：對著影子的一直線，看身體有沒有塌、有沒有翹');
     }
 });
 function resetShadow() {
     shadowCoach = shadowPanel.on && hasShadow(workout.id) ? new ShadowCoach(workout.id, shadowPanel.tempo) : null;
+    settled.reset();
+    ghostBase = null;
 }
-// 影子這一格：計次的角度換成深度給影子；影子剛開始往下、往上時嗶一聲。回傳影子這一格（沒開、這個動作沒有影子是 null）
-function shadowTick(tracked, now) {
+// 影子這一格：你做到哪裡（和深度計同一把尺）給影子；影子剛開始往下、往上時嗶一聲。回傳影子這一格（沒開、這個動作沒有影子是 null）
+function shadowTick(tracked, pose, now) {
     if (!shadowCoach) return null;
-    const value = tracked && tracked.count ? tracked.count.value : null;
-    const frame = shadowCoach.update(now, depthOfAngle(workout.id, value));
+    const you = tracked && tracker.counter ? doneSoFar(workout.id, tracked.count, tracker.counter.config) : null;
+    const frame = shadowCoach.update(now, you, settled.update(pose, now));
     if (frame && frame.cue) sound.play(frame.cue === 'down' ? 'shadowDown' : 'shadowUp');
     return frame;
+}
+// 影子畫在哪裡：側面照示範動畫、疊在你的腳上；面對手機照你站好時的樣子，屁股往下。棒式面對手機看不出直不直，不畫
+function ghostNow(ghost, points, view) {
+    const w = overlay.width, h = overlay.height;
+    if (ghost.front) {
+        if (ghost.ready || !ghostBase) ghostBase = standingBase(workout.id, points, w, h) ?? ghostBase;
+        return frontGhost(workout.id, ghost.depth, ghostBase);
+    }
+    return !shadowCoach.timed && view.view === 'front' ? null : ghostFigure(workout.id, ghost.depth, points, w, h, view.facing);
 }
 resetShadow();
 shadowPanel.show(workout.id);
@@ -417,7 +432,8 @@ function placeTick(hint, pose, count, now) {
     const r = placing.update({
         advice: hint, tell: hint.kind === 'warn' ? spokenHint(hint.text) : '', view: pose ? pose.view.view : null,
         posed: isPosed(pose), pitch: cameraPitch(tilt.value, mirrored),
-        started: !!count && (count.state === 'squat' || count.reps > 0 || count.holding === true)
+        started: !!count && (count.state === 'squat' || count.reps > 0 || count.holding === true),
+        anyView: !!shadowCoach && shadowCoach.timed   // 影子跟練要看著螢幕做，不叫他側身
     }, now);
     // 站好之後次數、時間一直看得到，角度量不到（面對手機撐棒式、走回來太近）也一樣；還沒站好時先不出現，免得閃一下又換成人形框
     const keep = !!tracker.counter && r.state === 'done';
@@ -1127,7 +1143,7 @@ function showResult(result, now) {
         // 次數、動作錯誤：做錯的部位畫成紅線
         // 智慧課表剛換下一項的那幾秒在換姿勢（站著 → 趴下），不數：當成沒有人，骨架照畫
         const tracked = tracker.update(plan && plan.preparing(performance.now()) ? null : processed, now);
-        const ghost = shadowTick(tracked, now);
+        const ghost = shadowTick(tracked, processed, now);
         // 個人校正（js/analysis/calibrate.js）：站直不動約 2 秒後，依這個人調整，短暫說明
         // 正在錄製就記進錄製檔（這一格馬上會存），重播才會在同一格套用
         if (tracked.calibrated) {
@@ -1139,7 +1155,7 @@ function showResult(result, now) {
         const drawn = balance && shown !== landmarks ? balanceOf({ ...processed, landmarks: shown }) : balance;
         ctx.clearRect(0, 0, overlay.width, overlay.height);
         // 影子跟練（12/1）：影子畫在骨架下面，你的骨架永遠看得清楚
-        if (ghost) drawGhost(ctx, ghostFigure(workout.id, ghost.depth, shown, overlay.width, overlay.height, processed.view.facing), dpr);
+        if (ghost) drawGhost(ctx, ghostNow(ghost, shown, processed.view), dpr);
         drawSkeleton(ctx, shown, shownDerived, dpr, tracked.form.red, showLabels);
         if (drawn) drawBalance(ctx, drawn, dpr);
         // 拍攝方向（view）之後做動作判斷時使用，目前顯示在數據面板
@@ -1166,7 +1182,7 @@ function showResult(result, now) {
         if (!lastPose || now - lastSeen > KEEP_POSE_MS) hidePose();
         showCount(tracker.update(null, now));
         // 影子：看不到人時不畫；太久沒看到（休息、走開）影子回到站直等
-        if (shadowCoach) shadowCoach.update(now, null);
+        if (shadowCoach) shadowTick(null, null, now);
         balanceMeter.update(null, now);
         showForm(null);
         const hint = framing.update(NO_PERSON, now);
@@ -1576,15 +1592,15 @@ function finishRep(rep, depth) {
     const judged = judgeRep(workout.id, rep);
     const score = judged ? repScore(workout.id, rep, judged.ai) : null;
     const ai = judged ? { text: 'AI：' + judgeCell(judged.ai) + (score === null ? '' : ' · ' + score + ' 分'), differ: judged.ai.label !== judged.rule } : null;
-    // 影子跟練（12/1）：這一下和影子同步幾分（提示多一行；總結寫平均、最好、最差）；影子這一下沒在帶就沒有
-    const synced = shadowCoach ? shadowCoach.scoreRep(rep.start * 1000, rep.end * 1000) : null;
-    if (synced !== null) shadowScores.push({ n: rep.n, score: synced });
+    // 影子跟練（12/1）：這一下和影子同步幾分、差在哪（提示多一行；總結寫平均、最好、最差）；影子這一下沒在帶就沒有
+    const synced = shadowCoach ? shadowCoach.rate(rep.start * 1000, rep.end * 1000) : null;
+    if (synced) shadowScores.push({ n: rep.n, ...synced });
     // 圈亮一下這一下的顏色、數字彈一下（和提示同一個顏色）：不看提示的字也知道算了、好不好
     gauge.bank(kind);
     // 三行：第幾下多深、做錯了什麼（或越來越淺）、其他（卡了一下、相似幾 %）
     const wrong = [shorts.join('、'), tired ? TIRED_WORDS[tired] : ''].filter(Boolean).join(' · ');
     showRepToast([workout.toast(rep), wrong, (stall + similar).replace(/^ · /, '')], kind, ai,
-        synced === null ? null : '跟練 ' + synced + ' 分');
+        rateText(synced) || null);
     sayRep(rep, depth, tired, score);
 }
 

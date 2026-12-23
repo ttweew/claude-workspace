@@ -1,11 +1,13 @@
 // 影子跟練（12/1，js/analysis/shadow.js、js/ui/shadow-view.js、js/ui/shadow-panel.js）：瀏覽器端到端，假的 MediaPipe、合成資料（示範動畫的火柴人）
 //   照影子的節奏做深蹲：畫面上畫出影子（淡藍色的像素）、每一下的提示有「跟練 N 分」（90 分以上）、總結寫同步平均
+//   面對手機也能跟（12/23）：不叫他側身、影子是正面的、每一下有「跟練」
 //   不照節奏（兩倍速度）：分數低；關掉：沒有影子、沒有「跟練」那一行
 //   示範視窗的開關、節奏選單（會記住）、自由模式收起來、棒式不能選節奏；320 寬、axe-core
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, serve, open, script, violations } from './harness.mjs';
 import { ghostAt, TEMPOS } from '../../js/analysis/shadow.js';
+import { PHONES, shoot, squat } from '../person.mjs';
 
 const stand = (id, frames) => ({ id, depth: 0, frames });
 // 照標準節奏做 cycles 下：每一格的深度就是影子那一刻的深度（影子在你往下時從同一個深度一起開始，所以會一直對得上）
@@ -84,6 +86,29 @@ test('照影子的節奏做深蹲 4 下：畫面上有影子、每一下「跟�
     await context.close();
 });
 
+test('面對手機跟著做：不叫他側身，影子照他站著的樣子往下，每一下都有跟練分', async () => {
+    // 模擬的人（3D 骨架＋鏡頭，person.mjs）站在 2.8 公尺外面對手機，先站 2 秒，再照標準節奏蹲 4 下
+    const at = { x: 0, z: 2.8, yaw: 90 }, pose = v => shoot(squat({ knee: 176 - 92 * v }), at, PHONES.椅子上, { frame: { w: 640, h: 480 } });
+    const frames = Array.from({ length: 60 + 4 * 150 + 90 }, (_, i) => {
+        const lm = pose(i < 60 || i >= 660 ? 0 : ghostAt((i - 60) / 30, TEMPOS.normal).depth);
+        return { id: 'squat', depth: 0, frames: 1, move: (p, k) => ({ ...p, x: lm[k][0], y: lm[k][1], z: 0, visibility: lm[k][3] }) };
+    });
+    const { context, page } = await openWith(script(frames));
+    const says = [];
+    await startSquat(page);
+    await page.exposeFunction('__say', text => { if (text && !says.includes(text)) says.push(text); });
+    await page.evaluate(() => { const el = document.querySelector('.pg-say'); new MutationObserver(() => window.__say(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true }); });
+    await page.waitForFunction(() => document.getElementById('hudReps').textContent === '4', null, { timeout: 60000 });
+    await page.waitForTimeout(500);
+    const toasts = await page.evaluate(() => window.__repToasts), scores = scoresOf(toasts);
+    assert.ok(scores.length >= 3 && scores.every(s => s >= 85), '面對手機：' + JSON.stringify(toasts));
+    assert.ok(says.every(s => !s.includes('側身')), '不叫他側身：' + says);
+    assert.ok(await page.evaluate(() => window.__ghostMax) > 50, '畫面上畫出影子');
+    assert.match(await finish(page), /^影子跟練（標準節奏）：同步平均 (8[5-9]|9\d|100) 分/);
+    assert.deepEqual(page.errors, []);
+    await context.close();
+});
+
 test('不照節奏（兩倍速度）：同步分低；關掉影子：沒有影子、沒有「跟練」那一行、總結沒有那一句', async () => {
     const fast = await openWith(FAST);
     await startSquat(fast.page);
@@ -94,7 +119,7 @@ test('不照節奏（兩倍速度）：同步分低；關掉影子：沒有影�
     const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
     assert.ok(avg < 70, '兩倍速度平均 ' + avg + '：' + scores);
     const line = await finish(fast.page);
-    assert.match(line, /^影子跟練（標準節奏）：同步平均 \d+ 分，最好第 \d+ 下 \d+ 分、最差第 \d+ 下 \d+ 分。$/, line);
+    assert.match(line, /^影子跟練（標準節奏）：同步平均 \d+ 分，最好第 \d+ 下 \d+ 分、最差第 \d+ 下 \d+ 分；大多做得比影子快很多。$/, line);
     assert.deepEqual(fast.page.errors, []);
     await fast.context.close();
 
