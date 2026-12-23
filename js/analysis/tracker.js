@@ -105,6 +105,14 @@ export class WorkoutTracker {
         return i < 0 ? 0 : reps.splice(i).length;
     }
 
+    // 剛做完的這一下不算（智慧課表換動作時多做的那一下，plan-start.js）：拿掉，這一格的結果（update 回傳的）改成沒有做完
+    undo(result) {
+        if (this.workout.kind !== 'reps' || !result.done) return;
+        this.counter.reps.pop();
+        result.count.rep = result.done = null;
+        result.count.reps = this.counter.reps.length;
+    }
+
     // 每一格：回傳 { form（這一格的錯誤，見 form.js）, count（計次／計時的結果，自由模式是 null）, done（剛完成的一下或一次，已經記上 errors），
     //   calibrated（這一格剛校正好時是校正結果） }
     update(pose, timeMs) {

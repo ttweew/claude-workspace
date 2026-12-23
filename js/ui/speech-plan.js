@@ -3,7 +3,7 @@
 // 使用者 10/19 決定把嗶聲改成講話（老師希望多加 AI）。規則：
 //   1. 一次一句：正在講話時不插話；新的話排隊，只排一句（最重要、最新的那句）
 //   2. 過時的不講：排隊太久就丟掉（站位、錯誤 3 秒，次數 1.5 秒，倒數 0.9 秒）。例如已經做到下一下，上一下的次數就不用講了
-//   3. 先講重要的：站位（看不到人、請往後退、倒數）＞ 動作錯誤 ＞ 次數（鼓勵併在次數那句：「5 下，很好」）
+//   3. 先講重要的：課表的下一項 ＞ 站位（看不到人、請往後退、倒數）＞ 動作錯誤 ＞ 次數（鼓勵併在次數那句：「5 下，很好」）
 //   4. 同一種錯誤連續兩下才講（ErrorStreak）：偶爾一下沒做好不用唸；一直錯就每 3 下再提醒一次
 //      棒式沒有「一下」：錯誤持續 2 秒才講，一直沒改每 8 秒再提醒（LastingError）
 //   5. 在一下做完的空檔講：計次的動作，錯誤和次數都等這一下做完才講（做到一半不插話）
@@ -19,14 +19,17 @@ export const VOICE_MODES = ['full', 'errors', 'off'];
 export const VOICE_MODE_NAMES = { full: '完整', errors: '只講錯誤', off: '不講話' };
 
 // 數字越大越重要
-export const KINDS = { setup: 3, goal: 2.5, form: 2, count: 1 };
+// plan（12/23）：智慧課表換下一項的那一句。以前算 goal，上一句還沒講完時會被「側面趴下，手撐好」換掉，人就不知道下一個要做什麼
+export const KINDS = { plan: 3.5, setup: 3, goal: 2.5, form: 2, count: 1 };
 // 排隊多久還沒講就不講了（毫秒）
-const LIFE = { setup: 3000, goal: 3000, form: 3000, count: 1500 };
+const LIFE = { plan: 6000, setup: 3000, goal: 3000, form: 3000, count: 1500 };
 
 // 這個模式講不講這一類：只講錯誤時，站位和錄製倒數改用嗶聲、次數不講，目標的提醒照講；不講話時全部用嗶聲
 export function speaks(mode, kind) {
-    return mode === 'full' || (mode === 'errors' && (kind === 'form' || kind === 'goal'));
+    return mode === 'full' || (mode === 'errors' && (kind === 'form' || kind === 'goal' || kind === 'plan'));
 }
+
+const READY = ['站好了', '趴好了'];
 
 export class SpeechPlan {
     // speaker：{ busy（正在講話）, speak(text)（開始講，成功回傳 true） }，就是 js/ui/voice.js 的 Voice
@@ -57,6 +60,11 @@ export class SpeechPlan {
         if (this.speaker.busy) return;
         this.pending = null;
         this.speaker.speak(item.text);
+    }
+
+    // 做完一下了：還在排隊的「站好了」「趴好了」不用講了（智慧課表換動作那一句比較長，動作快的人已經開始做）
+    started() {
+        if (this.pending && READY.includes(this.pending.text)) this.pending = null;
     }
 
     // 關鏡頭、換動作：排隊的不講了

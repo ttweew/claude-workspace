@@ -22,13 +22,15 @@ async function load(page, set) {
     await page.waitForFunction(() => /^已讀取/.test(document.getElementById('loadStatus').textContent), null, { timeout: 60000 });
 }
 const settled = page => page.waitForFunction(() => new Promise(done => { const y = scrollY; setTimeout(() => done(y === scrollY), 250); }), null, { timeout: 10000 });
+// 慢慢捲過去的：等它捲到，等不到才算錯。只等「0.25 秒沒動」不夠：電腦很忙時 0.25 秒內還沒開始捲（12/23 整套一起跑時錯過一次，量過網頁每次都會捲到）
+const scrolled = (page, there, message) => page.waitForFunction(there, null, { timeout: 8000 }).catch(() => assert.fail(message)).then(() => settled(page));
 const time = page => page.evaluate(() => parseFloat(document.getElementById('readout').textContent));
 
 test('選了檔案就看到成績：自動捲到結果、圓環和下次先改哪一件事；點長條、點表格的一列，曲線跟著跳到那一下', async () => {
     const { context, page } = await open(browser, [], { width: 390, height: 844, mobile: true });
     await page.goto(site.base + 'replay.html');
     await load(page, heel);
-    await settled(page);
+    await scrolled(page, () => Math.abs(document.getElementById('squatCard').getBoundingClientRect().top) < 100, '沒有自動捲到結果');
     const first = await page.evaluate(() => {
         const box = id => document.getElementById(id).getBoundingClientRect();
         return { top: box('squatCard').top, ring: box('rsRing').bottom, height: innerHeight, big: document.getElementById('rsCount').textContent, fix: document.getElementById('rsFixTitle').textContent,
@@ -54,10 +56,8 @@ test('選了檔案就看到成績：自動捲到結果、圓環和下次先改�
         await inside(k);
     }
     await page.locator('#squatTable tbody tr').nth(4).click();
-    await settled(page);
+    await scrolled(page, () => { const r = document.getElementById('chart').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }, '點表格的一列：曲線沒有捲到看得到的地方');
     await inside(4);
-    const chart = await page.evaluate(() => { const r = document.getElementById('chart').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
-    assert.ok(chart, '點表格的一列：曲線捲到看得到的地方');
     assert.deepEqual(page.errors, []);
     await context.close();
 });
