@@ -1,0 +1,4 @@
+// ALEX-GYM-1 的 AI 評分：網站重算的骨架、作者的骨架。node alex_score.mjs <專案> <alexgym>
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; const [, , W, D] = process.argv, imp = p => import(pathToFileURL(join(W, p)).href), { judgeRep, repScore } = await imp('js/analysis/ai-judge.js'), A = await imp('tools/alexgym.mjs');
+const med = l => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
+for (const author of [true, false]) { const r = await A.analyzeExercise(D, A.EXERCISES[0], { author }); for (const l of ['bad', 'ok']) { const L = r.results.filter(x => x.labels.heel === l).flatMap(x => x.items).filter(it => !it.front), s = L.map(it => repScore('squat', it, judgeRep('squat', it)?.ai)).filter(Number.isFinite), d = L.filter(it => it.min <= 90).length; console.log(author ? '作者' : '網站', l === 'bad' ? '沒貼地' : '貼地', '下', L.length, '有分數', s.length, '中位', med(s), '90 以上', s.filter(x => x >= 90).length, '60 以下', s.filter(x => x < 60).length, '到 90° 的', d); } }

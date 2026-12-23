@@ -1,0 +1,6 @@
+import { readFileSync } from 'node:fs'; const [, , pre, KTH = '3'] = process.argv, all = [0, 1, 2, 3].flatMap(p => JSON.parse(readFileSync(`${pre}_${p}.json`))).filter(r => r.rows.length >= 3), kth = (l, k) => [...l].sort((a, b) => b - a)[Math.min(l.length, k) - 1];
+const score = { 'AI 的點': r => kth(r.rows.map(x => (x[2] > 0.6 ? 0 : x[2])), +KTH), '影像角度': r => kth(r.rows.map(x => (x[4] >= 0.6 ? x[3] : 0)), +KTH), '不轉的相似度': r => -[...r.rows.map(x => x[5])].sort((a, b) => a - b)[Math.min(r.rows.length, +KTH) - 1] };
+const pos = all.filter(r => r.label === '0'), neg = all.filter(r => r.label === '1'); console.log('沒貼地', pos.length, '貼地', neg.length, '看第', KTH, '大的');
+for (const [n, f] of Object.entries(score)) { const a = pos.map(f), b = neg.map(f); let w = 0; for (const x of a) for (const y of b) w += x > y ? 1 : x === y ? 0.5 : 0; console.log(n.padEnd(8), 'AUC', (w / a.length / b.length).toFixed(3)); }
+for (const t of [4, 5, 6, 7, 7.5, 8, 10, 12]) { const f = score['影像角度']; console.log('影像 ≥', t, '° 沒貼地抓到', pos.filter(r => f(r) >= t).length, '貼地誤報', neg.filter(r => f(r) >= t).length); }
+for (const t of [0.14, 0.2]) { const f = score['AI 的點']; console.log('AI 的點 >', t, '沒貼地抓到', pos.filter(r => f(r) > t).length, '貼地誤報', neg.filter(r => f(r) > t).length); }

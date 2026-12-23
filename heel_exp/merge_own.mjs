@@ -1,0 +1,2 @@
+// 四份合成一個檔（照評分表的順序）：node merge_own.mjs <前綴> <幾下> <輸出>
+import { readFileSync, writeFileSync } from 'node:fs'; const [, , pre, n, out] = process.argv, o = Object.assign({}, ...[0, 1, 2, 3].map(p => JSON.parse(readFileSync(`${pre}_${p}.json`)))); const a = Array.from({ length: +n }, (_, k) => o[k] ?? null); writeFileSync(out, JSON.stringify(a)); console.log(out, a.filter(Boolean).length, '／', n, '沒偵測到人的格', a.filter(Boolean).flat().filter(f => !f).length);

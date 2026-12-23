@@ -1,0 +1,3 @@
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; const [, , W, OUT] = process.argv; process.chdir(W); const H = await import(pathToFileURL(join(W, 'tests/browser/harness.mjs')).href), site = await H.serve(), b = await H.launch();
+for (const [w, h] of [[390, 844], [1280, 900]]) { const p = await b.newPage({ viewport: { width: w, height: h } }); await p.goto(site.base + 'results.html'); await p.waitForTimeout(500); for (const id of ['headline', 'public', 'fixed', 'depth']) await p.locator('#' + id).screenshot({ path: `${OUT}_${w}_${id}.png` }); console.log(w, '寬出去', await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)); await p.close(); }
+await b.close(); await site.close();

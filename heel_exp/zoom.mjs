@@ -1,0 +1,8 @@
+// 放大看腳：站直 | 當下 | 兩張疊在一起（紅＝站直、青＝當下；沒動的地方是灰的）。node zoom.mjs <list.json> <影片> <輸出.png> <s20_bad 5> …
+import { readFileSync } from 'node:fs'; import { execFileSync } from 'node:child_process';
+const [, , L, V, OUT, ...ids] = process.argv, reps = JSON.parse(readFileSync(L)), names = [];
+for (const id of ids) { const [c, n] = id.split('#'), r = reps.find(x => x.clip.replace('subject_0', 's').replace('_squat', '').replace('_side', '') === c && x.n === +n), hot = r.frames.filter(f => f.up > 0.14), f = hot[hot.length >> 1], s = f.shank, cw = Math.round(1.3 * s), ch = Math.round(0.62 * s), dir = Math.sign(f.tx - f.bx), x0 = Math.max(0, Math.min(r.w - cw, Math.round((f.bx + f.tx) / 2 - cw / 2))), y0 = Math.max(0, Math.min(r.h - ch, Math.round(f.by - 0.36 * s))), b = `${OUT}_${c}_${n}`;
+    const one = (t, o) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-ss', String(Math.max(0, Math.round(t / 1000 * 15) / 15 - 0.001)), '-i', `${V}/${r.clip}.mp4`, '-frames:v', '1', '-vf', `crop=${cw}:${ch}:${x0}:${y0},scale=330:-2`, o]);
+    one(f.bt, b + '_a.png'); one(f.t, b + '_b.png'); execFileSync('convert', [b + '_a.png', '-colorspace', 'Gray', b + '_ga.png']); execFileSync('convert', [b + '_b.png', '-colorspace', 'Gray', b + '_gb.png']); execFileSync('convert', [b + '_ga.png', b + '_gb.png', b + '_gb.png', '-combine', b + '_c.png']);
+    execFileSync('convert', [b + '_a.png', b + '_b.png', b + '_c.png', '+append', '-gravity', 'south', '-background', 'white', '-splice', '0x18', '-pointsize', '14', '-annotate', '+0+1', `${id} knee ${f.knee} AI ${Math.round(f.up * 100)}%`, b + '_p.png']); names.push(b + '_p.png'); }
+execFileSync('montage', [...names, '-tile', '1x', '-geometry', '+4+4', OUT], { stdio: ['ignore', 'ignore', 'pipe'] });

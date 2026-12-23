@@ -1,0 +1,2 @@
+import { readFileSync } from 'node:fs'; const all = [0, 1, 2, 3].flatMap(p => JSON.parse(readFileSync(`${process.argv[2]}_${p}.json`)));
+for (const r of all.filter(r => r.label === '0' && r.before.judged)) { const by = Map.groupBy(r.seenA, x => x[0]); console.log(r.video + '#' + r.idx, r.before.heel ? '以前有報' : '以前沒報', r.after.heel ? '現在有' : '現在沒', '| 第幾張:轉幾度(像/不轉)', [...by].map(([j, l]) => `${j + 1}:${l[0][1]}(${l[0][2]}/${l[0][3]})`).join(' ')); }

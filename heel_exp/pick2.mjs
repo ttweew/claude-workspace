@@ -1,0 +1,2 @@
+import { readFileSync } from 'node:fs'; const all = [0, 1, 2, 3].flatMap(p => JSON.parse(readFileSync(`curve_${p}.json`))).filter(r => r.rows.length >= 3 && r.label === '0'), kth = (l, k) => [...l].sort((a, b) => b - a)[Math.min(l.length, k) - 1];
+const L = all.map(r => ({ id: r.video + '#' + r.idx, a: kth(r.rows.map(x => (x[4] >= 0.6 ? x[3] : 0)), 3), at: [...r.rows].sort((a, b) => a[1] - b[1])[0] })).sort((a, b) => a.a - b.a); console.error(L.map(r => r.id + ':' + r.a).join(' ')); console.log(L.slice(0, 18).map(r => `${r.id}@${r.at[0]}`).join(' '));

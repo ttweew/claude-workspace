@@ -1,0 +1,10 @@
+// 從來沒拿來訓練的：EC3D（深蹲、弓箭步、棒式）、ALEX-GYM-1（45 人）；網站的模型猜。node ext.mjs <專案>
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { readFileSync } from 'node:fs';
+const S = '/tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad', D = S + '/datasets', W = process.argv[2], MODEL = process.argv[3] ? JSON.parse(readFileSync(process.argv[3], 'utf8')) : undefined, imp = p => import(pathToFileURL(join(W, p)).href);
+const { PosePipeline } = await imp('js/skeleton/pipeline.js'), { ActivityMeter } = await imp('js/analysis/activity.js'), ec = await imp('tools/ec3d-convert.mjs'), alex = await imp('tools/alexgym.mjs');
+const guess = (rec, w, h, a, b) => { const pipe = new PosePipeline(), m = MODEL ? new ActivityMeter(MODEL) : new ActivityMeter(), out = []; for (const f of rec.frames) { const g = m.update(pipe.process(f.raw, f.t, w, h), f.t), t = f.t / 1000; if (g && t - 3 >= a - .25 && t <= b + .25) out.push(g); } return out; };
+const add = (o, label, gs) => { if (!gs.length) return; o.n++; const c = {}; for (const g of gs) if (g.confidence >= .6) c[g.label] = (c[g.label] || 0) + 1; const top = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; if (top && top[0] === label) o.ok++; else o.as[top ? top[0] : '不確定'] = (o.as[top ? top[0] : '不確定'] || 0) + 1; };
+const seqs = JSON.parse(readFileSync(S + '/ec3d-data2/ec3d.json', 'utf8')), list = Array.isArray(seqs) ? seqs : seqs.sequences, r = {};
+//
+for (const ex of alex.EXERCISES) { const { samples } = alex.parsePose(readFileSync(D + '/alexgym/' + (process.env.OWN ? ex.own : ex.pose), 'utf8')); for (const [k, x] of samples.entries()) { if (!x || k % 2) continue; const rec = alex.toRecording(x, { workout: ex.id, seconds: ex.seconds }); if (!rec) continue; const end = rec.frames.at(-1).t / 1000; add(r['ALEX ' + ex.id] ??= { n: 0, ok: 0, as: {} }, ex.id, guess(rec, alex.SIZE.width, alex.SIZE.height, 1.5, end - 1)); } }
+for (const [k, o] of Object.entries(r)) console.log(k, o.ok + '／' + o.n, JSON.stringify(o.as));

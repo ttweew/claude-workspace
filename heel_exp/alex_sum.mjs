@@ -1,0 +1,3 @@
+import { readFileSync } from 'node:fs'; const all = process.argv.slice(2).flatMap(f => JSON.parse(readFileSync(f)));
+for (const [l, n] of [['0', '教練說沒貼地'], ['1', '教練說貼地']]) { const L = all.filter(r => r.label === l && r.before.judged); console.log(n, L.length, '下 | 規則說離地：以前', L.filter(r => r.before.heel).length, '→ 看畫面', L.filter(r => r.after.heel).length, '| AI 說離地：以前', L.filter(r => r.before.ai.includes('heel')).length, '→', L.filter(r => r.after.ai.includes('heel')).length); }
+console.log('少抓到的：', all.filter(r => r.label === '0' && r.before.heel && !r.after.heel).map(r => r.video + '#' + r.idx).join(' ')); console.log('還在誤報：', all.filter(r => r.label === '1' && r.after.heel).map(r => r.video + '#' + r.idx).join(' '));

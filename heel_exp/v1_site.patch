@@ -1,0 +1,26 @@
+diff --git a/js/analysis/form.js b/js/analysis/form.js
+index 4dd85d7..572ad3a 100644
+--- a/js/analysis/form.js
++++ b/js/analysis/form.js
+@@ -148,7 +148,8 @@ export class HeelBase {
+             this.base = { side, y: median(recent.map(s => s.y)), shank: median(recent.map(s => s.shank)) };
+         }
+         if (this.base.side !== side || !(this.base.shank >= 1)) return null;
+-        const up = (this.base.y - heel.y) / this.base.shank;
++        // 看過畫面，腳跟那一小塊沒有轉（heel-watch.js，12/23）：是 AI 的點跑掉，不是離地
++        const up = pose.flat === true ? 0 : (this.base.y - heel.y) / this.base.shank;
+         if (up <= HEEL_MAX) this.base.odd = null;
+         else if (timeMs - (this.base.odd ??= timeMs) >= HEEL_LOST_MS) this.base.lost = true;
+         return this.base.lost || up > HEEL_MAX ? null : up;
+diff --git a/js/data/replay-core.js b/js/data/replay-core.js
+index cbda591..c758505 100644
+--- a/js/data/replay-core.js
++++ b/js/data/replay-core.js
+@@ -183,6 +183,7 @@ export async function analyzeRecording(parsed, width, height, { workout = null,
+         const f = frames[i];
+         out.t[i] = f.t / 1000;
+         const p = pipeline.process(f.raw, f.t, width, height);
++        if (p) p.flat = f.flat;   // 錄製時看過畫面的答案（腳跟沒有離地，js/analysis/heel-watch.js）
+         if (later && f.t >= at) later = !tracker.useBaseline(calibration);
+         if (tracker) tracker.update(p, f.t);
+         const guess = activity.update(p, f.t);
