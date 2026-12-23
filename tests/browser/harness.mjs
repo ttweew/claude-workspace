@@ -283,8 +283,8 @@ const INIT = `(() => {
     if (!toast) return;
     new MutationObserver(() => {
       if (toast.hidden) return;
-      const line = toast.querySelector('.ai-toast'), box = toast.getBoundingClientRect();
-      toasts.push({ text: [...toast.querySelectorAll('.t-main, .t-err, .t-more')].map(x => x.textContent).join(''), ai: line ? line.textContent : null, differ: !!line && line.classList.contains('ai-differ'), left: box.left, right: box.right });
+      const line = toast.querySelector('.ai-toast'), box = toast.getBoundingClientRect(), record = toast.querySelector('.record-toast');
+      toasts.push({ record: record ? record.textContent : null, text: [...toast.querySelectorAll('.t-main, .t-err, .t-more')].map(x => x.textContent).join(''), ai: line ? line.textContent : null, differ: !!line && line.classList.contains('ai-differ'), left: box.left, right: box.right });
     }).observe(toast, { childList: true });
   });
 })();`;

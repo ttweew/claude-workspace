@@ -99,7 +99,7 @@
             <button id="lastCard" type="button" class="last-card" hidden>
                 <svg id="lastRing" class="ring-mini" viewBox="0 0 52 52" aria-hidden="true"></svg>
                 <span class="last-text"><strong id="lastTitle"></strong><small id="lastSub"></small></span>
-                <span class="last-week"><small>近 7 天</small><svg id="lastWeek" viewBox="0 0 76 10" role="img"></svg></span>
+                <span class="last-week"><small id="lastWeekText" aria-hidden="true">近 7 天</small><svg id="lastWeek" viewBox="0 0 76 10" role="img"></svg></span>
                 <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
             </button>
         </header>
@@ -160,7 +160,9 @@
                 <details class="plan-more">
                     <summary>怎麼排的、要做哪幾項</summary>
                     <ul id="planSteps" class="plan-steps"></ul>
-                    <p class="plan-note">照上一次做了幾下、做得好不好來排：做得不錯就多一點，錯誤多就先少做、把動作做好；沒有紀錄的用起步的下數；「目標」卡片設了目標的照你設的。換下一項時會留幾秒讓你換姿勢。</p>
+                    <!-- 做幾輪（12/24，js/analysis/plan.js）：輪和輪中間自動休息 1 分鐘，剩 10 秒時講下一項 -->
+                    <p class="plan-rounds"><label for="planRounds">做幾輪<small>同一個動作做兩組比一組有效；每輪中間休息 1 分鐘，剩 10 秒會叫你</small></label><select id="planRounds"></select></p>
+                    <p class="plan-note">照上次做了幾下、做得好不好、你說累不累來排：做得不錯就多一點，錯誤多就先少做、把動作做好；沒有紀錄的用起步的下數；設定裡設了目標的照你設的。換下一項時人一到位就開始數。</p>
                 </details>
                 <p id="planHint" class="plan-hint" role="status" hidden></p>
             </div>
@@ -427,6 +429,7 @@
                 <div class="rs-head">
                     <h2 id="rsName" tabindex="-1">深蹲</h2>
                     <p id="rsWhen"></p>
+                    <p id="rsWeek" class="rs-week" hidden></p>
                 </div>
                 <!-- AI 全自動、智慧課表（11/8 追加）：這次換過動作時，列出做了哪些動作、各幾下（每個動作各存成一次運動，下面是最後一個） -->
                 <p id="autoSummaryBox" class="rs-list" hidden></p>
@@ -514,6 +517,15 @@
         </div>
         <!-- 最下面固定兩顆：再做一組（按 #startBtn 開鏡頭，同一個動作）、完成（回首頁）；開鏡頭的進度、打不開的原因寫在上面那一行 -->
         <div class="rs-foot">
+            <!-- 還能再做幾下（12/24，js/ui/next-set.js）：剛做完才問；選了就寫下一組做幾下、休息倒數。倒數每秒在變，不給螢幕閱讀器唸 -->
+            <div id="rsNext" class="rs-next" hidden>
+                <div id="rsAsk" class="rs-ask" role="group" aria-labelledby="rsAskText"><p id="rsAskText"></p><div id="rsPicks" class="rs-picks"></div></div>
+                <div id="rsPlan" class="rs-plan" hidden>
+                    <p role="status"><strong id="rsPlanLine"></strong><small id="rsPlanWhy"></small></p>
+                    <p id="rsRest" class="rs-rest" aria-hidden="true"><small>休息</small><span id="rsRestTime"></span></p>
+                    <button id="rsRepick" type="button">重選</button>
+                </div>
+            </div>
             <p id="rsStatus" class="rs-status" role="status"></p>
             <button id="rsAgain" type="button" class="start-go">再做一組</button>
             <button id="rsDone" type="button" class="rs-done">完成</button>
@@ -677,7 +689,7 @@
             <div id="activity" hidden>
                 <div class="advice-card activity-card">
                     <p><strong id="activityTitle">AI 自動辨識動作</strong><span id="activityText" aria-live="polite"></span><span id="activitySure" aria-hidden="true"></span></p>
-                    <div class="advice-actions"><button id="activitySwitch" type="button" hidden></button></div>
+                    <div class="advice-actions"><button id="activitySwitch" type="button" hidden></button><button id="restSkip" type="button" hidden>跳過休息</button></div>
                 </div>
             </div>
             <!-- 實測模式（js/ui/test-bar.js）：主持人每一組選「這組要做的」，選了就倒數、自動錄製；做完按「這組做完」自動下載 JSON

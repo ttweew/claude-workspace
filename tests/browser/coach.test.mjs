@@ -52,7 +52,7 @@ test('AI 教練關著（預設）：總結最上面是固定建議、唸出來�
     const { context, page, read } = await session();
     assert.equal(read.hidden, false);
     assert.equal(read.source, '（固定建議）');
-    assert.deepEqual(read.lines, ['做得好：每一下都到位、沒有偵測到錯誤、節奏穩、和示範動作很像（相似 ' + read.lines[0].match(/相似 (\d+)%/)[1] + '%）。下次可以多做 2 下，或每一下放慢一點。']);
+    assert.deepEqual(read.lines, ['做得好：每一下都到位、沒有偵測到錯誤、節奏穩、和示範動作很像（相似 ' + read.lines[0].match(/相似 (\d+)%/)[1] + '%）。下次做 7 下。']);
     assert.deepEqual(read.said, ['教練建議：' + read.lines.join('')]);
     assert.deepEqual(read.prompts, []);
     assert.equal(read.status, '');

@@ -10,6 +10,7 @@ import { WORKOUTS } from './workouts.js';
 import { goalKind, goalText, validGoal } from './goal.js';
 import { errorRule, errorShort } from './form.js';
 import { judgedCount, kneesCount } from './session.js';
+import { SET_RANGE, amountOf, formOf, lastBest, nextTime, restText, savedEffort } from './sets.js';
 import { StepStart } from './plan-start.js';
 
 // 順序：站著的（深蹲）→ 趴著的（伏地挺身、棒式連著做，不用起來又趴下）→ 站著的（弓箭步）
@@ -17,18 +18,20 @@ export const PLAN_ORDER = ['squat', 'pushup', 'plank', 'lunge'];
 // 沒有紀錄時的起步：實測模式做對的一組是 10 下（10/20 受測者 A、B 都做得完）；伏地挺身比較吃力少 2 下；
 // 棒式用組員 10/25 提的目標（10、20、30、40 秒）裡第二個
 export const PLAN_START = { squat: 10, pushup: 8, plank: 20, lunge: 10 };
-// 課表每一項的範圍：四項連著做，單項不排太多（紀錄裡做過 50 下的人，課表也只排到 30 下）；
-// 棒式最少 10 秒：最後 5 秒要倒數，太短倒數講不完
-export const PLAN_RANGE = { reps: [3, 30], hold: [10, 120] };
+// 課表每一項的範圍：四項連著做，單項不排太多（紀錄裡做過 50 下的人，課表也只排到 30 下）
+export const PLAN_RANGE = SET_RANGE;
 // 換下一項之後人一到位就開始數（plan-start.js），所以卡片和語音都說「怎樣就開始」，不用等「開始」
 const START = { squat: '站好就開始', pushup: '趴好就開始', plank: '撐好就開始計時', lunge: '站好就開始' };
-// 做得好：八成以上到位、八成以上沒有錯誤（和教練建議「做得好」的說法一致）；一半以上有錯誤算要先把動作做好
-const GOOD = 0.8;
-const POOR = 0.5;
 // 弱點提醒看最近幾次、同一種錯誤加起來幾下才提醒（和教練建議一樣：只出現一下可能是偵測跳一下）
 const FOCUS_SESSIONS = 3;
 const FOCUS_MIN = 2;
-const PICKS_KEY = 'planPicks';
+const PICKS_KEY = 'planPicks', ROUNDS_KEY = 'planRounds';
+// 做幾輪（12/24，docs/benchmark.md 第 10 項）：一輪是勾選的動作各做一次。同一個動作做兩組比一組有效（ACSM 2026，docs/standards.md）；
+//   輪著做，不是同一個動作連做兩組：練腿的時候手在休息，總時間比較短
+export const PLAN_ROUNDS = [1, 2, 3];
+export const ROUND_REST = 60;       // 每一輪中間休息幾秒：手腳輪流練，已經有休息到
+const REST_SOON = 10;               // 剩幾秒時講下一項是什麼
+const REST_EARLY = 5;               // 最後幾秒就開始看：站好了、提早開始做的那一下也算
 
 const has = (obj, key) => !!obj && Object.prototype.hasOwnProperty.call(obj, key);
 const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
@@ -67,39 +70,31 @@ export function suggestStep(workoutId, history = [], goals = {}) {
     if (has(goals, workoutId) && validGoal(workoutId, goals[workoutId])) {
         return { workout: workoutId, goal: goals[workoutId], why: '照你設的目標', focus };
     }
-    const last = recent(workoutId, history)[0];
-    if (!last) return { workout: workoutId, goal: PLAN_START[workoutId], why: '還沒有紀錄，先從 ' + PLAN_START[workoutId] + unit + '開始', focus };
+    // 看上次運動那天做得最多的一組；多做幾下、少做幾下的規則在 sets.js（成績單寫的「下次做幾下」是同一個數字）
+    const found = lastBest(workoutId, history);
+    if (!found) return { workout: workoutId, goal: PLAN_START[workoutId], why: '還沒有紀錄，先從 ' + PLAN_START[workoutId] + unit + '開始', focus };
+    const last = found.best, done = amountOf(last), judged = judgedCount(last), form = formOf(last), effort = savedEffort(last);
+    const goal = clamp(nextTime(last), range), good = form === 'good';
+    const step = why => ({ workout: workoutId, goal, why, focus });
     if (hold) {
-        // 棒式看最久的一次（秒數無條件捨去，和畫面、總結一樣）；以 5 秒為一格，數字好記、倒數也整齊
-        const best = Math.floor(last.best);
-        // 面對手機、只計時的（12/23）沒判斷姿勢：全部都是就不知道撐得穩不穩，撐一樣久
-        const judged = judgedCount(last), steady = !!judged && last.clean === judged;
-        const step = Math.floor(best / 5) * 5;
-        const goal = clamp(steady ? step + 5 : step, range);
-        const head = '上次最久 ' + best + ' 秒';
-        if (!judged) return { workout: workoutId, goal, why: head + '，只計時、看不到姿勢；這次側身做，網站才能判斷', focus };
-        if (goal > best) return { workout: workoutId, goal, why: head + (steady && best >= range[0] ? '、撐得穩，這次 ' : '，這次試試 ') + goal + ' 秒', focus };
-        if (best >= range[1]) return { workout: workoutId, goal, why: head + (steady ? '、撐得穩' : '') + '；課表每一項最多 ' + range[1] + ' 秒', focus };
-        return { workout: workoutId, goal, why: head + '、姿勢有跑掉，這次 ' + goal + ' 秒、撐穩一點', focus };
+        const head = '上次最久 ' + done + ' 秒';
+        // 面對手機、只計時的（12/23）沒判斷姿勢：不知道撐得穩不穩，撐一樣久
+        if (!judged) return step(head + '，只計時、看不到姿勢；這次側身做，網站才能判斷');
+        if (goal > done) return step(head + (good && done >= range[0] ? (effort === 'easy' ? '、你說很輕鬆，這次 ' : '、撐得穩，這次 ') : '，這次試試 ') + goal + ' 秒');
+        if (done >= range[1]) return step(head + (good ? '、撐得穩' : '') + '；課表每一項最多 ' + range[1] + ' 秒');
+        return step(head + (good ? '、你說很累，這次 ' + goal + ' 秒就好' : '、姿勢有跑掉，這次 ' + goal + ' 秒、撐穩一點'));
     }
-    const done = last.count;
+    const head = '上次' + (found.sets > 1 ? '最多的一組 ' : ' ') + done + ' 下';
     // 只數次數的那幾下（12/14 正面也數）沒判斷姿勢，比例只算有判斷的；全部都是就不知道做得好不好，做一樣多
-    const judged = judgedCount(last);
-    if (!judged) return { workout: workoutId, goal: clamp(done, range), why: '上次 ' + done + ' 下都' + (kneesCount(last) ? '面對手機做；這次側身，才看得到蹲多深' : '只數次數、看不到姿勢；這次側身做，網站才能判斷'), focus };
+    if (!judged) return step(head + '都' + (kneesCount(last) ? '面對手機做；這次側身，才看得到蹲多深' : '只數次數、看不到姿勢；這次側身做，網站才能判斷'));
     const bad = judged - last.clean;
-    const good = last.clean / judged >= GOOD && last.good / judged >= GOOD;
-    const poor = last.clean / judged < POOR;
-    const more = Math.max(1, Math.round(done * 0.1));
-    const goal = clamp(good ? done + more : poor ? Math.round(done * 0.8) : done, range);
-    const head = '上次 ' + done + ' 下';
-    let why;
-    if (done > range[1]) why = head + '；課表每一項最多 ' + range[1] + ' 下';
-    else if (goal > done) why = good ? head + '、做得不錯，多 ' + (goal - done) + ' 下' : head + '，這次試試 ' + goal + ' 下';
-    else if (goal < done) why = head + '有 ' + bad + ' 下要注意，先少做幾下、把動作做好';
-    else if (good) why = head + '、做得不錯；課表每一項最多 ' + range[1] + ' 下';
-    else if (poor) why = head + '有 ' + bad + ' 下要注意，這次做一樣多、把動作做好';
-    else why = head + '，這次做一樣多、做得更好';
-    return { workout: workoutId, goal, why, focus };
+    if (done > range[1]) return step(head + '；課表每一項最多 ' + range[1] + ' 下');
+    if (goal > done) return step(good ? head + (effort === 'easy' ? '、你說還有力氣，多 ' : '、做得不錯，多 ') + (goal - done) + ' 下' : head + '，這次試試 ' + goal + ' 下');
+    if (goal < done) return step(head + '有 ' + bad + ' 下要注意，先少做幾下、把動作做好');
+    if (good && effort === 'hard') return step(head + '、你說快做到底了，這次一樣多就好');
+    if (good) return step(head + '、做得不錯；課表每一項最多 ' + range[1] + ' 下');
+    if (form === 'poor') return step(head + '有 ' + bad + ' 下要注意，這次做一樣多、把動作做好');
+    return step(head + '，這次做一樣多、做得更好');
 }
 
 // 整套課表：照固定的順序，只排勾選的動作（picks 裡不認得的不理）
@@ -125,6 +120,11 @@ export function stepSpeech(step, first) {
     return (first ? '課表開始：' : '下一個：') + stepText(step) + (first ? '' : '，' + START[step.workout]) + (rule && rule.speech ? '，記得' + rule.speech : '');
 }
 
+// 做完一輪：「第 1 輪完成，休息 1 分鐘」；休息剩 10 秒：「再 10 秒：深蹲 11 下，站好準備」
+const READY = { squat: '站好準備', pushup: '趴好準備', plank: '撐好準備', lunge: '站好準備' };
+export const restSpeech = step => '第 ' + (step.round - 1) + ' 輪完成，休息 ' + restText(step.rest);
+export const soonSpeech = step => '再 ' + REST_SOON + ' 秒：' + stepText(step) + '，' + READY[step.workout];
+
 // 勾選要做哪幾項（存在這台裝置上）：存的值可能被改過，只留課表裡有的動作；一項都沒有（或沒存過）就是四項都做
 export function loadPlanPicks() {
     try {
@@ -142,10 +142,35 @@ export function savePlanPicks(picks) {
     return list;
 }
 
-// 進行中的課表：現在第幾項、是不是在準備、做完了沒
+// 做幾輪（存在這台裝置上）
+export function loadPlanRounds() {
+    try {
+        const v = JSON.parse(localStorage.getItem(ROUNDS_KEY) || 'null');
+        return PLAN_ROUNDS.includes(v) ? v : 1;
+    } catch (err) {
+        return 1;
+    }
+}
+export function savePlanRounds(value) {
+    const rounds = PLAN_ROUNDS.includes(value) ? value : 1;
+    try { localStorage.setItem(ROUNDS_KEY, JSON.stringify(rounds)); } catch (err) { /* 不能存就這次有效 */ }
+    return rounds;
+}
+// 後面加「，做 2 輪」；一輪不寫
+export const roundsText = rounds => (rounds > 1 ? '，做 ' + rounds + ' 輪' : '');
+
+// 進行中的課表：現在第幾項、是不是在準備、是不是在休息、做完了沒
+//   做好幾輪時，steps 是全部排開的：每一項記第幾輪（round），第二輪以後的第一項先休息（rest 秒）
 export class PlanRun {
-    constructor(steps) {
-        this.steps = (Array.isArray(steps) ? steps : []).filter(Boolean);
+    constructor(steps, rounds = 1) {
+        const once = (Array.isArray(steps) ? steps : []).filter(Boolean);
+        this.rounds = PLAN_ROUNDS.includes(rounds) ? rounds : 1;
+        this.once = once;        // 一輪的項目（做完再做一次同一套用）
+        this.each = once.length;
+        this.steps = Array.from({ length: this.rounds }, (_, r) => once.map((s, i) => ({ ...s, round: r + 1, rest: r && !i ? ROUND_REST : 0 }))).flat();
+        this.line = planLine(once) + roundsText(this.rounds);
+        this.restEnd = 0;        // 休息到什麼時候（毫秒）；0 是沒在休息
+        this.called = '';        // 休息時講到哪了：''、'soon'（剩 10 秒）
         this.index = 0;
         this.start = null;       // 換到這一項之後人到位了沒（plan-start.js）；第一項不用看（和平常選好動作開鏡頭一樣）
         this.arrived = true;     // 到位了：卡片不用再寫「趴好就開始」
@@ -183,12 +208,44 @@ export class PlanRun {
         }
         this.start = new StepStart(this.steps[this.index - 1].workout, this.steps[this.index].workout, now);
         this.arrived = false;
+        this.restEnd = this.steps[this.index].rest ? now + this.steps[this.index].rest * 1000 : 0;
+        this.called = '';
         return this.steps[this.index];
+    }
+
+    // 還要休息幾秒（無條件進位；沒在休息是 0）
+    restLeft(now) {
+        return this.restEnd > now ? Math.ceil((this.restEnd - now) / 1000) : 0;
+    }
+
+    // 還在休息、人可以走開：不看站位、不數（最後 5 秒開始看，見 REST_EARLY）
+    resting(now) {
+        return this.restLeft(now) > REST_EARLY;
+    }
+
+    // 不休息了：按「跳過休息」、用講的，或已經開始做了
+    skipRest() {
+        if (!this.restEnd) return false;
+        this.restEnd = 0;
+        return true;
+    }
+
+    // 休息時要講的（每一格問一次，各講一次）：'soon' 剩 10 秒、'go' 休息完了；沒有是 null
+    restCall(now) {
+        if (!this.restEnd) return null;
+        const left = this.restLeft(now);
+        if (!left) {
+            this.restEnd = 0;
+            return 'go';
+        }
+        if (left > REST_SOON || this.called) return null;
+        this.called = 'soon';
+        return 'soon';
     }
 
     // 每一格：pose 是骨架處理的結果。回傳這一格要不要給計次看（換過去、人還沒站好時不看）
     counting(pose, now) {
-        return !this.start || this.start.update(pose, now);
+        return !this.resting(now) && (!this.start || this.start.update(pose, now));
     }
 
     // 剛做完的這一下算不算這一項的（換過去之後多做的那一下深蹲不算弓箭步）
@@ -203,10 +260,11 @@ export class PlanRun {
 
     // 鏡頭畫面上方卡片的字
     cardText(locked = false) {
-        const all = planLine(this.steps);
-        if (this.finished) return '課表完成：' + all + '；按「結束」看總結';
+        if (this.finished) return '課表完成：' + this.line + '；按「結束」看總結';
         const s = this.step;
-        const head = '第 ' + (this.index + 1) + '／' + this.steps.length + ' 項：';
+        // 休息：剩幾秒寫在次數框（每秒在變，寫在這裡螢幕閱讀器會一直唸）
+        if (this.restEnd) return '休息 ' + restText(s.rest) + '，接著第 ' + s.round + ' 輪：' + stepText(s);
+        const head = (this.rounds > 1 ? '第 ' + s.round + ' 輪' : '') + '第 ' + (this.index % this.each + 1) + '／' + this.each + ' 項：';
         if (this.waiting) return head + stepText(s) + '做到了；' + (locked ? '錄製中不能換下一項（先停止錄製）' : '馬上換下一項');
         if (!this.arrived) return head + stepText(s) + '，' + START[s.workout];
         const focus = focusText(s);

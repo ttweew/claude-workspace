@@ -6,6 +6,8 @@ import { judgedCount, frontCount, kneesCount } from './session.js';
 import { validGoal } from './goal.js';
 import { FRONT_HOLD_TEXT, KNEES_OK_TEXT, hasKnees } from './front-count.js';
 import { changed } from './progress.js';
+import { setNumber, lastWord } from './set-number.js';
+import { amountOf } from './sets.js';
 
 // 每一下在圓環上的一格：一個字母（存進運動紀錄用，以前的紀錄也畫得出圓環）
 //   g 做對、c 再改一點（有錯誤，或再低一點就到位）、s 太淺、f 只數次數（看不到姿勢）；棒式一次一格：g 做對、c 有錯誤、f 只計時
@@ -34,7 +36,7 @@ export function savedMarks(s) {
 export const savedScore = s => (Number.isInteger(s.score) && s.score >= 0 && s.score <= 100 ? s.score : null);
 
 // 大數字：計次是幾下，棒式是最久的一次撐多久（無條件捨去，和畫面上的秒數一樣）
-export const amount = s => (WORKOUTS[s.workout].kind === 'hold' ? Math.floor(s.best) : s.count);
+export const amount = amountOf;
 export function bigText(s) {
     return WORKOUTS[s.workout].kind === 'hold' ? { value: formatSeconds(s.best), unit: '' } : { value: String(s.count), unit: '下' };
 }
@@ -78,19 +80,30 @@ export function tiles(s, score, sway = null) {
     return out.slice(0, 3);
 }
 
-// 和以前比的一句話。earlier：這一次以前的全部紀錄（舊的在前面）
-//   record：是不是目前最好的一次（要有兩次以上的紀錄才說，只比過一次時「比上次多」就夠了）
+// 目前最多的一次是幾下（棒式最久幾秒）：要有兩次以上的紀錄才算數，只比過一次時「比上次多」就夠了；沒有是 null
+//   運動中破紀錄當場說（js/analysis/record.js）和成績單用同一個
+export function bestBefore(workoutId, earlier) {
+    const same = (Array.isArray(earlier) ? earlier : []).filter(x => x && x.workout === workoutId);
+    return same.length > 1 ? Math.max(...same.map(amount)) : null;
+}
+// 今天連著做的第幾組：「第 2 組」；第一組不寫
+export function setText(s, earlier) {
+    const n = setNumber(s, earlier);
+    return n > 1 ? '第 ' + n + ' 組' : '';
+}
+// 和以前比的一句話。earlier：這一次以前的全部紀錄（舊的在前面）；幾分鐘前剛做完的叫「上一組」（set-number.js）
+//   record：是不是目前最好的一次
 export function news(s, earlier) {
     const w = WORKOUTS[s.workout], hold = w.kind === 'hold', unit = hold ? ' 秒' : ' 下';
     const same = earlier.filter(x => x.workout === s.workout);
     if (!same.length) return { trend: 'first', record: false, text: '第一次做' + w.name + '，下次就有得比了' };
-    const last = same[same.length - 1], d = amount(s) - amount(last);
-    const record = same.length > 1 && amount(s) > Math.max(...same.map(amount));
-    if (d > 0) return { trend: 'up', record, text: (hold ? '比上次多撐 ' : '比上次多 ') + d + unit + (record ? '，是目前最' + (hold ? '久' : '多') + '的一次' : '') };
-    if (d < 0) return { trend: 'down', record: false, text: (hold ? '比上次少撐 ' : '比上次少 ') + -d + unit };
+    const last = same[same.length - 1], d = amount(s) - amount(last), word = lastWord(s, last), best = bestBefore(s.workout, earlier);
+    const record = best !== null && amount(s) > best;
+    if (d > 0) return { trend: 'up', record, text: '比' + word + (hold ? '多撐 ' : '多 ') + d + unit + (record ? '，是目前最' + (hold ? '久' : '多') + '的一次' : '') };
+    if (d < 0) return { trend: 'down', record: false, text: '比' + word + (hold ? '少撐 ' : '少 ') + -d + unit };
     // 一樣多的時候看分數：進步了要說出來。差不到 20 分可能只是誤差，不說（12/24，progress.js；以前多 3 分也寫進步）
     const [now, was] = [savedScore(s), savedScore(last)], up = now !== null && was !== null && changed('score', was, now) ? now - was : 0;
-    return { trend: up > 0 ? 'up' : 'same', record: false, text: (hold ? '和上次撐一樣久' : '和上次一樣 ' + s.count + ' 下') + (up > 0 ? '，分數多 ' + up + ' 分' : '') };
+    return { trend: up > 0 ? 'up' : 'same', record: false, text: '和' + word + (hold ? '撐一樣久' : '一樣 ' + s.count + ' 下') + (up > 0 ? '，分數多 ' + up + ' 分' : '') };
 }
 
 // 什麼時候做的：今天、昨天說人話，再久的寫日期；做了多久
@@ -103,13 +116,6 @@ export function whenText(ms, now = Date.now()) {
     if (days === 0) return '今天 ' + clock;
     if (days === 1) return '昨天 ' + clock;
     return (d.getFullYear() === n.getFullYear() ? '' : d.getFullYear() + ' 年 ') + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日（' + DAY[d.getDay()] + '）' + clock;
-}
-// 最近 7 天（今天在最後）哪幾天有運動：首頁「上次的成績」旁邊的七個小圓點。照裝置的日期算，一天做好幾次算一天
-export function activeDays(history, now = Date.now(), n = 7) {
-    const key = d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-    const done = new Set((Array.isArray(history) ? history : []).filter(s => s && Number.isFinite(s.date)).map(s => key(new Date(s.date))));
-    const today = new Date(now);
-    return Array.from({ length: n }, (_, i) => done.has(key(new Date(today.getFullYear(), today.getMonth(), today.getDate() - (n - 1 - i)))));
 }
 export function lastedText(minutes) {
     if (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes <= 0) return '';

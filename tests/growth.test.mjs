@@ -113,7 +113,7 @@ test('正面也數（12/14）：到位、沒有錯誤的比例只算側面數的
     assert.deepEqual(growthSeries(records, 'squat', 'clean').days.map(d => [d.label, d.value]), [['11/3', 50]]);
     assert.deepEqual(growthSeries(records, 'squat', 'count').days.map(d => [d.label, d.value]), [['11/3', 4], ['11/4', 3]]);
     // 和總結「和上次比」同一個算法：只做一組的那天一樣
-    assert.ok(compare(mixed, mixed).includes('到位比例 50%，和上次一樣'));
+    assert.ok(compare({ ...mixed, date: mixed.date + 86400000 }, mixed).includes('到位比例 50%，和上次一樣'));
     // 雲端讀回來的也一樣（格式第 2 版：有 front、全部正面的沒有角度）
     const back = records.map(s => fromCloud(cloudSession(s)));
     assert.deepEqual(back.map(s => [s.front, s.best]), [[2, 85], [3, undefined]]);

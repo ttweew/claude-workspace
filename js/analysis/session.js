@@ -10,6 +10,7 @@ import { repSeconds } from './reps.js';
 import { averagePhases, savedPhases, phasesText } from './phases.js';
 import { sidesOf } from './sides.js';
 import { rateChanged } from './progress.js';
+import { lastWord } from './set-number.js';
 
 const KEY = 'workoutHistory';
 const MAX = 50;
@@ -89,31 +90,31 @@ export function summarize(workoutId, items, startMs, endMs) {
     return s;
 }
 
-// 和上一次同一個動作比較：回傳幾句話（例如「比上次多 2 下」），第一次做回傳空陣列
+// 和前一次同一個動作比較：回傳幾句話（例如「比上次多 2 下」；幾分鐘前剛做完的寫「比上一組多 2 下」），第一次做回傳空陣列
 export function compare(s, previous) {
     if (!s || !previous) return [];
-    const out = [];
+    const out = [], word = lastWord(s, previous);
     const unit = WORKOUTS[s.workout].kind === 'hold' ? '次' : '下';
     if (WORKOUTS[s.workout].kind === 'hold') {
         const d = s.best - previous.best;
-        out.push(d > 0 ? '最久撐了 ' + formatSeconds(s.best) + '，比上次多 ' + d + ' 秒' : d < 0 ? '最久撐了 ' + formatSeconds(s.best) + '，比上次少 ' + -d + ' 秒' : '最久撐的秒數和上次一樣');
+        out.push(d > 0 ? '最久撐了 ' + formatSeconds(s.best) + '，比' + word + '多 ' + d + ' 秒' : d < 0 ? '最久撐了 ' + formatSeconds(s.best) + '，比' + word + '少 ' + -d + ' 秒' : '最久撐的秒數和' + word + '一樣');
     } else {
         const d = s.count - previous.count;
-        out.push(d > 0 ? '比上次多 ' + d + ' ' + unit : d < 0 ? '比上次少 ' + -d + ' ' + unit : '次數和上次一樣');
+        out.push(d > 0 ? '比' + word + '多 ' + d + ' ' + unit : d < 0 ? '比' + word + '少 ' + -d + ' ' + unit : '次數和' + word + '一樣');
         // 到位比例只算側面數的（正面數的沒有深度）；有一次全部是正面數的就不比
         if (judgedCount(s) && judgedCount(previous)) {
             const rate = x => Math.round(x.good / judgedCount(x) * 100);
             const r = rate(s), p = rate(previous);
             // 差距大過誤差才說進步（12/24，progress.js）：一組 10 下，多一兩下到位就差兩成
             const real = rateChanged({ k: previous.good, n: judgedCount(previous) }, { k: s.good, n: judgedCount(s) });
-            out.push('到位比例 ' + r + '%' + (!sameDepthRule(s.workout, s.date, previous.date) ? '（12/24 起要蹲到大腿平行才算，比較嚴，先不和上次比）' : r === p ? '，和上次一樣' : !real ? '（上次 ' + p + '%，差距還在誤差裡）' : r > p ? '，比上次進步 ' + (r - p) + '%' : '，比上次少 ' + (p - r) + '%'));
+            out.push('到位比例 ' + r + '%' + (!sameDepthRule(s.workout, s.date, previous.date) ? '（12/24 起要蹲到大腿平行才算，比較嚴，先不和上次比）' : r === p ? '，和' + word + '一樣' : !real ? '（' + word + ' ' + p + '%，差距還在誤差裡）' : r > p ? '，比' + word + '進步 ' + (r - p) + '%' : '，比' + word + '少 ' + (p - r) + '%'));
         }
     }
     // 沒有錯誤的比例也只算有判斷姿勢的
     if (judgedCount(s) && judgedCount(previous)) {
         const cleanRate = x => Math.round(x.clean / judgedCount(x) * 100);
         const c = cleanRate(s), pc = cleanRate(previous);
-        if (c !== pc) out.push('沒有錯誤的比例 ' + c + '%（上次 ' + pc + '%）');
+        if (c !== pc) out.push('沒有錯誤的比例 ' + c + '%（' + word + ' ' + pc + '%）');
     }
     return out;
 }

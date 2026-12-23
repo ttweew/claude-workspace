@@ -11,6 +11,7 @@ import { stabilityOf } from './stability.js';
 import { frontCount, kneesCount } from './session.js';
 import { savedPhases, FAST } from './phases.js';
 import { savedSides, compareSides } from './sides.js';
+import { SET_RANGE, amountOf, nextTime, savedEffort } from './sets.js';
 
 export const COACH = {
     MAX_LINES: 3,
@@ -34,8 +35,9 @@ const DEPTH_SHORT = { squat: '想像往後坐到椅子上，坐到大腿和地�
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 
 // s：這組的總結（session.js 的 summarize）；series：每一下的數字（rep-series.js）
+// best、sets：今天這個動作做得最多的一組、做了幾組（sets.js 的 lastBest）；「下次做幾下」照最多的那一組算，和智慧課表一樣。沒給就照這一組
 // 回傳 null（不是計次、計時的動作）或給教練看的數字
-export function coachFacts(s, series) {
+export function coachFacts(s, series, { best = s, sets = 1 } = {}) {
     if (!s || !isWorkout(s.workout) || !WORKOUTS[s.workout].kind) return null;
     const w = WORKOUTS[s.workout];
     const errors = Object.entries(s.errors && typeof s.errors === 'object' ? s.errors : {})
@@ -43,6 +45,7 @@ export function coachFacts(s, series) {
         .map(([id, n]) => ({ id, name: errorShort(id), count: n }))
         .sort((a, b) => b.count - a.count);
     const f = { workout: s.workout, name: w.name, kind: w.kind, count: s.count, clean: s.clean, errors };
+    f.next = { goal: nextTime(best), now: amountOf(best), sets, effort: savedEffort(best) };
     if (w.kind === 'hold') {
         // front：面對手機、只計時的那幾次（12/23），沒判斷姿勢
         Object.assign(f, { best: s.best, total: s.total, front: frontCount(s) });
@@ -166,13 +169,25 @@ export function topFix(f, items = []) {
     if (!f) return null;
     const first = points(f, items)[0];
     if (first) return { kind: 'fix', title: first.title, why: first.why };
-    if (f.kind === 'hold') {
-        return { kind: 'next', title: '多撐 5 秒', why: '最久撐了 ' + formatSeconds(f.best) + (f.count && f.clean === f.count ? '，每一次都沒有偵測到錯誤。' : '。') };
-    }
+    if (f.kind === 'hold') return { kind: 'next', title: nextStep(f), why: nextWhy(f) || '最久撐了 ' + formatSeconds(f.best) + (f.count && f.clean === f.count ? '，每一次都沒有偵測到錯誤。' : '。') };
     const total = Math.max(0, (f.count || 0) - (f.front || 0));
     if (total && f.good < total && DEPTH_CUE[f.workout]) return { kind: 'fix', title: depthPoint(f, total).title, why: depthPoint(f, total).why };
     const good = goodPoints(f);
-    return { kind: 'next', title: '多做 2 下', why: good.length ? '這組' + good.join('、') + '。' : '姿勢穩了再慢慢加。' };
+    return { kind: 'next', title: nextStep(f), why: nextWhy(f) || (good.length ? '這組' + good.join('、') + '。' : '姿勢穩了再慢慢加。') };
+}
+
+// 下次做幾下、撐幾秒（sets.js 的 nextTime，和智慧課表同一個數字）：「做 11 下」「撐到 30 秒」；不用加的寫「一樣做 10 下」
+//   今天做了好幾組：照最多的那一組算，寫清楚是第一組（後面幾組累了，本來就會少幾下）
+function nextStep(f) {
+    const { goal, now, sets } = f.next, more = goal > now, first = sets > 1 ? '第一組' : '';
+    return f.kind === 'hold' ? (more ? first + '撐到 ' : first + '一樣撐 ') + goal + ' 秒' : first + (more ? '做 ' : '一樣做 ') + goal + ' 下';
+}
+// 沒有叫人多做的原因：自己說快做到底了、已經做很多了；其他的情形是 ''
+function nextWhy(f) {
+    const { goal, now, effort } = f.next, hold = f.kind === 'hold';
+    if (goal > now) return '';
+    if (effort === 'hard') return hold ? '你說很累。留一點力氣就好，不用每次撐到沒力。' : '你說快做到底了。留 2～3 下的力氣就夠有效，不用每次做到沒力。';
+    return now >= SET_RANGE[f.kind][1] ? '一組' + (hold ? '撐 ' + now + ' 秒' : ' ' + now + ' 下') + '很多了，不用再加；每一' + (hold ? '次' : '下') + '一樣好更重要。' : '';
 }
 
 // 做得好的地方（計次的動作）
@@ -190,8 +205,8 @@ function goodPoints(f) {
 
 function praise(f) {
     if (f.kind === 'hold') {
-        return (f.count && f.clean === f.count ? '做得好：每一次都沒有偵測到錯誤。' : '') + '最久撐了 ' + formatSeconds(f.best) + '，下次試試多撐 5 秒。';
+        return (f.count && f.clean === f.count ? '做得好：每一次都沒有偵測到錯誤。' : '') + '最久撐了 ' + formatSeconds(f.best) + '，下次' + nextStep(f) + '。';
     }
     const good = goodPoints(f);
-    return (good.length ? '做得好：' + good.join('、') + '。' : '') + '下次可以多做 2 下，或每一下放慢一點。';
+    return (good.length ? '做得好：' + good.join('、') + '。' : '') + '下次' + nextStep(f) + '。';
 }

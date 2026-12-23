@@ -49,6 +49,13 @@
     color: var(--muted);
     font-size: 12px;
 }
+.last-week small {
+    font-size: 12px;
+    white-space: nowrap;
+}
+.last-week small.done {
+    color: var(--accent);
+}
 .last-week svg {
     display: block;
     width: 76px;
@@ -364,6 +371,38 @@
     display: block;
     margin: 0 0 0 28px;
     line-height: 1.5;
+}
+/* 做幾輪（12/24） */
+.plan-rounds {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 8px 0 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+}
+.plan-rounds label {
+    color: var(--text);
+    font-size: 16px;
+}
+.plan-rounds small {
+    display: block;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+.plan-rounds select {
+    flex: none;
+    min-width: 5.5em;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
 }
 .plan-note, .plan-hint {
     margin: 8px 0 0;

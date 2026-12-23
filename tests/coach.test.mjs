@@ -18,7 +18,7 @@ const good6 = () => squat(Array.from({ length: 6 }, () => [85, 2]));
 
 test('給教練看的數字：只有數字和動作名稱，沒有日期、時間、說出原因的數字；不認得的錯誤不算', () => {
     const f = squat([[85, 2, ['lean']], [85, 2, ['lean', 'constructor']], [85, 2], [85, 2], [85, 2]]);
-    assert.deepEqual(Object.keys(f).sort(), ['average', 'clean', 'close', 'count', 'errors', 'fatigue', 'front', 'good', 'kind', 'lowest', 'name', 'rhythm', 'shallow', 'similarity', 'stability', 'stalls', 'tempo', 'workout'].sort());
+    assert.deepEqual(Object.keys(f).sort(), ['average', 'clean', 'close', 'count', 'errors', 'fatigue', 'front', 'good', 'kind', 'lowest', 'name', 'next', 'rhythm', 'shallow', 'similarity', 'stability', 'stalls', 'tempo', 'workout'].sort());
     assert.equal(f.front, 0, '沒有正面數的是 0');
     assert.deepEqual(f.errors, [{ id: 'lean', name: '上身前傾', count: 2 }]);
     assert.equal(f.name, '深蹲');
@@ -48,9 +48,9 @@ test('固定句子：沒蹲到位、疲勞、節奏忽快忽慢、中途卡住�
 });
 
 test('固定句子：都做得好時說做得好的地方和下一步；棒式', () => {
-    assert.deepEqual(fixedAdvice(good6()), ['做得好：每一下都到位、沒有偵測到錯誤、節奏穩、和示範動作很像（相似 95%）。下次可以多做 2 下，或每一下放慢一點。']);
+    assert.deepEqual(fixedAdvice(good6()), ['做得好：每一下都到位、沒有偵測到錯誤、節奏穩、和示範動作很像（相似 95%）。下次做 7 下。']);
     const plank = coachFacts(summarize('plank', [{ seconds: 32.6, errors: ['sag'] }, { seconds: 20, errors: ['sag'] }], 0, 1), repSeries('plank', [{ seconds: 32.6, errors: ['sag'] }, { seconds: 20, errors: ['sag'] }]));
-    assert.deepEqual(fixedAdvice(plank), ['「塌腰」出現 2 次：腰塌下去了，收緊腹部。', '最久撐了 0:32，下次試試多撐 5 秒。']);
+    assert.deepEqual(fixedAdvice(plank), ['「塌腰」出現 2 次：腰塌下去了，收緊腹部。', '最久撐了 0:32，下次一樣撐 30 秒。']);
     assert.deepEqual(fixedAdvice(null), []);
 });
 
@@ -207,7 +207,7 @@ test('正面也數：全部是正面數的沒有角度（給 AI 教練的不送�
     const f = mixed([], 3);
     assert.deepEqual([f.count, f.front, f.good, f.clean, f.lowest, f.average], [3, 3, 0, 0, null, null]);
     const lines = fixedAdvice(f);
-    assert.deepEqual(lines, ['有 3 下看不到姿勢：側身對著手機、手腳都拍到，才能判斷有沒有到位、有沒有錯誤。', '下次可以多做 2 下，或每一下放慢一點。']);
+    assert.deepEqual(lines, ['有 3 下看不到姿勢：側身對著手機、手腳都拍到，才能判斷有沒有到位、有沒有錯誤。', '下次一樣做 3 下。']);
     const prompt = coachPrompt(f);
     assert.ok(!prompt.includes('最低角度') && !prompt.includes('null'), prompt);
     assert.ok(prompt.includes('"只數次數的（看不到姿勢）":3'), prompt);

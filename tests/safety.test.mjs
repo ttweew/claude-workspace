@@ -70,7 +70,7 @@ test('運動紀錄：欄位不對的那一筆不用，其他照常', () => {
     const prev = saveSession(good);
     assert.equal(prev.count, 1);
     assert.equal(JSON.parse(store.get('workoutHistory')).length, 3);
-    assert.deepEqual(compare(good, prev), ['次數和上次一樣', '到位比例 100%，和上次一樣']);
+    assert.deepEqual(compare({ ...good, date: prev.date + 86400000 }, prev), ['次數和上次一樣', '到位比例 100%，和上次一樣']);
     // 整個壞掉（不是 JSON、不是陣列）：當作沒有紀錄
     for (const raw of ['{', '"x"', '{"a":1}', 'null']) {
         store.set('workoutHistory', raw);
