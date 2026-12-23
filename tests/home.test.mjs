@@ -47,10 +47,11 @@ test('「用目前的動作開鏡頭」的按鈕（#startBtn）：選過動作�
     }
     assert.equal(startLook('squat', 'YOLO26n').text, '開始深蹲 · YOLO26n');
     assert.deepEqual(startLook('free', 'MediaPipe lite'), { place: 'free', text: FREE_TEXT });
-    // 「AI 全自動」開著（12/23）：自由模式會自己計次，不能寫「不計次」；選了動作的照舊
+    // 「AI 全自動」開著（12/23）：自由模式會自己計次，不能寫「不計次」
     assert.deepEqual(startLook('free', 'MediaPipe lite', true), { place: 'auto', text: AUTO_TEXT });
     assert.ok(!AUTO_TEXT.includes('不計次') && FREE_TEXT.includes('不計次'));
-    assert.deepEqual(startLook('squat', 'MediaPipe lite', true), startLook('squat', 'MediaPipe lite'));
+    // 剛做完深蹲也一樣寫「直接開始」：打開這個功能就是不想選動作
+    assert.deepEqual(startLook('squat', 'MediaPipe lite', true), { place: 'squat', text: AUTO_TEXT });
     // 認不得的代號（網址、存的資料被改過）：當作自由模式，不會拿去查物件
     for (const bad of ['constructor', 'toString', '', undefined, null, 42]) assert.equal(startLook(bad).place, 'free', String(bad));
 });

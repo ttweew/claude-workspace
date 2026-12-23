@@ -68,7 +68,7 @@ claude-workspace/
 │                       squat-depth.mjs 深蹲要蹲多深才算到位：三份有標深度的公開資料放在一起比、試算門檻（12/22，問老師用，見 public-data.md）、
 │                       xlsx.mjs 讀 Excel 檔的第一個工作表（不裝套件，ALEX-GYM-1 的評分表用）
 ├── tests/              自動測試（node --test tests/）
-├── docs/               文件（這份、資料格式、設計規劃、日後改進；YOLO 的校正和自己訓練：yolo-training.md；五份公開資料的總表、研究成果頁的出處：public-data.md；手機放哪裡、站多遠（用模擬的人走一遍）：phone-placement.md；AI 評分在真人身上準不準：score.md；公開資料集 EC3D：ec3d.md、Zenodo 深蹲：zenodo-squat.md、MM-Fit：mmfit.md、ALEX-GYM-1：alexgym.md、Mendeley：mendeley.md；AI 加真人資料：real-mix.md）
+├── docs/               文件（這份、資料格式、設計規劃、日後改進；YOLO 的校正和自己訓練：yolo-training.md；期末報告素材：final-report.md；五份公開資料的總表、研究成果頁的出處：public-data.md；手機放哪裡、站多遠（用模擬的人走一遍）：phone-placement.md；AI 評分在真人身上準不準：score.md；公開資料集 EC3D：ec3d.md、Zenodo 深蹲：zenodo-squat.md、MM-Fit：mmfit.md、ALEX-GYM-1：alexgym.md、Mendeley：mendeley.md；AI 加真人資料：real-mix.md）
 └── .github/workflows/  自動化：發布網站、每次推送時跑測試
 ```
 
@@ -344,7 +344,7 @@ npm test
 | `tests/score-card.test.mjs` | 成績單（12/22）：每一下的記號、圓環的格子、目標、三格數字、和以前比、時間怎麼寫、最近 7 天；被改過的紀錄當作沒有 |
 | `tests/depth-gauge.test.mjs` | 深度計（12/22）：圈和字跟著角度走、到位才變綠、棒式照目標、正面看屁股的高度；計次的結果和沒有深度計時一樣 |
 | `tests/placing.test.mjs` | 教人擺手機（12/22）：本來就站好的不出現、一步一步的順序、6 秒照他的、趴著的動作、手機斜了；手機的角度直拿橫拿都對；感測器要不要先問 |
-| `tests/results.test.mjs` | 研究成果頁（12/22）：長條、百分比和旁邊的幾分之幾一樣、最上面的合計是下面每一列加起來的、每個數字在 `docs/public-data.md` 都找得到、深度的圖沒有超出刻度、目錄沒有漏、外面的連結和授權；公開資料的報告照網站現在的模型寫 AI 用什麼訓練 |
+| `tests/results.test.mjs` | 研究成果頁（12/22）：長條、百分比和旁邊的幾分之幾一樣、最上面的合計是下面每一列加起來的、每個數字在 `docs/public-data.md` 都找得到、深度的圖沒有超出刻度、目錄沒有漏、外面的連結和授權；公開資料的報告照網站現在的模型寫 AI 用什麼訓練；慢的手機那一列、期末報告素材的數字和出處一樣（12/23） |
 | `tests/squat-depth.test.mjs` | 深蹲蹲多深的試算（12/22，`tools/squat-depth.mjs`）：四分之一、中位數、四分之三和 ALEX-GYM-1 的報告同一種算法，門檻「以下」含剛好等於，讀不到資料不當掉 |
 | `tests/empty-set.test.mjs` | 一下都沒數到（12/22）：照順序找第一個卡住的地方、寫的門檻和計次的一樣、太短不說、切到別的 App 的時間不算 |
 | `tests/share-card.test.mjs` | 成績圖卡（12/22）：數字和成績單一樣、進步才寫、骨架挑最好的一下、沒有深度就不畫長條；圖用哪一種方式送出去 |

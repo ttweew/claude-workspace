@@ -36,7 +36,12 @@ export const PRESS = {
 };
 export const SMOOTH_MS = 150;          // 去掉偵測跳動。照時間不照格數：手機比較慢（每秒 10 格）時，快的動作才不會被抹平
 export const KEEP_MS = 20000;          // 撐直的高度看最近 20 秒（和 front-count.js 一樣）
-export const MIN_SAMPLES = 15;         // 手撐在地上的格子還不到這麼多：先不數（每秒 30 格時約半秒）
+// 手撐在地上要看多久，才知道撐直有多高：照時間不照格數（12/23）
+//   以前是「15 格」，每秒 30 格時是半秒；手機慢到每秒 6 格時要 2.5 秒，第一下就漏掉（MM-Fit 65 組只有 36 組全對，都少 1 下）
+//   一格最多算 STEP_MS：中間沒看到人的時間不算進去。每秒 30 格時還是 15 格，結果一模一樣
+export const READY_MS = 480;
+const STEP_MS = 250;
+const MIN_SAMPLES = 3;                 // 再慢也要有這麼多格：只看一、兩格，偵測跳一下就會量錯
 export const MIN_REP_MS = 500;         // 太快的不算（偵測跳動），和角度計次一樣
 export const MAX_REP_MS = 12000;       // 太久的不算：中間多半是停下來休息、換姿勢
 export const LOST_MS = 3000;           // 看不到人這麼久：不知道中間發生什麼，進行中的那一下作廢
@@ -110,8 +115,10 @@ export class PressCounter {
     // 撐直的高度：手撐在地上那些格子的第 95 百分位；不夠時是 null
     // 只看撐在地上的格子：剛按「開始」時人還在手機旁邊，手臂在畫面上很長，會讓前幾下數不到
     fullHeight() {
-        const v = this.track.filter(x => x.floor).map(x => x.height).sort((a, b) => a - b);
-        return v.length < MIN_SAMPLES ? null : v[Math.min(v.length - 1, Math.floor(v.length * 0.95))];
+        const on = this.track.filter(x => x.floor);
+        if (on.length < MIN_SAMPLES || on.reduce((ms, x) => ms + x.step, 0) < READY_MS) return null;
+        const v = on.map(x => x.height).sort((a, b) => a - b);
+        return v[Math.min(v.length - 1, Math.floor(v.length * 0.95))];
     }
 
     // 這段時間（毫秒）手撐著不動、是肩膀在動嗎；量得到的格子太少時不知道（true：不擋）
@@ -150,7 +157,9 @@ export class PressCounter {
         this.recent.push({ ...now, t: timeMs });
         while (this.recent[0].t <= timeMs - SMOOTH_MS) this.recent.shift();
         const avg = key => mean(this.recent.map(r => r[key]));
-        const row = { t: timeMs, height: avg('height'), wrist: avg('wrist'), shoulder: avg('shoulder'), legs: now.legs, flat: now.flat };
+        // step：這一格代表多久（和上一格隔多久；第一格不知道，算每秒 30 格的）
+        const step = this.track.length ? Math.max(0, Math.min(STEP_MS, timeMs - this.track.at(-1).t)) : 33;
+        const row = { t: timeMs, step, height: avg('height'), wrist: avg('wrist'), shoulder: avg('shoulder'), legs: now.legs, flat: now.flat };
         // 這一格手是不是撐在地上（用這一格自己的高度當單位）
         row.floor = row.height > 0 && onFloor([row], row.height);
         this.track.push(row);

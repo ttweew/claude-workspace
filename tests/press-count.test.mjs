@@ -99,6 +99,20 @@ test('肩膀已經算過的那一下，手肘晚一點才伸直：肩膀沒有�
     assert.equal(c.dropped(750), true, '看得到的格子太少：不擋');
 });
 
+// 12/23 真人的錄影抽成每秒 6 格重數：以前要看滿 15 格（2.5 秒）才開始數，65 組只有 35 組全對，都少第一下
+test('手機慢也數得到第一下：撐好要看多久是照時間，不照格數；每秒 30 格時和以前一樣（15 格）', () => {
+    for (const fps of [30, 15, 10, 8, 6, 5]) {
+        const c = WORKOUTS.pushup.create();
+        feed(c, [[still({ yaw: 1 }), 0.8], ...times(5, [push({ yaw: 1 }), 2]), [still({ yaw: 1 }), 1]], { fps });
+        assert.equal(c.reps.length, 5, '每秒 ' + fps + ' 格');
+    }
+    const ready = fps => { const c = new PressCounter(); let n = 0, out; do out = c.update(demoLandmarks('pushup', 0, { yaw: 1 }), n++ * 1000 / fps); while (out.ratio === null && n < 99); return n; };
+    assert.deepEqual([30, 10, 6, 4].map(ready), [15, 6, 4, 3], '第幾格開始知道撐直有多高');
+    // 中間一直沒看到人：空著的時間不算進去（看到兩格、隔 1 秒，還不能開始數）
+    const c = new PressCounter(), at = t => c.update(demoLandmarks('pushup', 0, { yaw: 1 }), t).ratio;
+    assert.deepEqual([at(0), at(1000)], [null, null]);
+});
+
 test('正面、斜前面拍：每一下都數到，只有次數（沒有角度、深度、錯誤）；說明側身才看得到姿勢，不是警告', () => {
     for (const [name, frame] of [['正面', opts => push({ yaw: 1, ...opts })], ['斜前面', () => k => diagonal(push({ yaw: 0.35 })(k))]]) {
         const c = WORKOUTS.pushup.create();

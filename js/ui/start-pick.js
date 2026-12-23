@@ -9,8 +9,8 @@
 //   自由模式：最下面那一行小字「只看骨架」（按了直接開，模型用進階設定選的；首次打開沒選過動作時也是這樣，
 //   大按鈕要先選動作，第一眼就不會只看到一個「開始」而進了不計次的自由模式）
 // 選的是某個動作時，最下面另外一行小字（#freeBtn）可以改用自由模式（按了直接開，和以前一樣）
-// 「AI 全自動」打開時（12/23）：自由模式不是「不計次」，AI 認出動作就自己開始數。按鈕放到四個大按鈕下面、寫「直接開始」，
-// 打開這個功能的人不用再去最下面找一行寫著「不計次」的小字
+// 「AI 全自動」打開時（12/23）：不用選動作，AI 認出來就自己開始數、換動作也跟著換。四個大按鈕下面一律是「直接開始 · AI 認動作」，
+// 不管上次做的是哪一個（以前剛做完深蹲時寫「開始深蹲」，要到最下面找一行寫著「不計次」的小字）；最下面那一行收起來
 import { WORKOUTS, getWorkout, setWorkout, onWorkoutChange, formatSeconds } from '../analysis/workouts.js';
 
 export const PICKS = ['squat', 'pushup', 'plank', 'lunge'];
@@ -22,9 +22,10 @@ export const AUTO_TEXT = '直接開始 · AI 認動作';
 
 // 目前選的動作 → #startBtn 放哪裡、寫什麼（認不得的代號當作自由模式）
 // model：會用哪一個 AI（js/ui/model-pick.js 的 choiceLabel，例如「MediaPipe lite」）；空的就只寫「開始深蹲」
-// auto：「AI 全自動」開著
+// auto：「AI 全自動」開著（上次選的動作還是記著，大按鈕上照樣打勾）
 export function startLook(id, model, auto = false) {
-    if (!PICKS.includes(id)) return auto ? { place: 'auto', text: AUTO_TEXT } : { place: 'free', text: FREE_TEXT };
+    if (auto) return { place: PICKS.includes(id) ? id : 'auto', text: AUTO_TEXT };
+    if (!PICKS.includes(id)) return { place: 'free', text: FREE_TEXT };
     const name = '開始' + WORKOUTS[id].name;
     return { place: id, text: typeof model === 'string' && model ? name + ' · ' + model : name };
 }
@@ -78,9 +79,7 @@ export function setupStartPick({ grid, quick, freeLine, startBtn, freeBtn, model
         quick.hidden = look.place === 'free';
         // 主程式接手了：不用再留位置（js/ui/first-paint.js；以前改用自由模式後，四個大按鈕下面會留一塊空白）
         document.documentElement.classList.remove('has-pick');
-        freeBtn.hidden = look.place === 'free' || look.place === 'auto';
-        const free = autoOn ? AUTO_TEXT : FREE_TEXT;
-        if (freeBtn.textContent !== free) freeBtn.textContent = free;
+        freeBtn.hidden = look.place === 'free' || autoOn;
     }
     onWorkoutChange(render);
     render();
