@@ -357,3 +357,13 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - 真人（錄製檔不放進來）：`real_switch.mjs`（多做一下、從頭就做）→ `rs_sum.py`；`real_rest.mjs`（做完在休息會不會亂數）→ `rr_sum.py`；`still.mjs`、`feet.mjs`、`tall.mjs`：兩下之間停多久、腳有沒有動、站直時多高。
 - 12/23 實測那天（#201）：`host_exp/host.mjs <專案> <輸出資料夾>`（設定 → 三組 → 成績單 → 錄製檔 → 報表，每一步截圖）、`warn.mjs`（要重錄的黃字）。
 - `flake_exp/scroll.mjs <專案> <電腦慢幾倍> <次數>`：重播分析點一列以後幾毫秒捲到定位（12/23 修測試用的）。
+- 12/24 深蹲、棒式的標準照專業的來（#202，專案的 `docs/standards.md`）：`std_exp/` 放回 `$S/std_exp`、`deck_std/` 放回 `$S/deck_std`。
+  - `node std_exp/check1.mjs <新專案> $S <舊專案> <第幾份> <共幾份>`：Mendeley 588 個錄製檔，新、舊兩版的次數、秒數、角度、錯誤是不是一樣（分 4 份同時跑約 25 秒）。
+  - `node std_exp/levels.mjs <專案> <mendeley|other>`：四份公開資料每一下的膝蓋、大腿角度（文件和註解的數字）。
+  - `node std_exp/phone.mjs <專案>`：模擬的人蹲到平行，手機放四種高度、斜幾度，大腿和膝蓋各量差幾度。
+  - `node std_exp/loso3.mjs <專案>`：沒看過的人的 AI 評分（Mendeley 深蹲，約 40 秒）。`cmp_sc.mjs`、`flip2.mjs`：兩次分數一下一下比。
+  - `bash std_exp/retrain.sh <專案>`：重做認動作的資料表和兩個模型；`SKIP_ROWS=1` 只重新訓練。
+  - `bash std_exp/browser3.sh <專案> <名字>`：整套瀏覽器測試分三組同時跑（約 15 分鐘，不跑完整回歸）。
+  - `node std_exp/unused.mjs <檔案…>`：找引入了沒用到、用到沒引入的名字。
+  - `og21.mjs`＋`ogshot.mjs`：分享預覽圖的火柴人照 `demo.js` 重畫、截圖。`shot_*.mjs`：研究成果頁、首頁、成績單的截圖。
+  - `std_exp/map_202.py`、`deck_std/make.py`：進度地圖、簡報最後一頁的更新。
