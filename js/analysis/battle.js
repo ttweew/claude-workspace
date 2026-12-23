@@ -94,10 +94,15 @@ export function assignPlayers(people, prev = {}) {
 // 秒數：一律無條件捨去到 0.1 秒（畫面、總結、語音同一個數字）
 export const raceSeconds = ms => (Number.isFinite(ms) && ms >= 0 ? Math.floor(ms / 100) / 10 : 0);
 export const secondsText = ms => raceSeconds(ms).toFixed(1) + ' 秒';
+// 畫面中間的大字
+export const winText = side => (side === 'tie' ? '平手！' : SIDE_NAMES[side] + '贏！');
+// 連續比好幾場（12/23，舉手就能再比一次）：接在結果後面的比數；第一場不用寫
+export const tallyText = wins => (wins.left + wins.right < 2 ? '' : '。目前左邊贏 ' + wins.left + ' 場、右邊贏 ' + wins.right + ' 場');
 
 // 一場比賽
 //   每一格 update：分人 → 各自的骨架處理、計次 → 回傳這一格發生的事：
-//     { type: 'rep', side, n }（某一位多做了一下，n 是第幾下）、{ type: 'win', side, ms }（某一位先做到目標，ms 是從開始到做完幾毫秒）
+//     { type: 'rep', side, n }（某一位多做了一下，n 是第幾下）、{ type: 'win', side, ms }（某一位先做到目標，ms 是從開始到做完幾毫秒；
+//     兩位在同一格做到：side 是 'tie'，平手。12/23 以前一定算左邊贏，手機慢的時候一格 0.1 秒，實力差不多的兩個人會遇到）
 //   還沒開始（start 之前）：骨架照樣處理、計次照樣跑（站直不動時個人校正，和首頁一樣），只是不算數；start 時記下各自已經數了幾下，之後多的才算
 //   分出勝負後就不再數（比賽結束）
 // trackerOf、pipelineOf：測試時可以換成假的
@@ -151,27 +156,28 @@ export class Battle {
                 p.box = null;
             }
             p.processed = p.pipeline.process(person ? person.landmarks : null, nowMs, width, height);
-            if (this.winner) continue;
+            if (this.winner) continue;      // 上一格就分出勝負了
             p.tracker.update(p.processed, nowMs);
             if (this.startAt === null) continue;
             const count = p.tracker.items.length - p.base;
             if (count <= p.count) continue;
             p.count = count;
             events.push({ type: 'rep', side, n: count });
-            if (count >= this.target && p.doneAt === null) {
-                p.doneAt = nowMs;
-                if (!this.winner) {
-                    this.winner = side;
-                    events.push({ type: 'win', side, ms: nowMs - this.startAt });
-                }
-            }
+            if (count >= this.target) p.doneAt = nowMs;
+        }
+        // 兩位都看完這一格才決定誰贏
+        const done = this.winner ? [] : SIDES.filter(side => this.players[side].doneAt !== null);
+        if (done.length) {
+            this.winner = done.length === SIDES.length ? 'tie' : done[0];
+            events.push({ type: 'win', side: this.winner, ms: nowMs - this.startAt });
         }
         return events;
     }
 
-    // 比賽結果那一句：「左邊贏！10 下用了 23.4 秒；右邊做了 8 下」
+    // 比賽結果那一句：「左邊贏！10 下用了 23.4 秒；右邊做了 8 下」、「平手！兩位都用 23.4 秒做完 10 下」
     resultLine() {
         if (!this.winner) return '';
+        if (this.winner === 'tie') return '平手！兩位都用 ' + secondsText(this.players.left.doneAt - this.startAt) + '做完 ' + this.target + ' 下';
         const w = this.players[this.winner], other = this.winner === 'left' ? 'right' : 'left';
         return SIDE_NAMES[this.winner] + '贏！' + this.target + ' 下用了 ' + secondsText(w.doneAt - this.startAt) + '；'
             + SIDE_NAMES[other] + '做了 ' + this.players[other].count + ' 下';
