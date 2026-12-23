@@ -5,6 +5,8 @@ import { WORKOUTS, isWorkout, formatSeconds } from './workouts.js';
 import { errorShort, errorRule, whyText } from './form.js';
 import { sameDepthRule } from './squat.js';
 import { goalLine } from './goal.js';
+import { hasKnees } from './front-count.js';
+import { repSeconds } from './reps.js';
 
 const KEY = 'workoutHistory';
 const MAX = 50;
@@ -19,6 +21,9 @@ const isNum = v => typeof v === 'number' && Number.isFinite(v);
 //   「到位比例」「沒有錯誤的比例」都用這個當分母，不然正面做越多比例越低；舊的紀錄沒有 front，當作 0
 export const frontCount = s => (s && Number.isInteger(s.front) && s.front > 0 ? s.front : 0);
 export const judgedCount = s => s.count - frontCount(s);
+// 面對手機的那幾下裡，看了膝蓋有沒有內夾的（12/24，深蹲正對手機）；舊的紀錄、雲端的紀錄沒有，當作 0
+//   只存在這台裝置，不上傳雲端。不算進「沒有錯誤的比例」：只看了膝蓋，不知道蹲多深、上身有沒有太前傾
+export const kneesCount = s => (s && Number.isInteger(s.knees) && s.knees > 0 && s.knees <= frontCount(s) ? s.knees : 0);
 
 // workoutId：哪個動作；items：counter.reps（計次）或 counter.holds（棒式）；startMs、endMs：開始、結束的時間（Date.now()）
 // 沒有做任何一下（或撐不到一次）回傳 null
@@ -53,6 +58,8 @@ export function summarize(workoutId, items, startMs, endMs) {
         // 全部都是正面數的：沒有最低、平均的角度（best、average 不記）
         const angled = items.filter(r => !r.front);
         if (angled.length < items.length) s.front = items.length - angled.length;
+        const knees = items.filter(hasKnees).length;
+        if (knees) s.knees = knees;
         s.good = angled.filter(r => r.depth === 'good').length;
         s.close = angled.filter(r => r.depth === 'close').length;
         s.shallow = angled.filter(r => r.depth === 'shallow').length;
@@ -63,7 +70,7 @@ export function summarize(workoutId, items, startMs, endMs) {
         }
         // 每一下花幾秒（從彎下去到站起來）；中途停住的不算，每一下都停住的話只好全部算
         // 比的是四捨五入到 0.1 秒的數字（和每一下的表格一樣：表格寫 10 秒的那一下不算停住）
-        const durs = items.map(r => r.end - r.start);
+        const durs = items.map(repSeconds);
         const normal = durs.filter(d => Math.round(d * 10) / 10 <= PAUSE_REP);
         const use = normal.length ? normal : durs;
         s.tempo = Math.round(use.reduce((a, d) => a + d, 0) / use.length * 10) / 10;
@@ -141,9 +148,10 @@ export function describe(s) {
             + (front && front < s.count ? '；面對手機只計時的 ' + front + ' 次' : ''));
     } else {
         // 只數次數的那幾下（12/14 正面也數；12/22 伏地挺身看不到手肘時也是），另外寫；全部都是的話沒有深度、角度
-        const front = frontCount(s), judged = judgedCount(s);
+        //   正對手機看了膝蓋的（12/24）：不是只數次數，寫看得到膝蓋的是幾下
+        const front = frontCount(s), judged = judgedCount(s), knees = kneesCount(s);
         lines.push(w.name + ' ' + s.count + ' 下：' + [judged ? '到位 ' + s.good + '、再低一點 ' + s.close + '、太淺 ' + s.shallow : '',
-            front ? '只數次數的 ' + front + ' 下' : ''].filter(Boolean).join('；'));
+            !front ? '' : !knees ? '只數次數的 ' + front + ' 下' : '面對手機的 ' + front + ' 下' + (knees === front ? '只看膝蓋' : '，看得到膝蓋的 ' + knees + ' 下')].filter(Boolean).join('；'));
         // 相似度是 0～100 的數字才寫（10/24 安全複查：存的紀錄被改過時，以前會寫出「相似 [object Object]%」）
         const sim = s.similarity;
         lines.push((isNum(s.best) && isNum(s.average) ? lowestText(s) + '、平均 ' + s.average + '°，' : '') + '每下約 ' + s.tempo + ' 秒'
@@ -159,11 +167,11 @@ export function describe(s) {
     // 只寫認得的錯誤（舊版的代號、被改過的名字不寫；雲端上傳也一樣不收，見 js/cloud/sync.js）
     const errs = Object.entries(s.errors).filter(([id]) => errorRule(s.workout, id)).sort((a, b) => b[1] - a[1]);
     // 只數次數的那幾下沒判斷錯誤：全部都是就寫「看不到姿勢」，有判斷的寫「看得到姿勢的每一下」
-    const front = frontCount(s);
+    const front = frontCount(s), knees = kneesCount(s);
     lines.push(errs.length
         ? '要注意：' + errs.map(([id, n]) => errorName(id) + ' ' + n + ' ' + (w.kind === 'hold' ? '次' : '下')).join('、')
-        : front && front === s.count ? '看不到姿勢，沒有判斷錯誤'
-            : (front ? '看得到姿勢的' : '') + '每一' + (w.kind === 'hold' ? '次' : '下') + '都沒有偵測到錯誤');
+        : front && front === s.count ? (knees ? '膝蓋都沒有往內夾；側身才看得到蹲多深、上身有沒有太前傾' : '看不到姿勢，沒有判斷錯誤')
+            : (front ? '看得到姿勢的' : '') + '每一' + (w.kind === 'hold' ? '次' : '下') + '都沒有偵測到錯誤' + (knees ? '，面對手機的膝蓋也沒有往內夾' : ''));
     // 說出原因（10/19）：每種錯誤最嚴重的時候量到多少、門檻多少，實測時看得出是門檻太嚴還是真的做錯
     // 舊的紀錄沒有 peaks、被改過的不是數字：那一種就不寫
     const peaks = s.peaks && typeof s.peaks === 'object' ? s.peaks : {};
@@ -227,6 +235,7 @@ export function validSession(s) {
     if (!s.errors || typeof s.errors !== 'object' || Array.isArray(s.errors) || !Object.values(s.errors).every(isCount)) return false;
     // 正面也數（12/14；棒式 12/23 起）：front 有的話要是 1～count 的整數；到位＋再低一點＋太淺＋正面＝總下數；全部是正面數的沒有最低、平均的角度
     if (s.front !== undefined && !(isCount(s.front) && s.front > 0 && s.front <= s.count)) return false;
+    if (s.knees !== undefined && !kneesCount(s)) return false;     // 看了膝蓋的（12/24）：1～front 的整數
     const front = frontCount(s);
     if (WORKOUTS[s.workout].kind === 'hold') return isNum(s.best) && isNum(s.total) && s.clean <= s.count - front;
     if (![s.good, s.close, s.shallow].every(isCount) || s.good + s.close + s.shallow + front !== s.count || !isNum(s.tempo)) return false;

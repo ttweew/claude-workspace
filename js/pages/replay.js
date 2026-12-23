@@ -10,7 +10,7 @@ import { makeDemoRecording } from '../data/synth.js';
 import { setupLab3d } from '../ui/lab3d.js';
 import { downloadText } from '../data/recorder.js';
 import { DEPTH_TEXT, levelText } from '../analysis/squat.js';
-import { FRONT_WORKOUTS, FRONT_REP_TEXT, FRONT_HOLD_TEXT } from '../analysis/front-count.js';
+import { FRONT_WORKOUTS, FRONT_HOLD_TEXT, frontText } from '../analysis/front-count.js';
 import { WORKOUTS, isWorkout, formatSeconds } from '../analysis/workouts.js';
 import { summarize, describe, lowestText, autoList, AUTO_LIST_MAX } from '../analysis/session.js';
 import { repSeries } from '../analysis/rep-series.js';
@@ -179,7 +179,7 @@ function showAi(id, reps, judged) {
     // 只數次數的、身體沒拍清楚的那幾下 AI 沒判（judged[k] 是 null）：寫「只數次數，AI 沒判斷」「看不清楚姿勢，AI 沒判斷」
     explainList.replaceChildren(...(explain ? reps.map((r, k) => {
         const li = document.createElement('li');
-        li.textContent = '第 ' + r.n + ' ' + each + ' ' + (judged[k] ? judgeText(judged[k].ai.label) + '：' + (explainRep(id, r, judged[k].ai) || '—') : (r.front ? (WORKOUTS[id].kind === 'hold' ? FRONT_HOLD_TEXT : FRONT_REP_TEXT) : '看不清楚姿勢') + '，AI 沒判斷');
+        li.textContent = '第 ' + r.n + ' ' + each + ' ' + (judged[k] ? judgeText(judged[k].ai.label) + '：' + (explainRep(id, r, judged[k].ai) || '—') : (r.front ? (WORKOUTS[id].kind === 'hold' ? FRONT_HOLD_TEXT : frontText(r)) : '看不清楚姿勢') + '，AI 沒判斷');
         return li;
     }) : []));
     // 你這一下 vs 標準動作（11/12）：分數最差的那一下最低點那一格的骨架（和首頁的運動總結同一下）
@@ -519,7 +519,7 @@ function showSquats() {
     squatNote.textContent = (lateStart ? '錄製開始時已經在撐了：第 1 次只算錄到的秒數。' : '')
         + (earlyStop ? '停止錄製時還在撐：最後一次只算到停止錄製。' : '')
         + (lateStart || earlyStop ? '先按錄製、撐完起身再停止錄製，重播和首頁的總結才會一樣。' : '')
-        + w.hint + '。' + (frontOk ? '側面、斜側面拍時量角度、判斷姿勢；正面拍時只數次數（看' + (id === 'pushup' ? '肩膀離手' : '屁股') + '的高度），沒有角度、不判斷錯誤' : '只在側面、斜側面拍時計算')
+        + w.hint + '。' + (frontOk ? '側面、斜側面拍時量角度、判斷姿勢；' + (id === 'squat' ? '正對手機時看屁股的高度數次數、看膝蓋有沒有往內夾，沒有角度' : '正面拍時只數次數（看' + (id === 'pushup' ? '肩膀離手' : '屁股') + '的高度），沒有角度、不判斷錯誤') : '只在側面、斜側面拍時計算')
         + '；斜側面角度誤差約 10°，僅供參考。曲線圖上的虛線是每一下最低（棒式是開始）的時間點。';
     // 每一下的圖表：和首頁的運動總結同一套數字和畫法；下面的表格比較詳細，圖表就不再附表格
     const series = s ? repSeries(id, reps) : null;
@@ -548,7 +548,7 @@ function showSquats() {
             // 正面數的那一下（12/14）：沒有角度、深度（AI 也沒判）
             : [r.n, r.start.toFixed(1) + '～' + r.end.toFixed(1) + ' 秒', r.front ? '—' : Math.round(r.min) + '°',
                 // 深蹲沒到位的寫大腿還差幾度（判斷深度看的是大腿，不是前面那一欄的膝蓋角度）
-                r.front ? FRONT_REP_TEXT : depthText[r.depth] + (id === 'squat' && r.depth !== 'good' ? '（大腿' + levelText(r.level) + '）' : '') + (r.oblique ? '（斜側面）' : ''),
+                r.front ? frontText(r) : depthText[r.depth] + (id === 'squat' && r.depth !== 'good' ? '（大腿' + levelText(r.level) + '）' : '') + (r.oblique ? '（斜側面）' : ''),
                 r.similarity === null || r.similarity === undefined ? '—' : r.similarity + '%', ...(balanced ? [lowestBalance(r.bottom)] : []), errors];
         const errorsAt = cells.length - 1;
         // 正面數的那一下 AI 沒判（judged[k] 是 null）

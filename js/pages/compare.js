@@ -15,8 +15,8 @@ import { conditionsFor, subjectCode } from '../data/test-mode.js';
 import { labelReps } from '../data/labels.js';
 import { ANGLES } from '../analysis/angles.js';
 import { WORKOUTS, isWorkout, formatSeconds } from '../analysis/workouts.js';
-import { errorShort, unjudgedRules, errorRule } from '../analysis/form.js';
-import { PoseRecorder, buildFile, downloadBlob, downloadText } from '../data/recorder.js';
+import { errorShort, unjudgedRules, errorRule, canSee } from '../analysis/form.js';
+import { PoseRecorder, buildFile, downloadBlob, downloadText, recordedPoints } from '../data/recorder.js';
 import { drawChart } from '../ui/chart.js';
 import { CONNECTIONS } from '../ui/draw.js';
 import { isVisible } from '../skeleton/landmarks.js';
@@ -215,7 +215,8 @@ async function run() {
             const at = Math.round(i * 1000 / rate);
             for (const side of ['A', 'B']) {
                 const r = await detectOne(detectors[side], base + at);
-                frames[side].push({ t: at, raw: r.raw, world: r.world });
+                // 點先取到錄製檔的小數位數：下載的錄製檔拿去重播，數字和這一頁一樣（js/data/recorder.js）
+                frames[side].push({ t: at, raw: recordedPoints(r.raw), world: r.world });
                 ms[side].push(r.ms);
             }
             times.push(t);
@@ -363,8 +364,8 @@ function showResult() {
 let truths = [];
 const truthOptions = () => conditionsFor(result.workout).map(c => [c.id, c.name]);
 const isTruth = id => truthOptions().some(([value]) => value === id);
-// 這個模型判斷得了這種錯嗎：要看腳跟、腳尖的規則，沒有腳的模型（YOLO）判斷不了
-const judgedBy = key => id => { const rule = errorRule(result.workout, id); return !rule || !rule.feet || hasFeet(key); };
+// 這個模型、這一下判斷得了這種錯嗎：要看腳跟、腳尖的規則，沒有腳的模型（YOLO）判斷不了；拍的方向看不到的也不算（12/24，canSee）
+const judgedBy = key => (id, rep) => { const rule = errorRule(result.workout, id); return canSee(result.workout, id, rep) && (!rule || !rule.feet || hasFeet(key)); };
 function select(options, value, label) {
     const el = document.createElement('select');
     el.setAttribute('aria-label', label);
@@ -444,7 +445,7 @@ function showMetrics() {
         rows.push([side + '：' + shortName(result.keys[side]), String(tp), String(fn), String(fp), String(tn),
             percentText(s.precision), percentText(s.recall), percentText(s.accuracy), percentText(s.f1)]);
         if (r.missing) notes.push(side + ' 沒數到 ' + r.missing + unit + '，不算');
-        if (r.skipped) notes.push(side + ' 有 ' + r.skipped + unit + '的錯誤判斷不了（沒有腳跟、腳尖的點），不算');
+        if (r.skipped) notes.push(side + ' 有 ' + r.skipped + unit + '判斷不了（沒有腳跟、腳尖的點，或那個方向看不到），不算');
     }
     table($('metricTable'), ['模型', '抓到', '漏掉', '誤報', '沒事', '精確率', '召回率', '準確率', 'F1'], rows);
     const marked = truths.filter(Boolean).length;

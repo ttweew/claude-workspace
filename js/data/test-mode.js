@@ -29,12 +29,12 @@ export function cleanSubject(text) {
 }
 
 // 這個動作每一組可以選的：做對，或故意做其中一種錯誤；自由模式、不認得的動作沒有
-// { id（檔名用的代號：good 或錯誤代號）, name（按鈕上的字）, amount（做幾下或撐幾秒）, unit（下／秒） }
+// { id（檔名用的代號：good 或錯誤代號）, name（按鈕上的字）, amount（做幾下或撐幾秒）, unit（下／秒）, facing（要面對手機做，12/24；其他都是側面，沒有這一欄） }
 export function conditionsFor(workoutId) {
     if (!isWorkout(workoutId) || !WORKOUTS[workoutId].kind) return [];
     const plan = PLAN[WORKOUTS[workoutId].kind];
     return [{ id: 'good', name: '做對', amount: plan.good, unit: plan.unit }]
-        .concat(FORM_RULES[workoutId].map(r => ({ id: r.id, name: '故意' + (ACT.get(r.id) || r.short), amount: plan.error, unit: plan.unit })));
+        .concat(FORM_RULES[workoutId].map(r => ({ id: r.id, name: '故意' + (ACT.get(r.id) || r.short), amount: plan.error, unit: plan.unit, ...(r.front ? { facing: true } : {}) })));
 }
 
 export function conditionOf(workoutId, id) {

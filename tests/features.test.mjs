@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { heldMax, FeatureMeter, featureColumns } from '../js/analysis/features.js';
-import { FORM_RULES, FORM_HOLD, bendDegrees } from '../js/analysis/form.js';
+import { sideRules, FORM_HOLD, bendDegrees } from '../js/analysis/form.js';
 import { analyzeOne } from '../js/data/report-core.js';
 import { syntheticSubject } from './synthetic-sets.mjs';
 
@@ -65,7 +65,7 @@ test('資料表的欄位：每個動作的特徵；棒式不放撐了幾秒、�
     for (const id of ['free', 'constructor', '__proto__', 'toString', '']) assert.deepEqual(featureColumns(id), []);
     // 每條規則都有欄位、名字有單位
     for (const id of ['squat', 'pushup', 'lunge', 'plank']) {
-        for (const r of FORM_RULES[id]) assert.match(featureColumns(id).find(c => c.key === r.id).name, /（[°%]）$/);
+        for (const r of sideRules(id)) assert.match(featureColumns(id).find(c => c.key === r.id).name, /（[°%]）$/);
     }
     // 從每一下拿數字：被改壞的（不是數字）當成沒有
     const col = key => featureColumns('squat').find(c => c.key === key);
@@ -92,7 +92,7 @@ test('規則說這一下有錯 ⇔ 這個特徵 > 門檻（合成的四位受測
             // 下數對（棒式每組撐一次）
             assert.equal(r.items.length, r.kind === 'hold' ? 1 : r.info.amount, set.name);
             for (const [i, it] of r.items.entries()) {
-                for (const rule of FORM_RULES[r.info.workout]) {
+                for (const rule of sideRules(r.info.workout)) {
                     const f = it.features[rule.id];
                     const byRule = it.errors.includes(rule.id);
                     assert.equal(f !== null && f > rule.why.limit, byRule, set.name + ' 第 ' + (i + 1) + ' 下 ' + rule.id + '：' + f);

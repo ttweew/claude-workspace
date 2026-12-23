@@ -56,6 +56,10 @@ export function clearerAngle(pose, counter, joint) {
     return a !== null && a !== undefined ? a : pose.angles[other + '_' + joint] ?? null;
 }
 
+// 這一下花幾秒（12/24）：開始、結束的時間相減會多出很小的誤差（1.85 變成 1.8499999），剛好在四捨五入邊上時
+//   運動中寫 1.8 秒、重播寫 1.9 秒。先取到 0.01 毫秒（錄製檔的位數）再拿去用
+export const repSeconds = rep => Math.round((rep.end - rep.start) * 1e5) / 1e5;
+
 // config：{ up, down, good, close, metric(pose, counter), level?, aux(pose, counter)?, position(pose)?, shallowMs?, quick?, frontPrompt, decorate(rep)? }
 //   up：角度 ≥ 這個算伸直；down：≤ 這個才算有彎下去；good／close：判斷深度
 //   level：判斷深度改看別的 { of(pose, counter), top, good, close }（深蹲看大腿），有這個就不用 good／close

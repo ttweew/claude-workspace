@@ -1,15 +1,17 @@
 // 動作錯誤判斷：做動作時常見的錯誤，偵測到就把那段骨架標紅、畫面上方顯示紅字、用語音提醒
 //
-// 都是從側面看得出來的錯誤（網站要求側面拍）：
+// 從側面看得出來的錯誤（網站要求側面拍）：
 //   深蹲：上身太前傾、腳跟離地
 //   伏地挺身、棒式：腰塌下去、屁股太高（肩、髖、腳踝沒有一直線）
 //   弓箭步：上身前傾、前膝超過腳尖
-// 膝蓋內夾、左右不平衡這類要正面才看得到，側面拍做不到，先不判斷
+// 正對手機才看得到的（12/24）：
+//   深蹲：膝蓋往內夾（docs/knees.md）
 //
 // 為了不誤報：錯誤要持續 0.4 秒才顯示，恢復 0.6 秒才收起來（偵測跳一格不會閃）；
 // 只在動作進行中檢查（例如深蹲蹲下去時才看上身前傾，站直時不看）
 // 門檻依一般健身教學訂的，要請組員實際做做看再調整（docs/roadmap.md）
 
+import { hasKnees } from './front-count.js';
 import { P, isVisible, poseSide } from '../skeleton/landmarks.js';
 import { bodyTilt } from './reps.js';
 
@@ -174,6 +176,24 @@ export function kneePastToe(pose, side, facing) {
 //   12/23 模擬的人面對手機撐棒式，姿勢是對的，也會畫紅線說「屁股太高」「塌腰」；棒式一樣用這個決定計不計時（workouts.js）
 export const LINE_WIDE = 0.45;
 
+// 膝蓋往內夾（12/24，面對手機的深蹲）：兩膝的左右距離比兩腳踝窄幾成（0.15 是窄 15%；做對的膝蓋會往外開，是負數）
+//   只比左右，和手機放多高、人站多遠沒有關係；要正對手機才看得到，側面、斜側面回傳 null
+//   怎麼訂、考了多準：docs/knees.md（tools/knees.mjs 重算）
+//     故意內夾的（EC3D 4 位真人，投影成手機正面）23 下抓到 22 下；標「做對」的真人（Mendeley 正面的手機）568 下說錯 1 下；
+//     沒標對錯的一般人（MM-Fit，兩個模型）585 下都沒有報
+//   0.10 時 23 下全抓到，但是太淺的有三成、兩腳太寬的有兩三成也會說成內夾，標「做對」的說錯 763 下裡 2 → 7 下；等到明顯內夾才說，取 0.15
+// 捷徑：EC3D 是好幾台相機算的 3D 骨架，比手機準；還沒有「手機拍到真的有人內夾」的影片，等組員錄（實測模式「故意膝蓋內夾」）
+export const CAVE = 0.15;
+const FEET_APART = 0.2;   // 兩腳踝至少離肩寬的兩成：腳併在一起時，差一兩個像素比例就差很多，不看
+export function kneesIn(pose) {
+    if (!pose.view || pose.view.view !== 'front') return null;
+    if (!seen(pose, 'LEFT_SHOULDER', 'RIGHT_SHOULDER', 'LEFT_KNEE', 'RIGHT_KNEE', 'LEFT_ANKLE', 'RIGHT_ANKLE')) return null;
+    const gap = part => pt(pose, 'LEFT_' + part).x - pt(pose, 'RIGHT_' + part).x;
+    // 左右照肩膀的方向：膝蓋靠到交叉時是負的，不會又變回「很開」
+    const wide = gap('SHOULDER'), dir = Math.sign(wide) || 1, feet = dir * gap('ANKLE');
+    return feet > FEET_APART * Math.abs(wide) ? 1 - dir * gap('KNEE') / feet : null;
+}
+
 // 每一格先算好要用的數字，規則只要比門檻；phoneTilt：個人校正的手機傾斜角度
 // heel（腳跟往上移多少）要看前面的格子，由 FormChecker 的 HeelBase 填上；這裡先是 null
 export function measure(pose, phoneTilt = 0) {
@@ -196,6 +216,8 @@ export function measure(pose, phoneTilt = 0) {
         kneel: false,
         heel: null,
         kneePast: front ? kneePastToe(pose, front, facing) : null,
+        cave: kneesIn(pose),
+        low: false,     // 面對手機數的這一下，屁股下去了還沒回來（FormChecker.update 填上）
         front,
         knee: knees.length ? Math.min(...knees) : null,
         lying
@@ -205,6 +227,7 @@ export function measure(pose, phoneTilt = 0) {
 // 每個動作的規則：
 //   text：畫面上的紅字；speech：語音唸的（短一點）；short：每一下的提示裡的簡稱；parts：要標紅的部位
 //   active(m)：這個時候要不要檢查；bad(m)：是不是做錯了（數字算不出來時當作沒錯）
+//   front：面對手機才看得到的（12/24）：只在正面、屁股下去的時候檢查，記到只數次數的那一下（tracker.js）；AI 模型的特徵不放（features.js）
 //   feet：要看腳跟、腳尖（11/21）：用沒有這些點的模型（YOLO）時不判斷，畫面和總結寫出來（js/ai/models.js 的能力表）
 //   why：說出原因用（10/19）：label 量的是什麼、value(m) 換成人看得懂的數字（度或 %）、limit 門檻（同樣的單位）
 //     只用來顯示，判斷還是看 bad；value 和 bad 用同一個數字、只是換單位（tests/form.test.mjs 檢查兩邊一致）
@@ -237,7 +260,9 @@ export const FORM_RULES = {
           why: { label: '上身前傾', unit: '°', value: m => m.lean, limit: 50 } },
         // 提示 12/5 照教練影片改（docs/coach-notes.md）：本來寫「重心放在腳跟」；教練說重心在腳掌中間，太後面會往後倒
         { id: 'heel', short: '腳跟離地', text: '腳跟離地了，重心放在腳掌中間', speech: '腳跟踩穩', parts: ['foot'], feet: true, active: m => lt(m.knee, 150), bad: m => gt(m.heel, HEEL),
-          why: { label: '腳跟比站直時高', unit: '%', value: m => has(m.heel) ? m.heel * 100 : null, limit: HEEL * 100 } }
+          why: { label: '腳跟比站直時高', unit: '%', value: m => has(m.heel) ? m.heel * 100 : null, limit: HEEL * 100 } },
+        { id: 'cave', short: '膝蓋內夾', text: '膝蓋往內夾了，往腳尖的方向打開', speech: '膝蓋往外打開', parts: ['knees'], front: true, active: m => m.low, bad: m => gt(m.cave, CAVE),
+          why: { label: '兩膝比兩腳窄', unit: '%', value: m => has(m.cave) ? m.cave * 100 : null, limit: CAVE * 100 } }
     ],
     pushup: PLANK_RULES,
     plank: PLANK_RULES,
@@ -269,6 +294,20 @@ export function errorRule(workoutId, id) {
     return rules.find(r => r.id === id) || null;
 }
 
+// 側面看得到的錯誤：AI 只判斷側面拍的那一下，特徵、標記、訓練資料都用這一份
+//   面對手機才看得到的（front，12/24 膝蓋內夾）不放進去：多一欄、多一種標記，現在的模型就讀不懂；AI 也沒有這種例子可以學
+export const sideRules = workoutId => (Object.prototype.hasOwnProperty.call(FORM_RULES, workoutId) ? FORM_RULES[workoutId].filter(r => !r.front) : []);
+
+// 這一下看得到這種錯嗎（12/24）：面對手機的錯（膝蓋內夾）要正對手機、看了膝蓋的那一下；其他的錯要側面看得到姿勢的那一下
+//   id 是 'good'（這一下應該是做對的）時：至少看了一種才算數
+//   實測報表、模型對照用：看不到的不算漏掉，也不算「沒有說錯」
+export function canSee(workoutId, id, rep) {
+    const knees = hasKnees(rep), side = !!rep && rep.front !== true;
+    if (id === 'good') return side || knees;
+    const rule = errorRule(workoutId, id);
+    return !!rule && (rule.front ? knees : side);
+}
+
 // 用沒有腳跟、腳尖的模型時，這個動作哪些錯誤判斷不了（規則的 feet）：回傳簡稱的清單（例如 ['腳跟離地']）
 // 有腳的模型、或這個動作沒有要看腳的規則時回傳空陣列
 export function unjudgedRules(workoutId, feet) {
@@ -284,6 +323,7 @@ export function redPairs(parts, m) {
     for (const part of parts) {
         if (part === 'torso') { both('SHOULDER', 'HIP'); pairs.push([P.LEFT_SHOULDER, P.RIGHT_SHOULDER], [P.LEFT_HIP, P.RIGHT_HIP]); }
         else if (part === 'thigh') both('HIP', 'KNEE');
+        else if (part === 'knees') { both('HIP', 'KNEE'); both('KNEE', 'ANKLE'); }
         else if (part === 'foot') { both('ANKLE', 'HEEL'); both('HEEL', 'FOOT_INDEX'); both('ANKLE', 'FOOT_INDEX'); }
         else if (part === 'frontShank' && m.front) pairs.push([P[m.front + '_KNEE'], P[m.front + '_ANKLE']], [P[m.front + '_ANKLE'], P[m.front + '_FOOT_INDEX']]);
     }
@@ -317,15 +357,17 @@ export class FormChecker {
 
     // pose：pipeline.process 的結果（沒有人時為 null）
     // waitMs：錯誤要持續這麼久才開始顯示（至少 showMs）；Infinity 是不要顯示新的錯誤，已經顯示的照樣等改好才收起來
+    // low：面對手機數的這一下，屁股下去了還沒回來（front 的規則只在這時候檢查、顯示，不看 waitMs）
     // 回傳 { errors（現在顯示中的規則）, started（這一格剛出現的規則）, red（要標紅的連線）, m（量到的數字），
     //   bad（這一格真的做錯的規則，記到這一下用；和有沒有顯示無關）, values（這些錯誤現在的數字，說出原因用：規則代號 → 度或 %） }
-    update(pose, timeMs, waitMs = 0) {
+    update(pose, timeMs, waitMs = 0, low = false) {
         const out = { errors: [], started: [], red: [], m: null, bad: [], values: {} };
         if (!pose || !this.rules.length) {
             if (!pose) this.clear();
             return out;
         }
         const m = measure(pose, this.tilt);
+        m.low = low;
         if (this.heel) m.heel = this.heel.update(pose, m.side, timeMs);
         if (this.kneel) {
             m.kneel = this.kneel.update(m.kneelNow, timeMs);
@@ -341,7 +383,7 @@ export class FormChecker {
                 st.goodSince = null;
                 if (st.badSince === null) st.badSince = timeMs;
                 if (timeMs - st.badSince >= FORM_HOLD.showMs) st.on = true;
-                if (st.on && !st.shown && timeMs - st.badSince >= waitMs) {
+                if (st.on && !st.shown && timeMs - st.badSince >= (rule.front ? 0 : waitMs)) {
                     st.shown = true;
                     out.started.push(rule);
                 }

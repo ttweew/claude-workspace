@@ -14,14 +14,15 @@ export class SetWatch {
     }
     reset() {
         this.last = null;
-        // 各有多少毫秒：total 有在看、seen 有人、body 全身入鏡、posed 趴好（站著的動作一直算）、flat 趴好但是沒撐起來（棒式）、angled 側面或斜側面
-        this.ms = { total: 0, seen: 0, body: 0, posed: 0, flat: 0, angled: 0 };
+        // 各有多少毫秒：total 有在看、seen 有人、body 全身入鏡、posed 趴好（站著的動作一直算）、flat 趴好但是沒撐起來（棒式）、angled 側面或斜側面、square 正對手機
+        this.ms = { total: 0, seen: 0, body: 0, posed: 0, flat: 0, angled: 0, square: 0 };
         this.hints = new Map();     // 站位提示各出現多久
         this.low = null;            // 側面看到的角度：最彎、最直
         this.high = null;
     }
     // person：這一格有沒有人；hint：入鏡提示（framing.js）；view：拍攝方向；posed：趴好了沒；flat：趴平在地上（棒式）；value：計次看的那個角度（沒有是 null）
-    add({ person, hint = null, view = null, posed = true, flat = false, value = null }, now) {
+    // square：正對手機（12/24，front-count.js 的 facing：看得到膝蓋有沒有內夾）
+    add({ person, hint = null, view = null, posed = true, flat = false, value = null, square = false }, now) {
         const dt = this.last === null ? 0 : Math.max(0, Math.min(STEP_MS, now - this.last));
         this.last = now;
         this.ms.total += dt;
@@ -33,6 +34,7 @@ export class SetWatch {
         if (!posed) return;
         this.ms.posed += dt;
         if (flat) this.ms.flat += dt;
+        if (square) this.ms.square += dt;
         if (view !== 'side' && view !== 'oblique') return;
         this.ms.angled += dt;
         if (typeof value === 'number' && Number.isFinite(value)) {

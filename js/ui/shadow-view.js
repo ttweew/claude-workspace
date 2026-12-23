@@ -48,7 +48,9 @@ export function ghostFigure(workoutId, depth, points, width, height, facing) {
 
 const HEAD = 9;                    // 頭的半徑（示範動畫的單位）
 const LEG = 84, ARM = 57;          // 示範動畫站直時的腿長（腳踝到屁股）、撐直時肩膀離手多高：算 1 單位是幾像素
-const KNEES_OUT = 0.16;            // 深蹲：蹲到底時膝蓋往外多少（腿長的比例），從正面看膝蓋朝腳尖方向打開一點
+// 深蹲：蹲到底時膝蓋往外多少（腿長的比例），從正面看膝蓋朝腳尖方向打開
+//   12/24 從 0.16 改成真人的樣子：Mendeley 正對手機、標「做對」的 568 下，中間值 MediaPipe 0.12、YOLO 0.09
+const KNEES_OUT = 0.1;
 const LEAN = 0.13;                 // 深蹲：蹲到底時上身往前傾，從正面看短了這麼多（示範動畫也是）
 const ELBOWS_OUT = 0.35;           // 伏地挺身：最低點手肘往外多少（肩膀高度的比例）
 

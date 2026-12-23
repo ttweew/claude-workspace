@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, serve, open, script, rep, workout, summary } from './harness.mjs';
-import { FRONT_INFO, FRONT_REP_TEXT } from '../../js/analysis/front-count.js';
+import { FRONT_INFO, FRONT_REP_TEXT, KNEE_INFO, KNEES_OK_TEXT } from '../../js/analysis/front-count.js';
 import { makeDemoRecording } from '../../js/data/synth.js';
 
 // yaw 1：身體轉向鏡頭（tests/helpers.mjs 的 demoLandmarks，網站判成正面）
@@ -39,9 +39,9 @@ test.after(async () => {
     await site.close();
 });
 
-test('深蹲：側面 2 下、正面 3 下都數到；正面的只數次數（提示、講的話、總結、表格、AI 都分開寫）', async () => {
+test('深蹲：側面 2 下、正面 3 下都數到；正面的只看膝蓋，沒有深度（提示、講的話、總結、表格、AI 都分開寫）', async () => {
     const { context, page } = await open(browser, SQUAT);
-    // 狀態列出現過的字（正面時寫「這個方向只數次數…」，不是要使用者調整的黃色橫幅）
+    // 狀態列出現過的字（正面時寫「正對手機看膝蓋，側身看蹲多深」，不是要使用者調整的黃色橫幅）
     await context.addInitScript(() => {
         const seen = window.__status = [];
         document.addEventListener('DOMContentLoaded', () => {
@@ -51,12 +51,12 @@ test('深蹲：側面 2 下、正面 3 下都數到；正面的只數次數（�
     });
     await workout(page, site.base, 'squat', () => document.getElementById('hudReps').textContent === '5');
     assert.deepEqual(page.errors, []);
-    // 每一下的提示：前 2 下有角度、深度；後 3 下寫「只數次數」、沒有 AI 那一行
+    // 每一下的提示：前 2 下有角度、深度；後 3 下寫膝蓋沒有內夾（12/24 以前寫「只數次數」）、沒有 AI 那一行
     const toasts = await page.evaluate(() => window.__toasts);
     const texts = toasts.map(t => t.text);
     assert.equal(texts.length, 5, texts.join('｜'));
     texts.slice(0, 2).forEach((t, i) => assert.match(t, new RegExp('^第 ' + (i + 1) + ' 下 · (蹲到位|再低 \\d+°)'), t));
-    assert.deepEqual(texts.slice(2), [3, 4, 5].map(n => '第 ' + n + ' 下 · ' + FRONT_REP_TEXT));
+    assert.deepEqual(texts.slice(2), [3, 4, 5].map(n => '第 ' + n + ' 下 · ' + KNEES_OK_TEXT));
     assert.ok(toasts.slice(0, 2).every(t => t.ai), '側面數的有 AI 判斷');
     assert.ok(toasts.slice(2).every(t => t.ai === null), '正面數的 AI 沒判斷');
     // 講的話：第 5 下是正面數的，只說「5 下」，不說「很好」
@@ -65,10 +65,10 @@ test('深蹲：側面 2 下、正面 3 下都數到；正面的只數次數（�
     assert.ok(!said.some(s => s.startsWith('5 下，')), said.join('｜'));
     // 狀態列：正面時寫說明（不是警告）
     const status = await page.evaluate(() => window.__status);
-    assert.ok(status.some(([text, kind]) => text === FRONT_INFO && kind === ''), JSON.stringify(status.slice(-5)));
+    assert.ok(status.some(([text, kind]) => text === KNEE_INFO && kind === ''), JSON.stringify(status.slice(-5)));
     // 總結：正面數的另外寫；每一下的表格只有側面數的 2 下（沒有角度的畫不出來）
     const s = await summary(page);
-    assert.match(s.lines[0], /^深蹲 5 下：到位 \d+、再低一點 \d+、太淺 \d+；只數次數的 3 下$/);
+    assert.match(s.lines[0], /^深蹲 5 下：到位 \d+、再低一點 \d+、太淺 \d+；面對手機的 3 下只看膝蓋$/);
     assert.equal(s.rows.length, 2);
     assert.match(s.ai, /；看不清楚姿勢的 3 下沒判斷/);
     // 運動紀錄：存下來的有 front，看得懂（validSession）
@@ -115,18 +115,18 @@ test('伏地挺身（12/22）：面對手機做也數得到（只數次數，不
     await context.close();
 });
 
-test('重播分析：正面拍的深蹲（示範資料，拍攝角度 85°）只數次數：表格沒有角度、寫「只數次數」，AI 沒判；說明寫正面拍只數次數', async () => {
+test('重播分析：正面拍的深蹲（示範資料，拍攝角度 85°）：表格沒有角度、寫膝蓋沒有內夾，AI 沒判；說明寫正對手機看得到什麼', async () => {
     const rec = makeDemoRecording({ yaw: 85 });
     const { context, page } = await open(browser, []);
     await page.goto(site.base + 'replay.html?workout=squat');
     await page.setInputFiles('#fileInput', { name: 'front_squat.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(rec)) });
     await page.waitForFunction(() => !document.getElementById('squatCard').hidden && document.getElementById('squatTable').rows.length > 1, null, { timeout: 60000 });
-    assert.match(await page.textContent('#squatSummary'), /^深蹲 4 下：只數次數的 4 下。/);
-    assert.match(await page.textContent('#squatNote'), /正面拍時只數次數/);
+    assert.match(await page.textContent('#squatSummary'), /^深蹲 4 下：面對手機的 4 下只看膝蓋。/);
+    assert.match(await page.textContent('#squatNote'), /正對手機時看屁股的高度數次數、看膝蓋有沒有往內夾，沒有角度/);
     const rows = await page.evaluate(() => [...document.querySelectorAll('#squatTable tbody tr')].map(tr => [...tr.children].map(td => td.textContent)));
     assert.equal(rows.length, 4);
     for (const r of rows) {
-        assert.deepEqual([r[2], r[3]], ['—', FRONT_REP_TEXT]);
+        assert.deepEqual([r[2], r[3]], ['—', KNEES_OK_TEXT]);
         assert.deepEqual(r.slice(-2), ['—', '—'], 'AI 評分、AI 判斷都沒有');
     }
     assert.equal(await page.evaluate(() => document.getElementById('aiBox').hidden), true, '全部是正面數的：沒有 AI 判斷那一句');

@@ -45,13 +45,14 @@ function body({ hip, lean, ankles, wrists, knees, feet, elbow = [-1, -0.3, 0] })
 const both = f => Object.fromEntries(SIDES.map(([k, s]) => [k, f(s, k)]));
 
 // ---------- 姿勢 ----------
-// 深蹲：knee 膝蓋真正的角度；lean 上身前傾；heel 腳跟離地幾公尺。小腿、上身前傾照真人的比例（js/data/synth.js）
-export function squat({ knee = 176, lean = null, heel = 0 } = {}) {
+// 深蹲：knee 膝蓋真正的角度；lean 上身前傾；heel 腳跟離地幾公尺；cave 兩個膝蓋各往內幾公尺（12/24，站著時兩膝比兩腳寬 4 公分）。
+//   小腿、上身前傾照真人的比例（js/data/synth.js）
+export function squat({ knee = 176, lean = null, heel = 0, cave = 0 } = {}) {
     const flex = 180 - knee, shank = rad(flex * 0.26), a = BONE.ankle + heel;
     const k = [Math.sin(shank) * BONE.shank, a + Math.cos(shank) * BONE.shank], th = shank - rad(flex);
     const hip = [k[0] + Math.sin(th) * BONE.thigh, k[1] + Math.cos(th) * BONE.thigh, 0], tilt = lean ?? Math.min(40, flex * 0.36);
     const neck = [hip[0] + Math.sin(rad(tilt)) * BONE.torso, hip[1] + Math.cos(rad(tilt)) * BONE.torso], arm = rad(Math.min(88, flex * 1.1));
-    return body({ hip, lean: tilt, ankles: both(s => [0, a, s * 0.13]), knees: both(s => [k[0], k[1], s * 0.15]),
+    return body({ hip, lean: tilt, ankles: both(s => [0, a, s * 0.13]), knees: both(s => [k[0], k[1], s * (0.15 - cave)]),
         wrists: both(s => [neck[0] + Math.sin(arm) * 0.54, neck[1] - Math.cos(arm) * 0.54, s * 0.16]),
         feet: both(s => [[-0.05, 0.03 + heel, s * 0.13], [0.14, 0.02, s * 0.16]]) });
 }
@@ -173,7 +174,7 @@ const REPS = {
     squat: (i, mistake) => u => {
         // 蹲到大腿和地面平行（膝蓋約 58°，大腿差 1° 上下），網站才算到位
         const h = hump(u), deep = 58 + 5 * vary(i), knee = lerp(172 + 4 * vary(i + 5), deep, h);
-        return squat({ knee, lean: mistake === 'lean' ? (180 - deep) * h * 0.58 : null, heel: mistake === 'heel' ? 0.08 * h : 0 });
+        return squat({ knee, lean: mistake === 'lean' ? (180 - deep) * h * 0.58 : null, heel: mistake === 'heel' ? 0.08 * h : 0, cave: mistake === 'cave' ? 0.07 * h : 0 });
     },
     lunge: (i, mistake) => u => {
         const h = hump(u);

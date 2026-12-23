@@ -6,7 +6,7 @@
 import MODELS from './ai-model.js';
 import { predictModel } from './forest.js';
 import { itemFeatures } from './features.js';
-import { errorRule, errorShort, FORM_RULES } from './form.js';
+import { errorRule, errorShort, sideRules } from './form.js';
 import { isWorkout, WORKOUTS, PUSHUP_CONFIG, LUNGE_CONFIG } from './workouts.js';
 import { SQUAT_CONFIG } from './squat.js';
 import { depthScale, depthValue } from './reps.js';
@@ -67,8 +67,8 @@ export function hasAiModel(workoutId) {
 //   （做對、上身前傾都一樣，墊腳跟的那幾下一樣判成做對），多一個模型沒有用，所以改成把「這幾下沒判斷」寫出來
 // 回傳這一下判斷不了的錯誤代號（照規則的順序，例如 ['heel']）；腳的數字都有、這個動作沒有要看腳的錯、沒有模型時是空陣列
 export function blindErrors(workoutId, features) {
-    if (!hasAiModel(workoutId) || !Object.prototype.hasOwnProperty.call(FORM_RULES, workoutId)) return [];
-    return FORM_RULES[workoutId].filter(r => r.feet).map(r => r.id).filter(id => !measured(features, id));
+    if (!hasAiModel(workoutId)) return [];
+    return sideRules(workoutId).filter(r => r.feet).map(r => r.id).filter(id => !measured(features, id));
 }
 
 // 這一下有沒有量到這種錯誤的數字（代號就是特徵的名字，見 features.js）
@@ -124,7 +124,7 @@ export function seenInTraining(subject, synthetic) {
 export function judgeRep(workoutId, rep) {
     if (!hasAiModel(workoutId) || (rep && rep.front)) return null;
     const features = itemFeatures(workoutId, rep);
-    if (!FORM_RULES[workoutId].some(r => measured(features, r.id))) return null;
+    if (!sideRules(workoutId).some(r => measured(features, r.id))) return null;
     return { ai: aiJudgeFeatures(workoutId, features, rep && rep.family), rule: ruleJudge(workoutId, rep && rep.errors, features) };
 }
 
@@ -165,7 +165,7 @@ function blindNote(workoutId, reps, judged, unit) {
     const blind = j => (j && j.ai && Array.isArray(j.ai.blind) ? j.ai.blind : []);
     const which = judged.map((j, i) => (blind(j).length ? i : -1)).filter(i => i >= 0);
     if (!which.length) return '';
-    const kinds = FORM_RULES[workoutId].filter(r => which.some(i => blind(judged[i]).includes(r.id))).map(r => r.short);
+    const kinds = sideRules(workoutId).filter(r => which.some(i => blind(judged[i]).includes(r.id))).map(r => r.short);
     const who = which.length === judged.length ? (judged.length === 1 ? '這一' + unit : '每一' + unit + '都')
         : '第 ' + which.map(i => reps[i].n).join('、') + ' ' + unit;
     return '；' + who + '量不到腳跟、腳尖，沒判斷「' + kinds.join('」「') + '」';

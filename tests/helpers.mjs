@@ -70,7 +70,9 @@ export function demoLandmarks(id, depth, { yaw = 0 } = {}) {
     const lm = Array.from({ length: 33 }, () => ({ ...norm(pose.head), z: 0, visibility: 0.99 }));
     const set = (name, p, dx = 0, vis = 0.99) => { const n = norm(p); lm[P[name]] = { x: n.x + dx, y: n.y, z: 0, visibility: vis }; };
     // 身體轉向鏡頭：右側（遠的那側）往畫面左邊移，肩寬、髖寬變大
-    const spread = yaw * 0.12;
+    //   12/24 從 0.12 改成 0.16：正面（yaw 1）時肩膀寬是腿長的 0.46 倍，和真人正對手機的 0.48 差不多；
+    //   0.12 時剛好在「有沒有正對手機」的門檻（0.34）上，結果會一下有、一下沒有
+    const spread = yaw * 0.16;
     for (const side of ['LEFT', 'RIGHT']) {
         const dx = side === 'RIGHT' ? -spread : 0;
         const key = k => pts[(side === 'LEFT' ? 'L_' : 'R_') + k] || pts[k];

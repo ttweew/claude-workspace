@@ -25,7 +25,7 @@ import { rulePrediction, fitSimilarity, similarityPrediction, score, addScores, 
 import { curveLines } from './curve.mjs';
 import { trainModel, predictModel, featureUse } from '../js/analysis/forest.js';
 import { featureColumns } from '../js/analysis/features.js';
-import { FORM_RULES } from '../js/analysis/form.js';
+import { sideRules } from '../js/analysis/form.js';
 import { WORKOUTS } from '../js/analysis/workouts.js';
 import { WORKOUT_ORDER } from '../js/data/test-report.js';
 
@@ -37,7 +37,7 @@ export function compareOne(workout, train, test, options = {}) {
     const tr = train.filter(r => r.workout === workout), te = test.filter(r => r.workout === workout);
     const model = trainModel(workout, tr, options);
     const threshold = fitSimilarity(tr);
-    const limits = FORM_RULES[workout].map(rule => ({ id: rule.id, rule: rule.why.limit, unit: rule.why.unit, learned: learnedLimit(model, tr, rule.id) }));
+    const limits = sideRules(workout).map(rule => ({ id: rule.id, rule: rule.why.limit, unit: rule.why.unit, learned: learnedLimit(model, tr, rule.id) }));
     return {
         workout, model, threshold, limits, train: tr.length, test: te.length,
         forest: score(te, te.map(r => predictModel(model, r.features).label)),
@@ -149,7 +149,7 @@ export function realSources(realRows) {
 
 // 選 YOLO 時用的模型要學的火柴人（12/23）：要看腳的錯（form.js 標 feet 的規則）YOLO 量不到，那幾組不學；其他的把腳的數字拿掉
 export function withoutFeet(rows) {
-    const feet = w => (Object.prototype.hasOwnProperty.call(FORM_RULES, w) ? FORM_RULES[w].filter(r => r.feet).map(r => r.id) : []);
+    const feet = w => sideRules(w).filter(r => r.feet).map(r => r.id);
     return rows.filter(r => !feet(r.workout).includes(r.condition))
         .map(r => ({ ...r, features: { ...r.features, ...Object.fromEntries(feet(r.workout).map(id => [id, null])) } }));
 }

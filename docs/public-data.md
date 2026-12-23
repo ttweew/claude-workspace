@@ -28,6 +28,7 @@ node tools/mmfit.mjs datasets/mmfit/labels datasets/mmfit/rec --out datasets/mmf
 node tools/mmfit.mjs datasets/mmfit/labels datasets/mmfit/rec --exercise squats --out datasets/mmfit/squats.md
 node tools/mmfit.mjs datasets/mmfit/labels datasets/mmfit/rec --exercise lunges --out datasets/mmfit/lunges.md
 node tools/mendeley.mjs datasets/mendeley/rec --out datasets/mendeley/report.md
+node tools/knees.mjs datasets --out datasets/knees.md
 ```
 
 改了計次、判斷錯誤的規則以後，要全部重跑一次，這份和研究成果頁一起改。
@@ -56,7 +57,7 @@ node tools/mendeley.mjs datasets/mendeley/rec --out datasets/mendeley/report.md
 
 ## 判得對不對
 
-只算網站有在判的錯、而且看角度數到的那幾下（正面數的只數次數，不判斷）。
+只算側面看得到的錯、而且看角度數到的那幾下。面對手機的只看得到膝蓋有沒有內夾，另外算在下面。
 
 做對的，沒被說做錯：
 
@@ -84,9 +85,22 @@ node tools/mendeley.mjs datasets/mendeley/rec --out datasets/mendeley/report.md
 - **ALEX-GYM-1 的兩列 12/23 換了算法，和之前公布的不能直接比**：以前用作者算好的骨架（貼地 147／205、沒貼地 39／51），後來下載影格，用網站自己的 AI 重算（門檻 14% 時貼地 224／239、沒貼地 29／56），再把門檻從 14% 改成 12%（[alexgym.md](alexgym.md)）。
 - **Mendeley 的兩列 12/23 拿掉資料集自己放錯的影片**（294 段裡 9 對是同一個檔案，有的還又標做對又標做錯，見 [mendeley.md](mendeley.md)）。拿掉之前是深蹲 228／268、伏地挺身 266／267、合計 841／928（90.6%）。
 
-- 沒算進來的：Mendeley 做錯的（沒寫是哪一種錯）、Zenodo 早安式（都是正面數的，看不出前傾）、ALEX-GYM-1 弓箭步的「背打直」（可能是背彎，網站沒在量）、網站沒有規則的錯（兩腳太寬、膝蓋內夾）。
+- 沒算進來的：Mendeley 做錯的（沒寫是哪一種錯）、Zenodo 早安式（都是正面數的，看不出前傾）、ALEX-GYM-1 弓箭步的「背打直」（可能是背彎，網站沒在量）、網站沒有規則的錯（兩腳太寬）。
 - 老師的四個指標，EC3D 弓箭步 87 下：精確率 100%、召回率 70.7%、準確率 86.2%、F1 82.9%。
 - MM-Fit 沒標對錯：標準的伏地挺身看得到手肘的 297 下，268 下沒報錯（90%）。報塌腰的 29 下裡 21 下是 w05、7 下是 w00：看影片，w05 的腰真的塌下去，w00 撐起來時屁股比較低（約彎 16°，剛好在門檻）。w05 在 12/23 以前被當成正面拍、不看姿勢，所以沒報。
+
+### 面對手機：膝蓋有沒有往內夾（12/24 起，#204）
+
+只算正對手機、看得到膝蓋的那幾下。不加進上面的合計：這裡只看一種錯，本來就比較不會說錯，加進去會讓合計變好看。怎麼看、門檻怎麼訂的、限制在 [knees.md](knees.md)。
+
+| | 資料 | MediaPipe | YOLO |
+|---|---|---|---|
+| 故意內夾的，抓到 | EC3D（3D 骨架投影成正面） | 22／23 下 | — |
+| 標做對的，沒被說內夾 | EC3D | 41／41 下 | — |
+| 標做對的，沒被說內夾 | Mendeley，正面的手機 | 291／292 下 | 276／276 下 |
+| 沒標對錯的一般人，沒被說內夾 | MM-Fit | 369／369 下 | 216／216 下 |
+
+- 門檻是看過這些資料以後才調到現在這樣的，誤報率不算「沒看過的考試」；還沒有手機拍到真的有人內夾的影片。
 
 ## 改之前、改之後（同一批資料各算一次）
 

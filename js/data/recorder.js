@@ -34,6 +34,16 @@ const LANDMARK_DIGITS = [5, 5, 5, 3];  // x、y、z、visibility
 const SMOOTH_DIGITS = [5, 5, 5, 3, 0];   // 平滑後的 x、y、z、visibility、seen（畫面上有沒有畫出來：1／0）
 const WORLD_DIGITS = [4, 4, 4];        // 3D 座標 x、y、z
 
+// 運動中就用錄製檔存得下的時間、位置算，拿同一個檔案去重播才會一模一樣（12/24）
+//   以前運動中用完整的小數、重播用檔案裡的：剛好在四捨五入邊上的一下，運動中寫 1.8 秒、重播寫 1.9 秒，AI 的把握跟著差 3%
+//   時間取到 1/4 毫秒：二進位剛好存得下，不管開網頁多久了，兩格相減都一模一樣；往前取，不會變成還沒發生的時間
+export const recordedTime = ms => Math.floor(ms * 4) / 4;
+const cut = (v, digits) => (Number.isFinite(v) ? Number(v.toFixed(digits)) : v);
+export const recordedPoints = points => (points ? points.map(p => {
+    const [x, y, z, visibility] = LANDMARK_DIGITS;
+    return { ...p, x: cut(p.x, x), y: cut(p.y, y), z: cut(p.z, z), visibility: cut(p.visibility, visibility) };
+}) : points);
+
 export class PoseRecorder {
     constructor() {
         this.frames = [];

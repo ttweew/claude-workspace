@@ -35,12 +35,13 @@ service cloud.firestore {
   // 錯誤代號（js/analysis/form.js 的 FORM_RULES）→ 幾下有這個錯誤；每一種最多和次數一樣多
   function validErrors(e, count) {
     return e is map
-      && e.keys().hasOnly(['lean', 'heel', 'sag', 'pike', 'knee'])
+      && e.keys().hasOnly(['lean', 'heel', 'sag', 'pike', 'knee', 'cave'])
       && (!('lean' in e) || isCount(e.lean, count))
       && (!('heel' in e) || isCount(e.heel, count))
       && (!('sag' in e) || isCount(e.sag, count))
       && (!('pike' in e) || isCount(e.pike, count))
-      && (!('knee' in e) || isCount(e.knee, count));
+      && (!('knee' in e) || isCount(e.knee, count))
+      && (!('cave' in e) || isCount(e.cave, count));
   }
 
   // 每一筆共同的欄位；savedAt 一定要用伺服器的時間（不能自己填）

@@ -8,7 +8,7 @@ import { FormChecker, HOLD_WAIT_MS } from './form.js';
 import { repSimilarity } from './similarity.js';
 import { repStalls } from './fluency.js';
 import { StabilityMeter } from './stability.js';
-import { FeatureMeter } from './features.js';
+import { FeatureMeter, heldMax } from './features.js';
 import { Calibrator, personalThresholds } from './calibrate.js';
 
 // 站著做的動作才校正（伏地挺身、棒式是趴著，用不到站直的角度）
@@ -21,6 +21,9 @@ export class WorkoutTracker {
         this.form = new FormChecker(this.workout.id);
         this.errors = new Set();   // 這一下（或這一次棒式）出現過的錯誤規則
         this.peaks = new Map();    // 這一下每種錯誤最嚴重的數字（度或 %，說出原因用，見 form.js 的 why）
+        // 面對手機數的那一下（12/24）：屁股下去的時候看膝蓋。和上面分開記：側面數的那一下不用這個，正面數的只用這個
+        this.faced = { errors: new Set(), peaks: new Map(), samples: [] };   // samples：屁股下去的每一格，兩膝比兩腳窄幾 %（沒有正對手機、看不到膝蓋的是 null）
+        this.facesPhone = this.form.rules.some(r => r.front);   // 這個動作有沒有面對手機才看得到的錯誤（現在只有深蹲）
         // 棒式：姿勢跑掉（不在計時）時看到的錯誤先放這裡，之後又回到姿勢對才記；這一次就此結束（起身）就不記（見 collectHold）
         this.pending = new Set();
         this.pendingPeaks = new Map();
@@ -81,6 +84,7 @@ export class WorkoutTracker {
         if (this.counter) this.counter.reset();
         this.form.reset();
         this.clearErrors();
+        this.clearFaced();
         if (this.calibrator) this.calibrator.reset();
         this.applyBaseline(null);
     }
@@ -91,6 +95,7 @@ export class WorkoutTracker {
         if (hold) this.attach(hold);
         this.form.reset();
         this.clearErrors();
+        this.clearFaced();
         // 重開鏡頭（可能換了鏡頭、手機重放）：重新校正
         if (this.calibrator) this.calibrator.reset();
         this.applyBaseline(null);
@@ -127,10 +132,16 @@ export class WorkoutTracker {
         const during = hold ? !!this.counter.current : count.state === 'down' || count.state === 'squat';
         // 畫面上的紅字和記到這一下的錯誤要是同一件事（12/23）：真的彎下去了（squat）才跳新的紅字，準備、起身、兩下之間不跳
         //   只看開始往下（down）不夠：起身時手肘會彎一點，MM-Fit 還有 14 組跳出來；棒式在計時才馬上說（form.js 的 HOLD_WAIT_MS）
-        const form = this.form.update(pose, timeMs, hold ? (this.counter.lastGood === timeMs ? 0 : HOLD_WAIT_MS) : count.state === 'squat' ? 0 : Infinity);
+        const low = this.facesPhone && !hold && !!this.counter.front && !!this.counter.front.low;
+        const facing = low && !!pose && !!pose.view && pose.view.view === 'front' && this.counter.front.facing(pose.width / pose.height);
+        const form = this.form.update(pose, timeMs, hold ? (this.counter.lastGood === timeMs ? 0 : HOLD_WAIT_MS) : count.state === 'squat' ? 0 : Infinity, facing);
+        // 畫面上出現過的才記
+        const seen = form.bad.filter(e => form.errors.includes(e));
+        if (low) this.faced.samples.push({ t: timeMs, v: facing && form.m && form.m.cave !== null ? form.m.cave * 100 : null });
+        if (facing) this.collect(form, seen.filter(e => e.front), this.faced.errors, this.faced.peaks);
         if (during && hold) this.collectHold(form, timeMs);
-        // 畫面上出現過的才記：YOLO 在一下的頭尾（手肘還沒彎下去）常常把髖部估高，總結說「屁股太高」、當下卻沒有紅字
-        else if (during) this.collect(form, form.bad.filter(e => form.errors.includes(e)), this.errors, this.peaks);
+        // 畫面上出現過的才記（seen）：YOLO 在一下的頭尾（手肘還沒彎下去）常常把髖部估高，總結說「屁股太高」、當下卻沒有紅字
+        else if (during) this.collect(form, seen.filter(e => !e.front), this.errors, this.peaks);
         // 棒式只記撐著（正在計時）的格子：趴下準備、姿勢跑掉的那幾秒不算晃動；面對手機時量不到身體彎幾度，也不記
         const counted = !hold || (this.counter.lastGood === timeMs && !count.front);
         if (during && counted) this.stability.add(pose, timeMs);
@@ -142,7 +153,10 @@ export class WorkoutTracker {
         }
         const done = count.rep || count.hold || null;
         if (done) this.attach(done);
-        else if (!during) this.clearErrors();
+        else {
+            if (!during) this.clearErrors();
+            if (!low) this.clearFaced();
+        }
         return { form, count, done, calibrated };
     }
 
@@ -188,6 +202,12 @@ export class WorkoutTracker {
         peaks.clear();
     }
 
+    clearFaced() {
+        this.faced.errors.clear();
+        this.faced.peaks.clear();
+        this.faced.samples = [];
+    }
+
     clearErrors() {
         this.posture = { all: 0, kneel: 0 };
         this.errors.clear();
@@ -205,17 +225,26 @@ export class WorkoutTracker {
     attach(item) {
         // 棒式整次都沒一直線：趴著時看到的錯誤就是這一次的錯誤
         if (this.workout.kind === 'hold' && !this.timed) this.merge(this.prep, this.prepPeaks);
-        // 正面數的那一下（12/14 正面也數）：正面看不到姿勢，不記錯誤（轉身前、半蹲時看到的紅字不算在這一下）
-        item.errors = item.front ? [] : [...this.errors].map(e => e.id);
+        // 正面數的那一下（12/14 正面也數）：側面的錯誤看不到，不記（轉身前、半蹲時看到的紅字不算在這一下）；
+        //   只記面對手機看得到的（12/24，深蹲的膝蓋內夾）
+        const faced = item.front ? this.faced : null, peaks = faced ? faced.peaks : this.peaks;
+        item.errors = [...(faced ? faced.errors : this.errors)].map(e => e.id);
+        // knees（12/24）：蹲下去時兩膝的距離是兩腳的幾 %（最窄、持續 0.4 秒的那一段，和判斷內夾同一個量法；做對的在 100 以上）
+        //   有這個數字＝有看膝蓋。一半以上的格子沒有正對手機、看不到膝蓋的不算有看：真的報了內夾的除外（畫面上已經說了）
+        if (faced && faced.samples.length) {
+            const held = heldMax(faced.samples), seen = faced.samples.filter(s => s.v !== null).length;
+            if (held !== null && (item.errors.length || seen * 2 >= faced.samples.length)) item.knees = Math.round(100 - held);
+        }
         // 最嚴重的數字取整數（畫面、總結、錄製檔都一樣）；只留這一下有出現的錯誤
         item.peaks = {};
-        for (const id of item.errors) if (this.peaks.has(id)) item.peaks[id] = Math.round(this.peaks.get(id));
+        for (const id of item.errors) if (peaks.has(id)) item.peaks[id] = Math.round(peaks.get(id));
         Object.assign(item, this.stability.take(), this.featureMeter.take());
         // YOLO 量的（12/23）：AI 判斷用 YOLO 自己的模型（ai-judge.js）；MediaPipe 的不寫，格式和以前一樣
         if (this.family) item.family = this.family;
         // 一半以上的格子跪著：這一下（這一次）是跪姿，提示寫出來（身體的直線看肩到膝蓋，見 form.js）
         if (this.posture.all && this.posture.kneel * 2 >= this.posture.all) item.kneel = true;
         this.clearErrors();
+        this.clearFaced();
         if (item.samples) {
             item.similarity = repSimilarity(this.workout.id, item.samples);
             item.stalls = repStalls(this.workout.id, item.samples);

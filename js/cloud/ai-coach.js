@@ -32,7 +32,9 @@ export function coachPrompt(f) {
         const squat = f.workout === 'squat', joint = squat ? '膝蓋' : '';
         if (squat) data.到位的意思 = '蹲到大腿和地面平行，不是看膝蓋幾度';
         if (f.lowest !== null && f.lowest !== undefined) Object.assign(data, { [joint + '最低角度']: f.lowest, [joint + '平均最低角度']: f.average });
-        if (f.front) data['只數次數的（看不到姿勢）'] = f.front;
+        // 正對手機看了膝蓋的（12/24）：說清楚看了什麼、沒看什麼，Gemini 才不會誇他蹲得夠深
+        if (f.knees) data['面對手機、只看得到膝蓋有沒有往內夾的'] = f.knees;
+        if (f.front - (f.knees || 0) > 0) data['只數次數的（看不到姿勢）'] = f.front - (f.knees || 0);
         if (f.similarity !== null) data['和示範動作相似（0～100）'] = f.similarity;
     }
     if (f.errors.length) data.錯誤 = Object.fromEntries(f.errors.map(e => [e.name, e.count]));
