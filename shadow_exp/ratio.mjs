@@ -1,0 +1,12 @@
+// 影子（示範動畫）的屁股、肩膀往下多少，和真人面對手機時的比例比：node ratio.mjs <專案>
+import { readFileSync, readdirSync } from 'node:fs'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
+const [, , W] = process.argv, imp = p => import(pathToFileURL(join(W, p)).href), S = join(W, '..'), D = S + '/datasets';
+const { POSES } = await imp('js/ui/demo.js'), { parseRecording } = await imp('js/data/replay-core.js'), { WorkoutTracker } = await imp('js/analysis/tracker.js'), { PosePipeline } = await imp('js/skeleton/pipeline.js');
+for (const id of ['squat', 'lunge', 'pushup']) { const p0 = POSES[id](0); console.log(id, JSON.stringify(p0.lines.map(l => l.map(q => q.map(x => +x.toFixed(0))))), 'head', p0.head && p0.head.map(x => +x.toFixed(0)));
+    const hipY = q => id === 'pushup' ? q.lines[0][0][1] : q.lines[0][1][1]; console.log('   深度 0,.25,.5,.75,1 的 y：', [0, .25, .5, .75, 1].map(g => POSES[id](g).lines[0].map(q => q[1].toFixed(0)).join('/')).join('  ')); }
+const q = (v, p) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(2) : '-'; };
+const dirs = { squat: [[D + '/mmfit/rec2', 'squats'], [D + '/mendeley/rec', 'squat_good_front']], lunge: [[D + '/mmfit/rec2', 'lunges']], pushup: [[D + '/mmfit/rec', 'pushups'], [D + '/mendeley/rec', 'push_up_good_front']] };
+for (const [wk, list] of Object.entries(dirs)) for (const [dir, has] of list) { const mins = [], tops = [], secs = []; for (const f of readdirSync(dir).filter(f => f.includes(has) && /_A\.json$/.test(f)).slice(0, 24)) { const r = parseRecording(readFileSync(join(dir, f), 'utf8')), tr = new WorkoutTracker(wk), pipe = new PosePipeline(); let low = null, hi = null, prev = null; const seen = [];
+        for (const fr of r.frames) { const o = tr.update(pipe.process(fr.raw || null, fr.t, r.meta.videoWidth, r.meta.videoHeight), fr.t).count; if (o && o.hip && o.hip.ratio !== null) seen.push([fr.t / 1000, o.hip.ratio]); }
+        for (const x of tr.items) { secs.push(x.end - x.start); const v = seen.filter(([t]) => t >= x.start - .2 && t <= x.end + .3).map(a => a[1]); if (v.length > 4) { mins.push(Math.min(...v)); tops.push(Math.max(...v)); } } }
+    console.log(wk, has, '下', secs.length, '有比例', mins.length, '最低', [.1, .5, .9].map(p => q(mins, p)).join('/'), '最高', [.1, .5, .9].map(p => q(tops, p)).join('/'), '一下幾秒', [.1, .5, .9].map(p => q(secs, p)).join('/')); }

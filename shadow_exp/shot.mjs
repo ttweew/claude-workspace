@@ -1,0 +1,11 @@
+// 影子跟練截圖：模擬的人（3D 骨架＋手機鏡頭）面對手機或側身，照標準節奏做。node shot.mjs <專案> <輸出前面> <動作> <方向 yaw> <寬> <高> [慢幾秒]
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
+const [, , W, OUT, wk, yaw, w, h, lag = '0.2'] = process.argv; process.chdir(W); const imp = p => import(pathToFileURL(join(W, p)).href);
+const H = await imp('tests/browser/harness.mjs'), P = await imp('tests/person.mjs'), { ghostAt, TEMPOS } = await imp('js/analysis/shadow.js');
+const poseOf = { squat: v => P.squat({ knee: 176 - 92 * v }), lunge: v => P.lunge({ u: v, step: v }), pushup: v => P.pushup({ bend: v }), plank: () => P.plank() }[wk], at = wk === 'squat' || wk === 'lunge' ? { x: 0, z: 2.8, yaw: +yaw } : P.lyingAt(2.6, +yaw), frame = { w: 640, h: 480 };
+const frames = []; for (let i = 0; i < 30 * 40; i++) { const t = i / 30 - 6, v = t < 0 ? 0 : ghostAt(Math.max(0, t - (t > 5 ? +lag : 0)), TEMPOS.normal).depth, lm = P.shoot(poseOf(v), at, P.PHONES.椅子上, { frame }); frames.push({ id: 'squat', depth: 0, frames: 1, move: (p, k) => ({ ...p, x: lm[k][0], y: lm[k][1], z: 0, visibility: lm[k][3] }) }); }
+const site = await H.serve(), b = await H.launch(), { context, page } = await H.open(b, H.script(frames), { width: +w, height: +h, mobile: true });
+await context.addInitScript(() => { try { localStorage.setItem('shadowOn', '1'); } catch {} });
+await page.goto(site.base + 'index.html?workout=' + wk); await page.waitForFunction(() => /已就緒|失敗/.test(document.getElementById('poseStatus').textContent), null, { timeout: 60000 }); await page.click('#startBtn'); await page.waitForFunction(() => !document.getElementById('stage').hidden, null, { timeout: 10000 });
+await page.waitForTimeout(3500); await page.screenshot({ path: OUT + 'a.png' }); await page.waitForTimeout(4200); await page.screenshot({ path: OUT + 'b.png' }); await page.waitForTimeout(700); await page.screenshot({ path: OUT + 'c.png' });
+await page.waitForFunction(() => { const t = document.getElementById('repToast'); return !t.hidden && /跟練/.test(t.textContent) && +document.getElementById('hudReps').textContent.trim() >= 2; }, null, { timeout: 15000 }).catch(() => {}); await page.screenshot({ path: OUT + 'd.png' }); console.log(wk, yaw, await page.textContent('#repToast'), page.errors); await b.close(); await site.close();

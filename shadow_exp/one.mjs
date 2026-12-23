@@ -1,0 +1,1 @@
+import { run } from './flow.mjs'; const [, , , wk, phone, d, yaw, settle] = process.argv; const r = run(wk, phone, +d, +yaw, +settle, { n: 2 }); console.log('\n', r.reps, r.scores, r.lates, r.cueList);
