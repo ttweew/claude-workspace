@@ -39,7 +39,7 @@ test('實測那天：設定 → 錄三組（錄的時候不報數、不糾正；
     await page.click('#startBtn');
     await page.waitForFunction(() => document.getElementById('poseStatus').textContent === '已偵測到全身', null, { timeout: 20000 });
     assert.equal(await text(page, 'testTitle'), '實測 · 受測者 B · 深蹲');
-    assert.deepEqual(await page.$$eval('#testPicks button', list => list.map(b => b.textContent)), ['做對 10 下', '故意上身前傾 5 下', '故意腳跟離地 5 下']);
+    assert.deepEqual(await page.$$eval('#testPicks button', list => list.map(b => b.textContent)), ['做對 10 下', '故意上身前傾 5 下', '故意腳跟離地 5 下', '故意膝蓋內夾 5 下（面對手機）']);
 
     // 錄一組：按這一組的按鈕 → 做到 n 下（畫面上的次數是這次開鏡頭全部的）→ 按「這組做完」
     async function record(id, total) {

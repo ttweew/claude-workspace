@@ -6,8 +6,9 @@
 // 每一下記「持續 0.4 秒的最大值」：規則是數字超過門檻、持續 0.4 秒（FORM_HOLD.showMs）才算錯，
 // 所以「規則說這一下有錯」就等於「這個特徵 > 門檻」（同一個量法；只在規則會檢查的時候量，例如深蹲蹲到 130° 以下才看上身前傾）
 // 模型可以自己學門檻、幾個數字一起看；看不到那幾個點、這一下沒有要檢查的時候是 null（CSV 留空）
-import { FORM_RULES, FORM_HOLD } from './form.js';
+import { sideRules, FORM_HOLD } from './form.js';
 import { WORKOUTS, isWorkout } from './workouts.js';
+import { repSeconds } from './reps.js';
 
 const round1 = v => Math.round(v * 10) / 10;
 
@@ -41,7 +42,7 @@ export function heldMax(samples, holdMs = FORM_HOLD.showMs) {
 // 每一下量：做這一下的期間每一格記下每條規則的數字（規則不檢查的時候、量不到時記 null），做完算好就清掉
 export class FeatureMeter {
     constructor(workoutId) {
-        this.rules = isWorkout(workoutId) ? FORM_RULES[workoutId] || [] : [];
+        this.rules = isWorkout(workoutId) ? sideRules(workoutId) : [];
         this.clear();
     }
 
@@ -85,7 +86,7 @@ export class FeatureMeter {
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const COMMON = {
     min: { name: '最低角度（°）', of: it => (num(it.min) === null ? null : Math.round(it.min)) },
-    seconds: { name: '秒數', of: it => (num(it.start) !== null && num(it.end) !== null ? round1(it.end - it.start) : null) },
+    seconds: { name: '秒數', of: it => (num(it.start) !== null && num(it.end) !== null ? round1(repSeconds(it)) : null) },
     similarity: { name: '和示範動作相似（0～100）', of: it => num(it.similarity) },
     sway: { name: '晃動（%）', of: it => num(it.sway) },
     stalls: { name: '中途卡住（次）', of: it => (Number.isInteger(it.stalls) ? it.stalls : null) },
@@ -102,7 +103,7 @@ const PLAN = {
 export function featureColumns(workoutId) {
     if (!isWorkout(workoutId) || !WORKOUTS[workoutId].kind || !Object.prototype.hasOwnProperty.call(PLAN, workoutId)) return [];
     const common = PLAN[workoutId].map(key => ({ key, name: COMMON[key].name, of: COMMON[key].of }));
-    const rules = FORM_RULES[workoutId].map(r => ({
+    const rules = sideRules(workoutId).map(r => ({
         key: r.id, name: RULE_NAMES[r.id] || r.short,
         of: it => (it.features && typeof it.features === 'object' ? num(it.features[r.id]) : null)
     }));

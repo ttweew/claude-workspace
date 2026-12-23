@@ -211,6 +211,7 @@ function demoPose(id, dx) {
 // 一位受測者四個動作的每一組（做對＋每種錯誤）
 export function syntheticSubject(subject, workouts = ['squat', 'pushup', 'lunge', 'plank'], seed = 1) {
     const sets = [];
-    workouts.forEach((w, i) => conditionsFor(w).forEach((c, j) => sets.push(syntheticSet(subject, w, c.id, seed * 100 + i * 10 + j))));
+    // 要面對手機做的那一組（膝蓋內夾，12/24）不做：這些是側面拍的，給 AI 訓練用
+    workouts.forEach((w, i) => conditionsFor(w).filter(c => !c.facing).forEach((c, j) => sets.push(syntheticSet(subject, w, c.id, seed * 100 + i * 10 + j))));
     return sets;
 }

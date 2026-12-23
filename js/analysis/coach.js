@@ -8,7 +8,7 @@ import { errorRule, errorShort } from './form.js';
 import { fatigueOf } from './fatigue.js';
 import { fluencyOf, repList, LIST_MAX } from './fluency.js';
 import { stabilityOf } from './stability.js';
-import { frontCount } from './session.js';
+import { frontCount, kneesCount } from './session.js';
 
 export const COACH = {
     MAX_LINES: 3,
@@ -48,6 +48,7 @@ export function coachFacts(s, series) {
         Object.assign(f, { good: s.good, close: s.close, shallow: s.shallow, lowest: s.best, average: s.average, tempo: s.tempo, similarity: isNum(s.similarity) ? s.similarity : null });
         // 正面也數（12/14）：正面數的那幾下只數次數，沒有深度、沒判斷錯誤；全部是正面數的沒有最低、平均的角度
         f.front = frontCount(s);
+        if (kneesCount(s)) f.knees = kneesCount(s);     // 裡面看了膝蓋有沒有內夾的（12/24，深蹲正對手機；有才寫）
         if (!isNum(f.lowest)) f.lowest = null;
         if (!isNum(f.average)) f.average = null;
     }
@@ -84,9 +85,9 @@ function points(f, items = []) {
     // 有判斷姿勢的下數：正面數的那幾下（12/14）沒有深度、沒判斷錯誤，不算在比例的分母裡
     const total = Math.max(0, (f.count || 0) - (f.front || 0));
     // 1. 最常出現的錯誤：用畫面上的紅字（例如「上身太前傾，胸口挺起來」）
-    const top = f.errors[0];
-    if (top && (top.count >= COACH.ERROR_REPS || (total && top.count / total >= COACH.ERROR_SHARE))) {
-        const rule = errorRule(f.workout, top.id);
+    //   比例的分母：膝蓋內夾是面對手機、看了膝蓋的那幾下，其他的錯是側面看得到姿勢的那幾下
+    const top = f.errors[0], rule = top && errorRule(f.workout, top.id), seen = rule && rule.front ? f.knees : total;
+    if (top && (top.count >= COACH.ERROR_REPS || (seen && top.count / seen >= COACH.ERROR_SHARE))) {
         out.push({
             title: rule.speech,
             why: which(f, items, top.id, top.count) + '：' + rule.text + '。',
@@ -103,7 +104,15 @@ function points(f, items = []) {
     }
     if (f.kind === 'reps') {
         // 只數次數的佔一半以上：最要緊的是側身，網站才看得到姿勢
-        if (f.front && f.front / f.count >= COACH.FRONT_SHARE) {
+        if (f.knees && f.front / f.count >= COACH.FRONT_SHARE) {
+            // 正對手機看了膝蓋（12/24）：先說看到什麼，再說換個方向還看得到什麼
+            const fine = !f.errors.some(e => (errorRule(f.workout, e.id) || {}).front);
+            out.push({
+                title: '下一組側身做',
+                why: (fine ? '膝蓋都沒有往內夾。' : '') + '側身、手腳都拍到，才看得到蹲多深、上身有沒有太前傾。',
+                line: (fine ? '面對手機做的膝蓋都沒有往內夾；' : '') + '下一組側身對著手機，才看得到蹲多深、上身有沒有太前傾。'
+            });
+        } else if (f.front && f.front / f.count >= COACH.FRONT_SHARE) {
             out.push({
                 title: '側身對著手機',
                 why: '有 ' + f.front + ' 下只數得出次數。側身、手腳都拍到，才看得到' + (DEPTH_CUE[f.workout] ? '有沒有到位、' : '') + '有沒有做錯。',

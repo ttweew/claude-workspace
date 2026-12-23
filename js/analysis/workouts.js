@@ -12,7 +12,7 @@ import { SquatCounter, SQUAT_CONFIG, DEPTH_TEXT as SQUAT_DEPTH } from './squat.j
 import { PushupCounter } from './pushup.js';
 import { P, isVisible, poseSide } from '../skeleton/landmarks.js';
 import { hipSag, SAG, PIKE, LINE_WIDE, KneelState, kneelingNow } from './form.js';
-import { HIP_RULES, FRONT_INFO, FRONT_REP_TEXT, FRONT_HOLD_TEXT } from './front-count.js';
+import { HIP_RULES, FRONT_INFO, FRONT_HOLD_TEXT, frontText, hasKnees } from './front-count.js';
 import { PRESS, pressPoints, onFloor } from './press-count.js';
 import { PropMeter } from './prop.js';
 
@@ -117,7 +117,8 @@ export const PLANK_CONFIG = {
 
 const DEPTH = { good: '到位', close: '再低一點', shallow: '太淺' };
 // 只數次數的那一下（12/14 正面也數、12/22 伏地挺身）沒有角度：「第 3 下 · 只數次數」
-const frontToast = (rep, angled) => (rep.front ? '第 ' + rep.n + ' 下 · ' + FRONT_REP_TEXT : angled(rep));
+//   看了膝蓋的（12/24）：「第 3 下 · 膝蓋沒有內夾」；內夾的只寫「第 3 下」，下一行會寫「膝蓋內夾」
+const frontToast = (rep, angled) => (!rep.front ? angled(rep) : '第 ' + rep.n + ' 下' + (hasKnees(rep) && rep.errors && rep.errors.length ? '' : ' · ' + frontText(rep)));
 
 // 每個模式：
 //   name：名稱；hud：大字儀表板每一側顯示的兩個關節；labels：骨架旁一直顯示角度的關節

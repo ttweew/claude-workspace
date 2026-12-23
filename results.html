@@ -68,7 +68,7 @@
     <div class="page help results">
         <header class="help-head">
             <h1>研究成果</h1>
-            <p class="intro">網站目前量到的數字（整理到 12/23）：次數算得對不對、做錯抓不抓得到、角度準不準、跑得快不快、各種手機能不能用。每個數字都寫了怎麼量的；還不夠好的、還沒有的，也寫出來。</p>
+            <p class="intro">網站目前量到的數字（整理到 12/24）：次數算得對不對、做錯抓不抓得到、角度準不準、跑得快不快、各種手機能不能用。每個數字都寫了怎麼量的；還不夠好的、還沒有的，也寫出來。</p>
             <ul class="toc" aria-label="這一頁的內容">
                 <li><a href="#headline">一眼看完</a></li>
                 <li><a href="#public">公開資料的真人</a></li>
@@ -108,7 +108,7 @@
 
             <section id="public" aria-labelledby="publicTitle">
                 <h2 id="publicTitle">用公開資料的真人檢查（12 月）</h2>
-                <p class="prose">組員實測只有 2 位，所以另外找了五份研究用的公開資料，把別人拍的真人動作丟進網站，用和鏡頭畫面同一套算法重算。下面都是 12/23 的網站、預設的 AI（MediaPipe）算的。</p>
+                <p class="prose">組員實測只有 2 位，所以另外找了五份研究用的公開資料，把別人拍的真人動作丟進網站，用和鏡頭畫面同一套算法重算。下面都是 12/24 的網站、預設的 AI（MediaPipe）算的。</p>
                 <div class="table-wrap">
                     <table class="result-table source-table">
                         <thead><tr><th scope="col">資料</th><th scope="col">有什麼、標了什麼答案</th></tr></thead>
@@ -168,8 +168,21 @@
                 </div>
                 </div>
                 <p class="prose">只算網站有在判的錯。用老師的四個指標看弓箭步（EC3D，87 下）：精確率 100%、召回率 70.7%、準確率 86.2%、F1 82.9%。漏掉的都是前膝只超過腳尖一點點的。</p>
+                <h3 id="knees">面對手機：膝蓋有沒有往內夾</h3>
+                <div class="bar-block">
+                    <table class="result-table bar-table" aria-labelledby="knees">
+                        <tbody>
+                            <tr><th scope="row">故意內夾的，抓到<small>EC3D，4 位</small></th><td><span class="meter"><span class="ratio">22／23 下</span><span class="bar" aria-hidden="true"><span style="--v:95.7"></span></span></span></td></tr>
+                            <tr><th scope="row">做對的，沒被說內夾<small>EC3D</small></th><td><span class="meter"><span class="ratio">41／41 下</span><span class="bar" aria-hidden="true"><span style="--v:100"></span></span></span></td></tr>
+                            <tr><th scope="row">做對的，沒被說內夾<small>Mendeley，正面的手機</small></th><td><span class="meter"><span class="ratio">291／292 下</span><span class="bar" aria-hidden="true"><span style="--v:99.7"></span></span></span></td></tr>
+                            <tr><th scope="row">沒標對錯的一般人，沒被說內夾<small>MM-Fit</small></th><td><span class="meter"><span class="ratio">369／369 下</span><span class="bar" aria-hidden="true"><span style="--v:100"></span></span></span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="prose">12/24 起，深蹲正對手機時會看膝蓋。兩個膝蓋比兩隻腳窄 15% 以上才算內夾；站得太斜看不準，就不判斷。這幾列沒有加進最上面的合計，因為只看一種錯，本來就比較不會說錯。</p>
                 <h3 id="weak">還不夠好的地方</h3>
                 <ul class="prose-list">
+                    <li><strong>膝蓋內夾還沒有用手機拍的例子考過：</strong>EC3D 是好幾台相機算的骨架，比手機準；門檻也是看過這些資料以後才調好的。要等組員面對手機錄「故意膝蓋內夾」。</li>
                     <li><strong>面對手機蹲得很淺，數不到：</strong>屁股要往下腿長的四分之一（弓箭步五分之一）以上才算一下。側面拍數得到，還會提醒太淺。</li>
                     <li><strong>腳跟離地，抬得不高的會漏掉：</strong>教練說腳掌沒貼地的 56 下，網站抓到 38 下。漏掉的大多只抬 2～3 公分。說貼地的 239 下，有 21 下（9%）被說離地。</li>
                     <li><strong>做對的深蹲偶爾被說「上身前傾」：</strong>Mendeley 236 下裡有 22 下（9%）。看截圖，有一半上身真的倒得很低；門檻放寬的話，真的做錯的就抓不到，所以沒改。</li>
@@ -282,7 +295,7 @@
                         <h3>深蹲</h3>
                         <dl>
                             <div><dt>專業的標準</dt><dd>蹲到大腿和地面平行，屁股和膝蓋一樣高或更低<small>美國肌力與體能協會（NSCA）期刊，2014</small></dd></div>
-                            <div><dt>網站怎麼判斷</dt><dd>大腿差 5° 以內算到位，差 30° 以內是「再低一點」</dd></div>
+                            <div><dt>網站怎麼判斷</dt><dd>大腿差 5° 以內算到位，差 30° 以內是「再低一點」；正對手機時，兩膝比兩腳窄 15% 以上會提醒膝蓋內夾</dd></div>
                         </dl>
                     </li>
                     <li class="ba">

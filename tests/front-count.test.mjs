@@ -2,7 +2,7 @@
 // 只用合成的點、合成的人（針孔鏡頭）和示範動畫的火柴人
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FrontCounter, HIP_RULES, hipPoints, VIEW_KEEP_MS } from '../js/analysis/front-count.js';
+import { FrontCounter, HIP_RULES, hipPoints, VIEW_KEEP_MS, KNEE_INFO } from '../js/analysis/front-count.js';
 import { RepCounter } from '../js/analysis/reps.js';
 import { SQUAT_CONFIG } from '../js/analysis/squat.js';
 import { LUNGE_CONFIG, WORKOUTS } from '../js/analysis/workouts.js';
@@ -296,7 +296,7 @@ test('計次加上正面也數：正面蹲 3 下數 3 下（沒有角度、深�
         assert.ok(r.start < r.bottom && r.bottom < r.end);
     }
     const last = outs[outs.length - 1];
-    assert.equal(last.prompt, '這個方向只數次數，側身才看得到姿勢');
+    assert.equal(last.prompt, KNEE_INFO);
     assert.equal(last.promptKind, '');
     assert.equal(outs.filter(o => o.rep).length, 3, '每一下只回報一次');
 });

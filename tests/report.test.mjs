@@ -282,8 +282,8 @@ test('正面也數（12/14）：正面數的那幾下記下數；不算漏掉、
     const s = summarizeReport([good, lean]);
     assert.deepEqual([s.falseAlarms.reps, s.falseAlarms.of], [1, 8]);
     assert.deepEqual(s.errors.map(e => [e.caught, e.total]), [[3, 4]]);
-    // 舊的報表資料沒有 front：和以前一樣
-    const old = { ...lean, front: undefined };
+    // 舊的報表資料沒有 front、unseen：和以前一樣
+    const old = { ...lean, front: undefined, unseen: undefined };
     assert.deepEqual(ruleTables([old])[0].lines[0].counts, { tp: 3, fn: 2, fp: 0, tn: 0 });
     // 下載的 CSV：「只數次數的」一欄
     assert.ok(reportCsv([good]).split('\r\n')[1].startsWith('A,深蹲,做對,10,下,10,2,對,'), reportCsv([good]));

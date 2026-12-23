@@ -30,7 +30,7 @@ const tables = [...section('public').matchAll(/<table class="result-table bar-ta
 const sum = rows => [rows.reduce((s, r) => s + r.n, 0), rows.reduce((s, r) => s + r.of, 0)];
 
 test('長條的長度和旁邊的幾分之幾一樣（改了數字忘了改長條會被抓到）', () => {
-    assert.deepEqual(tables.map(t => t.length), [10, 7, 4], '數次數、做對的、做錯的三張表都讀得到');
+    assert.deepEqual(tables.map(t => t.length), [10, 7, 4, 4], '數次數、做對的、做錯的、面對手機看膝蓋的四張表都讀得到');
     for (const r of tables.flat()) {
         assert.ok(r.n <= r.of, r.name);
         assert.equal(r.bar, percent(r.n, r.of), r.name + ' ' + r.small);
@@ -50,6 +50,7 @@ test('最上面的四個大數字：百分比算得對，而且就是下面每�
     assert.equal(sets.length, 5);
     assert.deepEqual([stats[1].n, stats[1].of], sum(sets), '整組次數全對：MM-Fit 的深蹲、弓箭步和三種方向的伏地挺身');
     assert.deepEqual([stats[2].n, stats[2].of], sum(bad), '做錯的抓得到');
+    // 面對手機看膝蓋的那幾列（12/24）不加進來：只看一種錯，本來就比較不會說錯，加進去合計會變好看
     assert.deepEqual([stats[3].n, stats[3].of], sum(good), '做對的沒被說做錯');
 });
 

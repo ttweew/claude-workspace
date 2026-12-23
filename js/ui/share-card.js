@@ -7,7 +7,7 @@ import { POSES } from './demo.js';
 export const CARD = { width: 1080, height: 1350 };
 const M = 80;                               // 四邊留白
 const PAPER = '#EDEBE6', INK = '#151618', MUTED = '#55585E', LINE = '#B9B6AE', GREEN = '#1F8A5B';
-const TONE = { g: GREEN, c: '#D79A1E', s: '#C93A3A', f: '#8C9096' };
+const TONE = { g: GREEN, c: '#D79A1E', s: '#C93A3A', k: '#4F7FA8', f: '#8C9096' };
 const FONT = 'system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
 
 // 圖上畫哪個姿勢：最好的那一下最低點的骨架（{ figure, label }）；沒有（棒式、正面、以前的紀錄、都沒做對）就是標準動作，不寫角度

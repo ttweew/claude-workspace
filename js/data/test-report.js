@@ -4,7 +4,7 @@
 // 老師的四個指標（11/18：精確率、召回率、準確率、F1，js/data/metrics.js）：ruleTables 數規則的四格，MediaPipe、YOLO 錄的分開
 
 import { WORKOUTS, isWorkout } from '../analysis/workouts.js';
-import { errorShort, errorRule } from '../analysis/form.js';
+import { errorShort, errorRule, canSee } from '../analysis/form.js';
 import { isModelKey, familyOf, hasFeet, profileOf } from '../ai/models.js';
 import { addCounts, scores, percentText } from './metrics.js';
 
@@ -36,8 +36,10 @@ export function setResult(info, items, kind, startedAt = 0, name = '', model = '
         return row;
     }
     // 計次：網站算了幾下、次數對不對；故意做錯的那幾下抓到幾下（最多算到應該做的下數）；做對的有幾下被報錯
-    // front：正面數的下數（12/14 正面也數）：只數次數、沒判斷錯誤，不算漏掉、也不算沒事（四個指標、誤報的分母都扣掉）
+    // front：正面數的下數（12/14 正面也數）；unseen：看不到這組要看的錯誤的下數，不算漏掉、也不算沒事（四個指標、誤報的分母都扣掉）
+    //   做對的組：只數次數、什麼都沒看的那幾下；故意膝蓋內夾的組（12/24）：沒有正對手機的；其他故意做錯的組：面對手機的
     row.front = items.filter(i => i && i.front === true).length;
+    row.unseen = items.filter(i => !canSee(info.workout, info.condition, i)).length;
     row.counted = items.length;
     row.countOk = items.length === info.amount;
     row.caught = good ? null : Math.min(info.amount, counts[info.condition] || 0);
@@ -67,10 +69,11 @@ export function markRedos(rows) {
     return rows;
 }
 
-// 正面數的下數（12/14）：舊的報表資料沒有 front，當作 0
-const frontOf = r => (Number.isInteger(r.front) && r.front > 0 ? r.front : 0);
-// 故意做錯的組應該抓到幾下：應該做的下數扣掉正面數的（沒判斷），但不少於抓到的
-const judgedExpected = r => Math.max(r.caught, r.expected - frontOf(r));
+// 正面數的、看不到這種錯的下數（12/14、12/24）：舊的報表資料沒有，當作 0
+const countOf = v => (Number.isInteger(v) && v > 0 ? v : 0);
+const frontOf = r => countOf(r.front), unseenOf = r => countOf(r.unseen);
+// 故意做錯的組應該抓到幾下：應該做的下數扣掉看不到這種錯的（沒判斷），但不少於抓到的
+const judgedExpected = r => Math.max(r.caught, r.expected - unseenOf(r));
 
 // 整體統計（不算重錄的）
 //   count：計次的組，次數完全正確幾組／幾組
@@ -105,7 +108,7 @@ export function summarizeReport(rows) {
         errors: Object.values(errors),
         skipped: Object.values(skipped),
         falseAlarms: {
-            reps: goodReps.reduce((s, r) => s + r.falseAlarms, 0), of: goodReps.reduce((s, r) => s + r.counted - frontOf(r), 0),
+            reps: goodReps.reduce((s, r) => s + r.falseAlarms, 0), of: goodReps.reduce((s, r) => s + r.counted - unseenOf(r), 0),
             holds: goodHolds.reduce((s, r) => s + r.falseAlarms, 0), holdSets: goodHolds.length
         }
     };
@@ -150,7 +153,7 @@ export function ruleTables(rows) {
             if (good) { c.fp += r.falseAlarms; c.tn += 1 - r.falseAlarms; }
             else { c.tp += r.caught; c.fn += 1 - r.caught; }
         } else if (good) {
-            c.fp += r.falseAlarms; c.tn += r.counted - frontOf(r) - r.falseAlarms;
+            c.fp += r.falseAlarms; c.tn += r.counted - unseenOf(r) - r.falseAlarms;
         } else {
             c.tp += r.caught; c.fn += judgedExpected(r) - r.caught;
         }
@@ -203,7 +206,7 @@ export function errorText(counts) {
 // 網站算的：「9 下」或「撐了 30 秒」（秒數無條件捨去，和畫面、總結一樣）
 export function countedText(r) {
     return r.kind === 'hold' ? (r.counted ? '撐了 ' + Math.floor(r.seconds) + ' 秒' : '沒有開始計時')
-        : r.counted + ' 下' + (frontOf(r) ? '（只數次數的 ' + frontOf(r) + ' 下沒判斷錯誤）' : '');
+        : r.counted + ' 下' + (!unseenOf(r) ? '' : (errorRule(r.workout, r.condition) || {}).front ? '（沒有正對手機的 ' + unseenOf(r) + ' 下看不到膝蓋）' : '（只數次數的 ' + unseenOf(r) + ' 下沒判斷錯誤）');
 }
 
 // 這一組的結果（一句話）

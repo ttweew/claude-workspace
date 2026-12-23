@@ -200,7 +200,8 @@ export function jointName(key, names) {
 //   reps[i].errors 是這個模型這一下報的錯誤（analyzeRecording 的 reps，和重播分析同一套）
 //   標準答案是某種錯誤：這一下報了那種錯是抓到（tp），沒報是漏掉（fn）；標準答案是做對：報了任何錯是誤報（fp），沒報是沒事（tn）
 //   （和實測報表的算法一樣，js/data/test-report.js）
-// judged(id)：這個模型判斷得了這種錯嗎（YOLO 沒有腳跟、腳尖，「腳跟離地」判斷不了：那一下不算，不是漏掉，skipped）
+// judged(id, rep)：這一下判斷得了嗎，判斷不了的不算（skipped），不是漏掉、也不是「沒有說錯」：
+//   YOLO 沒有腳跟、腳尖，「腳跟離地」判斷不了；面對手機的那一下看不到上身前傾，側面的看不到膝蓋內夾（12/24，form.js 的 canSee）
 // isTruth(id)：標準答案的代號在不在這個動作的清單裡（外面來的值先比對清單）
 // 回傳 { counts: { tp, fn, fp, tn }, used（算了幾下）, missing（沒數到的幾下）, skipped（判斷不了的幾下） }
 export function errorCounts(truths, reps, { judged = () => true, isTruth = () => true } = {}) {
@@ -214,7 +215,7 @@ export function errorCounts(truths, reps, { judged = () => true, isTruth = () =>
             missing++;
             return;
         }
-        if (truth !== 'good' && !judged(truth)) {
+        if (!judged(truth, done[i])) {
             skipped++;
             return;
         }

@@ -2,22 +2,24 @@
 //   做了幾下（棒式：最久撐多久）、一格一下的圓環、AI 評分、和上次比、下次先改哪一件事（js/analysis/coach.js 的 topFix）
 // 這裡只算要寫什麼，畫面在 js/ui/score-card.js。數字都從總結（session.js）和每一下（counter.reps、counter.holds）來，和下面的詳細分析一樣
 import { WORKOUTS, isWorkout, formatSeconds } from './workouts.js';
-import { judgedCount, frontCount } from './session.js';
+import { judgedCount, frontCount, kneesCount } from './session.js';
 import { validGoal } from './goal.js';
-import { FRONT_HOLD_TEXT } from './front-count.js';
+import { FRONT_HOLD_TEXT, KNEES_OK_TEXT, hasKnees } from './front-count.js';
 
 // 每一下在圓環上的一格：一個字母（存進運動紀錄用，以前的紀錄也畫得出圓環）
 //   g 做對、c 再改一點（有錯誤，或再低一點就到位）、s 太淺、f 只數次數（看不到姿勢）；棒式一次一格：g 做對、c 有錯誤、f 只計時
+//   k 正對手機、膝蓋沒有內夾（12/24）：和 f 一樣是藍色，因為還不知道蹲多深，不能算「做對」；內夾的是 c
 // 顏色照畫面上每一下的提示（main.js 的 finishRep）：到位但有錯誤的也算「再改一點」
 export const MARKS = {
     g: { name: '做對', cls: 'good' },
     c: { name: '再改一點', cls: 'close' },
     s: { name: '太淺', cls: 'shallow' },
+    k: { name: KNEES_OK_TEXT, cls: 'front' },
     f: { name: '只數次數', cls: 'front' }
 };
 export function markOf(workoutId, item) {
     const wrong = Array.isArray(item.errors) && item.errors.length > 0;
-    if (item.front) return 'f';
+    if (item.front) return !hasKnees(item) ? 'f' : wrong ? 'c' : 'k';
     if (WORKOUTS[workoutId].kind === 'hold') return wrong ? 'c' : 'g';
     if (item.depth === 'shallow') return 's';
     return item.depth === 'good' && !wrong ? 'g' : 'c';
@@ -26,7 +28,7 @@ export const marksOf = (workoutId, items) => items.map(it => markOf(workoutId, i
 
 // 存在運動紀錄裡的（只在這台裝置，不上傳雲端：js/cloud/sync.js 的白名單沒有）：可能是舊的（沒有）、或被改過，對不起來就當作沒有
 export function savedMarks(s) {
-    return typeof s.marks === 'string' && s.marks.length === s.count && /^[gcsf]+$/.test(s.marks) ? s.marks : null;
+    return typeof s.marks === 'string' && s.marks.length === s.count && /^[gcsfk]+$/.test(s.marks) ? s.marks : null;
 }
 export const savedScore = s => (Number.isInteger(s.score) && s.score >= 0 && s.score <= 100 ? s.score : null);
 
@@ -70,7 +72,7 @@ export function tiles(s, score, sway = null) {
     const judged = judgedCount(s);
     if (judged) out.push({ value: s.good + '／' + judged, label: s.workout === 'squat' ? '蹲到位' : '到位' });
     // 全部都只數次數：和大數字、圖例一樣，不再寫一次
-    if (frontCount(s) && judged) out.push({ value: frontCount(s) + ' 下', label: '只數次數' });
+    if (frontCount(s) && judged) out.push({ value: frontCount(s) + ' 下', label: kneesCount(s) ? '面對手機' : '只數次數' });
     out.push({ value: s.tempo + ' 秒', label: '每一下' });
     return out.slice(0, 3);
 }

@@ -15,7 +15,7 @@ import { WorldStabilizer } from '../skeleton/world.js';
 import { predictPose } from '../skeleton/predict.js';
 import { getDerivedPoints } from '../skeleton/landmarks.js';
 import { framingAdvice, FramingHint, NO_PERSON, readyHint, hintCategory } from '../analysis/framing.js';
-import { PoseRecorder, buildFile, downloadBlob, downloadText, recordingName } from '../data/recorder.js';
+import { PoseRecorder, buildFile, downloadBlob, downloadText, recordingName, recordedTime, recordedPoints } from '../data/recorder.js';
 import { updateDataPanel, updateViewInfo } from '../ui/datapanel.js';
 import { Hud } from '../ui/hud.js';
 import { Gauge } from '../ui/gauge.js';
@@ -432,6 +432,14 @@ async function copyAddress() {
 // 伏地挺身斜前面拍時身體看起來不是躺平的，手撐在地上（counter.posed，js/analysis/pushup.js）也算
 const isPosed = pose => !pose || !lyingWorkout() || tracker.counter.posed === true || tracker.counter.config.position(pose) === null;
 
+// 正對手機、看得到膝蓋有沒有內夾（12/24，js/analysis/front-count.js 的 facing）；不看膝蓋的動作一直是 false
+function isSquare(pose) {
+    const front = tracker.counter && tracker.counter.front;
+    return !!front && !!front.facing && pose.view.view === 'front' && front.facing(pose.width / pose.height);
+}
+// 面對手機看得到的錯誤（form.js 的 front）；沒有就是 null
+const facingErrors = form => (form.errors.some(e => e.front) ? { ...form, errors: form.errors.filter(e => e.front) } : null);
+
 // 每一格：hint 是入鏡提示、pose 是這一格的骨架（沒有人是 null）、count 是計次結果（已經開始做了就不用再教）
 // 手機斜了時回傳要說的話，上方的大字、語音跟著講同一句；其他時候回傳 null
 function placeTick(hint, pose, count, now) {
@@ -818,7 +826,7 @@ function startDetect(frameId) {
     lastVideoTime = frameId;
     detecting = true;
     const generation = streamGeneration;
-    const now = performance.now();
+    const now = recordedTime(performance.now());
     const done = () => {
         detecting = false;
         const next = waitingFrame;
@@ -1133,7 +1141,8 @@ function showResult(result, now) {
     else if (result.focus === 'miss') showAutoNote('點的地方沒有找到人：點在人身上才會改跟他');
     // landmarks 就是 33 個關鍵點，每點有 x、y、z（0～1 的比例座標）
     // 畫面上用平滑後的點（不抖動）；原始的點保留在 raw，之後分析資料時使用
-    const raw = result.landmarks;
+    // 時間（now）和點都先取到錄製檔的小數位數：錄下來重播，每一個數字都和運動中一樣（js/data/recorder.js）
+    const raw = recordedPoints(result.landmarks);
     // world：以公尺為單位的 3D 座標（髖部中心為原點），錄製時保存
     const rawWorld = result.world;
     // 平滑 → 擋鬼點 → 角度 → 拍攝方向（js/skeleton/pipeline.js）；沒有人或是鬼骨架時為 null
@@ -1172,7 +1181,7 @@ function showResult(result, now) {
         // 拍攝方向（view）之後做動作判斷時使用，目前顯示在數據面板
         lastPose = { ...processed, raw, rawWorld, shown, shownDerived, balance };
         showPoseLabels();
-        hud.update(landmarks, angles, processed.near);
+        hud.update(landmarks, anglesHidden(processed) ? {} : angles, processed.near);
         // 依拍到的部位提示怎麼站，全身入鏡時顯示綠色「已偵測到全身」
         const hint = readyHint(framing.update(framingAdvice(landmarks, processed.width / processed.height), now), !!tracker.counter && tracker.counter.posed === true);
         // 運動模式：站位沒問題時，換成計算次數的提示（例如正面拍時請側身、伏地挺身請趴下）
@@ -1180,12 +1189,13 @@ function showResult(result, now) {
         const prompt = showCount(tracked);
         // 智慧課表這一格剛換下一項：這一格的計次結果是上一項的，不拿來判斷「已經開始做了」
         const count = workout === counting ? tracked.count : null;
-        watchFrame({ person: true, hint, view: processed.view.view, posed: isPosed(processed), flat: !!count && count.flat === true, value: count ? count.value : null }, now);
+        watchFrame({ person: true, hint, view: processed.view.view, posed: isPosed(processed), flat: !!count && count.flat === true, value: count ? count.value : null, square: isSquare(processed) }, now);
         const told = placeTick(hint, processed, count, now) || (prompt && hint.kind === 'ok' ? prompt : hint);
         showHint(told.text, told.kind, now, hint.kind !== 'ok' || !lyingWorkout() ? null : isPosed(processed) ? 'down' : 'up');
         // 站位沒問題時才顯示動作錯誤（站位不對時先處理站位）
         // 智慧課表這一格剛換下一項（workout 換了）：這一格的錯誤是上一項的，不顯示
-        showForm(hint.kind === 'ok' && !prompt && workout === counting ? tracked.form : null);
+        // 面對手機數的時候，計次一直有一句說明：只顯示面對手機看得到的錯（12/24，膝蓋內夾）
+        showForm(hint.kind !== 'ok' || workout !== counting ? null : prompt ? facingErrors(tracked.form) : tracked.form);
         planTick(hint.kind === 'ok');
     } else {
         // 偵測不到人的頭一小段時間（AI 偶爾漏掉一兩格、某個關節跳一下被擋鬼點擋掉）：保留上一格的骨架，畫面不會閃一下
@@ -1586,7 +1596,7 @@ function attachPose(rep, list) {
 // 有錯誤時，深度到位也用黃色（提醒還有地方要改）
 function finishRep(rep, depth) {
     const shorts = (rep.errors || []).map(errorShort);
-    const kind = shorts.length && depth === 'good' ? 'close' : depth;
+    const kind = shorts.length && (depth === 'good' || depth === 'front') ? 'close' : depth;
     const similar = rep.similarity === null || rep.similarity === undefined ? '' : ' · 相似 ' + rep.similarity + '%';
     // 疲勞提醒（10/28，js/analysis/fatigue.js）：做到第 6 下以後越來越淺就提醒一次（畫面和講話）；
     // 這一下有錯誤時先講錯誤（比較要緊），等沒有錯誤的那一下再提醒
@@ -2211,9 +2221,14 @@ function showPoseLabels() {
         showLabels, picked ? picked.id : null, shownAngles());
 }
 
+// 面對手機做動作時不顯示關節角度（12/24）：從正面看，人蹲到底了畫面上的膝蓋還有 170 幾度（js/analysis/view.js），寫出來會誤導
+//   次數、膝蓋有沒有內夾照樣顯示；自由模式就是拿來看角度的，照舊
+const anglesHidden = pose => !!workout.kind && pose.view.view === 'front';
+
 // 要一直顯示的關節角度
 function shownAngles() {
     const angles = {};
+    if (anglesHidden(lastPose)) return angles;
     for (const key of shownAngleKeys) angles[key] = lastPose.angles[key];
     return angles;
 }
@@ -3063,7 +3078,7 @@ function stopRecording(limitHit = false) {
     // 網站算了幾下寫在實測控制列上，主持人當場就知道有沒有漏算（暫停時做的不算）
     const set = testSet;
     testSet = null;
-    if (set) set.note = setNote(set.watch, spokenHint);
+    if (set) set.note = setNote(set.watch, spokenHint, !!set.condition.facing);
     const count = set && workout.kind === 'reps' ? setReps(set) : null;
     library.keep(recorder, set, count, testMode.autoDownload);
     showRecState();

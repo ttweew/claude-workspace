@@ -9,14 +9,15 @@ export const SET_CHECK = {
 };
 
 // watch：SetWatch；short(提示)：短一點的寫法（js/ui/speech-plan.js 的 spokenHint）。拍得好回傳空字串
-export function setNote(watch, short = text => text) {
-    const { total, seen, body, posed, angled } = watch.ms;
+// facing：這組要面對手機做（12/24，故意膝蓋內夾）：看的是有沒有正對手機，不是有沒有側身
+export function setNote(watch, short = text => text, facing = false) {
+    const { total, seen, body, posed, angled, square } = watch.ms;
     if (total < SET_CHECK.minMs) return '';
     // 照「看不看得到人 → 有沒有拍到全身 → 是不是側面」的順序說第一個
     const problems = [
         [seen, total, '看不到人'],
         [body, seen, short(watch.topHint) || '沒有拍到全身'],
-        [angled, posed, '不是側面，看不到姿勢']
+        facing ? [square, posed, '沒有正對手機，看不到膝蓋'] : [angled, posed, '不是側面，看不到姿勢']
     ];
     for (const [good, all, what] of problems) {
         const bad = all > 0 ? 1 - good / all : 0;

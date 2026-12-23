@@ -45,9 +45,9 @@ export class TestBar {
         this.conditions.forEach((c, i) => {
             const b = this.picks.children[i];
             const done = this.done.has(this.key + c.id);
-            b.textContent = c.name + ' ' + c.amount + ' ' + c.unit + (done ? ' ✓' : '');
+            b.textContent = label(c) + (done ? ' ✓' : '');
             b.classList.toggle('done', done);
-            if (done) b.setAttribute('aria-label', c.name + ' ' + c.amount + ' ' + c.unit + '，已經錄過');
+            if (done) b.setAttribute('aria-label', label(c) + '，已經錄過');
             else b.removeAttribute('aria-label');
         });
         // 用鍵盤操作時：焦點本來在「這組做完」（要藏起來了），移到還沒錄的第一組
@@ -124,4 +124,5 @@ export class TestBar {
     }
 }
 
-const label = c => c.name + ' ' + c.amount + ' ' + c.unit;
+// 要面對手機做的那一組寫出來（12/24，故意膝蓋內夾）：其他組都是側面，主持人才會記得請受測者轉過來
+const label = c => c.name + ' ' + c.amount + ' ' + c.unit + (c.facing ? '（面對手機）' : '');

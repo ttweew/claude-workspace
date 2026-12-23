@@ -7,6 +7,7 @@ import { P } from '../js/skeleton/landmarks.js';
 import { demoLandmarks, squatPose } from './helpers.mjs';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
 import { WORKOUTS, PLANK, formatSeconds } from '../js/analysis/workouts.js';
+import { FRONT_INFO, KNEE_INFO } from '../js/analysis/front-count.js';
 import { WorkoutTracker } from '../js/analysis/tracker.js';
 
 const W = 640, H = 480;
@@ -100,12 +101,12 @@ test('弓箭步（示範動畫）：兩腳都彎到約 90° 才到位；站起�
     assert.deepEqual(counter.reps.map(r => r.depth), ['good', 'good', 'shallow']);
 });
 
-test('正面拍：深蹲、弓箭步（看屁股的高度）、伏地挺身（看肩膀的高度，12/22）只數次數，沒有角度、深度，說明側身才看得到姿勢', () => {
+test('正面拍：深蹲、弓箭步（看屁股的高度）、伏地挺身（看肩膀的高度，12/22）只數次數，沒有角度、深度，說明哪個方向看得到什麼', () => {
     for (const id of ['squat', 'lunge', 'pushup']) {
         const { counter, prompts } = run(id, [1, 1], { yaw: 1 });
         assert.equal(counter.reps.length, 2, id);
         assert.ok(counter.reps.every(r => r.front === true && r.min === null && r.depth === null), id);
-        assert.deepEqual([...prompts], ['這個方向只數次數，側身才看得到姿勢'], id);
+        assert.deepEqual([...prompts], [id === 'squat' ? KNEE_INFO : FRONT_INFO], id);
     }
 });
 

@@ -30,7 +30,7 @@ export const LABELS = new Map([
     ['SQUAT', new Map([
         [1, { name: '正確', truth: 'good' }],
         [2, { name: '兩腳太寬（feet too wide）', why: '要正面拍才看得出來，網站只有側面的規則' }],
-        [3, { name: '膝蓋內夾（knees inward）', why: '要正面拍才看得出來，網站只有側面的規則' }],
+        [3, { name: '膝蓋內夾（knees inward）', why: '要正對手機才看得到，這裡是側面；正面的在 tools/knees.mjs' }],
         [4, { name: '蹲不夠低（not low enough）', depth: true }],
         [5, { name: '往前彎（front bent）', why: '量起來上身反而比正確的直、膝蓋比較前面，對不上網站的「上身前傾」' }],
         [10, { name: '論文沒有寫', why: '只有一位受測者有，論文沒有這個標籤' }]

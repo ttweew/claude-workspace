@@ -5,7 +5,7 @@
 // 看不到的數字（null）換成 MISSING：樹可以把「看不到」當成一種情況分開（例如棒式整次都沒一直線時，髖部晃動是 null）
 // 同樣的資料、同樣的 seed，長出來的森林一模一樣（測試、放進網站的模型才對得起來）
 import { featureColumns } from './features.js';
-import { FORM_RULES } from './form.js';
+import { sideRules } from './form.js';
 import { isWorkout } from './workouts.js';
 
 export const MISSING = -1e6;
@@ -110,9 +110,9 @@ const compact = node => (node.p ? { p: node.p.map(r4) } : { f: node.f, t: r4(nod
 
 // ---------- 一個動作的模型（存成 JSON；11/4 放進網站） ----------
 // { type: 'random-forest', version: 1, workout, features: [特徵的 key], classes: ['good', 錯誤代號…], trees }
-// classes：做對在第一個，錯誤照 form.js 的規則順序
+// classes：做對在第一個，錯誤照 form.js 的規則順序（側面看得到的，sideRules）
 export function modelClasses(workout) {
-    return isWorkout(workout) && Object.prototype.hasOwnProperty.call(FORM_RULES, workout) ? ['good', ...FORM_RULES[workout].map(r => r.id)] : [];
+    return isWorkout(workout) ? ['good', ...sideRules(workout).map(r => r.id)] : [];
 }
 
 // rows：js/data/dataset.js 的資料表（只用這個動作、標記認得的列）

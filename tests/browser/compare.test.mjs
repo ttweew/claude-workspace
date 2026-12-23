@@ -94,7 +94,7 @@ test('模型對照：lite 對 YOLO26n、同一串骨架 → 次數一樣、角�
     const heel = await metrics();
     assert.deepEqual(heel[0].slice(1), ['0', '2', '0', '0', '—', '0%', '0%', '0%']);
     assert.deepEqual(heel[1].slice(1), ['0', '0', '0', '0', '—', '—', '—', '—']);
-    assert.match(await page.textContent('#metricNote'), /B 有 2 下的錯誤判斷不了/);
+    assert.match(await page.textContent('#metricNote'), /B 有 2 下判斷不了/);
     // 自己標一下：第 1 下改成做對 → A 沒事 1、漏掉 1；整段那個選單回到「每一下自己標」
     await page.selectOption('#truthTable select[data-rep="0"]', 'good');
     assert.equal(await page.$eval('#truthAll', el => el.value), '');

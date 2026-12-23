@@ -2,7 +2,7 @@
 //   數字都從成績單來（score-card.js），圖上和畫面上一樣
 //   是要給別人看的：進步才寫「比上次多 2 下」，退步不寫；骨架挑做對的裡面最好的一下，沒有做對的就畫標準動作
 import { WORKOUTS } from './workouts.js';
-import { depthHeight } from './rep-series.js';
+import { depthHeight, kneesHeight, barKind } from './rep-series.js';
 import { bigText, tiles, news } from './score-card.js';
 
 const CAPTION = { squat: '每一下蹲多深', pushup: '每一下撐多低', lunge: '每一下蹲多深' };
@@ -25,8 +25,9 @@ export function bestRep(marks, items, scores = []) {
 export function cardPlan({ s, marks = null, score = null, items = [], scores = [], earlier = [], sway = null }) {
     const w = WORKOUTS[s.workout], d = new Date(s.date), n = news(s, earlier);
     const matched = !!marks && items.length === marks.length;
-    // 長條要有每一下的深度；正面數的沒有深度，全部都是正面數的就不畫
-    const bars = matched && w.kind !== 'hold' && /[gcs]/.test(marks) ? items.map((r, i) => ({ mark: marks[i], height: depthHeight(s.workout, r) })) : [];
+    // 長條要有每一下的深度；全部都是正面數的沒有深度：看了膝蓋的畫膝蓋打開多少（12/24），只數次數的不畫
+    const kind = matched && w.kind !== 'hold' ? barKind(items) : null, height = kind === 'knees' ? kneesHeight : r => depthHeight(s.workout, r);
+    const bars = kind ? items.map((r, i) => ({ mark: marks[i], height: height(r) })) : [];
     return {
         workout: s.workout,
         title: w.name,
@@ -34,7 +35,7 @@ export function cardPlan({ s, marks = null, score = null, items = [], scores = [
         big: bigText(s),
         note: n.trend === 'up' ? n.text : '',
         bars,
-        caption: bars.length ? CAPTION[s.workout] : '',
+        caption: !bars.length ? '' : kind === 'knees' ? '每一下膝蓋打開多少' : CAPTION[s.workout],
         best: matched ? bestRep(marks, items, scores) : -1,
         foot: tiles(s, score, sway)
     };

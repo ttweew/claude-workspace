@@ -2,7 +2,7 @@
 // 只有算字（node 測試：tests/voice-intent.test.mjs）；什麼時候講、做什麼在 js/pages/main.js
 // 數字和畫面上一樣：次數就是大字儀表板的數字；秒數一律無條件捨去（和儀表板、總結一樣）
 
-import { FRONT_HOLD_TEXT, FRONT_REP_TEXT } from './front-count.js';
+import { FRONT_HOLD_TEXT, FRONT_REP_TEXT, KNEES_OK_TEXT, hasKnees } from './front-count.js';
 
 // workout：js/analysis/workouts.js 的動作 { id, name, kind（'reps' 或 'hold'）}
 // count：最近一格 tracker 的 count（{ reps } 或 { seconds }），還沒有是 null；goal：這次的目標（下數或秒數），沒有是 null
@@ -40,8 +40,9 @@ export function reportReply(workout, items, names) {
     for (const [id, n] of tally) if (!worst || n > worst.n) worst = { id, n };
     const parts = [head];
     if (good !== null) parts.push(good === judged ? (front ? '看得到姿勢的每一下都到位' : '每一下都到位') : '到位 ' + good + ' 下');
-    const only = hold ? FRONT_HOLD_TEXT : FRONT_REP_TEXT;
-    if (front) parts.push(judged ? front + (hold ? ' 次' : ' 下') + only : only);
-    parts.push(worst ? '最常出現的是' + names(worst.id) + ' ' + worst.n + (hold ? ' 次' : ' 下') : judged ? '沒有動作錯誤' : '側身才看得到姿勢');
+    // 正對手機看了膝蓋的（12/24）：不說「只數次數」；都沒有內夾就說出來
+    const knees = list.some(hasKnees), only = hold ? FRONT_HOLD_TEXT : knees ? '面對手機' : FRONT_REP_TEXT;
+    if (front && (judged || !knees)) parts.push(judged ? front + (hold ? ' 次' : ' 下') + only : only);
+    parts.push(worst ? '最常出現的是' + names(worst.id) + ' ' + worst.n + (hold ? ' 次' : ' 下') : judged ? '沒有動作錯誤' : knees ? KNEES_OK_TEXT + '，側身才看得到蹲多深' : '側身才看得到姿勢');
     return parts.join('，');
 }

@@ -26,7 +26,8 @@ test('每一組可以選的：做對 10 下、每種錯誤故意做 5 下；棒�
     assert.deepEqual(conditionsFor('squat'), [
         { id: 'good', name: '做對', amount: 10, unit: '下' },
         { id: 'lean', name: '故意上身前傾', amount: 5, unit: '下' },
-        { id: 'heel', name: '故意腳跟離地', amount: 5, unit: '下' }
+        { id: 'heel', name: '故意腳跟離地', amount: 5, unit: '下' },
+        { id: 'cave', name: '故意膝蓋內夾', amount: 5, unit: '下', facing: true }     // 只有這一組要面對手機做（12/24）
     ]);
     assert.deepEqual(conditionsFor('plank').map(c => [c.id, c.amount, c.unit]), [['good', 30, '秒'], ['sag', 10, '秒'], ['pike', 10, '秒']]);
     assert.equal(conditionOf('lunge', 'knee').name, '故意前膝超過腳尖');

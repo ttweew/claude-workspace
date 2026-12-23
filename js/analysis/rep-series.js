@@ -3,9 +3,10 @@
 // 和總結（session.js 的 summarize）一致：角度四捨五入到整數、每下秒數到小數第 1 位、棒式的秒數無條件捨去
 import { PUSHUP_CONFIG, LUNGE_CONFIG } from './workouts.js';
 import { SQUAT_CONFIG } from './squat.js';
-import { depthScale, depthValue, depthOf } from './reps.js';
+import { depthScale, depthValue, depthOf, repSeconds } from './reps.js';
 import { errorName, PAUSE_REP } from './session.js';
-import { errorRule } from './form.js';
+import { errorRule, CAVE } from './form.js';
+import { hasKnees } from './front-count.js';
 
 // 每個計次動作「到位」「再低一點」的門檻：和計次時判斷深度用的一樣（js/analysis/reps.js 的 depthScale）
 //   thigh：看的是大腿離水平幾度（深蹲），不是關節的角度；of(rep)：這一下在這把尺上是多少
@@ -29,6 +30,12 @@ export function depthHeight(workoutId, rep) {
 }
 // 「到位」那條線畫在多高
 export const goodHeight = workoutId => depthHeight(workoutId, { min: DEPTH_LINES[workoutId].good, level: DEPTH_LINES[workoutId].good });
+// 面對手機做的深蹲（12/24）：沒有深度，長條畫膝蓋打開多少（rep.knees：兩膝的距離是兩腳的幾 %）
+//   公開資料的真人（Mendeley 正對手機、標「做對」的 568 下）九成在 104～179%，中間值 130～140%；85% 以下是內夾（form.js 的 CAVE）
+export const KNEE_BAR = { low: 50, high: 170, line: 100 - CAVE * 100 };
+export const kneesHeight = rep => (hasKnees(rep) ? Math.max(DEPTH_BAR.least, Math.min(1, (rep.knees - KNEE_BAR.low) / (KNEE_BAR.high - KNEE_BAR.low))) : DEPTH_BAR.least);
+// 這一組的長條畫什麼：有側面做的畫深度；全部面對手機、看了膝蓋的畫膝蓋；都沒有是 null
+export const barKind = items => (items.some(r => r && !r.front && isNum(r.min)) ? 'depth' : items.some(hasKnees) ? 'knees' : null);
 const DEPTHS = ['good', 'close', 'shallow'];
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 // 動作穩定度（stability.js）的數字：在範圍裡才用（被改壞的是 null）；重心前後晃動是 %（小腿長 100%），棒式是度
@@ -74,9 +81,9 @@ export function repSeries(workoutId, items) {
         const level = lines.thigh && value !== null && Math.abs(value) <= 90 ? Math.round(value) : null;
         const depth = DEPTHS.includes(r.depth) ? r.depth : value !== null ? depthOf(value, lines) : 'close';
         const ok = isNum(r.start) && isNum(r.end) && r.end >= r.start;
-        if (ok) raw.push(r.end - r.start);
+        if (ok) raw.push(repSeconds(r));
         const similarity = isNum(r.similarity) && r.similarity >= 0 && r.similarity <= 100 ? Math.round(r.similarity) : null;
-        reps.push({ n: i + 1, angle, ...(lines.thigh ? { level } : {}), depth, seconds: ok ? Math.round((r.end - r.start) * 10) / 10 : null, errors: errorNames(workoutId, r.errors), similarity,
+        reps.push({ n: i + 1, angle, ...(lines.thigh ? { level } : {}), depth, seconds: ok ? Math.round(repSeconds(r) * 10) / 10 : null, errors: errorNames(workoutId, r.errors), similarity,
             start: ok ? r.start : null, end: ok ? r.end : null,
             stalls: Number.isInteger(r.stalls) && r.stalls >= 0 && r.stalls <= 99 ? r.stalls : null,
             sway: within(r.sway, 0, 100) });

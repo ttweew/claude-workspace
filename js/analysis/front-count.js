@@ -23,6 +23,8 @@ export const HIP_RULES = { squat: rule(0.25, 0.4), lunge: rule(0.2, 0) };
 // 正面數的時候畫面上的說明（不是警告：使用者不用改，只是告訴他正面看不到姿勢）
 //   12/22 起不寫「正面」：伏地挺身斜前面拍也是只數次數
 export const FRONT_INFO = '這個方向只數次數，側身才看得到姿勢';
+// 深蹲（12/24）：正對手機還看得到膝蓋有沒有往內夾。說清楚哪個方向看得到什麼，斜著站的人也知道要轉哪一邊
+export const KNEE_INFO = '正對手機看膝蓋，側身看蹲多深';
 // 記最近幾秒每一格是不是正面拍（js/analysis/reps.js 的 frontFrames）：一下最多 12 秒（MAX_REP_MS），留 20 秒夠用
 export const VIEW_KEEP_MS = 20000;
 
@@ -31,6 +33,10 @@ export const FRONT_WORKOUTS = [...Object.keys(HIP_RULES), 'pushup'];
 // 只數次數的那一下（rep.front）：提示、重播的表寫這個，和總結「只數次數的 N 下」同一個說法
 //   12/22 以前寫「正面（只數次數）」：伏地挺身側面拍、手臂沒拍清楚時也只數次數，寫「正面」就不對了
 export const FRONT_REP_TEXT = '只數次數';
+// 正對手機、看了膝蓋的那一下（rep.knees，12/24）：沒有內夾要說出來，不是「只數次數」
+export const KNEES_OK_TEXT = '膝蓋沒有內夾';
+export const hasKnees = rep => !!rep && rep.front === true && Number.isFinite(rep.knees);
+export const frontText = rep => (!hasKnees(rep) ? FRONT_REP_TEXT : rep.errors && rep.errors.length ? '只看膝蓋' : KNEES_OK_TEXT);
 // 面對手機撐的棒式（12/23，hold.front）：同一個意思，棒式是計時
 export const FRONT_HOLD_TEXT = '只計時';
 
@@ -54,6 +60,12 @@ const SHIFT = 0.1, SHIFT_MS = 150;      // 走動中：姿勢對得上、大小�
 // 屁股回來了，人卻不是原來的樣子，就不算（moved）。兩個都放得很寬：這時候上身常常還往前傾，軀幹在畫面上比站直時短
 const NEARER = 1.25;              // 軀幹、肩膀都變大這麼多倍：是走近，不是蹲
 const BENT = 0.3;                 // 軀幹不到開始時的這麼多：彎著腰（撿東西、靠近手機操作），或骨架亂掉
+
+// 正對手機嗎（12/24，看膝蓋有沒有內夾用）：蹲下去時，肩膀寬至少是站直時腿長的這麼多倍。再斜一點，遠的那隻膝蓋被擋住，模型用猜的，會冤枉人
+//   EC3D 的真人轉不同的角度投影：30° 以內全部在 0.34 以上，45° 全部在 0.34 以下
+//   Mendeley 同一個人同時用三支手機拍（25 人、兩個模型）：標「做對」的，正對的 656 下留下 568 下，斜 45° 的 540 下留下 189 下；斜 45° 被冤枉的從 13 下變成 1 下
+//   不用拍攝方向（view.js，肩寬和軀幹比）：蹲下去上身前傾時軀幹會變短，比值會跳
+export const FACING = 0.34;
 
 const clear = q => !!q && q.visibility >= MIN_VISIBILITY && Number.isFinite(q.x) && Number.isFinite(q.y);
 const mean = v => v.reduce((a, b) => a + b, 0) / v.length;
@@ -98,6 +110,12 @@ export class FrontCounter {
         this.stillSince = null;   // 從什麼時候開始不動
         this.shiftSince = null;   // 從什麼時候開始遠近不一樣
         this.clearLow();
+    }
+
+    // 現在這一格有沒有正對手機（FACING）。aspect：畫面的寬 ÷ 高（座標是畫面寬、高的比例，要換成一樣的單位才能比）
+    facing(aspect) {
+        const row = this.track.at(-1);
+        return !!row && this.leg > 0 && row.wide * aspect >= FACING * this.leg;
     }
 
     // 從現在的位置重新找站直的地方。角度計次已經數了這一下（側面拍時蹲下去、轉成正面才站起來）時也叫這個：
