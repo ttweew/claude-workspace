@@ -1,0 +1,9 @@
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
+const [W, yaw, cn, d] = [process.argv[2], +process.argv[3], process.argv[4], +process.argv[5]], imp = p => import(pathToFileURL(join(W, p)).href), S = await imp('tests/person.mjs');
+const { parseRecording } = await imp('js/data/replay-core.js'), { PosePipeline } = await imp('js/skeleton/pipeline.js'), { WorkoutTracker } = await imp('js/analysis/tracker.js');
+const { framingAdvice, FramingHint, hintCategory, NO_PERSON, readyHint } = await imp('js/analysis/framing.js'), { FramingSound } = await imp('js/ui/sound.js'), { framingWords } = await imp('js/ui/speech-plan.js');
+const { frames } = parseRecording(JSON.stringify(S.film(S.session('plank', { d, yaw, n: 1 }), S.PHONES[cn], { workout: 'plank', fps: 15 }))), pipe = new PosePipeline(), t = new WorkoutTracker('plank'), framing = new FramingHint(); let last = '', say = '';
+const sound = new FramingSound((name, text) => { say += ' 🔊' + framingWords(name, text, true); });
+for (const f of frames) { const pose = pipe.process(f.raw, f.t, S.FRAME.w, S.FRAME.h), { count } = t.update(pose, f.t), hint = readyHint(framing.update(pose ? framingAdvice(pose.landmarks, S.FRAME.w / S.FRAME.h) : NO_PERSON, f.t), t.counter.posed === true);
+    const told = count.prompt && hint.kind === 'ok' ? { text: count.prompt, kind: count.promptKind } : hint, down = !pose || t.counter.posed === true || t.counter.config.position(pose) === null, started = t.items.length > 0 || t.counter.best >= 3, cat = hintCategory(told.text, told.kind, hint.kind !== 'ok' ? null : down ? 'down' : 'up');
+    sound.update(cat, told.text, f.t, started); const row = [told.text, told.kind, '類', cat, '趴', down, 'flat', count.flat, '面對', count.front].join(' '); if (row !== last || say) console.log((f.t / 1000).toFixed(1), row, count.seconds.toFixed(1), say); last = row; say = ''; }

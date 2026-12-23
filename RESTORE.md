@@ -330,3 +330,8 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - `loadperf.mjs <專案…>`：首頁打開多久能按（CPU 放慢 4 倍）。
   - `sw/sw_test.py`：按「結束」後多等 0.8 秒再換頁。網站會退掉「上一頁」多記的那一層，馬上換頁會互相打斷，離線的後三項就沒結果（新舊兩版都會）。
   - `press_depth.mjs <專案>`：面對手機時肩膀下去多少能不能代替手肘角度（docs/mendeley.md「試過沒用的」）。
+- 12/23 棒式：撐起來才計時（#194，`docs/mmfit.md`「棒式：撐起來了嗎」）：`plank_exp/` 放回 `$S/plank_exp`。
+  - `prop.mjs <專案> <資料夾> <關鍵字> <A|B>`：真人的伏地挺身，撐在上面當「撐著」、最低點當「趴低」，每一格判對幾成；`rest_time.mjs`：選棒式時，真人休息、走動會算進幾秒。
+  - `flat_sim.mjs`（撐 10 秒再趴 10 秒）、`kneel_sim.mjs`（跪姿）、`front_flow.mjs`（整套走一遍）：模擬的人，手機各種擺法算到幾秒。
+  - `ec3d_time.mjs`、`ec3d_prop.mjs`：EC3D 真人的棒式，用虛擬鏡頭從各方向拍。
+  - `shot_plank.mjs <專案> <輸出前面> <寬> <高> [kneel]`：從頭到尾的截圖。

@@ -1,0 +1,6 @@
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
+const W = process.argv[2], imp = p => import(pathToFileURL(join(W, p)).href), S = await imp('tests/person.mjs'), { P } = await imp('js/skeleton/landmarks.js'), { propHeight } = await imp('js/analysis/prop.js'), { viewRatio } = await imp('js/analysis/view.js'), { framingAdvice } = await imp('js/analysis/framing.js');
+for (const [n, pose] of Object.entries({ 手肘撐: S.plank(), 手撐直: S.pushup(), 屁股翹: S.plank({ sag: -0.2 }), 塌腰: S.plank({ sag: 0.13 }) })) for (const [cn, d, yaw] of [['櫃子上', 1.8, 15], ['櫃子上', 1.8, 30], ['櫃子上', 2, 15], ['桌上', 1.8, 15], ['地上', 1.8, 0]]) {
+    const L = S.shoot(pose, S.lyingAt(d, yaw), S.PHONES[cn], { noise: 0 }).map(q => ({ x: q[0], y: q[1], visibility: q[3] })), v = k => ['LEFT_', 'RIGHT_'].map(s => L[P[s + k]]).map(q => q.x.toFixed(2) + ',' + q.y.toFixed(2) + '(' + q.visibility.toFixed(2) + ')').join(' ');
+    console.log(n, cn, d, yaw, '撐', propHeight({ landmarks: L, width: S.FRAME.w, height: S.FRAME.h, view: { ratio: viewRatio(L, S.FRAME.w, S.FRAME.h) } })?.toFixed(2), '肩', v('SHOULDER'), '肘', v('ELBOW'), '踝', v('ANKLE'), '膝', v('KNEE'), framingAdvice(L, S.FRAME.w / S.FRAME.h).text);
+}
