@@ -45,6 +45,13 @@ test('面對手機：深蹲提醒側身 6 秒，之後照他的；伏地挺身�
     assert.deepEqual([states(turned), turned.find(x => x.state === 'cheer').say], [['wait', 'show', 'cheer', 'done'], '趴好了，開始吧']);
 });
 
+test('影子跟練要看著螢幕做：面對手機也可以，沒有「側身」那一步，站進框裡就好', () => {
+    const face = { advice: OK, view: 'front', anyView: true };
+    assert.deepEqual(states(play(SQUAT, [[3000, face]])), ['wait', 'done'], '本來就站好：不出現');
+    const out = play(SQUAT, [[2000, { advice: NO_PERSON, view: null, anyView: true }], [3000, face]]), cheer = out.find(x => x.state === 'cheer');
+    assert.deepEqual([states(out), says(out), steps(cheer), cheer.say], [['wait', 'show', 'cheer', 'done'], ['站進框裡', ''], 'body:done', '站好了，開始吧']);
+});
+
 test('趴著做的動作：站著全身入鏡還不算，叫他側面趴下', () => {
     const out = play(PUSHUP, [[2000, { advice: OK, view: 'side', posed: false }], [2000, { advice: OK, view: 'side' }]]);
     assert.deepEqual([states(out), says(out)], [['wait', 'show', 'cheer', 'done'], ['側面趴下，手撐好', '']]);

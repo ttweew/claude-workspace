@@ -4,11 +4,12 @@
 // 一位算站好（三項都要）：
 //   1. 拍得到：入鏡提示和首頁同一套（framing.js）；「站到畫面中間」不看，兩個人本來就站在兩邊
 //   2. 姿勢對：深蹲、弓箭步站直；伏地挺身趴下、手撐好（和首頁一樣看 counter.posed、position）
-//   3. 停下來了：最近 0.8 秒屁股移動、上身長短的變化都很小。朝著手機走的時候位置幾乎不動，但是人會變大變小，所以兩樣都看
+//   3. 停下來了（settled.js）
 //    腳踝要在畫面裡、離下緣一點點：剛好在邊上時，每秒 6 格的慢手機 5 下只數到 1～4 下，比賽不公平
 // 不勉強（和首頁的站位引導一樣）：次數數得到、只差站得有點遠或腳被東西擋住，等 6 秒就照他們的意思開始
 import { framingAdvice, readyHint, LEGS_BLOCKED } from './framing.js';
-import { P, isVisible } from '../skeleton/landmarks.js';
+import { Settled, hipsOf, chestOf } from './settled.js';
+import { P } from '../skeleton/landmarks.js';
 
 const SIDES = ['left', 'right'];
 export const LINEUP = {
@@ -17,8 +18,7 @@ export const LINEUP = {
     awayMs: 500,       // 倒數中看不到其中一位超過這麼久：重新等（AI 漏掉一兩格不算）
     earlyMs: 300,      // 倒數中已經蹲下去這麼久：偷跑，重新倒數
     giveUpMs: 6000,
-    sayMs: 400,        // 畫面上的字：新的狀態持續這麼久才換（點跳一下不要跟著閃）
-    stillMs: 800, moved: 0.12, grown: 0.1    // 停下來：屁股移動不到上身長的 12%、上身長的變化不到 10%（走路 0.8 秒會差 30% 以上）
+    sayMs: 400         // 畫面上的字：新的狀態持續這麼久才換（點跳一下不要跟著閃）
 };
 const FOOT_LINE = 0.97;  // 腳踝在畫面上的位置（上緣 0、下緣 1）超過這裡就是快出畫面了
 const STRAIGHT = 150;   // 膝蓋幾度以上算站直（和深蹲「站起來」的門檻一樣）
@@ -27,20 +27,16 @@ export const SAY = {
     near: '往前一點', stand: '站直', lie: '趴下，手撐好', still: '站好不動', hold: '撐好不動'
 };
 
-const mid = (lm, ids) => {
-    const pts = ids.map(i => lm[i]).filter(q => q && isVisible(q));
-    return pts.length ? { x: pts.reduce((s, q) => s + q.x, 0) / pts.length, y: pts.reduce((s, q) => s + q.y, 0) / pts.length } : null;
-};
 const degrees = v => typeof v === 'number' && Number.isFinite(v);
 
 // 一位的狀態 → { ok, say, enough（次數數得到，只差拍得更好）, bent（已經蹲下去） }
-//   pose：骨架處理的結果（js/skeleton/pipeline.js）；trail：最近的屁股位置和上身長
-export function standing(workoutId, pose, counter, trail, now) {
+//   pose：骨架處理的結果（js/skeleton/pipeline.js）；settled：這一位停下來了嗎（settled.js 的 Settled）
+export function standing(workoutId, pose, counter, settled, now) {
     if (!pose) return { ok: false, enough: false, bent: false, say: SAY.wait };
     const lm = pose.landmarks, w = pose.width, h = pose.height, lying = workoutId === 'pushup';
     const posed = lying && !!counter && (counter.posed === true || (!!counter.config && typeof counter.config.position === 'function' && counter.config.position(pose) === null));
     const hint = readyHint(framingAdvice(lm, w / h), posed).text;
-    const hips = mid(lm, [P.LEFT_HIP, P.RIGHT_HIP]), chest = mid(lm, [P.LEFT_SHOULDER, P.RIGHT_SHOULDER]);
+    const hips = hipsOf(lm), chest = chestOf(lm);
     // 膝蓋：兩腳裡比較直的那一隻（弓箭步站好時兩腳都直）；正面量不準是 null，當作站直
     const knees = [pose.angles.LEFT_KNEE, pose.angles.RIGHT_KNEE].filter(degrees), bent = !lying && knees.length > 0 && Math.max(...knees) < STRAIGHT;
     const low = !lying && [P.LEFT_ANKLE, P.RIGHT_ANKLE].some(i => lm[i] && lm[i].y > FOOT_LINE);
@@ -53,17 +49,7 @@ export function standing(workoutId, pose, counter, trail, now) {
     else if (hint.startsWith('偵測中')) [say, enough] = [SAY.wait, false];
     else if (bent) [say, enough] = [SAY.stand, false];
     else if (hint.startsWith('離太遠')) say = SAY.near;
-    // 停下來了嗎（拍得到才量得準）
-    let still = false;
-    if (hips && chest) {
-        const at = { t: now, x: hips.x * w, y: hips.y * h, len: Math.hypot((chest.x - hips.x) * w, (chest.y - hips.y) * h) };
-        while (trail.length && now - trail[0].t > LINEUP.stillMs + 400) trail.shift();
-        trail.push(at);
-        const old = trail.filter(q => now - q.t <= LINEUP.stillMs), long = Math.max(1, at.len);
-        still = now - trail[0].t >= LINEUP.stillMs
-            && old.every(q => Math.hypot(q.x - at.x, q.y - at.y) <= LINEUP.moved * long && Math.abs(q.len - at.len) <= LINEUP.grown * long);
-    } else trail.length = 0;
-    if (!still) return { ok: false, enough: false, bent, say: say || (lying ? SAY.hold : SAY.still) };
+    if (!settled.update(pose, now)) return { ok: false, enough: false, bent, say: say || (lying ? SAY.hold : SAY.still) };
     return { ok: !say, enough: enough && !bent, bent, say: say || SAY.ok };
 }
 
@@ -82,7 +68,7 @@ export function needWords(sides) {
 export class Lineup {
     constructor(battle) {
         this.battle = battle;
-        this.trails = { left: [], right: [] };
+        this.settled = { left: new Settled(), right: new Settled() };
         const away = () => ({ ok: false, enough: false, bent: false, say: SAY.away });
         this.last = { left: away(), right: away() };
         this.shown = { left: away(), right: away() };
@@ -110,9 +96,9 @@ export class Lineup {
         for (const side of SIDES) {
             const p = this.battle.players[side];
             if (!this.battle.present(side, now)) {
-                this.trails[side].length = 0;
+                this.settled[side].reset();
                 sides[side] = { ok: false, enough: false, bent: false, say: SAY.away };
-            } else sides[side] = p.processed ? standing(this.battle.workoutId, p.processed, p.tracker.counter, this.trails[side], now) : this.last[side];   // AI 漏掉一格：照上一格的
+            } else sides[side] = p.processed ? standing(this.battle.workoutId, p.processed, p.tracker.counter, this.settled[side], now) : this.last[side];   // AI 漏掉一格：照上一格的
             this.last[side] = sides[side];
             this.show(side, sides[side], now);
         }

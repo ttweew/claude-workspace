@@ -5,6 +5,7 @@
 //   不擋計次、不用倒數：本來就站好的人（第二組）完全看不到；已經開始做了也馬上收起來
 //   不勉強：全身入鏡後過了 giveUpMs，手機還是斜的、還是面對手機（正面也數次數的動作），就當作他想這樣做
 //     四個動作都可以（伏地挺身 12/22、棒式 12/23 起正面也數）；不數的動作這一項不能略過
+//   影子跟練（12/23）：要看著螢幕跟，沒有「側身」這一步（anyView）
 // 每次開鏡頭只教一次：站好過之後，走出畫面、太近照舊只有上方的大字提示
 import { upright } from '../platform/tilt.js';
 import { LIE_DOWN } from './framing.js';
@@ -45,15 +46,15 @@ export class Placing {
         this.state = 'done';
     }
     // advice：入鏡提示（framing.js；沒有人是 NO_PERSON）；tell：入鏡提示的短句（「太近了，請往後退」，和語音唸的一樣）
-    // view：'side'、'oblique'、'front'、null；posed：趴著做的動作趴好了沒；pitch：鏡頭往上拍幾度（沒有感測器是 null）；started：已經開始做了
+    // view：'side'、'oblique'、'front'、null；posed：趴著做的動作趴好了沒；pitch：鏡頭往上拍幾度（沒有感測器是 null）；started：已經開始做了；anyView：面對手機也可以
     // 回傳 { state, checks: [{ id, state: 'done' | 'now' | 'next' }], say, tilted }；tilted：現在說的是手機斜了（這一句入鏡提示不知道，語音要另外講）
-    update({ advice, tell = '', view, posed = true, pitch = null, started = false }, now) {
+    update({ advice, tell = '', view, posed = true, pitch = null, started = false, anyView = false }, now) {
         if (started && this.state !== 'cheer') this.stop();
         if (this.state === 'done') return { state: 'done', checks: [], say: '', tilted: false };
-        const seen = advice.kind === 'ok', body = seen && posed, side = body && view !== 'front' && view !== null, straight = upright(pitch);
+        const seen = advice.kind === 'ok', body = seen && posed, side = body && (anyView || (view !== 'front' && view !== null)), straight = upright(pitch);
         this.bodySince = body ? this.bodySince ?? now : null;
         const waited = body && now - this.bodySince >= PLACING.giveUpMs;
-        const steps = [['body', body], ['side', side]];
+        const steps = anyView ? [['body', body]] : [['body', body], ['side', side]];
         if (straight !== null) steps.unshift(['upright', straight]);
         const next = steps.findIndex(([, done]) => !done);
         const checks = steps.map(([id, done], i) => ({ id, state: done ? 'done' : i === next ? 'now' : 'next' }));
@@ -78,7 +79,7 @@ export class Placing {
         const say = tilted ? (pitch < 0 ? SAY.down : SAY.up)
             : !seen ? tell || SAY.body
             : !posed ? SAY.lie
-            : view === 'front' && !ok ? (!this.frontCounts ? SAY.sideMust : this.lying ? SAY.sideLying : SAY.side) : '';
+            : view === 'front' && !anyView && !ok ? (!this.frontCounts ? SAY.sideMust : this.lying ? SAY.sideLying : SAY.side) : '';
         return { state: this.state, checks, say, tilted: tilted && this.state === 'show' };
     }
 }
