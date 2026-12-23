@@ -27,7 +27,7 @@ import { featureColumns } from '../js/analysis/features.js';
 import { headFacing } from '../js/analysis/view.js';
 import { rulePrediction, score, addScores, ratio, SOURCES } from './evaluate.mjs';
 import { buildDataset } from './dataset.mjs';
-import { parseName, EXERCISES } from './mendeley.mjs';
+import { parseName, misfiled, EXERCISES } from './mendeley.mjs';
 
 // ---------- 做出來的錯誤 ----------
 // 拿真人做對的錄製檔，只改「做的時候」的那幾格，量起來就是那一種錯：
@@ -189,6 +189,11 @@ export async function realRows(dir, { yolo = false } = {}) {
         if (!name.endsWith('.json') || name.endsWith('_run.json')) continue;
         const info = parseName(name);
         if (!wanted(info, yolo)) continue;
+        const wrong = misfiled(info);
+        if (wrong) {
+            skipped.push({ file: name, why: wrong });
+            continue;
+        }
         const r = await recordingRows(join(dir, name), name, { subject: info.subject, workout: EXERCISES[info.exercise].workout, yolo });
         if (r.why) skipped.push({ file: name, why: r.why });
         else rows.push(...r.rows);

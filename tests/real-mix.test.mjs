@@ -105,12 +105,15 @@ test('真人的資料：只讀做對、側面、模型 A 的錄製檔（檔名�
             'constructor.json': '{}',
             // 檔名對、內容不對
             'subject_003_squat_good_side_A.json': '{"not": "a recording"}',
-            'subject_004_push_up_good_side_A.json': syntheticSet('C', 'squat', 'good').text
+            'subject_004_push_up_good_side_A.json': syntheticSet('C', 'squat', 'good').text,
+            // 資料集放錯的（和 s006 同一支）：拿來訓練的話，考 s006 時這一支其實訓練時看過
+            'subject_005_squat_good_side_A.json': syntheticSet('D', 'squat', 'good').text
         };
         for (const [name, text] of Object.entries(files)) await writeFile(join(dir, name), text);
         const { rows, skipped } = await realRows(dir);
-        assert.deepEqual(skipped.map(s => s.file), ['subject_003_squat_good_side_A.json', 'subject_004_push_up_good_side_A.json']);
-        assert.deepEqual(skipped.map(s => s.why), ['不是網站的錄製檔', '動作不對或沒有記錄畫面大小']);
+        assert.deepEqual(skipped.map(s => s.file), ['subject_003_squat_good_side_A.json', 'subject_004_push_up_good_side_A.json', 'subject_005_squat_good_side_A.json']);
+        assert.deepEqual(skipped.slice(0, 2).map(s => s.why), ['不是網站的錄製檔', '動作不對或沒有記錄畫面大小']);
+        assert.match(skipped[2].why, /和 s006 .*同一支/);
         const count = (w, s, c) => rows.filter(r => r.workout === w && r.subject === s && r.condition === c).length;
         for (const c of ['good', 'lean', 'heel']) {
             assert.equal(count('squat', 's001', c), 10, 'A 的深蹲 ' + c);

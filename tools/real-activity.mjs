@@ -16,6 +16,7 @@ import { parseRecording, needsFrameSize } from '../js/data/replay-core.js';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
 import { P } from '../js/skeleton/landmarks.js';
 import { ActivityMeter, ACTIVITIES, ACTIVITY_FEATURES } from '../js/analysis/activity.js';
+import { repeated } from './mendeley.mjs';
 
 const MAX_BYTES = 50e6;
 export const KINDS = ['set', 'rest', 'hold', 'sim'];
@@ -90,7 +91,10 @@ export async function realRows({ sets = [], rests = null, clips = null, mendeley
     }
     for (const name of mendeley ? await readdir(mendeley) : []) {
         const m = MENDELEY_FILE.exec(name);
-        if (m) jobs.push({ path: join(mendeley, name), name, s: 's' + m[1], y: m[5] === 'B' ? 1 : 0, k: 'set', l: WORKOUT.get(m[2]), pad: 0, hold: m[3] === 'good' });
+        if (!m) continue;
+        const wrong = repeated({ subject: 's' + m[1], exercise: m[2], quality: m[3], camera: m[4] });
+        if (wrong) skipped.push({ file: name, why: wrong });
+        else jobs.push({ path: join(mendeley, name), name, s: 's' + m[1], y: m[5] === 'B' ? 1 : 0, k: 'set', l: WORKOUT.get(m[2]), pad: 0, hold: m[3] === 'good' });
     }
     jobs.sort((a, b) => a.name.localeCompare(b.name));
     for (const j of jobs) {

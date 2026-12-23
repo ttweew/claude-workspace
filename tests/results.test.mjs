@@ -54,7 +54,7 @@ test('最上面的四個大數字：百分比算得對，而且就是下面每�
 test('頁面上的每一個「幾分之幾」，出處的總表都找得到', () => {
     const missing = [...new Set(tables.flat().map(r => r.n + '／' + r.of))].filter(x => !doc.includes(x + ' '));
     assert.deepEqual(missing, []);
-    for (const x of ['368／371', '663／666', '187／191', '841／928', '123／167']) assert.ok(doc.includes(x), x);
+    for (const x of ['368／371', '663／666', '187／191', '788／874', '123／167']) assert.ok(doc.includes(x), x);
 });
 
 test('改之前、改之後：長條照同一個總數畫，數字和總表一樣', () => {

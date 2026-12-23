@@ -122,7 +122,7 @@ test('全部 AI 功能一起用：320 寬的手機、斷網；AI 全自動、手
     await page.waitForFunction(() => !document.getElementById('coachStatus').textContent.includes('想一下'), null, { timeout: 15000 });
     const home = await summary(page);
     assert.match(home.lines[0], /^深蹲 7 下/);
-    assert.match(home.ai, /^AI 判斷（模型用火柴人和 24 段真人錄影（公開資料）訓練）：/);
+    assert.match(home.ai, /^AI 判斷（模型用火柴人和 22 段真人錄影（公開資料）訓練）：/);
     const read = await page.evaluate(() => ({
         score: document.getElementById('scoreSummaryBox').hidden ? '' : document.getElementById('scoreSummaryBox').textContent,
         explain: document.getElementById('explainSummaryBox').hidden ? '' : document.getElementById('explainSummaryBox').textContent,

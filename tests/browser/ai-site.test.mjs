@@ -86,7 +86,7 @@ test('斷網：有網路時打開過重播分析，斷網後重新整理、讀�
     await context.setOffline(true);
     const offline = await replay(page, site.base);
     assert.deepEqual(offline.cells, expected);
-    assert.match(offline.line, /^AI 判斷（模型用火柴人和 24 段真人錄影（公開資料）訓練）：/);
+    assert.match(offline.line, /^AI 判斷（模型用火柴人和 22 段真人錄影（公開資料）訓練）：/);
     await context.setOffline(false);
     assert.deepEqual(page.errors, []);
     await context.close();
