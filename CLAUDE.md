@@ -3,7 +3,7 @@
 ## 專案
 
 - AI 智慧運動分析系統：在瀏覽器裡用 MediaPipe 偵測骨架、算關節角度、計次、判斷動作錯誤。純 HTML／CSS／JavaScript（ES 模組），不打包、不用安裝套件；推到 `main` 就自動發布到 GitHub Pages。
-- 先讀：[docs/architecture.md](docs/architecture.md)（程式架構、怎麼測試）。其他：資料格式 [docs/data-format.md](docs/data-format.md)、路線圖 [docs/roadmap.md](docs/roadmap.md)、動作標準 [docs/standards.md](docs/standards.md)（蹲多深、多直才算到位照哪些論文；改門檻前先看）、雲端 [docs/firebase-setup.md](docs/firebase-setup.md)、開發日誌 `docs/devlog.md`（每天一段）。
+- 先讀：[docs/architecture.md](docs/architecture.md)（程式架構、怎麼測試）。其他：資料格式 [docs/data-format.md](docs/data-format.md)、路線圖 [docs/roadmap.md](docs/roadmap.md)、動作標準 [docs/standards.md](docs/standards.md)（蹲多深、多直才算到位照哪些論文；改門檻前先看）、成功的產品有、我們沒有的細節 [docs/benchmark.md](docs/benchmark.md)（12/24 起照這張表一項一項做）、雲端 [docs/firebase-setup.md](docs/firebase-setup.md)、開發日誌 `docs/devlog.md`（每天一段）。
 
 ## 和使用者溝通
 
@@ -62,8 +62,9 @@
 - 完整回歸測試：`bash reg2.sh`，約 50 分鐘，結果和 `reg_r22.txt` 比對。三項都要符合：
   - 摘要行相同
   - 39 個 PASS
-  - 擋鬼點評估那一段的 md5 是 `9ea6b302ce712e91d21a1ae4f024a6a4`（12/23 #188 起；以前是 `f2f5250e138b2bf6ea05b7e5d62db9da`，`reg_r22.txt` 裡還是以前的）
-    - 只差一行：「鬼骨架越縮越小，3 秒縮到 4 成後停住」從 19% 變成 100% 照畫。那是一整個人都看得到、慢慢變小再站著不動，和真人走到 4 公尺外一模一樣，本來就該畫；真人影片走出畫面時的鬼骨架還是 2%（docs/phone-placement.md）
+  - 擋鬼點評估那一段的 md5 是 `8344fe5fe40668c8ea81b9739ac47348`（12/24 #202 起；#188～#201 是 `9ea6b302ce712e91d21a1ae4f024a6a4`，`reg_r22.txt` 裡還是最早的 `f2f5250e138b2bf6ea05b7e5d62db9da`）
+    - #202 差一行，在 `<` 那一邊（拿來對照的舊演算法）：同一個情況 19% → 20%。示範的深蹲蹲得比較深，考題變了；網站自己的（`>` 那一邊）沒變
+    - #188 差一行：「鬼骨架越縮越小，3 秒縮到 4 成後停住」從 19% 變成 100% 照畫。那是一整個人都看得到、慢慢變小再站著不動，和真人走到 4 公尺外一模一樣，本來就該畫；真人影片走出畫面時的鬼骨架還是 2%（docs/phone-placement.md）
 - 重的測試不要同時跑：會互相拖慢，影響跟時間有關的檢查。
 - Firebase 模擬器：`npx firebase-tools@15.34.1 emulators:start --only auth,firestore --project demo-sport`。
   - 模擬器開著時不要改 `firestore.rules` 檔：模擬器會重新載入，在這個環境會當掉。
