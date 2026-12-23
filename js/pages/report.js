@@ -10,6 +10,12 @@ import { scores, percentText } from '../data/metrics.js';
 import { readZip } from '../data/unzip.js';
 import { analyzeOne } from '../data/report-core.js';
 import { datasetRows, datasetCsv, datasetFileName, datasetSummary } from '../data/dataset.js';
+import { trialCsv } from '../data/trial-report.js';
+import { showTrial, showPlace } from '../ui/exam-report.js';
+import { showExperts } from '../ui/expert-card.js';
+import { metricsTable } from '../ui/metrics-table.js';
+import { looksLikeRatings, readRatings } from '../data/ratings.js';
+import { EXAMS } from '../data/exams.js';
 import { hasAiModel, aiJudgeFeatures, ruleJudge, AI_MODEL, seenInTraining } from '../analysis/ai-judge.js';
 import { listRecordings, getRecordingFile } from '../data/library.js';
 import { WORKOUTS, isWorkout } from '../analysis/workouts.js';
@@ -25,7 +31,9 @@ const aiDataCard = $('aiDataCard'), aiDataSummary = $('aiDataSummary'), aiDataBt
 const metricsCard = $('metricsCard'), metricsTables = $('metricsTables'), aiMetrics = $('aiMetrics');
 
 const MAX_BYTES = 400 * 1024 * 1024;   // 一個檔案最大 400 MB（和重播分析一樣）
+const MAX_RATINGS = 5 * 1024 * 1024;   // 專家的評分檔（12/24）只有時間和對錯，幾十 KB
 let rows = [];
+let ratings = [];
 let busy = false;
 
 // ---------- 背景執行緒 ----------
@@ -106,13 +114,19 @@ async function start(prepare) {
 // sources：[{ name, blob }]；一個一個算，算完一個就把那一組放進報表
 async function analyzeAll(sources, bad) {
     rows = [];
+    ratings = [];
     const failed = [...bad];
     for (const [i, s] of sources.entries()) {
         setStatus('分析中 ' + (i + 1) + '／' + sources.length + '：' + s.name);
         try {
             if (s.blob.size > MAX_BYTES) throw new Error('檔案太大（超過 400 MB）');
+            // 專家的評分檔（rate.html）：和實測檔一起選，不用另外找地方放
+            if (s.blob.size <= MAX_RATINGS && looksLikeRatings(await s.blob.slice(0, 1000).text())) {
+                ratings.push(readRatings(await s.blob.text()));
+                continue;
+            }
             const r = await analyzeFile(s.blob);
-            const row = setResult(r.info, r.items, r.kind, r.startedAt, s.name, r.model);
+            const row = setResult(r.info, r.items, r.kind, r.startedAt, s.name, r.model, r.more);
             // AI 模型的資料：這一組的每一下（重錄的組下載時不放進去，見 dataset()）
             // blind：錄的模型判斷不了這組要做的錯誤（YOLO 沒有腳）：AI 模型猜對幾列、四個指標都不算（下載的 CSV 照樣有，CSV 只寫 DATASET_HEAD 那幾欄）
             row.dataset = datasetRows(r.info, r.items, { file: s.name, synthetic: r.synthetic }).map(d => Object.assign(d, { blind: row.blind, family: row.family }));
@@ -123,7 +137,7 @@ async function analyzeAll(sources, bad) {
     }
     markRedos(rows);
     show(failed);
-    setStatus(rows.length ? '已分析 ' + rows.length + ' 組' + (failed.length ? '，' + failed.length + ' 個檔案沒有讀到（見最下面）' : '')
+    setStatus(rows.length ? '已分析 ' + rows.length + ' 組' + (ratings.length ? '、' + ratings.length + ' 份專家評分' : '') + (failed.length ? '，' + failed.length + ' 個檔案沒有讀到（見最下面）' : '')
         : '沒有可以分析的實測檔' + (failed.length ? '（' + failed.length + ' 個檔案沒有讀到，見下面）' : ''), !rows.length);
 }
 
@@ -220,8 +234,16 @@ function show(failed) {
         return box;
     }));
     reportStats.hidden = !reportStats.childElementCount;
+    // 另外兩種考法（12/24）各有自己的卡片，這裡只寫有幾組
+    for (const exam of ['trial', 'place']) {
+        const sets = rows.filter(r => r.exam === exam && !r.redo);
+        if (sets.length) lines.push(li('「' + EXAMS[exam] + '」：' + [...new Set(sets.map(r => r.subject))].join('、') + '，' + sets.length + ' 組，結果在下面'));
+    }
     reportSummary.replaceChildren(...lines);
     csvBtn.hidden = !rows.length;
+    showTrial(rows);
+    showExperts(ratings, rows);
+    showPlace(rows);
     showMetrics();
     showDataset(li);
 
@@ -249,7 +271,7 @@ function show(failed) {
         cond.append(file);
         td(r.expected + ' ' + r.unit);
         td(countedText(r), r.kind === 'reps' && !r.countOk);
-        const bad = r.blind ? false : r.condition === 'good' ? r.falseAlarms > 0 : r.kind === 'hold' ? !r.caught : r.caught < r.expected;
+        const bad = r.blind || r.exam ? false : r.condition === 'good' ? r.falseAlarms > 0 : r.kind === 'hold' ? !r.caught : r.caught < r.expected;
         td(verdictText(r), bad);
         tbody.append(tr);
     }
@@ -260,37 +282,6 @@ function show(failed) {
 }
 
 // ---------- 老師的四個指標（11/18 白板，11/25 放進報表） ----------
-// 一張表：第一欄是名字（動作，或 AI 模型／規則），接著四個指標、再來四格；手機上比畫面寬，框可以用鍵盤捲動（和「每一組」一樣）
-// 四個指標放前面：320 寬的手機一打開就看得到（11/25 截圖：四格放前面時，四個指標全部在畫面外，要往右捲才看得到）
-// region 的名字（label）每一張都不一樣：螢幕閱讀器才分得出來（axe-core 的 landmark-unique）
-const METRIC_HEAD = ['精確率', '召回率', '準確率', 'F1', '抓到', '漏掉', '誤報', '沒事'];
-function metricsTable(label, first, lines) {
-    const wrap = document.createElement('div');
-    wrap.className = 'table-wrap';
-    wrap.tabIndex = 0;
-    wrap.setAttribute('role', 'region');
-    wrap.setAttribute('aria-label', label);
-    const table = document.createElement('table');
-    table.className = 'stats metrics-table';
-    const cell = (tag, text, scope) => { const c = document.createElement(tag); c.textContent = text; if (scope) c.scope = scope; return c; };
-    const head = document.createElement('tr');
-    head.append(cell('th', first, 'col'), ...METRIC_HEAD.map(h => cell('th', h, 'col')));
-    const thead = document.createElement('thead');
-    thead.append(head);
-    const tbody = document.createElement('tbody');
-    for (const l of lines) {
-        const tr = document.createElement('tr');
-        if (l.workout === 'total') tr.className = 'total';
-        const c = l.counts;
-        tr.append(cell('th', l.label, 'row'), ...[l.precision, l.recall, l.accuracy, l.f1].map(x => cell('td', percentText(x))),
-            ...[c.tp, c.fn, c.fp, c.tn].map(n => cell('td', String(n))));
-        tbody.append(tr);
-    }
-    table.append(thead, tbody);
-    wrap.append(table);
-    return wrap;
-}
-
 function showMetrics() {
     const groups = ruleTables(rows);
     metricsCard.hidden = !groups.length;
@@ -360,11 +351,14 @@ function showDataset(li) {
 
 aiDataBtn.addEventListener('click', () => downloadText(datasetFileName(), datasetCsv(dataset()), 'text/csv'));
 
-csvBtn.addEventListener('click', () => {
+// 檔名後面加下載的時間：test_report_20261224_0930.csv
+function csvName(head) {
     const d = new Date();
     const pad = n => String(n).padStart(2, '0');
-    downloadText('test_report_' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.csv', reportCsv(rows), 'text/csv');
-});
+    return head + '_' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.csv';
+}
+csvBtn.addEventListener('click', () => downloadText(csvName('test_report'), reportCsv(rows), 'text/csv'));
+$('trialCsvBtn').addEventListener('click', () => downloadText(csvName('test_trial'), trialCsv(rows), 'text/csv'));
 
 findPhoneItems();
 setupOffline();

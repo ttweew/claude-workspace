@@ -79,6 +79,7 @@ import { copyText } from '../ui/copy.js';
 import { setupSpeedCard } from '../ui/speed-card.js';
 import { keepBelowInfobar } from '../ui/infobar-space.js';
 import { loadTestMode, conditionsFor, testMeta, testFileName } from '../data/test-mode.js';
+import { examWorkoutNote } from '../data/exams.js';
 import { setupTestCard } from '../ui/test-card.js';
 import { setupGoalPick } from '../ui/goal-pick.js';
 import { loadGoals, HoldCaller, repGoalText, goalLabel } from '../analysis/goal.js';
@@ -478,7 +479,7 @@ function placeTick(hint, pose, count, now) {
     return r.tilted ? { text: r.say, kind: 'warn' } : null;
 }
 const recorder = new PoseRecorder();  // 錄製關鍵點資料，匯出 CSV / JSON
-let testMode = loadTestMode();        // 實測模式（js/data/test-mode.js）：{ on, subject（受測者代號） }
+let testMode = loadTestMode();        // 實測模式（js/data/test-mode.js）：{ on, subject（受測者代號）, exam（這次考什麼） }
 // 實測正在倒數或錄製的這一組：{ condition（conditionsFor 的一項）, startReps、skipReps、pauseReps（算這一組網站數了幾下）, watch（拍得好不好） }
 // 錄的時候網站不報數、不糾正（12/23，sayRep、showForm）：受測者會照網站數的做，故意做錯的也會跟著改正，資料就不準了；數數由主持人來
 let testSet = null;
@@ -496,10 +497,22 @@ let planSwitching = false;   // 課表自己在換下一項（和使用者自己
 let planStarting = false;    // 正在按「開始課表」開鏡頭（其他方式開鏡頭時，之前沒走完的課表不算）
 let planOkSince = null;      // 第一項：從什麼時候開始站好（站好一下才講「課表開始：…」，先讓「站好了」講完）
 let planCard = { refresh() {}, setDisabled() {} };   // 首頁的課表卡片（js/ui/plan-card.js），下面設定好才換成真的
+// 這個動作在實測模式有哪幾組（沒開實測模式是空的）
+const testSets = () => (testMode.on ? conditionsFor(workout.id, testMode.exam, testMode.subject) : []);
+// 「提示有沒有用」（12/24，js/data/exams.js）：除了有提示的那一組，從頭到尾都不提示，休息時也一樣——
+//   休息時試蹲一下就看得到提示的話，第 3 組就不是「沒有提示」了
+const trialOn = () => testMode.exam === 'trial' && !demo && testSets().length > 0;
+// 現在不能講話、不能說改好了：實測的一組（會影響做的人），除了有提示的那一組
+const hushed = () => (testSet ? !testSet.condition.coach : trialOn());
+// 畫面上的次數、角度、骨架、紅字也蓋起來（css/style.css 的 #stage.blind）：看得到就等於有提示
+function setTest(set) {
+    testSet = set;
+    stage.classList.toggle('blind', trialOn() && hushed());
+}
 // 這次運動的目標；實測的一組進行中不用（每一組有自己要做的下數、秒數，主持人照受測者卡指揮）
 // 課表進行中用課表這一項的（不看首頁「目標」卡片；課表排的時候已經看過了）
 function currentGoal() {
-    if (testSet) return null;
+    if (testSet || trialOn()) return null;
     if (plan) {
         const step = plan.step;
         return step && step.workout === workout.id ? step.goal : null;
@@ -1593,7 +1606,7 @@ gestureToggle.addEventListener('change', () => {
     resetGesture();
 });
 // 測 AI 速度的時候不能錄影，手勢也先不用
-const gestureAllowed = () => gestureOn && !testSet && !speedOn && !(testMode.on && conditionsFor(workout.id).length > 0);
+const gestureAllowed = () => gestureOn && !testSet && !speedOn && !testSets().length;
 
 // 每一格（showResult）：舉著 0.5 秒以上寫「✋ 再舉 1.2 秒開始錄影」，舉滿 2 秒就和錄影控制列的大圓鈕一樣
 // （還沒錄就開始、倒數中取消、錄製中結束），講出來（或嗶一聲），畫面上寫 2.5 秒
@@ -1676,7 +1689,7 @@ function showCount(tracked) {
         if (call) sayGoal(broke ? { ...call, text: call.text + '，新紀錄' } : call);
         else if (broke && canSpeak('count')) speech.offer('count', '新紀錄', performance.now());
     } else {
-        text = String(result.reps);
+        text = String(testSet && recorder.recording ? setReps(testSet) : result.reps);
         if (result.rep) {
             // 正面數的那一下（12/14）沒有深度：提示、語音都只說第幾下
             finishRep(result.rep, result.rep.front ? 'front' : result.rep.depth);
@@ -1749,10 +1762,10 @@ function finishRep(rep, depth) {
     // 破紀錄（12/24）：做錯、太淺的那一下不說，等做好的那一下
     const record = workout.kind === 'reps' && breaksRecord(rep.n) && !wrong && depth !== 'shallow' && recordWatch.take();
     // 要提醒的錯誤（同一種連續兩下才講）；剛才提醒過、這一下沒有了的：說「改好了」（12/24）。這一下看不到的（例如轉成面對手機）不算改好
-    //   實測的一組不講話、也不說改好了：錄的時候不能影響做的人
-    const cues = workout.kind === 'reps' && !testSet ? errorStreak.update([...(rep.errors || []), ...(fast ? [FAST.id] : [])]) : [];
-    const fixed = cues.length || testSet ? [] : errorStreak.fixed.filter(id => (id === FAST.id ? !rep.front : canSee(workout.id, id, rep)));
-    showRepToast([workout.toast(rep), wrong, (stall + similar).replace(/^ · /, '')], kind, ai, rateText(synced) || null,
+    //   實測的一組不講話、也不說改好了：錄的時候不能影響做的人（「提示有沒有用」有提示的那一組除外）
+    const cues = workout.kind === 'reps' && !hushed() ? errorStreak.update([...(rep.errors || []), ...(fast ? [FAST.id] : [])]) : [];
+    const fixed = cues.length || hushed() ? [] : errorStreak.fixed.filter(id => (id === FAST.id ? !rep.front : canSee(workout.id, id, rep)));
+    showRepToast([workout.toast(numbered(rep)), wrong, (stall + similar).replace(/^ · /, '')], kind, ai, rateText(synced) || null,
         record ? '新紀錄，以前最多 ' + recordWatch.best + ' 下' : fixed.length ? fixed.map(id => (id === FAST.id ? FAST.short : errorShort(id))).join('、') + '改好了' : null);
     sayRep(rep, depth, { tired, score, cues, record, fixed: fixed.length > 0 && !wrong });
 }
@@ -1764,7 +1777,7 @@ function finishRep(rep, depth) {
 // record：這一下破紀錄（12/24）；fixed：剛才提醒的改好了
 function sayRep(rep, depth, { tired = null, score = null, cues = [], record = false, fixed = false } = {}) {
     speech.started();
-    if (testSet) return;
+    if (hushed()) return;
     let line;
     if (workout.kind === 'hold') {
         // 整次都沒一直線（0 秒）：說沒有計時，不說「撐了 0 秒」
@@ -1782,7 +1795,7 @@ function sayRep(rep, depth, { tired = null, score = null, cues = [], record = fa
             if (!(plan && !workoutLocked)) sayGoal({ kind: 'done', text: done + (record ? '，新紀錄' : '') });
             return;
         }
-        line = repLine(voiceMode, rep.n, depth, words, scoreVoiceOn ? score : null, record, { fixed, deep: low.deep, low: low.again ? DEPTH_AGAIN[workout.id] : '' });
+        line = repLine(voiceMode, numbered(rep).n, depth, words, scoreVoiceOn ? score : null, record, { fixed, deep: low.deep, low: low.again ? DEPTH_AGAIN[workout.id] : '' });
     }
     if (line && canSpeak(line.kind)) speech.offer(line.kind, line.text, performance.now());
 }
@@ -1818,10 +1831,10 @@ function showForm(formResult) {
     if (workout.kind === 'hold') {
         for (const id of lastingError.update(errors.map(e => e.id), performance.now())) {
             const words = cueWords(errors.find(e => e.id === id), lastingError.times(id), !!formResult.m && formResult.m.kneel === true);
-            if (!testSet && canSpeak('form')) speech.offer('form', words, performance.now());
+            if (!hushed() && canSpeak('form')) speech.offer('form', words, performance.now());
         }
         // 提醒過、改好了，而且還在撐（12/24）：說一聲，撐的人才知道現在這樣是對的；站起來、走出畫面紅字也會不見，那不算
-        if (lastingError.fixed.length && formResult && lastCount && lastCount.holding && !testSet && canSpeak('count')) speech.offer('count', '改好了，繼續撐', performance.now());
+        if (lastingError.fixed.length && formResult && lastCount && lastCount.holding && !hushed() && canSpeak('count')) speech.offer('count', '改好了，繼續撐', performance.now());
     }
     formShown = new Set(errors.map(e => e.id));
     for (const id of [...whyPeak.keys()]) if (!formShown.has(id)) whyPeak.delete(id);
@@ -2755,7 +2768,7 @@ const recCountdown = new RecCountdown(countdownEl, {
         recordBtn.textContent = nextRecordLabel();
         // 實測的一組在倒數中被取消：回到選組，不打勾
         if (testSet && !starting) {
-            testSet = null;
+            setTest(null);
             testBar.cancel('已取消。選這組要做的，選了就倒數、開始錄');
         }
         if (!starting) showRecState();
@@ -2782,14 +2795,19 @@ const testBar = new TestBar(document.getElementById('testBar'), {
         if (recorder.recording) stopRecording();
         else if (recCountdown.counting) cancelCountdown();
     },
-    onPause: () => togglePause()
+    onPause: () => togglePause(),
+    // 兩組中間休息夠了（提示有沒有用）：講一聲，不講話時嗶一聲；鏡頭關了就不講
+    onRested: n => { if (currentStream) cueRecording('休息好了，準備第 ' + n + ' 組', false); },
+    onNext: code => testCard.setSubject(code)
 });
 
-// 開關實測模式、換代號、換動作時重畫（自由模式沒有可以選的組，整列藏起來）
+// 開關實測模式、換代號、換動作、換考法時重畫（自由模式沒有可以選的組，整列藏起來）
 function showTestBar() {
     if (testSet) return;   // 倒數、錄製中不重畫（錄製中不能換動作；換動作前會先取消倒數）
     // 示範影片不是受測者本人，不能錄實測的一組
-    testBar.setPlan(testMode.on && !demo ? testMode.subject : null, workout, conditionsFor(workout.id));
+    const note = workout.kind ? examWorkoutNote(testMode.exam, workout.id) : '';
+    testBar.setPlan(testMode.on && !demo ? testMode.subject : null, workout, testSets(), { exam: testMode.exam, note });
+    setTest(null);
     showRecBar();
 }
 
@@ -2803,15 +2821,22 @@ function startTestSet(condition) {
         testBar.idle('正在錄製（不是實測的一組）：先按「錄影」的結束鈕或「數據」→「停止錄製」');
         return;
     }
+    // 有提示的那一組要聽得到、看得到提示：語音關著錄了也沒有用，先請主持人打開
+    if (condition.coach && !canSpeak('form')) {
+        testBar.idle('這一組要有提示，但是現在不會講話：先把「語音提示」和音量打開，再按一次');
+        return;
+    }
     cancelCountdown();   // 上一組一開始錄就按了做完：畫面上的「開始」還沒收，先收掉
     // startReps：開始錄時已經做了幾下；skipReps：暫停時做的不算；pauseReps：這次暫停時已經做了幾下
-    testSet = { condition, startReps: 0, skipReps: 0, pauseReps: 0, watch: new SetWatch() };
+    setTest({ condition, startReps: 0, skipReps: 0, pauseReps: 0, watch: new SetWatch() });
+    // 上一位受測者被提醒過幾次不算：每個人都從第一種說法開始聽
+    if (condition.coach) [errorStreak, depthStreak, lastingError].forEach(s => s.reset());
     testBar.counting(condition);
     startCountdown();
 }
 
 // 首頁「實測模式」卡片（js/ui/test-card.js）：改了設定就重畫鏡頭畫面上的實測列
-setupTestCard(testMode, mode => {
+const testCard = setupTestCard(testMode, mode => {
     testMode = mode;
     showTestBar();
     showPlanBlock();
@@ -2882,7 +2907,7 @@ function nextRecordLabel() {
 // 工具列「錄影」：打開、收起錄影控制列（會記住）；實測模式時用實測控制列，這顆藏起來
 // 數據面板打開時控制列藏起來（css/style.css：直拿時兩個在同一個位置）：按鈕的綠框只在控制列真的看得到時才亮
 function showRecBar() {
-    const testing = testMode.on && conditionsFor(workout.id).length > 0;
+    const testing = testSets().length > 0;
     let open = false;
     try { open = localStorage.getItem(REC_KEY) === '1'; } catch (err) { /* 不能讀就收起來 */ }
     recModeBtn.hidden = testing;
@@ -3222,7 +3247,7 @@ function startRecording() {
         displayMirrored: video.classList.contains('mirrored'),
         userAgent: navigator.userAgent,
         // 實測模式的一組（js/data/test-mode.js）：受測者代號、這組要做的、要做幾下（棒式是撐幾秒）；一般錄製沒有這一項
-        ...(testSet ? { test: testMeta(testMode.subject, testSet.condition.id, workout.id) } : {})
+        ...(testSet ? { test: testMeta(testMode.subject, testSet.condition.id, workout.id, testSet.condition.coach) } : {})
     }, recLimit.minutes() * 60);
     // 錄製中不能改上限（改了也不知道算新的還是舊的）、不能換每秒格數（要重開鏡頭，錄製會中斷）、不能換動作
     limitSelect.disabled = true;
@@ -3247,6 +3272,9 @@ function startRecording() {
     showRecState();
 }
 
+// 實測的一組正在錄：次數框、提示、講的話都從這一組的第 1 下算起（12/24）。以前從開鏡頭算起，第 2 組第一下就說「11 下」，
+//   和控制列上「網站數到 1 下」對不起來
+const numbered = rep => (testSet && recorder.recording ? { ...rep, n: setReps(testSet) } : rep);
 // 實測的這一組網站數了幾下：開始錄以前做的、暫停時做的不算
 function setReps(set) {
     return Math.max(0, (recorder.paused ? set.pauseReps : tracker.items.length) - set.startReps - set.skipReps);
@@ -3272,8 +3300,9 @@ function stopRecording(limitHit = false) {
     // 每一段都存進錄製檔；實測的一組（按「這組做完」、數據面板的停止、錄滿、關鏡頭、換鏡頭、手機轉向都一樣）照設定也下載
     // 網站算了幾下寫在實測控制列上，主持人當場就知道有沒有漏算（暫停時做的不算）
     const set = testSet;
-    testSet = null;
-    if (set) set.note = setNote(set.watch, spokenHint, !!set.condition.facing);
+    setTest(null);
+    // 「手機怎麼擺」不看拍得好不好：拍不好的擺法也要考（那正是要知道的）
+    if (set) set.note = set.condition.exam === 'place' ? '' : setNote(set.watch, spokenHint, !!set.condition.facing);
     const count = set && workout.kind === 'reps' ? setReps(set) : null;
     library.keep(recorder, set, count, testMode.autoDownload);
     showRecState();

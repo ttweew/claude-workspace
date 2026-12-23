@@ -1,10 +1,13 @@
 // 實測模式的控制列（js/data/test-mode.js）：鏡頭畫面左上角狀態列裡自己一行（手機橫拿時放在下方中間）
 // 主持人每一組選「這組要做的」→ 倒數 → 自動錄製 → 按「這組做完」→ 自動下載。錄製和下載在 main.js，這裡只管畫面
 // 錄過的組打勾（只記在這次打開的網頁裡），主持人看得出這位受測者這個動作還差哪一組
+// 另外兩種考法（12/24，js/data/exams.js）：「提示有沒有用」做完一組倒數休息 1 分鐘；「手機怎麼擺」12 顆按鈕排成一張表
+import { EXAMS, nextCode, PLACE_ANGLES, PLACE_CM, TRIAL_REST, metres } from '../data/exams.js';
 
 export class TestBar {
     // root：#testBar；onPick(condition)：選了這組要做的；onAction()：倒數中按「取消」、錄製中按「這組做完」；onPause()：暫停／繼續
-    constructor(root, { onPick, onAction, onPause }) {
+    // onRested(n)：休息夠了，可以做第 n 組；onNext(code)：換下一位受測者（12/24）
+    constructor(root, { onPick, onAction, onPause, onRested = () => {}, onNext = () => {} }) {
         this.root = root;
         this.title = root.querySelector('#testTitle');
         this.state = root.querySelector('#testState');
@@ -12,56 +15,104 @@ export class TestBar {
         this.picks = root.querySelector('#testPicks');
         this.action = root.querySelector('#testAction');
         this.pauseBtn = root.querySelector('#testPause');
+        this.nextBtn = root.querySelector('#testNext');
         this.file = root.querySelector('#testFile');
         this.warn = root.querySelector('#testWarn');
         this.onPick = onPick;
+        this.onRested = onRested;
         this.done = new Set();    // 錄過的組：「代號|動作|這組要做的」
         this.key = '';
         this.recKey = '';
         this.conditions = [];
+        this.buttons = [];        // 和 conditions 一樣的順序
+        this.resting = 0;         // 休息的計時器
         this.action.addEventListener('click', () => onAction());
         this.pauseBtn.addEventListener('click', () => onPause());
+        this.nextBtn.addEventListener('click', () => onNext(this.nextBtn.dataset.code));
     }
 
     // 換人、換動作、開關實測模式時重畫：subject 是 null（沒開實測模式）或這個動作沒有可以選的組（自由模式）就整列藏起來
-    setPlan(subject, workout, conditions) {
-        this.root.hidden = !subject || !conditions.length;
+    // exam：考什麼（exams.js）；note：這種考法不考現在的動作，寫要換成哪個（沒有按鈕，只有這一句）
+    setPlan(subject, workout, conditions, { exam = 'basic', note = '' } = {}) {
+        this.root.hidden = !subject || !(conditions.length || note);
+        this.stopRest();
         if (this.root.hidden) return;
         this.key = subject + '|' + workout.id + '|';
-        this.title.textContent = '實測 · 受測者 ' + subject + ' · ' + workout.name;
-        this.picks.replaceChildren(...conditions.map(c => {
+        this.next = exam === 'trial' ? nextCode(subject) : '';
+        this.title.textContent = '實測 · 受測者 ' + subject + ' · ' + workout.name + (exam === 'basic' ? '' : ' · ' + EXAMS[exam]);
+        this.buttons = conditions.map(c => {
             const b = document.createElement('button');
             b.type = 'button';
             b.dataset.condition = c.id;
             b.addEventListener('click', () => this.onPick(c));
             return b;
-        }));
+        });
         this.conditions = conditions;
-        this.idle();
+        this.picks.classList.toggle('grid', exam === 'place' && conditions.length > 0);
+        this.picks.replaceChildren(...(exam === 'place' && conditions.length ? placeGrid(conditions, this.buttons) : this.buttons));
+        this.idle(note || (exam === 'place' && conditions.length ? '選手機擺在哪（公尺），選了就倒數、開始錄' : undefined));
     }
 
     // 等主持人選下一組；note：上一組的結果（例如「✓ 已下載…」），沒有就是說明怎麼用
     idle(note = '選這組要做的，選了就倒數、開始錄') {
+        let next = false;
         this.conditions.forEach((c, i) => {
-            const b = this.picks.children[i];
+            const b = this.buttons[i];
             const done = this.done.has(this.key + c.id);
-            b.textContent = label(c) + (done ? ' ✓' : '');
+            // 表格裡的按鈕只寫幾公尺，哪個方向在那一列的最前面；念出來的名字是完整的
+            b.textContent = (c.exam === 'place' ? metres(c.cm) : label(c)) + (done ? ' ✓' : '');
             b.classList.toggle('done', done);
             if (done) b.setAttribute('aria-label', label(c) + '，已經錄過');
+            else if (c.exam === 'place') b.setAttribute('aria-label', label(c));
             else b.removeAttribute('aria-label');
+            // 照順序做的考法：下一組框起來
+            const now = !!c.exam && !done && !next;
+            next = next || now;
+            b.classList.toggle('next', now);
         });
+        // 三組都做完了：換下一位
+        this.nextBtn.hidden = !this.next || !this.conditions.length || !this.conditions.every(c => this.done.has(this.key + c.id));
+        if (!this.nextBtn.hidden) {
+            this.nextBtn.dataset.code = this.next;
+            this.nextBtn.textContent = '換下一位（受測者 ' + this.next + '）';
+        }
         // 用鍵盤操作時：焦點本來在「這組做完」（要藏起來了），移到還沒錄的第一組
         const refocus = document.activeElement === this.action || document.activeElement === this.pauseBtn;
-        this.picks.hidden = false;
+        this.picks.hidden = !this.conditions.length;
         this.action.hidden = true;
         this.pauseBtn.hidden = true;
         this.setState(note, '');
         this.warn.textContent = '';
-        if (refocus) (this.picks.querySelector('button:not(.done)') || this.picks.firstElementChild).focus();
+        if (refocus && this.buttons.length) (this.buttons.find(b => !b.classList.contains('done')) || (this.nextBtn.hidden ? this.buttons[0] : this.nextBtn)).focus();
+    }
+
+    // 兩組中間的休息（提示有沒有用）：每個人都休息一樣久，才不會有人比較累。時間到講一聲；沒休息完也按得了下一組
+    rest(next) {
+        this.stopRest();
+        const end = performance.now() + TRIAL_REST * 1000;
+        const show = () => {
+            const left = Math.ceil((end - performance.now()) / 1000);
+            this.clock.textContent = left > 0 ? '休息 ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : '休息好了，做第 ' + next + ' 組';
+            if (left > 0) return;
+            this.stopRest(true);
+            this.onRested(next);
+        };
+        this.resting = setInterval(show, 250);
+        show();
+    }
+
+    // keep：時間到，字留著
+    stopRest(keep = false) {
+        if (!this.resting) return;
+        clearInterval(this.resting);
+        this.resting = 0;
+        if (!keep) this.clock.textContent = '';
     }
 
     counting(c) {
         const refocus = this.picks.contains(document.activeElement);
+        this.stopRest();
+        this.nextBtn.hidden = true;
         this.file.hidden = true;
         this.picks.hidden = true;
         this.action.textContent = '✕ 取消';
@@ -103,6 +154,7 @@ export class TestBar {
         this.file.hidden = false;
         this.idle('✓ ' + how + '：' + label(c) + (count === null ? '' : '（網站算 ' + count + ' 下）'));
         this.warn.textContent = note;
+        if (c.exam === 'trial' && c.trial < 3) this.rest(c.trial + 1);
     }
 
     // 下載失敗（例如手機記憶體不夠）：資料還在，請主持人從數據面板再匯出一次
@@ -122,6 +174,15 @@ export class TestBar {
         this.state.textContent = text;
         this.clock.textContent = clock;
     }
+}
+
+// 12 種擺法排成一張表：一列一個方向、一欄一種距離（和論文的表一樣）
+function placeGrid(conditions, buttons) {
+    const cell = (text, cls) => { const el = document.createElement('span'); el.className = cls; el.textContent = text; el.setAttribute('aria-hidden', 'true'); return el; };
+    return Object.entries(PLACE_ANGLES).flatMap(([angle, name]) => [
+        cell(name, 'pick-row'),
+        ...PLACE_CM.map(cm => buttons[conditions.findIndex(c => c.angle === angle && c.cm === cm)])
+    ]);
 }
 
 // 要面對手機做的那一組寫出來（12/24，故意膝蓋內夾）：其他組都是側面，主持人才會記得請受測者轉過來

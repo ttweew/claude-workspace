@@ -2696,6 +2696,7 @@ code {
     color: var(--info);
 }
 #testClock {
+    display: inline-block;      /* 放不下時整段換到下一行，不會拆成「休」「息 1:00」 */
     font-variant-numeric: tabular-nums;
 }
 /* 這一組拍得不好，要重錄：黃字（主持人站在手機旁邊看得到，不用很大） */
@@ -2713,10 +2714,10 @@ code {
     flex-wrap: wrap;
     gap: 8px;
 }
-.test-picks[hidden], #testAction[hidden], #testPause[hidden], .test-file[hidden] {
+.test-picks[hidden], #testAction[hidden], #testPause[hidden], #testNext[hidden], .test-file[hidden] {
     display: none;
 }
-.test-picks button, #testAction, #testPause {
+.test-picks button, #testAction, #testPause, #testNext {
     min-height: 44px;
     padding: 6px 14px;
     border: 1px solid rgba(255, 255, 255, 0.3);
@@ -2732,6 +2733,31 @@ code {
     border-color: rgba(61, 201, 138, 0.6);
     color: #A9E3C6;
 }
+/* 照順序做的考法（12/24）：下一組藍框，主持人不用自己記做到哪 */
+.test-picks button.next {
+    border-color: var(--info);
+}
+/* 「手機怎麼擺」的 12 種：一列一個方向、一欄一種距離（公尺） */
+.test-picks.grid {
+    display: grid;
+    grid-template-columns: auto repeat(4, minmax(0, 1fr));
+    align-items: center;
+    gap: 6px;
+}
+.test-picks.grid[hidden] {
+    display: none;
+}
+.test-picks.grid button {
+    min-width: 0;
+    padding: 6px 2px;
+    border-radius: 12px;
+    font-variant-numeric: tabular-nums;
+}
+.pick-row {
+    padding-right: 4px;
+    font-size: 14px;
+    white-space: nowrap;
+}
 /* 「這組做完」：紅底白字（和偵測狀態的紅色一樣，對比 4.5:1 以上） */
 #testAction.stop {
     border-color: var(--danger);
@@ -2743,6 +2769,14 @@ code {
     color: var(--muted);
     font-size: 12px;
     word-break: break-all;
+}
+/* 「提示有沒有用」不提示的時候（12/24，main.js 的 setTest）：次數、角度、骨架、紅字、每一下的提示都蓋起來，看得到就等於有提示。
+   自己的影像留著（兩邊的人都看得到，一樣公平），入鏡提示也留著（拍不到腳這一組就白做了） */
+#stage.blind :is(#overlay, #labels, #hud, #formTip, #repToast) {
+    visibility: hidden;
+}
+#stage.blind #hud * {
+    visibility: hidden;
 }
 /* 橫拿：和速度建議一樣放在下方中間、左右兩組大字之間（數據面板開著時維持左上） */
 @media (orientation: landscape) {

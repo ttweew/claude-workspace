@@ -5,6 +5,8 @@
 import { parseRecording, needsFrameSize, analyzeRecording } from './replay-core.js';
 import { testInfo } from './test-mode.js';
 import { WORKOUTS } from '../analysis/workouts.js';
+import { marksOf } from '../analysis/score-card.js';
+import { judgeReps, scoreAverage } from '../analysis/ai-judge.js';
 import { keyOfFile } from '../ai/models.js';
 
 export async function analyzeOne(text) {
@@ -26,6 +28,8 @@ export async function analyzeParsed(parsed) {
         synthetic: parsed.meta.synthetic === true,
         // 錄的時候用哪個 AI 模型（meta.model 是模型的檔名，先比對清單；不認得的是空字串，報表當作 MediaPipe）：四個指標分開算
         model: keyOfFile(parsed.meta.model),
+        // 「提示有沒有用」（12/24）：每一下做對沒有、AI 評分的平均（和成績單、重播分析同一套算法）
+        ...(info.exam === 'trial' ? { more: { marks: marksOf(info.workout, r.reps), score: scoreAverage(info.workout, r.reps, judgeReps(info.workout, r.reps)) } } : {}),
         // 只留比對、AI 模型的資料要用的（每一下的錯誤、棒式的秒數、上面那些數字）：角度曲線那些大陣列不傳回主畫面
         // front：正面數的那一下（12/14 正面也數）：沒有角度、沒判斷錯誤（報表另外算、AI 模型的資料不放）
         items: r.reps.map(it => ({

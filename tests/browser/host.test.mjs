@@ -41,7 +41,7 @@ test('實測那天：設定 → 錄三組（錄的時候不報數、不糾正；
     assert.equal(await text(page, 'testTitle'), '實測 · 受測者 B · 深蹲');
     assert.deepEqual(await page.$$eval('#testPicks button', list => list.map(b => b.textContent)), ['做對 10 下', '故意上身前傾 5 下', '故意腳跟離地 5 下', '故意膝蓋內夾 5 下（面對手機）']);
 
-    // 錄一組：按這一組的按鈕 → 做到 n 下（畫面上的次數是這次開鏡頭全部的）→ 按「這組做完」
+    // 錄一組：按這一組的按鈕 → 做到 n 下（畫面上的次數從這一組的第 1 下算起，12/24）→ 按「這組做完」
     async function record(id, total) {
         await page.click('#testPicks button[data-condition="' + id + '"]');
         await page.waitForFunction(() => document.getElementById('testState').textContent.startsWith('● 錄製中'), null, { timeout: 10000 });
@@ -58,7 +58,7 @@ test('實測那天：設定 → 錄三組（錄的時候不報數、不糾正；
     assert.equal(await text(page, 'testState'), '✓ 已存好：做對 10 下（網站算 3 下）');
     assert.equal(await text(page, 'testWarn'), '', '拍得好，不用重錄');
     // 第二組：次數從這一組開始算；做錯了也不糾正
-    await record('lean', 5);
+    await record('lean', 2);
     assert.match(await text(page, 'testClock'), /網站數到 2 下$/);
     await done();
     assert.equal(await text(page, 'testState'), '✓ 已存好：故意上身前傾 5 下（網站算 2 下）');

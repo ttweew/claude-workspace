@@ -103,7 +103,7 @@ test('換行的樣子只寫 text-wrap-style，不寫 text-wrap（會讓不換行
 });
 
 test('每一頁都有：跳到主要內容、分享預覽（標題、一句話、圖）、按下去的反應', () => {
-    assert.equal(PAGES.length, 9);
+    assert.equal(PAGES.length, 10);
     for (const f of PAGES) {
         const html = read(f);
         assert.match(html, /<body>\s*<a class="skip-link" href="#content">跳到主要內容<\/a>/, f + '：第一個就是跳過導覽列');

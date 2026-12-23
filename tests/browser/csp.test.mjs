@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, serve, open, script, rep, workout } from './harness.mjs';
 
-const PAGES = ['index.html', 'replay.html', 'help.html', 'report.html', 'protractor.html', 'results.html', 'compare.html', 'battle.html'];
+const PAGES = ['index.html', 'replay.html', 'help.html', 'report.html', 'protractor.html', 'results.html', 'compare.html', 'battle.html', 'rate.html'];
 // 每一頁被 CSP 擋下的東西都記下來（document 的 securitypolicyviolation 事件）
 const WATCH = `document.addEventListener('securitypolicyviolation', e => {
     (window.__csp = window.__csp || []).push(e.violatedDirective + ' ' + (e.blockedURI || '(inline)'));

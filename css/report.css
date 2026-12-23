@@ -133,3 +133,87 @@
 .metrics-help .report-summary {
     margin-top: 8px;
 }
+/* 另外兩種考法（12/24，js/ui/exam-report.js） */
+.exam-why {
+    margin: 0 0 14px;
+    line-height: 1.6;
+}
+#trialTable + .metrics-help {
+    margin-bottom: 14px;
+}
+.exam-verdict {
+    margin: 10px 0 2px;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.6;
+}
+/* 兩張圖並排才比得出來；手機上一張一列，縱軸一樣高 */
+.trial-charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px 16px;
+}
+.trial-charts[hidden] {
+    display: none;
+}
+.trial-fig {
+    margin: 0;
+}
+.trial-fig figcaption {
+    margin: 0 0 2px;
+    font-size: 16px;
+    font-weight: 600;
+}
+.trial-fig svg {
+    display: block;
+    width: 100%;
+    max-width: 420px;
+    height: auto;
+}
+.trial-axis { stroke: var(--muted-2); stroke-width: 1; }
+.trial-grid { stroke: var(--line); stroke-width: 1; }
+.trial-band { fill: rgba(76, 195, 255, 0.1); }
+.trial-tick { fill: var(--muted); font-size: 12px; }
+.trial-name { fill: var(--text); font-size: 12px; }
+.trial-one path { fill: none; stroke: var(--muted-2); stroke-width: 1.5; stroke-linejoin: round; opacity: 0.75; }
+.trial-one circle { fill: var(--muted-2); opacity: 0.75; }
+@media (hover: hover) {
+    .trial-one:hover path { stroke: var(--text); opacity: 1; }
+    .trial-one:hover circle { fill: var(--text); opacity: 1; }
+}
+.trial-mean { fill: none; stroke: var(--info); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.trial-dot { fill: var(--info); stroke: var(--surface); stroke-width: 2; }
+.trial-value { fill: var(--text); font-size: 14px; font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.trial-table tbody th {
+    font-weight: 600;
+    text-align: left;
+}
+/* 「手機怎麼擺」：和論文並排。對、不對除了顏色，字也不一樣（5 下／4 下） */
+.place-line {
+    margin: 0 0 8px;
+    line-height: 1.6;
+}
+.place-table tbody th {
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+}
+.place-table small {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+}
+.place-table td.ok { color: var(--accent); font-weight: 700; }
+.place-table td.warn { color: var(--attn); font-weight: 700; }
+/* 「專家怎麼看」（12/24，js/ui/expert-card.js） */
+.agree-table tbody th {
+    font-weight: 600;
+    text-align: left;
+}
+#expertFacts {
+    margin-top: 12px;
+}
+#expertTables .table-wrap + .table-wrap {
+    margin-top: 12px;
+}
