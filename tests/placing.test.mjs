@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Placing, PLACING } from '../js/analysis/placing.js';
-import { screenPitch, cameraPitch, upright, TILT, TiltSensor } from '../js/platform/tilt.js';
+import { screenPitch, cameraPitch, cameraRoll, upright, TILT, TiltSensor } from '../js/platform/tilt.js';
+import { phoneTilt } from '../js/analysis/calibrate.js';
 import { NO_PERSON } from '../js/analysis/framing.js';
 
 const OK = { text: '已偵測到全身', kind: 'ok' }, CLOSE = { text: '太近了，請往後退，讓全身入鏡', kind: 'warn' };
@@ -94,6 +95,26 @@ test('手機的角度：立直是 0（直拿、橫拿都是），往後仰是正
     assert.deepEqual([upright(null), upright(-TILT.down), upright(-TILT.down - 0.1), upright(TILT.up), upright(TILT.up + 0.1)], [null, true, false, true, false]);
 });
 
+test('手機左右歪幾度（先只記著）：立直是 0；手機頂端往人的右邊倒 10°，前鏡頭 +10、後鏡頭 -10；橫拿照畫面算；躺太平不算', () => {
+    const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, a + ' ≠ ' + b);
+    for (const front of [true, false]) {
+        near(cameraRoll(90, 0, 0, front), 0);
+        near(cameraRoll(70, 0, 0, front), 0);           // 往後仰，左右沒有歪
+        near(cameraRoll(0, -90, 90, front), 0);         // 橫拿（往左轉 90°）
+        near(cameraRoll(0, 90, 270, front), 0);         // 橫拿（往右轉 90°）
+    }
+    // 頂端往人的右邊倒：從手機看出去，人是往左轉回來的，畫面裡的人往右倒（前鏡頭）
+    near(cameraRoll(80, 90, 0, true), 10);
+    near(cameraRoll(80, 90, 0, false), -10);
+    near(cameraRoll(80, -90, 0, true), -10);
+    // 和站直時用身體量的同一個方向：畫面裡髖部在腳踝右邊是正的（calibrate.js）
+    const lm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0 })), put = (i, x, y) => { lm[i] = { x, y, visibility: 1 }; };
+    const lean = Math.tan(10 * Math.PI / 180) * 0.4;
+    put(23, 0.5 + lean, 0.4); put(24, 0.5 + lean, 0.4); put(27, 0.5, 0.8); put(28, 0.5, 0.8);
+    near(phoneTilt({ landmarks: lm, width: 100, height: 100 }), 10);
+    for (const bad of [[null, 0, 0], ['80', 0, 0], [10, 5, 0]]) assert.equal(cameraRoll(...bad, true), null);
+});
+
 test('感測器：Android 直接有數字；iPhone 按了同意才有、不同意就算了；太久沒更新就當作沒有；電腦不聽也不問', async () => {
     const fake = permission => {
         const heard = {}, saved = {}, win = { performance: { now: () => win.t }, t: 0, localStorage: { getItem: k => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; }, removeItem: k => { delete saved[k]; } }, addEventListener: (k, f) => { heard[k] = f; }, removeEventListener: k => { delete heard[k]; } };
@@ -105,8 +126,13 @@ test('感測器：Android 直接有數字；iPhone 按了同意才有、不同�
     await a.start();
     android.heard.deviceorientation({ beta: 80, gamma: 0 });
     assert.ok(Math.abs(a.value - 10) < 0.01);
+    assert.deepEqual(a.phonePose(true), { pitch: 10, roll: 0 });
+    android.heard.deviceorientation({ beta: 84, gamma: 90 });
+    assert.deepEqual([a.phonePose(true).roll, a.phonePose(false).roll], [6, -6]);
+    android.heard.deviceorientation({ beta: 80, gamma: 0 });
     android.win.t = 2500;
     assert.equal(a.value, null, '2 秒沒更新');
+    assert.equal(a.phonePose(true), null);
     a.stop();
     assert.equal(android.heard.deviceorientation, undefined);
     for (const [answer, granted, still] of [['granted', true, false], ['denied', false, false], ['prompt', false, true]]) {

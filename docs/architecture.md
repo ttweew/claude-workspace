@@ -58,6 +58,7 @@ claude-workspace/
 │                       yolo-dataset.py、yolo-train.py 自己訓練有腳跟腳尖的 YOLO（11/21，Python，見 yolo-training.md）、
 │                       ec3d-export.py、ec3d-convert.mjs、ec3d.mjs 公開資料集 EC3D（4 位真人）算網站的規則、AI 模型準不準（12/5，見 ec3d.md）、
 │                       knees.mjs 正對手機看膝蓋內夾：四份公開資料一起考（12/24，見 knees.md）、
+│                       tilt.mjs 手機左右歪幾度：感測器和身體量的對不對得起來（12/24，路線圖 133）、
 │                       curve.mjs 學習曲線：多找幾個人、同一群人多做幾下，AI 模型各準多少（12/5）、
 │                       ec3d-mix.mjs EC3D 混進網站的 AI 會不會變好（12/5：四種訓練法、做出來的前傾）、
 │                       zenodo-squat.mjs 公開資料集 Zenodo 深蹲（17 位真人的 MediaPipe 骨架）算網站準不準（12/8，見 zenodo-squat.md）、
@@ -232,7 +233,7 @@ claude-workspace/
 | | `plan-card.js` | 首頁「智慧課表」卡片（11/14）：一行這次排的、「開始課表」；點開看每一項的理由、勾選要做哪幾項（至少一項，會記住）、做幾輪（12/24）；紀錄或目標變了重排；不能開鏡頭、實測模式開著時不能按（寫原因） |
 | | `check-card.js` | 動作體檢（12/24）：課表卡片裡的那一列、量完的四項結果 |
 | | `test-card.js` | 首頁「實測模式」卡片：開關、受測者代號、這次考什麼（12/24）、每組做完要不要馬上下載、開著時的黃色提醒；10/22 從 main.js 搬出來 |
-| | `task-card.js` | 使用說明的「先自己試 5 分鐘」（12/23）、實測任務卡：做完的項目打勾，兩張各記各的，存在這台裝置上 |
+| | `task-card.js` | 使用說明的「先自己試 5 分鐘」（12/23）、實測任務卡（12/24 加「錄影那天怎麼排」）：做完的項目打勾，每張各記各的，存在這台裝置上 |
 | | `datapanel.js` | 數據面板的數值表格 |
 | | `chart.js` | 重播頁的角度曲線圖 |
 | `platform/` | `camera.js` | 開關鏡頭、列出鏡頭、判斷前後鏡頭；打不開時照系統寫怎麼辦（`cameraHelp`，12/22） |
@@ -254,6 +255,7 @@ claude-workspace/
 | | `place-report.js` | 「手機怎麼擺」的報表（12/24）：論文（Oliosi 等人 2026）表 2、表 3 的數字、排成同一張表、只和有錄的那幾種比 |
 | | `ratings.js` | 專家評分的評分檔（12/24）：每個動作按得到哪些、看檔名是誰的第幾組、每位專家的順序、讀寫檔案（被改過的不收） |
 | | `expert-report.js` | 專家和網站比（12/24）：兩邊的每一下照時間差對起來、看法一樣的比例和 kappa、過半數、四格，照專家看的重算「提示有沒有用」 |
+| | `missing-sets.js` | 實測報表的「還沒錄到的」（12/24）：每個人、每種考法缺哪幾組，錄到了但一下都沒數到的；錄影那天收工前看，人還在就補錄 |
 | | `labels.js` | 標好答案的錄製檔（12/5）：模型對照頁每一下標的答案（`meta.labels`）。檢查代號、動作、每一下的標記和時間（對不上整份不算）；照時間配到網站算到的每一下（和模型對照同一個配法）；模型對照頁的標記換成 `meta.labels`。模型對照頁下載、`tools/dataset.mjs` 讀 |
 | | `library.js` | 錄製檔清單（10/20）：每一段停止後存進這支手機（IndexedDB），列清單、讀檔、標已下載、刪除；讀回來的項目先整理（被改過的不用） |
 | | `zip.js` | 把好幾個錄製檔壓縮成一個 zip（瀏覽器內建的壓縮；舊瀏覽器只裝在一起不壓縮） |
@@ -332,6 +334,8 @@ npm test
 | `tests/test-mode.test.mjs` | 實測模式：受測者代號只留英文和數字（名字不會進檔名）、每個動作可以選的組和受測者卡一樣、存的設定被改壞、錄製檔裡的實測資訊被改過就當一般檔案、檔名只有英文數字底線、匯出再讀回來還認得 |
 | `tests/exams.test.mjs` | 另外兩種考法（12/24）：誰有提示照代號、每 4 個人一半一半；12 種擺法、代號不會撞到；錄製檔記得有沒有提示、被改過的不算；不放進 AI 模型的資料 |
 | `tests/exam-report.test.mjs`（用 `tests/exam-sets.mjs`：模擬的人錄的假實測檔） | 兩張報表（12/24）：靠運氣的機會和用手算的一樣、人太少要說、沒有用也要說；從錄製檔算到結論；論文的表照抄對了；不混進抓到、誤報、四個指標 |
+| `tests/missing-sets.test.mjs` | 還沒錄到的（12/24）：都錄到了一句都沒有、整個動作沒錄的寫在一起、沒做過的考法不算漏、重錄成功的不提醒 |
+| `tests/task-words.test.mjs` | 實測任務卡引號裡的字（按鈕、開關），網站上真的有（12/24）：介面改了名字、卡片忘了改，錄影那天會找不到 |
 | `tests/ratings.test.mjs` | 專家評分（12/24）：看檔名是誰的、順序、被改過的評分檔不收；漏按、多按、網站漏數時對得起來；kappa 和教科書的例子一樣；從錄製檔和三份評分檔算到結論 |
 | `tests/report.test.mjs` | 實測報表：每一組的次數、抓到、誤報；重錄以最後一次為準；整體統計；CSV 防公式、加引號；讀 zip（壓縮、不壓縮、中文名、壞掉的跳過）；一個實測檔重算（合成資料）；四個指標（11/25）：10/20 的四格算出和 11/18 手算一樣的 87.5%、98%、92%、92.5%，分母 0 寫「—」，每個動作一列＋合計、棒式以組計、重錄不算，YOLO 判斷不了的組另外列，模型名字被改過當作 MediaPipe，研究成果頁的數字和四格對得上；三個大數字、YOLO 判斷不了的組不寫成沒抓到（12/23） |
 | `tests/protractor.test.mjs` | 照片量角器：三個點的角度（直角、一直線、重疊、縮放不變）；AI 的點算出來和網站的角度一樣；看不清楚的點不用；存進驗證實驗 A 的清單（來源、統計、CSV 最後一欄）；被改過的來源；記下的一筆寫上模型、另一個模型的角度（11/22） |
@@ -403,6 +407,7 @@ npm test
 | `tests/warmup.test.mjs` | 課表先暖身（12/24）：五個動作一共 2 分鐘、換腳、跳過、切到別的 App 再回來；暖身時不數、不看站位；剛運動完不用暖 |
 | `tests/live-replay.test.mjs`（用 `tests/person.mjs`） | 運動中和重播要一模一樣（12/24）：照首頁的做法跑 6 組深蹲（時間忽快忽慢、點有很多位小數），存成錄製檔再重播，每一下的次數、角度、秒數、特徵、AI 判斷都一樣；時間取到 1/4 毫秒、點取到檔案的位數、一下幾秒的算法 |
 | `tests/knees.test.mjs`（用 `tests/person.mjs`） | 正對手機看膝蓋有沒有內夾（12/24）：手機四種高度、站 2～4 公尺、偏 30° 以內，內夾每一下都抓到、正常都沒有報；斜 45° 不判斷、側面不看膝蓋；膝蓋交叉、背對、腳併著、看不清楚；持續 0.4 秒才說；提示、總結、成績單、建議、語音、課表、給 Gemini 的字、成績圖卡都說看了膝蓋；紀錄被改過整筆不用；正面的骨架；實測那一組、報表的分母；AI 不會多一種標記；`tools/knees.mjs` 的投影和報告 |
+| `tests/tilt.test.mjs`（用 `tests/person.mjs`） | 手機左右歪幾度（12/24）：模擬的手機歪 8°，站直時身體量得到、方向和感測器一樣，沒有扣的話大腿就差 8°；`tools/tilt.mjs` 的四種結論、讀錄製檔和 zip |
 | `tests/share-card.test.mjs` | 成績圖卡（12/22）：數字和成績單一樣、進步才寫、骨架挑最好的一下、沒有深度就不畫長條；圖用哪一種方式送出去 |
 | `tests/back.test.mjs` | 手機的「上一頁」（12/22，假的瀏覽紀錄）：先收一層、多放的格子退乾淨、一層換一層、重新整理 |
 
@@ -500,6 +505,7 @@ npm run test:browser
 | 五份公開資料全部重算（改了計次、判斷錯誤的規則以後） | 照 [public-data.md](public-data.md)「怎麼重算」，約 1 分半；總表和研究成果頁一起改，`tests/results.test.mjs` 會核對兩邊一樣 |
 | 用公開資料集（EC3D）算網站在真人身上準不準 | 照 [ec3d.md](ec3d.md)：`tools/ec3d-export.py`（作者的 pickle → JSON）、`node tools/ec3d.mjs datasets/ec3d/ec3d.json`（報告）；標籤怎麼對到網站的說法在 `tools/ec3d-convert.mjs` 的 `LABELS` |
 | 改膝蓋內夾的門檻，或重考一次 | `js/analysis/form.js` 的 `CAVE`、`js/analysis/front-count.js` 的 `FACING`；`node tools/knees.mjs datasets`（四份資料約 25 秒，[knees.md](knees.md)），總表和研究成果頁一起改 |
+| 組員錄了歪的手機，要不要打開「自動扣掉」 | `node tools/tilt.mjs <錄製檔資料夾>`：說「可以打開」再改 `js/analysis/squat.js` 的 `thighLevel`（路線圖 133） |
 | 用 Zenodo 的深蹲資料（MediaPipe 的 CSV）算網站準不準 | 照 [zenodo-squat.md](zenodo-squat.md)：`node tools/zenodo-squat.mjs datasets/zenodo-squat`；資料夾怎麼對到網站的說法在 `tools/zenodo-squat.mjs` 的 `CLASSES`，畫面寬高比 `--aspect` |
 | 用影片＋標註（MM-Fit）算網站的伏地挺身、深蹲、弓箭步數得準不準、門檻改了會怎樣 | 照 [mmfit.md](mmfit.md)：剪出每一組 → 模型對照頁算兩個模型的錄製檔 → `node tools/mmfit.mjs 標註資料夾 錄製檔資料夾 [--exercise squats]`；要試的伸直門檻在 `tools/mmfit.mjs` 的 `UP_TRIALS` |
 | 試算正面也數（看屁股的高度） | 門檻在 `tools/hip-count.mjs` 的 `HIP_RULES`（12/9 用 MM-Fit w00～w08 選的；網站 12/22 起改看屁股往下多少，數字一樣）；試算（整組算完才數）是 `tools/hip-count.mjs` 的 `hipHeights`、`hipCount`，MM-Fit、Zenodo 的報告都會算一次；網站邊做邊數是 `FrontCounter`，`RepCounter` 設了 `front` 才會用（12/14 打開） |

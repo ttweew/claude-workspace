@@ -5,6 +5,7 @@
 //   各種螢幕：框在影像裡、不和按鈕互相蓋住、字沒有被切掉
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { launch, serve, open, script, rep, violations, tool } from './harness.mjs';
 
 const PHONE = { width: 390, height: 844, mobile: true };
@@ -152,6 +153,13 @@ test('iPhone：按「檢查手機立直」同意之後才量；手機斜了排�
     assert.deepEqual(await steps(), [true, ['done', 'done', 'now']]);
     // 同意過：下次開鏡頭按「開始」的那一下直接要，不用再按一次
     assert.equal(await page.evaluate(() => localStorage.getItem('tiltAllowed')), '1');
+    // 錄製檔記下手機擺得多歪（12/24，路線圖 133）：先只記著，之後和站直時用身體量的比
+    await tool(page, '#dataBtn');
+    await page.click('#recordBtn');
+    await page.waitForTimeout(700);
+    await page.click('#recordBtn');
+    const [json] = await Promise.all([page.waitForEvent('download'), page.click('#jsonBtn')]);
+    assert.deepEqual(JSON.parse(readFileSync(await json.path(), 'utf8')).meta.phone, { pitch: -2, roll: 0 });
     assert.deepEqual(page.errors, []);
     await ctx.close();
 });

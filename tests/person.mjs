@@ -129,7 +129,7 @@ export const crouch = () => body({ hip: [-0.15, 0.35, 0], lean: 65, ankles: both
 export const between = (a, b, u) => Object.fromEntries(KEYS.map(k => [k, a[k].map((x, i) => lerp(x, b[k][i], u))]));
 
 // ---------- 鏡頭 ----------
-// 手機放在哪裡：h 鏡頭高度（公尺）、pitch 往上仰幾度（放低要往上仰才拍得到頭，放高要往下）
+// 手機放在哪裡：h 鏡頭高度（公尺）、pitch 往上仰幾度（放低要往上仰才拍得到頭，放高要往下）、roll 左右歪幾度（12/24；畫面裡的人往右倒是正的，和 js/platform/tilt.js 一樣）
 export const PHONES = { 地上: { h: 0.2, pitch: 12 }, 椅子上: { h: 0.5, pitch: 5 }, 桌上: { h: 1, pitch: 0 }, 櫃子上: { h: 1.5, pitch: -12 } };
 export const FRAME = { w: 480, h: 640 };      // 手機直拿
 const FOCAL = 0.8;                            // 焦距是畫面長邊的 0.8 倍：長邊看得到約 64°
@@ -144,7 +144,8 @@ export function shoot(pose, { x, z, yaw }, phone, { noise = 1.2, rnd = () => 0, 
         const depth = Z * Math.cos(a) + Y * Math.sin(a), up = Y * Math.cos(a) - Z * Math.sin(a);
         if (depth < 0.05) return [0.5, 1.6, 0, 0.02];
         if (drift) drift[i] = drift[i].map(v => v * 0.8 + rnd() * noise * 0.6);
-        const px = 0.5 + (focal * X / depth + (drift ? drift[i][0] : 0)) / frame.w, py = 0.5 - (focal * up / depth + (drift ? drift[i][1] : 0)) / frame.h;
+        const sx = focal * X / depth, sy = focal * up / depth, r = rad(phone.roll || 0);
+        const px = 0.5 + (sx * Math.cos(r) + sy * Math.sin(r) + (drift ? drift[i][0] : 0)) / frame.w, py = 0.5 - (sy * Math.cos(r) - sx * Math.sin(r) + (drift ? drift[i][1] : 0)) / frame.h;
         const side = key.startsWith('LEFT') ? 1 : key.startsWith('RIGHT') ? -1 : 0, inside = px > 0 && px < 1 && py > 0 && py < 1;
         return [px, py, 0, !inside ? 0.12 : l[1] * side > 0.5 ? 0.8 : 0.97];
     });

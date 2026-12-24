@@ -90,6 +90,11 @@
                 <!-- 三個大數字（12/23，js/data/test-report.js 的 headline）：先看好不好，每一種錯誤的細節在下面 -->
                 <div id="reportStats" class="stat-grid"></div>
                 <ul id="reportSummary" class="report-summary"></ul>
+                <!-- 還有哪幾組沒錄到（12/24，js/data/missing-sets.js）：錄影那天收工前看，都錄到了就不出現 -->
+                <div id="missingBox" class="missing-box" hidden>
+                    <h3>還沒錄到的</h3>
+                    <ul id="missingList" class="report-summary"></ul>
+                </div>
                 <p class="note">同一個人、同一個動作、同一組錄了好幾次時，以最後一次為準（主持人卡的規則），前面的標成「重錄」、不算進統計。「抓到」是故意做錯的那幾下有幾下被判成那種錯誤；「誤報」是做對的那幾下有幾下被報了錯誤。</p>
                 <button id="csvBtn" type="button" class="primary-btn">下載報表 CSV</button>
             </section>
