@@ -44,6 +44,9 @@ test('實測報表：AI 模型的資料（摘要、下載的 CSV 和 node 算的
     assert.equal(stats[1][0], total[1], '做錯的有抓到＝召回率');
     assert.deepEqual([stats[1][2], stats[2][2]], [total[4] + '／' + (+total[4] + +total[5]) + ' 下', total[7] + '／' + (+total[6] + +total[7]) + ' 下']);
     assert.equal(await page.textContent('#reportSummary li'), '受測者：A、B（共 15 組；重錄的 1 組不算）');
+    // 還沒錄到的（12/24）：合成的檔案沒有「故意膝蓋內夾」，B 只有深蹲
+    assert.deepEqual(await page.$$eval('#missingBox:not([hidden]) li', els => els.map(el => el.textContent)),
+        ['受測者 A：深蹲「故意膝蓋內夾」', '受測者 B：深蹲「故意膝蓋內夾」；弓箭步、伏地挺身、棒式整個沒錄']);
     // 三個一排，數字、單位都在自己的格子裡（320 寬）
     assert.deepEqual(await page.$$eval('#reportStats .stat', els => els.map(el => el.scrollWidth <= el.clientWidth && Math.round(el.getBoundingClientRect().top)))
         .then(tops => new Set(tops).size), 1);

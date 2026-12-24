@@ -11,6 +11,7 @@ import { readZip } from '../data/unzip.js';
 import { analyzeOne } from '../data/report-core.js';
 import { datasetRows, datasetCsv, datasetFileName, datasetSummary } from '../data/dataset.js';
 import { trialCsv } from '../data/trial-report.js';
+import { missingLines } from '../data/missing-sets.js';
 import { showTrial, showPlace } from '../ui/exam-report.js';
 import { showExperts } from '../ui/expert-card.js';
 import { metricsTable } from '../ui/metrics-table.js';
@@ -239,7 +240,11 @@ function show(failed) {
         const sets = rows.filter(r => r.exam === exam && !r.redo);
         if (sets.length) lines.push(li('「' + EXAMS[exam] + '」：' + [...new Set(sets.map(r => r.subject))].join('、') + '，' + sets.length + ' 組，結果在下面'));
     }
+    const gaps = missingLines(rows);
+    if (rows.length && !gaps.length) lines.push(li('該錄的都錄到了，沒有漏掉的組'));
     reportSummary.replaceChildren(...lines);
+    $('missingBox').hidden = !gaps.length;
+    $('missingList').replaceChildren(...gaps.map(li));
     csvBtn.hidden = !rows.length;
     showTrial(rows);
     showExperts(ratings, rows);

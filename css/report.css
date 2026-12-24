@@ -34,6 +34,18 @@
     font-size: 16px;
     line-height: 1.6;
 }
+/* 還沒錄到的（12/24）：錄影那天收工前要看的，黃色邊框比其他幾行顯眼 */
+.missing-box {
+    margin: 4px 0 14px;
+    padding: 12px 14px 4px;
+    border: 1px solid var(--attn);
+    border-radius: 12px;
+}
+.missing-box h3 {
+    margin: 0 0 6px;
+    color: var(--attn);
+    font-size: 16px;
+}
 /* 每一組：字比較長，不強制同一行（手機上左右捲動也看得到全部） */
 .report-table {
     white-space: normal;

@@ -81,7 +81,7 @@
                  和受測者卡（組員當受測者，只寫照著做的步驟）。每一組要做幾下和首頁實測模式的按鈕一樣（js/data/test-mode.js） -->
             <section id="testday" aria-labelledby="testdayTitle">
                 <h2 id="testdayTitle">實測任務卡</h2>
-                <p class="prose">時間不多，先自己試 5 分鐘。找得到組員時，再照下面的主持人卡、受測者卡做完整的實測。最後兩張（提示有沒有用、手機怎麼擺）是期末報告的證據：<strong>1/1～1/8 錄</strong>。</p>
+                <p class="prose">時間不多，先自己試 5 分鐘。<strong>1/1～1/8 錄影</strong>，照「<a href="#dayCard">錄影那天怎麼排</a>」走：裡面寫先做哪一張卡片、要幾個人、帶什麼。</p>
                 <!-- 先自己試（12/23）：12 月改了很多，但都還沒在真的手機上試過。一個人 5 分鐘就能做，每一項寫「應該看到什麼」 -->
                 <div class="task-card" id="tryCard">
                     <h3>先自己試 5 分鐘</h3>
@@ -96,6 +96,28 @@
                     </ul>
                     <p class="task-progress" id="tryProgress" role="status"></p>
                     <button type="button" id="tryReset" class="task-reset">全部取消勾選</button>
+                </div>
+                <!-- 錄影那天怎麼排（12/24）：順序不能反。做過完整的實測就知道怎樣才算對，「提示有沒有用」的第 1 組就不是平常的樣子了 -->
+                <div class="task-card" id="dayCard">
+                    <h3>錄影那天怎麼排（一個下午，約 3 小時）</h3>
+                    <p class="task-sub">三件事<strong>照這個順序做</strong>：提示有沒有用 → 完整的實測 → 手機怎麼擺。先做完整的實測的話，大家就知道怎樣才算對，「提示有沒有用」的第 1 組就不是平常的樣子了。時間不夠，做到哪裡算到哪裡。</p>
+                    <h4>前一天</h4>
+                    <ul class="task-list">
+                        <li><label><input type="checkbox" data-task="day-people"> <span>找人：最好 8 個，盡量找<strong>沒用過這個網站的朋友</strong>（組員知道標準，蹲起來本來就比較好）。請他們穿看得到膝蓋、腳踝的衣服<small>先說清楚：會錄影片，只給評分的人看，報告結束就刪掉；膝蓋、腰會痛的人不要做</small></span></label></li>
+                        <li><label><input type="checkbox" data-task="day-phones"> <span>兩支手機充飽電。拍骨架的那支先打開網站、按一次「開始」，AI 就先下載好了；錄影片的那支空出 10 GB<small>相機設定選 1080p、每秒 30 格就好，一分鐘約 60～130 MB</small></span></label></li>
+                        <li><label><input type="checkbox" data-task="day-things"> <span>帶腳架（沒有就用椅子和書）、捲尺、膠帶、紙筆</span></label></li>
+                        <li><label><input type="checkbox" data-task="day-roles"> <span>分工：一個人按手機、唸卡片、數次數；一個人錄影片、改檔名；一個人帶下一位進來</span></label></li>
+                    </ul>
+                    <h4>當天</h4>
+                    <ul class="task-list">
+                        <li><label><input type="checkbox" data-task="day-room"> <span><strong>前 15 分鐘</strong>：找 4 公尺長的空地，燈打開，旁邊不要有鏡子。手機放好就用膠帶貼住位置，全部的人都用同一個位置</span></label></li>
+                        <li><label><input type="checkbox" data-task="day-trial"> <span><strong>第一件，約 50 分鐘</strong>：每個人做「<a href="#trialTasksCard">提示有沒有用</a>」<small>還沒做的人先在外面等，不要在旁邊看：看到別人被提醒，自己就學會了</small></span></label></li>
+                        <li><label><input type="checkbox" data-task="day-main"> <span><strong>第二件，約 80 分鐘</strong>：挑 3～4 個人做完整的實測（<a href="#taskCard">主持人卡</a>、<a href="#subjectCard">受測者卡</a>），每人約 20 分鐘<small>同一個人用同一個代號；沒做過第一件的人，代號接著往下給</small></span></label></li>
+                        <li><label><input type="checkbox" data-task="day-place"> <span><strong>第三件，約 15 分鐘</strong>：一個人做「<a href="#placeTasksCard">手機怎麼擺</a>」。旁邊還有空地、有第三支手機的話，可以和第二件同時做</span></label></li>
+                        <li><label><input type="checkbox" data-task="day-end"> <span><strong>最後 15 分鐘，人先不要走</strong>：「重播分析」→「<a href="report.html">實測報表</a>」→「讀這支手機裡的實測檔」，看「還沒錄到的」，有寫就馬上補錄。每支手機的錄製檔和影片都放到 Google Drive 共用資料夾</span></label></li>
+                    </ul>
+                    <p class="task-progress" id="dayProgress" role="status"></p>
+                    <button type="button" id="dayReset" class="task-reset">全部取消勾選</button>
                 </div>
                 <p class="prose">完整的實測：主持人拿著拍的手機照「主持人卡」做，受測者照「受測者卡」做就好，每人約 20 分鐘。需要：拍的手機（最好有腳架）、捲尺；有第二支手機可以同時錄影片。「設定」裡的<strong>實測模式</strong>打開後（開著時首頁最上面有一條黃色提醒），每一組自動錄製、做完存進手機的「錄製檔」，最後一次壓縮成 zip 下載；檔名已經寫好受測者代號、動作、這組要做的，不用另外改名。受測者只用代號（A、B、C…），不寫名字。</p>
                 <div class="task-card" id="taskCard">
@@ -128,7 +150,8 @@
                         <li><label><input type="checkbox" data-task="phone-mute"> <span>iPhone 側邊靜音開關打開時，還聽不聽得到提示音和語音</span></label></li>
                         <li><label><input type="checkbox" data-task="phone-long"> <span>手機錄 10 分鐘以上，會不會發燙、變慢</span></label></li>
                         <li><label><input type="checkbox" data-task="phone-auto"> <span>「進階設定」的畫面流暢度和 AI 模型都選「自動」，運動 5 分鐘，記下運算標籤的數字</span></label></li>
-                        <li><label><input type="checkbox" data-task="phone-dark"> <span>暗的房間試「光線太暗」提醒；手機放高、放歪各試一次深蹲的校正</span></label></li>
+                        <li><label><input type="checkbox" data-task="phone-dark"> <span>暗的房間試「光線太暗」提醒；手機放高試一次深蹲的校正</span></label></li>
+                        <li><label><input type="checkbox" data-task="real-roll"> <span>手機一邊墊高約 10°（墊一本薄書），往左歪、往右歪各錄 2 段深蹲 3 下：側面，先站好不動 2 秒再做<small>看手機的感測器和身體量到的歪幾度對不對得起來；對得起來，網站以後就能自動扣掉。iPhone 要先按過「檢查手機立直」</small></span></label></li>
                     </ul>
                     <h4>做完</h4>
                     <ul class="task-list">

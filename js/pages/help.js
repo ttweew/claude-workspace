@@ -23,6 +23,7 @@ openFromHash();
 
 // 實測任務卡：做完的項目打勾（只存在這台裝置上）
 setupTaskCard({ root: $('tryCard'), progress: $('tryProgress'), reset: $('tryReset'), key: 'tryTasks', finished: '全部試完了！把截圖和想法傳到群組' });
+setupTaskCard({ root: $('dayCard'), progress: $('dayProgress'), reset: $('dayReset'), key: 'dayTasks', finished: '全部做完了，辛苦了！' });
 setupTaskCard({ root: $('taskCard'), progress: $('taskProgress'), reset: $('taskReset') });
 setupTaskCard({ root: $('trialTasksCard'), progress: $('trialProgress'), reset: $('trialReset'), key: 'trialTasks' });
 setupTaskCard({ root: $('placeTasksCard'), progress: $('placeProgress'), reset: $('placeReset'), key: 'placeTasks' });

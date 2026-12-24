@@ -3729,8 +3729,9 @@ code {
     }
 }
 
-/* 使用說明：實測任務卡（組員實測那天照著做，做完打勾） */
+/* 使用說明：實測任務卡（組員實測那天照著做，做完打勾）；從「錄影那天怎麼排」跳過來時，不要被上面的導覽列擋住 */
 .task-card {
+    scroll-margin-top: 80px;
     padding: 16px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -3781,6 +3782,10 @@ code {
 .task-card + .prose {
     margin-top: 28px;
 }
+/* 兩張卡片連在一起時（12/24 起有五張）：中間留空，不然看起來像同一張 */
+.task-card + .task-card {
+    margin-top: 16px;
+}
 /* 10/20 分成主持人卡、受測者卡：卡片裡的小標題（每一段）、說明 */
 .help .task-card h4 {
     margin: 16px 0 4px;
@@ -3795,7 +3800,6 @@ code {
 }
 /* 受測者卡：沒有打勾，只寫照著做的步驟；和主持人卡（綠框）分開，用藍框 */
 .subject-card {
-    margin-top: 16px;
     border-color: rgba(76, 195, 255, 0.45);
 }
 .subject-list {

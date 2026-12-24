@@ -754,6 +754,8 @@ function updatePerfInfo() {
             if (info) parts.push('鏡頭 ' + info);
             if (isAutoFps()) parts.push('每秒格數自動，目前 ' + getFrameRate() + ' 格');
             if (tracker.baseline) parts.push('校正：站直膝 ' + tracker.baseline.knee + '°、手機傾斜 ' + Math.abs(tracker.baseline.tilt).toFixed(1) + '°');
+            const held = tilt.phonePose(video.classList.contains('mirrored'));
+            if (held && held.roll !== null) parts.push('感測器：手機左右歪 ' + Math.abs(held.roll).toFixed(1) + '°');
             if (lightMeter.luma !== null) parts.push('畫面亮度 ' + Math.round(lightMeter.luma) + (lightMeter.dark ? '（太暗）' : ''));
             // AI 每格算幾毫秒、用哪個模型：組員回報手機速度時看這裡
             if (recentMs.length) parts.push('AI 每格 ' + Math.round(median(recentMs)) + ' 毫秒（' + modelLabel() + '）');
@@ -3348,6 +3350,8 @@ function startRecording() {
         workout: workout.id,
         // 個人校正：站直時的膝蓋角度、上身和畫面垂直線的夾角（還沒校正時是 null）
         calibration: tracker.baseline,
+        // 手機的方向感測器量到擺得多歪（12/24，js/platform/tilt.js）：先記著，和上面用身體量的比；沒有感測器是 null
+        phone: tilt.phonePose(video.classList.contains('mirrored')),
         // 使用者選的每秒格數：30、60、90、120 或 'auto'（自動；錄製中不會變）
         fpsChoice: getFpsChoice(),
         // AI 每格算幾毫秒（開始錄製前最近 30 格的中位數）：比較不同手機的速度

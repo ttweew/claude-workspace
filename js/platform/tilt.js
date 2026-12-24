@@ -17,6 +17,19 @@ export function screenPitch(beta, gamma) {
 // 鏡頭往上拍幾度（往下是負的）：前鏡頭和螢幕同一面，後鏡頭相反
 export const cameraPitch = (pitch, front) => (pitch === null ? null : front ? pitch : -pitch);
 
+// 畫面左右歪幾度（12/24）：畫面裡真正的「上」往右倒是正的，和站直時用身體量的（calibrate.js 的 phoneTilt）同一個方向，可以直接比
+//   beta、gamma → 「上」在手機座標裡的方向（x 往右、y 往頂端）；手機橫拿時畫面跟著轉了 angle 度（screen.orientation.angle）；
+//   前鏡頭拍到的原始畫面（還沒鏡像），左右和螢幕相反
+// 捷徑：先只記進錄製檔，不拿來改判斷。方向、正負號是照規格算的，要等組員在真的手機上錄過、和站直時身體量的對得起來，才拿來扣（路線圖 133）：
+//   方向弄反的話，會把歪 5° 的手機算成歪 10°，比不扣還糟
+export function cameraRoll(beta, gamma, angle, front) {
+    if (![beta, gamma].every(v => typeof v === 'number' && Number.isFinite(v))) return null;
+    const rad = d => d * Math.PI / 180, x = -Math.cos(rad(beta)) * Math.sin(rad(gamma)), y = Math.sin(rad(beta));
+    if (Math.hypot(x, y) < 0.35) return null;      // 躺得太平（約 70° 以上）：分不出左右歪
+    const a = rad(Number.isFinite(angle) ? angle : 0), right = x * Math.cos(a) - y * Math.sin(a), up = x * Math.sin(a) + y * Math.cos(a);
+    return Math.atan2(front ? -right : right, up) * 180 / Math.PI;
+}
+
 export const TILT = {
     down: 15,   // 往下拍超過這麼多：膝蓋角度少 4° 以上
     up: 30      // 往上拍超過這麼多：前傾多算 3～4°
@@ -42,6 +55,8 @@ export class TiltSensor {
             const p = screenPitch(event.beta, event.gamma);
             if (p === null) return;
             this.last = p;
+            this.beta = event.beta;
+            this.gamma = event.gamma;
             this.at = win.performance.now();
         };
     }
@@ -77,5 +92,12 @@ export class TiltSensor {
     }
     get value() {
         return this.last !== null && this.win.performance.now() - this.at < 2000 ? this.last : null;
+    }
+    // 手機現在擺得多歪：{ pitch（鏡頭往上仰幾度）, roll（畫面左右歪幾度，見 cameraRoll） }；沒有數字是 null。front：前鏡頭
+    phonePose(front) {
+        if (this.value === null) return null;
+        const { screen, orientation } = this.win, round = v => (v === null ? null : Math.round(v * 10) / 10);
+        const angle = screen && screen.orientation && Number.isFinite(screen.orientation.angle) ? screen.orientation.angle : orientation;     // 舊的 iPhone 只有 window.orientation
+        return { pitch: round(cameraPitch(this.value, front)), roll: round(cameraRoll(this.beta, this.gamma, angle, front)) };
     }
 }
