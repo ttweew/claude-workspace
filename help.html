@@ -91,7 +91,7 @@
                         <li><label><input type="checkbox" data-task="try-lunge"> <span>換弓箭步，一樣面對手機，左右腳各 3 下<small>應該看到：數到 6</small></span></label></li>
                         <li><label><input type="checkbox" data-task="try-pushup"> <span>手機放地上，換伏地挺身，<strong>側面</strong>做 5 下（跪著做也可以）<small>應該看到：數到 5；趴下去、站起來的時候沒有跳紅字</small></span></label></li>
                         <li><label><input type="checkbox" data-task="try-auto"> <span>到「設定」打開「AI 全自動」，回首頁按「直接開始 · AI 認動作」。不用選動作，深蹲 5 下、休息一下、弓箭步 6 下<small>應該看到：做幾秒就自己開始數；按「結束」，成績單列出兩個動作</small></span></label></li>
-                        <li><label><input type="checkbox" data-task="try-voice"> <span>上面任選一次，把手機的聲音打開<small>記下來：哪一句多餘、哪一句該說沒說</small></span></label></li>
+                        <li><label><input type="checkbox" data-task="try-voice"> <span>把手機的聲音打開，首頁「智慧課表」下面按「開始體檢」，照它講的做完四項（約 2 分鐘）<small>應該看到：做完一項自動換下一項，最後看到四項結果和先練哪一個。記下來：哪一句多餘、哪一句該說沒說</small></span></label></li>
                         <li><label><input type="checkbox" data-task="try-plank"> <span>關掉「AI 全自動」，選棒式，一樣按紅點錄。撐 30 秒，累了<strong>直接趴下來</strong>休息 10 秒，再把檔案放到 Google Drive 共用資料夾<small>應該看到：一趴下來時間就停。棒式還沒有真人的資料可以給 AI 學，這個最缺</small></span></label></li>
                     </ul>
                     <p class="task-progress" id="tryProgress" role="status"></p>
@@ -446,6 +446,13 @@
                         </ul>
                         <p>換動作、直接關掉網頁也會記下來。首頁最上面「上次深蹲 82 分」按了可以再打開；更早的在首頁「我的紀錄」的「運動紀錄」，點哪一次就看那一次（以前的只存總結的數字，看不到每一下的姿勢）。紀錄只存在這台裝置上（最多 300 次），不會上傳，可以按「清除紀錄」刪掉。按「下載 CSV」可以把全部紀錄存成一個檔案，用 Excel 打開自己畫圖、寫報告（一次運動一列：日期、動作、次數、到位分布、角度、每下秒數、相似度、棒式的秒數、錯誤、目標、自己數的次數、測驗合格幾下）。錄下來的檔案拿到重播分析的「動作分析」，也會寫同樣的分析（11/1 起）。</p>
                         <p>一下都沒數到時，會跳出一個小視窗說為什麼（沒拍到全身、還不夠低、沒有完全站直…）和下次怎麼做。</p>
+                    </details>
+                    <!-- 2 分鐘動作體檢（12/24，js/analysis/checkup.js） -->
+                    <details id="checkFaq">
+                        <summary>「2 分鐘動作體檢」在看什麼？</summary>
+                        <p>先量再練。首頁「智慧課表」下面按「開始體檢」（12/24），站到 2～3 公尺外，照講的做：側面深蹲 5 下、轉過來面對手機深蹲 5 下、轉回側面弓箭步左右腳各 3 下、棒式最多 30 秒（撐不住就下來）。看四件事：蹲得夠不夠低、膝蓋有沒有往內夾、左右差多少、核心撐多久。量的時候只報次數、不糾正，要看你平常怎麼做。哪裡會痛就按「跳過這一項」，不要硬做。</p>
+                        <p>做完自動看結果，只說「先練這一個」，按「怎麼練」有示範。接著開始課表，做到那一項會提醒你。過兩週再測一次：同一個人馬上再量一次，本來就會差一點（大腿約 10°、左右約 10%），差得比這個多才說進步。</p>
+                        <p>不算一次運動，結果只存在這台裝置，按「清除紀錄」會一起刪掉。這是看動作，不是看病：研究說這種檢查猜不準誰會受傷。</p>
                     </details>
                     <!-- 測驗 1 分鐘（12/24，js/analysis/strict.js） -->
                     <details id="strictFaq">

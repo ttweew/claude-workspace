@@ -37,7 +37,7 @@ test('破紀錄當場說；做完問還能再做幾下 → 下一組、下次、
     // 問：三個答案；最重要的「下次可以試試」那一塊沒有被蓋住（iPhone 的 Safari 大約這麼高）
     assert.equal(await text(page, 'rsAskText'), '還能再做幾下？');
     assert.deepEqual(await page.$$eval('#rsPicks button', list => list.map(b => [b.textContent, b.getAttribute('aria-label')])), [['0～1', '還能再做幾下？0～1 下'], ['2～3', '還能再做幾下？2～3 下'], ['4 以上', '還能再做幾下？4 以上 下']]);
-    assert.ok(await page.evaluate(() => document.getElementById('rsFix').getBoundingClientRect().bottom <= document.querySelector('.rs-foot').getBoundingClientRect().top), '「下次可以試試」整塊看得到');
+    assert.ok(await page.evaluate(() => document.getElementById('rsFix').getBoundingClientRect().bottom <= document.querySelector('#resultScreen .rs-foot').getBoundingClientRect().top), '「下次可以試試」整塊看得到');
     assert.equal(await text(page, 'rsFixTitle'), '做 6 下');
     assert.deepEqual(await violations(page, '#resultScreen'), []);
     const foot = () => page.evaluate(() => Math.round(document.getElementById('rsAgain').getBoundingClientRect().top)), at = await foot();

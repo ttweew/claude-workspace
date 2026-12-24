@@ -47,7 +47,7 @@ test('一直沒改：成績單給一個練習，按「怎麼練」就打開、�
     await page.waitForTimeout(700);
     const at = await page.evaluate(() => {
         const row = document.getElementById('rowDrill'), top = row.querySelector('summary').getBoundingClientRect().top;
-        return { open: row.open, seen: top >= document.querySelector('.rs-bar').getBoundingClientRect().bottom && top < innerHeight / 2, focus: row.querySelector('summary') === document.activeElement, wide: document.documentElement.scrollWidth > innerWidth };
+        return { open: row.open, seen: top >= document.querySelector('#resultScreen .rs-bar').getBoundingClientRect().bottom && top < innerHeight / 2, focus: row.querySelector('summary') === document.activeElement, wide: document.documentElement.scrollWidth > innerWidth };
     });
     assert.deepEqual(at, { open: true, seen: true, focus: true, wide: false }, '打開、標題沒有被上面那一條蓋住、鍵盤從這裡繼續');
     assert.deepEqual(await page.$$eval('#drillBox .drill-need, #drillBox .drill-dose', list => list.map(x => x.textContent)), ['要準備：門框或柱子', '10 下，做 2 組']);

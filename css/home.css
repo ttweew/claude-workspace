@@ -315,6 +315,57 @@
 .plan-line:empty {
     min-height: 3em;
 }
+.check-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin-top: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+.check-text {
+    flex: 1 1 200px;    /* 兩顆按鈕的時候，窄的手機上字自己一行 */
+    min-width: 0;
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.4;
+}
+.check-text small {
+    display: block;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+.check-acts {
+    display: flex;
+    gap: 10px;
+    margin-left: auto;
+}
+.check-start, .check-see {
+    flex: none;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.check-see[hidden] {
+    display: none;
+}
+.check-see {
+    padding: 0 4px;
+    border-color: transparent;
+    color: var(--muted);
+    font-weight: 400;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
 .plan-more {
     color: var(--muted);
     font-size: 14px;

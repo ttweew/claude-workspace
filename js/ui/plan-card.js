@@ -6,9 +6,9 @@ import { WARM_TEXT, loadWarm, saveWarm, stillWarm } from '../analysis/warmup.js'
 import { noBreak } from './nowrap.js';
 
 // els：{ line（那一行課表）, list（每一項的清單）, warm（先暖身的勾選，12/24）, rounds（做幾輪的選單，12/24）, start（開始課表）, hint（下面的說明）}
-// getHistory()、getGoals()：這台裝置上的運動紀錄、目標；onStart(steps, rounds, warm)：按「開始課表」；warm 是要不要先暖身
+// getHistory()、getGoals()：這台裝置上的運動紀錄、目標；getChecked(id)：動作體檢看到的弱點（12/24）；onStart(steps, rounds, warm)：按「開始課表」；warm 是要不要先暖身
 // 回傳 { refresh()（重新排）, setDisabled(on, why)（不能開鏡頭、實測模式開著時不能按，why 寫在下面） }
-export function setupPlanCard(els, { getHistory, getGoals, onStart }) {
+export function setupPlanCard(els, { getHistory, getGoals, getChecked = () => null, onStart }) {
     let picks = loadPlanPicks(), rounds = loadPlanRounds();
     els.rounds.replaceChildren(...PLAN_ROUNDS.map(n => new Option(n + ' 輪', String(n))));
     els.rounds.value = String(rounds);
@@ -28,7 +28,7 @@ export function setupPlanCard(els, { getHistory, getGoals, onStart }) {
 
     function render() {
         // 四項都排出來（沒勾的也寫，勾了就知道會排多少）；steps 只有勾選的
-        const all = suggestPlan(getHistory(), getGoals(), PLAN_ORDER);
+        const all = suggestPlan(getHistory(), getGoals(), PLAN_ORDER, getChecked);
         steps = all.filter(s => picks.includes(s.workout));
         // 每一項（「棒式 20 秒」）不拆成兩行，只在箭頭的地方換行
         els.line.replaceChildren(...[...(warm() ? [WARM_TEXT] : []), ...planLine(steps).split(' → ')].flatMap((s, i) => (i ? [' → ', noBreak(s)] : [noBreak(s)])), roundsText(rounds));

@@ -1077,3 +1077,92 @@
     .ss-body { grid-template-columns: auto 1fr; align-items: center; }
     .ss-art { height: min(400px, calc(100vh - 116px)); height: min(400px, calc(100dvh - 116px)); }
 }
+
+/* ---------- 動作體檢的結果（12/24，js/ui/check-card.js） ---------- */
+/* 先練哪一個放最上面；四項各一格，手機一欄、寬的兩欄。右上角的圓點和成績單的圓環同一套顏色，旁邊有字，不只靠顏色分 */
+.check-screen .ck-rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 10px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.ck-row {
+    --ck: var(--muted);
+    padding: 12px 16px 14px;
+    border-radius: 16px;
+    background: var(--surface);
+}
+.ck-row.good { --ck: var(--accent); }
+.ck-row.close { --ck: var(--attn); }
+.ck-row.wrong { --ck: var(--danger); }
+.ck-row p {
+    margin: 0;
+}
+.ck-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+}
+.ck-tag {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    color: var(--text);
+    font-weight: 600;
+}
+.ck-tag::before {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--ck);
+    content: '';
+}
+.ck-row .ck-value {
+    margin-top: 2px;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.4;
+    text-wrap-style: balance;
+}
+.ck-note, .ck-news {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+}
+.ck-news.up, .ck-news.down {
+    color: var(--text);
+}
+.check-screen .ck-care {
+    margin: 16px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.7;
+}
+#ckDrill {
+    scroll-margin-top: 72px;
+}
+/* 電腦：左邊先練哪一個，右邊四項和怎麼練 */
+@media (min-width: 860px) {
+    .check-screen .rs-main {
+        grid-row: 1 / span 4;
+    }
+    .check-screen .summary > :not(.rs-main) {
+        grid-column: 2;
+    }
+    .check-screen .ck-rows {
+        margin-top: 0;
+    }
+}
+/* 手機橫拿：標題在左、先練哪一個在右，四項在下面兩欄 */
+@media (max-width: 1000px) and (max-height: 500px) and (orientation: landscape) {
+    .check-screen .rs-main > .rs-fix {
+        grid-row: 1;
+        margin-top: 0;
+    }
+}

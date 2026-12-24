@@ -95,7 +95,7 @@ export const DRILLS = {
 const FIX = {
     squat: { lean: 'frame', heel: 'calf', cave: 'wide', depth: 'chair', fast: 'slow' },
     pushup: { sag: 'plank', pike: 'plank', depth: 'desk', fast: 'lower' },
-    plank: { sag: 'kneePlank', pike: 'kneePlank' },
+    plank: { sag: 'kneePlank', pike: 'kneePlank', short: 'kneePlank' },     // short：撐不久（動作體檢，checkup.js）
     lunge: { lean: 'chairLunge', knee: 'backLunge', depth: 'chairLunge', side: 'chairLunge', fast: 'chairLunge' }
 };
 // 太難的時候先做的簡單版本
@@ -115,6 +115,12 @@ export function pickDrill(f, fix) {
         return { id, easier: true, lead: (f.kind === 'hold' ? '撐 ' + f.next.now + ' 秒' : '做 ' + f.next.now + ' 下') + '就快沒力了，先做簡單的版本。', ...DRILLS[id] };
     }
     const id = fix && fix.kind === 'fix' && !fix.learned ? own(own(FIX, f.workout) || {}, fix.id) : undefined;
+    return id ? { id, easier: false, lead: DRILLS[id].why, ...DRILLS[id] } : null;
+}
+
+// 某一件要改的事練哪一個（動作體檢用，checkup.js）；沒有對應的是 null
+export function drillFor(workoutId, fixId) {
+    const id = own(own(FIX, workoutId) || {}, fixId);
     return id ? { id, easier: false, lead: DRILLS[id].why, ...DRILLS[id] } : null;
 }
 
