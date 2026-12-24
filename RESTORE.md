@@ -378,3 +378,7 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - `bash proof_exp/chain.sh full <commit> <名字> …`：完整測試一個接一個跑，跑完自己和基準比（有鎖，不會同時跑兩個：兩個一起跑會切掉對方的網站資料夾）。
   - `bash proof_exp/restack.sh <改好的那一層> <改之前的 commit> <上面的層…>`：疊著的 PR 跟著搬。`bash proof_exp/openpr.sh <編號> <資料夾> <分支現在的 commit> <標題>`：開 PR。
   - `deck_loop/make.py <project 資料夾>`：簡報「一圈一圈練」那一頁。
+- 12/25 書面報告初稿（#212，初稿的連結在專案的 `CLAUDE.md`）：`report_draft/` 放回 `$S/report_draft`。
+  - `node report_draft/shots.mjs <專案> <輸出資料夾> [home,live,card,growth]`：報告圖 3-3、3-4 的手機畫面。鏡頭裡是電腦畫的人，跟著同一串骨架動，沒有真人；畫面改了就重拍（約 40 秒，要 `PLAYWRIGHT_CHROMIUM`）。
+  - 核對數字：用 Claude_Docs 讀整份文件（結果會存成一個檔）→ `python3 -I doctext.py <那個檔> doc.xml` → `python3 -I xml2txt.py doc.xml > doc.txt` → `python3 -I numcheck.py doc.txt <專案的 docs>`：列出文件裡找不到的數字，再自己看。
+  - `python3 -I refs_show.py <資料夾>`：把 OpenAlex、arXiv 抓下來的書目和摘要印出來。
