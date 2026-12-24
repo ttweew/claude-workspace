@@ -9,7 +9,7 @@ import { viewRatio } from '../js/analysis/view.js';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
 import { FramingSound } from '../js/ui/sound.js';
 import { framingWords } from '../js/ui/speech-plan.js';
-import { film, FRAME, lunge, PHONES, pushup, session, shoot, squat } from './person.mjs';
+import { film, FRAME, hump, lunge, PHONES, pushup, session, shoot, squat, WIDE } from './person.mjs';
 
 const NAMES = Object.keys(PHONES);
 async function use(workout, options = {}, phone = '桌上', fps = 30) {
@@ -157,4 +157,16 @@ test('走到定位的路上、走回來時：骨架不會不見（變小很快�
         assert.ok(still.every(i => r.present[i]), `${phone} ${d} 公尺：站好以後還有 ${still.filter(i => !r.present[i]).length} 格當成沒有人`);
         assert.ok(still.every(i => VIEW_CODES[r.view[i]] === 'side'), phone + ' ' + d + ' 公尺：不是側面');
     }
+});
+
+// 12/24：照論文「手機橫放在地上」的擺法試，站 2 公尺時頭和肩膀在畫面外，看不出從哪個方向拍；以前一直等，第一下白做
+test('手機橫放在地上：站著的時候看不到肩膀，側面深蹲第一下也要算', async () => {
+    const at = { x: 0, z: 2, yaw: 0 }, still = sec => [sec, () => ({ pose: squat(), ...at })];
+    const rep = [2.4, u => ({ pose: squat({ knee: 174 - 116 * hump(u) }), ...at })];
+    const recording = film([still(2.5), rep, still(0.3), rep, still(0.3), rep, still(1.5)], { h: 0.1, pitch: 12 }, { workout: 'squat', frame: WIDE });
+    const shoulders = recording.frames[30].landmarks.slice(11, 13);
+    assert.ok(shoulders.every(p => p[1] < 0), '站著的時候肩膀在畫面上面');
+    const r = await analyzeRecording(parseRecording(JSON.stringify(recording)), WIDE.w, WIDE.h, { workout: 'squat' });
+    assert.equal(r.reps.length, 3);
+    assert.ok(r.reps.every(x => !x.front && x.depth === 'good'), JSON.stringify(r.reps.map(x => [x.depth, x.front])));
 });

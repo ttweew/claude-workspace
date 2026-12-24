@@ -150,16 +150,17 @@ export function shoot(pose, { x, z, yaw }, phone, { noise = 1.2, rnd = () => 0, 
     });
 }
 // script：[[秒, u（0～1）=> ({ pose, x, z, yaw })], …] → 網站的錄製檔（重播分析讀的樣子）
-export function film(script, phone, { fps = 30, seed = 7, workout } = {}) {
+// frame：畫面多大（手機直拿；橫放是 WIDE）
+export function film(script, phone, { fps = 30, seed = 7, workout, frame = FRAME } = {}) {
     let s = seed, start = 0, i = 0;
     const uni = () => (s = (s * 16807) % 2147483647) / 2147483647, rnd = () => Math.sqrt(-2 * Math.log(uni() + 1e-12)) * Math.cos(2 * Math.PI * uni());
     const drift = KEYS.map(() => [0, 0]), frames = [], total = script.reduce((a, [sec]) => a + sec, 0);
     for (let k = 0; k / fps < total; k++) {
         while (i < script.length - 1 && k / fps >= start + script[i][0]) start += script[i++][0];
         const now = script[i][1]((k / fps - start) / script[i][0]);
-        frames.push({ t: Math.round(k * 1000 / fps), landmarks: shoot(now.pose, now, phone, { rnd, drift }), world: null });
+        frames.push({ t: Math.round(k * 1000 / fps), landmarks: shoot(now.pose, now, phone, { rnd, drift, frame }), world: null });
     }
-    return { format: 'ai-sport-pose', version: 1, meta: { model: 'synthetic', workout, videoWidth: FRAME.w, videoHeight: FRAME.h }, landmarkNames: KEYS, frames };
+    return { format: 'ai-sport-pose', version: 1, meta: { model: 'synthetic', workout, videoWidth: frame.w, videoHeight: frame.h }, landmarkNames: KEYS, frames };
 }
 
 // ---------- 真的用法 ----------

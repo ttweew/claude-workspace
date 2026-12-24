@@ -150,7 +150,7 @@ test('實測報表：老師的四個指標（MediaPipe、YOLO 錄的分開算；
     assert.deepEqual(await readTables(page, '#aiMetrics'), [expectedAi]);
 
     // 「這四個指標怎麼算」打開；手機寬度不左右超出（表格在自己的框裡捲動）；整頁 axe-core 0 個問題
-    await page.click('.metrics-help summary');
+    await page.click('#metricsCard .metrics-help summary');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     assert.deepEqual(await violations(page), []);
     assert.deepEqual(page.errors, []);

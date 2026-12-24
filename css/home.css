@@ -836,7 +836,7 @@
 .goal-row label {
     flex: 1 0 4.4em;
 }
-.goal-row select, .goal-custom input, .test-pick .fps-pick input {
+.goal-row select, .goal-custom input, .test-pick .fps-pick input, .test-pick .fps-pick select {
     min-height: 44px;
     border: 1px solid var(--line);
     border-radius: 12px;
@@ -972,6 +972,11 @@
 .test-pick.on {
     border-color: var(--attn);
     background: rgba(255, 200, 87, 0.08);
+}
+.test-pick .fps-pick select {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 240px;
 }
 .test-pick .fps-pick input {
     flex: 1 1 0;

@@ -205,7 +205,8 @@ function showAi(id, reps, judged) {
     const unit = WORKOUTS[id].kind === 'hold' ? '次' : '下';
     let text = aiLine(id, reps, judged);
     const test = data ? testInfo(data.meta) : null;
-    if (test && test.workout === id) {
+    // 「提示有沒有用」「手機怎麼擺」（12/24）沒有「這組要做哪一種」，不能算猜對幾下
+    if (test && test.workout === id && !test.exam) {
         const hit = pick => done.filter(j => pick(j) === test.condition).length;
         text += '。這組要做的是「' + test.name + '」：AI 猜對 ' + hit(j => j.ai.label) + '／' + done.length + ' ' + unit
             + '、規則 ' + hit(j => j.rule) + '／' + done.length + ' ' + unit;

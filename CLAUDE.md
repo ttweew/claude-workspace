@@ -49,7 +49,7 @@
 - 改了角度、相似度、特徵的算法：AI 的三個資料表和模型也要重做（docs/score.md「怎麼重跑」，約 3 分鐘），再用真人的分數看有沒有變差。只看火柴人的測試看不出來（12/22、12/23 各踩過一次）。
 - 網站只透過 `js/cloud/` 用雲端。上傳的欄位改了，要同時改 `js/cloud/sync.js` 和 `firestore.rules`。
 - 換 MediaPipe 版本或模型：`js/config.js`，以及 `sw.js` 的版本號、`AI_CACHE` 和 `AI_SHA256` 指紋。
-- 每一頁的 `<meta http-equiv="Content-Security-Policy">`（CSP）九頁一模一樣；加新的外部網址或改頁面裡的程式要一起改（`tests/csp.test.mjs`）。
+- 每一頁的 `<meta http-equiv="Content-Security-Policy">`（CSP）十頁一模一樣；加新的外部網址或改頁面裡的程式要一起改（`tests/csp.test.mjs`）。
 
 ## 瀏覽器測試工具
 

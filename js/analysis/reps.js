@@ -204,7 +204,16 @@ export class RepCounter {
             return out;
         }
         this.frontSince = null;
+        // 還看不出從哪個方向拍（一次都沒看到肩膀）：站直照樣看得出來，先記著（和正面拍一樣，只改狀態、不開始新的一下）。
+        //   手機橫放在地上、站 2 公尺：站著的時候頭和肩膀在畫面外，蹲下去才看得到。以前一直等，第一下白做
+        //   （12/24 模擬的人照論文的 12 種擺法做深蹲，1.8、2 公尺的 6 種都是 5 下數到 4 下）
+        //   趴著的動作（有 position）不記：還沒趴好就記成伸直，站起來、蹲下去準備會被算進去
         if (view === null) {
+            if (!c.position && !this.current && value >= c.up) {
+                this.state = 'stand';
+                this.lastSeen = timeMs;
+                this.lastTop = { t: timeMs, v: value };
+            }
             out.state = this.state;
             return out;
         }

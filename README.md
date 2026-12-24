@@ -9,7 +9,7 @@
 程式依功能分在不同資料夾，一個檔案只做一件事。每個檔案在做什麼、鏡頭的一格畫面經過哪些程式，詳見 **[docs/architecture.md](docs/architecture.md)**（第一次看程式碼建議先讀這份）。
 
 ```
-index.html / replay.html / help.html   三個頁面：首頁＋鏡頭畫面、錄製資料重播分析、使用說明（report.html 實測報表、compare.html 模型對照在重播分析底下；protractor.html 照片量角器在使用說明「驗證實驗」底下）
+index.html / replay.html / help.html   三個頁面：首頁＋鏡頭畫面、錄製資料重播分析、使用說明（report.html 實測報表、compare.html 模型對照、rate.html 專家評分在重播分析底下；protractor.html 照片量角器在使用說明「驗證實驗」底下）
 sw.js                 離線功能（Service Worker）
 css/                  樣式：style.css（全站）、replay.css（重播分析頁）、report.css（實測報表）、protractor.css（照片量角器）
 js/
@@ -42,7 +42,7 @@ docs/                 文件：architecture.md（程式架構）、data-format.m
                       score.md（AI 評分在真人身上準不準：做對的有沒有比較高分）、
                       activity.md（AI 自動辨識動作，真人認不認得）、
                       mendeley.md（公開資料集 Mendeley：三支手機同時拍的深蹲、伏地挺身，拍攝角度、站直的門檻試算）
-.github/workflows/    自動化：deploy.yml（發布網站）、test.yml（每次推送都跑測試）
+.github/workflows/    自動化：deploy.yml（發布網站）、test.yml（每個 PR、每次合併到 main 都跑測試）
 ```
 
 外部套件：MediaPipe Tasks Vision（Google 官方骨架偵測），由 `js/config.js` 指定的 CDN 網址載入，不需要安裝。設定了兩個下載來源（jsDelivr、unpkg），第一個連不上時自動改用第二個。

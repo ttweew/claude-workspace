@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <!-- 內容安全政策（CSP，11/17 大翻查）：只准從下面這些地方載入程式和連線，萬一哪裡被塞進奇怪的 HTML，裡面的程式也不會執行
-         改了這裡要一起改每一頁（9 頁一模一樣；12/22 多了找不到這一頁）；要加新的外部網址、改 nomodule 那段文字，見 tests/csp.test.mjs
+         改了這裡要一起改每一頁（10 頁一模一樣；12/24 多了專家評分）；要加新的外部網址、改 nomodule 那段文字，見 tests/csp.test.mjs
          11/17 加 reCAPTCHA（App Check：AI 教練問 Gemini 前先拿通行證）：程式、背景的小框在 www.google.com/recaptcha/，換通行證在 content-firebaseappcheck.googleapis.com -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://apis.google.com https://www.google.com/recaptcha/ 'sha256-iQEbWtFX42m3EIMX/PbE/O4/U22oWzjxnHeW3ZJKxSw=' 'sha256-hUz9vlIPhn29/M8dszu4kkysvLVNd1zHZc/JBEmGQ8U=' 'sha256-yT2XKdpb+SAGm4vquUYsabTlZ0gk85cZyn+VPZeaVEU='; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com https://www.gstatic.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://firebasevertexai.googleapis.com https://www.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/ http://127.0.0.1:* http://localhost:*; worker-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src https://ai-sport-analysis-bf82e.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -352,6 +352,11 @@
                             <label class="fps-pick">受測者代號
                                 <input id="testSubject" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="testHint">
                             </label>
+                            <!-- 這次考什麼（12/24，js/data/exams.js）：選項和下面那一句由 js/ui/test-card.js 填 -->
+                            <label class="fps-pick">這次考什麼
+                                <select id="testExam" aria-describedby="testExamHint"></select>
+                            </label>
+                            <p id="testExamHint" class="test-hint"></p>
                             <label class="check-pick"><input type="checkbox" id="testAutoDownload"> 每組做完也馬上下載（不勾：先存在「錄製檔」，最後再一起下載）</label>
                             <p id="testHint" class="test-hint">只用代號（A、B、C…），不寫名字。檔名例如 test_A_squat_good_20261021_153012.json</p>
                         </div>
@@ -715,6 +720,8 @@
                     <div id="testPicks" class="test-picks"></div>
                     <button id="testPause" type="button" hidden></button>
                     <button id="testAction" type="button" hidden></button>
+                    <!-- 「提示有沒有用」一個人三組都做完：直接換下一個代號，不用回首頁的設定改（12/24） -->
+                    <button id="testNext" type="button" hidden></button>
                     <p id="testFile" class="test-file" hidden></p>
                 </div>
             </div>

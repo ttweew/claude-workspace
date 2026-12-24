@@ -7,13 +7,16 @@ import { WORKOUTS, isWorkout } from '../analysis/workouts.js';
 import { errorShort, errorRule, canSee } from '../analysis/form.js';
 import { isModelKey, familyOf, hasFeet, profileOf } from '../ai/models.js';
 import { addCounts, scores, percentText } from './metrics.js';
+import { MARKS } from '../analysis/score-card.js';
+import { examOrder } from './exams.js';
 
 // 一組的結果
 // info：testInfo(meta)；items：analyzeRecording 的 reps（棒式是每一次撐的 { seconds, errors }）；kind：'reps' 或 'hold'
 // startedAt：開始錄的時間（毫秒，同一組重錄時用最後一次）；name：檔名
 // model：錄的時候用哪個 AI 模型（js/ai/models.js 的代號，例如 'lite'、'yolo-n'；檔案的 meta.model 經過 keyOfFile）；
 //   不認得的（很舊的錄製檔沒寫、被改過）當作 MediaPipe（重播分析也這樣算，11/21 以前只有 MediaPipe）
-export function setResult(info, items, kind, startedAt = 0, name = '', model = '') {
+// more：另外兩種考法（12/24，exams.js）才有的 { marks（每一下做對沒有）, score（AI 評分的平均） }
+export function setResult(info, items, kind, startedAt = 0, name = '', model = '', more = {}) {
     const errorsOf = item => (Array.isArray(item.errors) ? item.errors : []);
     const counts = {};
     for (const item of items) for (const e of new Set(errorsOf(item))) counts[e] = (counts[e] || 0) + 1;
@@ -27,6 +30,16 @@ export function setResult(info, items, kind, startedAt = 0, name = '', model = '
         // 這個模型判斷不了這組要做的錯誤（YOLO 沒有腳跟、腳尖：故意腳跟離地、前膝超過腳尖）：四個指標不算這組（沒有判斷，不是漏掉）
         blind: !!(rule && rule.feet) && !hasFeet(key)
     };
+    // 「提示有沒有用」「手機怎麼擺」：不是做對、故意做錯的題目，抓到、誤報都不算；各有自己的報表（trial-report.js、place-report.js）
+    if (info.exam) {
+        const { exam, trial, coach, angle, cm } = info;
+        return Object.assign(row, exam === 'trial' ? {
+            exam, trial, coach, marks: more.marks || '', score: more.score ?? null,
+            // 每一下做完的時間、對還是錯：和專家看影片按的對起來（expert-report.js）
+            reps: items.map((it, i) => ({ end: it.end, mark: (more.marks || '')[i] || 'f' }))
+        } : { exam, angle, cm },
+            { front: items.filter(i => i && i.front === true).length, unseen: 0, counted: items.length, countOk: items.length === info.amount, caught: null, falseAlarms: null, otherErrors: null });
+    }
     if (kind === 'hold') {
         // 棒式：撐了幾秒（一組裡起身又趴下就是好幾次，加起來）；故意做錯的那種錯誤有沒有出現過；做對的有沒有出現任何錯誤
         row.counted = items.length;
@@ -49,11 +62,11 @@ export function setResult(info, items, kind, startedAt = 0, name = '', model = '
     return row;
 }
 
-// 報表的順序：受測者、動作（深蹲、弓箭步、伏地挺身、棒式）、這組（做對在前面）、開始錄的時間（實測報表、AI 模型的資料都照這個順序）
+// 報表的順序：受測者、動作（深蹲、弓箭步、伏地挺身、棒式）、這組（做對在前面；另外兩種考法排在後面、照做的順序）、開始錄的時間（實測報表、AI 模型的資料都照這個順序）
 export const WORKOUT_ORDER = ['squat', 'lunge', 'pushup', 'plank'];
 export function sortReport(rows) {
     const w = id => WORKOUT_ORDER.indexOf(id);
-    return rows.sort((a, b) => a.subject.localeCompare(b.subject) || w(a.workout) - w(b.workout)
+    return rows.sort((a, b) => a.subject.localeCompare(b.subject) || w(a.workout) - w(b.workout) || examOrder(a) - examOrder(b)
         || (a.condition === 'good' ? -1 : 0) - (b.condition === 'good' ? -1 : 0) || a.condition.localeCompare(b.condition) || a.startedAt - b.startedAt);
 }
 
@@ -75,6 +88,9 @@ const frontOf = r => countOf(r.front), unseenOf = r => countOf(r.unseen);
 // 故意做錯的組應該抓到幾下：應該做的下數扣掉看不到這種錯的（沒判斷），但不少於抓到的
 const judgedExpected = r => Math.max(r.caught, r.expected - unseenOf(r));
 
+// 做對、故意做錯的那幾組（另外兩種考法不算進抓到、誤報、四個指標）
+const basic = rows => rows.filter(r => !r.exam);
+
 // 整體統計（不算重錄的）
 //   count：計次的組，次數完全正確幾組／幾組
 //   errors：每一種錯誤（故意做錯的組）抓到幾下／應該幾下；棒式是抓到幾組／幾組
@@ -83,7 +99,7 @@ const judgedExpected = r => Math.max(r.caught, r.expected - unseenOf(r));
 //   falseAlarms：做對的組，被報錯的下數／網站算到的下數；棒式是被報錯的組數／組數
 //   people：受測者代號
 export function summarizeReport(rows) {
-    const used = rows.filter(r => !r.redo);
+    const used = basic(rows).filter(r => !r.redo);
     const reps = used.filter(r => r.kind === 'reps');
     const holds = used.filter(r => r.kind === 'hold');
     const errors = {}, skipped = {};
@@ -102,7 +118,7 @@ export function summarizeReport(rows) {
     const goodHolds = holds.filter(r => r.condition === 'good');
     return {
         sets: used.length,
-        redos: rows.length - used.length,
+        redos: basic(rows).length - used.length,
         people: [...new Set(used.map(r => r.subject))].sort(),
         count: { ok: reps.filter(r => r.countOk).length, total: reps.length },
         errors: Object.values(errors),
@@ -135,7 +151,7 @@ export function headline(s) {
 // 回傳 [{ family, lines: [{ workout, label, counts, precision, recall, accuracy, f1 }], skipped: [{ workout, condition, name, sets }] }]
 export function ruleTables(rows) {
     const families = new Map();
-    for (const r of rows) {
+    for (const r of basic(rows)) {
         if (r.redo) continue;
         const family = r.family === 'yolo' ? 'yolo' : 'mediapipe';
         if (!families.has(family)) families.set(family, { byWorkout: new Map(), skipped: new Map() });
@@ -212,6 +228,12 @@ export function countedText(r) {
 // 這一組的結果（一句話）
 export function verdictText(r) {
     const errs = errorText(r.errorCounts);
+    if (r.exam === 'place') return r.countOk ? '次數剛好' : r.counted > r.expected ? '多 ' + (r.counted - r.expected) + ' 下' : '少 ' + (r.expected - r.counted) + ' 下';
+    // 提示有沒有用：做對幾下、太淺幾下…（成績單圓環的說法），後面括號是犯了哪些錯
+    if (r.exam === 'trial') {
+        const say = Object.entries(MARKS).map(([m, { name }]) => [name, [...r.marks].filter(x => x === m).length]).filter(([, n]) => n).map(([name, n]) => name + ' ' + n).join('、');
+        return (say || '一下都沒看到') + (errs ? '（' + errs + '）' : '');
+    }
     if (r.condition === 'good') {
         if (r.kind === 'hold') return r.falseAlarms ? '誤報：' + errs : '沒有誤報';
         return r.falseAlarms ? '誤報 ' + r.falseAlarms + ' 下（' + errs + '）' : '沒有誤報';

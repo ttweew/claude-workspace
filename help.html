@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <!-- 內容安全政策（CSP，11/17 大翻查）：只准從下面這些地方載入程式和連線，萬一哪裡被塞進奇怪的 HTML，裡面的程式也不會執行
-         改了這裡要一起改每一頁（9 頁一模一樣；12/22 多了找不到這一頁）；要加新的外部網址、改 nomodule 那段文字，見 tests/csp.test.mjs
+         改了這裡要一起改每一頁（10 頁一模一樣；12/24 多了專家評分）；要加新的外部網址、改 nomodule 那段文字，見 tests/csp.test.mjs
          11/17 加 reCAPTCHA（App Check：AI 教練問 Gemini 前先拿通行證）：程式、背景的小框在 www.google.com/recaptcha/，換通行證在 content-firebaseappcheck.googleapis.com -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://apis.google.com https://www.google.com/recaptcha/ 'sha256-iQEbWtFX42m3EIMX/PbE/O4/U22oWzjxnHeW3ZJKxSw=' 'sha256-hUz9vlIPhn29/M8dszu4kkysvLVNd1zHZc/JBEmGQ8U=' 'sha256-yT2XKdpb+SAGm4vquUYsabTlZ0gk85cZyn+VPZeaVEU='; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com https://www.gstatic.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://firebasevertexai.googleapis.com https://www.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/ http://127.0.0.1:* http://localhost:*; worker-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src https://ai-sport-analysis-bf82e.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -81,7 +81,7 @@
                  和受測者卡（組員當受測者，只寫照著做的步驟）。每一組要做幾下和首頁實測模式的按鈕一樣（js/data/test-mode.js） -->
             <section id="testday" aria-labelledby="testdayTitle">
                 <h2 id="testdayTitle">實測任務卡</h2>
-                <p class="prose">時間不多，先自己試 5 分鐘。找得到組員時，再照下面的主持人卡、受測者卡做完整的實測。</p>
+                <p class="prose">時間不多，先自己試 5 分鐘。找得到組員時，再照下面的主持人卡、受測者卡做完整的實測。最後兩張（提示有沒有用、手機怎麼擺）是期末報告的證據：<strong>1/1～1/8 錄</strong>。</p>
                 <!-- 先自己試（12/23）：12 月改了很多，但都還沒在真的手機上試過。一個人 5 分鐘就能做，每一項寫「應該看到什麼」 -->
                 <div class="task-card" id="tryCard">
                     <h3>先自己試 5 分鐘</h3>
@@ -170,6 +170,39 @@
                     <ol class="subject-list">
                         <li>站直不動，讓主持人用捲尺量大腿和小腿</li>
                     </ol>
+                </div>
+                <!-- 另外兩種考法（12/24，js/data/exams.js）：做法照兩篇論文，結果在實測報表的兩張卡片（js/ui/exam-report.js） -->
+                <div class="task-card" id="trialTasksCard">
+                    <h3>提示有沒有用（最好 8 個人，每人約 5 分鐘）</h3>
+                    <p class="task-sub">用了網站，深蹲真的會變好嗎？照哥倫比亞大學的研究：每個人做三組，第 1 組和第 3 組網站都不說話，看第 3 組有沒有比較好。一半的人第 2 組有提示，另一半沒有，才知道是提示有用，還是多做幾下本來就會變好。</p>
+                    <ul class="task-list">
+                        <li><label><input type="checkbox" data-task="trial-ask"> <span>先跟每個人說清楚：網站只錄骨架、只寫代號；第二支手機會錄影片，只給評分的人看。累了隨時可以停。膝蓋、腰會痛的人不要做</span></label></li>
+                        <li><label><input type="checkbox" data-task="trial-set"> <span>到「設定」打開「實測模式」，「這次考什麼」選<strong>提示有沒有用</strong>。代號照到場的順序給 A、B、C…，<strong>不要挑人</strong><small>誰第 2 組有提示是照代號排的：A、D、E、H 有，B、C、F、G 沒有</small></span></label></li>
+                        <li><label><input type="checkbox" data-task="trial-place"> <span>「語音提示」選「完整」、音量打開。手機放 2～3 公尺外、腰的高度，受測者<strong>側面</strong>站</span></label></li>
+                        <li><label><input type="checkbox" data-task="trial-say"> <span>每個人都唸同一句：「照你平常的樣子，做 10 下深蹲。」<strong>不要教、不要稱讚、不要糾正</strong>，旁邊的人也一樣</span></label></li>
+                        <li><label><input type="checkbox" data-task="trial-one"> <span>按「第 1 組」，聽到「開始」後受測者開始做，你小聲數到 10，按「這組做完」。休息 1 分鐘，時間到會提醒<small>不提示的組，畫面上的次數、骨架會藏起來，這是故意的：看得到就等於有提示</small></span></label></li>
+                        <li><label><input type="checkbox" data-task="trial-two"> <span>第 2 組、第 3 組一樣。有提示的那一組網站會講話，跟受測者說「照它說的改」</span></label></li>
+                        <li><label><input type="checkbox" data-task="trial-video"> <span>有第二支手機：從旁邊把三組都錄成影片，一組一個檔案<small>影片的檔名寫代號和第幾組，例如 A1、A2、A3；之後給懂運動的人評分用</small></span></label></li>
+                        <li><label><input type="checkbox" data-task="trial-next"> <span>三組都打勾，按「換下一位」</span></label></li>
+                        <li><label><input type="checkbox" data-task="trial-done"> <span>全部做完：「重播分析」→「實測報表」→「讀這支手機裡的實測檔」，馬上看得到結果。檔案和影片放到 Google Drive 共用資料夾</span></label></li>
+                        <li><label><input type="checkbox" data-task="trial-expert"> <span>請 2～3 位體育老師、教練或物理治療師，各自用電腦打開<a href="rate.html">專家評分</a>，看第 1 組和第 3 組的影片（每人約 15～20 分鐘），把評分檔傳回來<small>實測報表把實測檔和評分檔一起選，就看得到「專家怎麼看」。對錯由專家說，結果才站得住</small></span></label></li>
+                    </ul>
+                    <p class="task-progress" id="trialProgress" role="status"></p>
+                    <button type="button" id="trialReset" class="task-reset">全部取消勾選</button>
+                </div>
+                <div class="task-card" id="placeTasksCard">
+                    <h3>手機怎麼擺（一個人，約 15 分鐘）</h3>
+                    <p class="task-sub">手機擺在哪裡會數錯？照 2026 年一篇論文的 12 種擺法各做 5 下，結果可以直接和論文放在一起比。一個人選深蹲或伏地挺身一種就好，有兩個人就一人一種。</p>
+                    <ul class="task-list">
+                        <li><label><input type="checkbox" data-task="place-tape"> <span>地上用膠帶貼 4 個記號：離手機 <strong>0.9、1.8、2、3.6 公尺</strong>（用捲尺量）</span></label></li>
+                        <li><label><input type="checkbox" data-task="place-phone"> <span>手機<strong>橫放在地上</strong>，靠著牆或書往後仰一點點：站在 2 公尺的記號，畫面裡看得到腳和肩膀。<strong>之後手機都不要動</strong>，換人的位置和方向就好</span></label></li>
+                        <li><label><input type="checkbox" data-task="place-set"> <span>「設定」的「實測模式」，「這次考什麼」選<strong>手機怎麼擺</strong>，再選動作。畫面上出現 12 顆按鈕，一列一個方向、一欄一種距離</span></label></li>
+                        <li><label><input type="checkbox" data-task="place-each"> <span>一顆一顆做：按按鈕 → 走到記號 → 聽到「開始」做 5 下 → 按「這組做完」。側面做完換斜 45°，再換正面（面對手機）<small>深蹲是兩腳中間對準記號，伏地挺身是肚子對準記號</small></span></label></li>
+                        <li><label><input type="checkbox" data-task="place-near"> <span>0.9 公尺太近，網站會叫你往後退。<strong>不用理它</strong>，照樣做 5 下</span></label></li>
+                        <li><label><input type="checkbox" data-task="place-done"> <span>12 顆都打勾：「實測報表」看結果，檔案放到 Google Drive 共用資料夾</span></label></li>
+                    </ul>
+                    <p class="task-progress" id="placeProgress" role="status"></p>
+                    <button type="button" id="placeReset" class="task-reset">全部取消勾選</button>
                 </div>
             </section>
 
