@@ -4,6 +4,7 @@
 import { WORKOUTS } from './workouts.js';
 import { depthHeight, kneesHeight, barKind } from './rep-series.js';
 import { bigText, tiles, news } from './score-card.js';
+import { savedStrict, strictName } from './strict.js';
 
 const CAPTION = { squat: '每一下蹲多深', pushup: '每一下撐多低', lunge: '每一下蹲多深' };
 const two = n => String(n).padStart(2, '0');
@@ -30,7 +31,7 @@ export function cardPlan({ s, marks = null, score = null, items = [], scores = [
     const bars = kind ? items.map((r, i) => ({ mark: marks[i], height: height(r) })) : [];
     return {
         workout: s.workout,
-        title: w.name,
+        title: savedStrict(s) ? strictName(s) : w.name,
         date: d.getFullYear() + '.' + two(d.getMonth() + 1) + '.' + two(d.getDate()),
         big: bigText(s),
         note: n.trend === 'up' ? n.text : '',

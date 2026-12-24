@@ -126,6 +126,11 @@ export class WorkoutTracker {
         return i < 0 ? 0 : reps.splice(i).length;
     }
 
+    // 測驗（strict.js，12/24）倒數完：從第 1 下數起；站直的校正、現在的姿勢都留著，不用重新站好
+    restart() {
+        if (this.workout.kind === 'reps' && this.counter) this.counter.reps.length = 0;
+    }
+
     // 剛做完的這一下不算（智慧課表換動作時多做的那一下，plan-start.js）：拿掉，這一格的結果（update 回傳的）改成沒有做完
     undo(result) {
         if (this.workout.kind !== 'reps' || !result.done) return;

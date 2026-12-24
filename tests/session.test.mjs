@@ -1,7 +1,8 @@
 // 運動總結（js/analysis/session.js）：次數、深度、錯誤統計、和上一次比較、紀錄
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarize, compare, describe, saveSession, loadHistory, clearHistory, validSession, shortLine, autoList, AUTO_LIST_MAX, frontCount, judgedCount } from '../js/analysis/session.js';
+import { loadSynced, saveSynced } from '../js/cloud/sync.js';
+import { HISTORY_MAX, summarize, compare, describe, saveSession, loadHistory, clearHistory, validSession, shortLine, autoList, AUTO_LIST_MAX, frontCount, judgedCount } from '../js/analysis/session.js';
 import { formatSeconds } from '../js/analysis/workouts.js';
 
 const store = new Map();
@@ -100,7 +101,7 @@ test('沒有做任何一下、自由模式：不記', () => {
     assert.equal(summarize('free', [rep(80, 'good')], 0, 1000), null);
 });
 
-test('和上一次比較；紀錄只比同一個動作、最多 50 次', () => {
+test('和上一次比較；紀錄只比同一個動作、最多 300 次', () => {
     clearHistory();
     const a = summarize('squat', [rep(85, 'good'), rep(100, 'close')], 0, 1);
     assert.equal(saveSession(a), null, '第一次沒有上一次');
@@ -110,8 +111,14 @@ test('和上一次比較；紀錄只比同一個動作、最多 50 次', () => {
     assert.equal(prev.count, 2, '上一次深蹲（不是伏地挺身）');
     // 只做 2、3 下，差一下就差五成：不說進步（12/24，js/analysis/progress.js）
     assert.deepEqual(compare(b, prev), ['比上次多 1 下', '到位比例 100%（上次 50%，差距還在誤差裡）', '沒有錯誤的比例 67%（上次 100%）']);
-    for (let i = 0; i < 60; i++) saveSession(a);
-    assert.equal(loadHistory().length, 50);
+    for (let i = 0; i < HISTORY_MAX + 10; i++) saveSession(a);
+    assert.equal(loadHistory().length, HISTORY_MAX);
+    // 課表四個動作做 3 輪，一天 12 次：至少留得住三個禮拜，「比上次測驗多 2 下」才有得比（12/24）
+    assert.ok(HISTORY_MAX >= 12 * 21);
+    // 雲端記得住的代號要比這個多，不然舊的會一直重傳
+    const ids = new Set(Array.from({ length: HISTORY_MAX }, (_, i) => 'squat-' + i));
+    saveSynced('me', ids);
+    assert.equal(loadSynced('me').size, HISTORY_MAX);
     const p1 = summarize('plank', [{ seconds: 30, errors: [] }], 0, 1), p2 = summarize('plank', [{ seconds: 42, errors: [] }], 86400000, 86400001);
     assert.deepEqual(compare(p2, p1), ['最久撐了 0:42，比上次多 12 秒']);
     // 幾分鐘前剛做完的叫「上一組」（12/24，js/analysis/set-number.js）

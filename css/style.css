@@ -441,6 +441,31 @@ h1 .accent {
     font-weight: 700;
     cursor: pointer;
 }
+/* 「測驗 1 分鐘」（12/24）：次要的選擇，外框就好，不和「開始」搶 */
+.ms-test {
+    display: block;
+    width: 100%;
+    min-height: 52px;
+    margin-top: 10px;
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.ms-test[hidden] {
+    display: none;
+}
+.ms-test small {
+    display: block;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 400;
+}
 @media (hover: hover) {
     .start-go:hover {
         border-color: #FFFFFF;

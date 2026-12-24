@@ -9,6 +9,7 @@
 
 import { WORKOUTS, isWorkout } from './workouts.js';
 import { judgedCount } from './session.js';
+import { isTest } from './strict.js';
 
 export const EFFORTS = ['hard', 'right', 'easy'];
 // 問的那一句和三個答案（由累到輕鬆；短到手機上一行放得下）。計次問還剩幾下；棒式、課表（一次做了好幾個動作）沒有「幾下」，問感覺
@@ -83,9 +84,10 @@ export const amountOf = s => (WORKOUTS[s.workout].kind === 'hold' ? Math.floor(s
 const dayOf = ms => { const d = new Date(ms); return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); };
 // 上次運動那一天，這個動作做得最多的一組：{ best, sets（那天做了幾組）}；沒有紀錄回傳 null
 //   為什麼不看最後一組：連著做好幾組，後面累了本來就會少幾下，照最後一組排只會越排越少
+//   測驗不看（12/24，strict.js）：一分鐘做越多越好的下數，拿來排平常的一組太多了
 export function lastBest(workoutId, history) {
     if (!isWorkout(workoutId)) return null;
-    const list = (Array.isArray(history) ? history : []).filter(s => s && s.workout === workoutId).reverse();
+    const list = (Array.isArray(history) ? history : []).filter(s => s && s.workout === workoutId && !isTest(s)).reverse();
     if (!list.length) return null;
     const day = list.filter(s => dayOf(s.date) === dayOf(list[0].date));
     return { best: day.reduce((a, b) => (amountOf(b) > amountOf(a) ? b : a)), sets: day.length };

@@ -44,7 +44,9 @@ export function coachPrompt(f) {
         if (f.similarity !== null) data['和示範動作相似（0～100）'] = f.similarity;
     }
     // 下次做幾下（12/24，js/analysis/sets.js）：和成績單、智慧課表寫的同一個數字，Gemini 不要自己另外想一個
-    if (f.next) data[f.kind === 'hold' ? '下次撐幾秒' : '下次做幾下'] = f.next.goal;
+    //   測驗（12/24，js/analysis/strict.js）：講清楚是考一分鐘、不到位的不算
+    if (f.test) Object.assign(data, { 這組是: f.test.seconds + ' 秒測驗，不到位或有錯誤的不算', 合格幾下: f.test.valid });
+    if (f.next) data[f.test ? '下次測驗合格幾下' : f.kind === 'hold' ? '下次撐幾秒' : '下次做幾下'] = f.next.goal;
     if (f.errors.length) data.錯誤 = Object.fromEntries(f.errors.map(e => [e.name, e.count]));
     // 後來就改過來的、在家可以練什麼（12/24）：和成績單說的同一件事，Gemini 不要自己另外想一個練習
     const late = f.errors.filter(e => e.learned).map(e => e.name), drill = pickDrill(f, topFix(f));
