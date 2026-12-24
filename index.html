@@ -167,6 +167,14 @@
                     <p class="plan-note">照上次做了幾下、做得好不好、你說累不累來排：做得不錯就多一點，錯誤多就先少做、把動作做好；沒有紀錄的用起步的下數；設定裡設了目標的照你設的。換下一項時人一到位就開始數。</p>
                 </details>
                 <p id="planHint" class="plan-hint" role="status" hidden></p>
+                <!-- 2 分鐘動作體檢（12/24，js/analysis/checkup.js、js/ui/check-card.js）：先量再排，量到的弱點課表會提醒 -->
+                <div class="check-row">
+                    <p class="check-text"><strong id="checkTitle"></strong><small id="checkText"></small></p>
+                    <div class="check-acts">
+                        <button id="checkSee" type="button" class="check-see" hidden>看結果</button>
+                        <button id="checkStart" type="button" class="check-start"></button>
+                    </div>
+                </div>
             </div>
 
             <!-- 更多玩法（12/22）：影子跟練、3D 動作實驗室、雙人對戰以前藏在示範視窗、重播頁第四張卡、頁尾一行字，很多人不知道有 -->
@@ -423,6 +431,38 @@
             </div>
         </div>
     </dialog>
+    <!-- 動作體檢的結果（12/24，js/ui/check-card.js）：四項各一格，下面只說先練哪一個 -->
+    <div id="checkScreen" class="result-screen check-screen" role="dialog" aria-modal="true" aria-labelledby="ckTitle" hidden>
+        <div class="rs-bar">
+            <button id="ckClose" type="button" class="rs-icon" aria-label="關閉體檢結果，回首頁"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <div class="summary">
+            <div class="rs-main">
+                <div class="rs-head">
+                    <h2 id="ckTitle" tabindex="-1">動作體檢</h2>
+                    <p id="ckWhen"></p>
+                </div>
+                <!-- 先練哪一個放最上面：打開就看得到，四項的細節在下面 -->
+                <section id="ckFix" class="rs-fix" aria-labelledby="ckFixHead">
+                    <h3 id="ckFixHead">先練這一個</h3>
+                    <button id="ckHow" type="button" class="rs-how" hidden>怎麼練</button>
+                    <p id="ckFixTitle" class="rs-fix-title"></p>
+                    <p id="ckFixWhy" class="rs-fix-why"></p>
+                </section>
+            </div>
+            <ul id="ckRows" class="ck-rows"></ul>
+            <div id="ckMore" class="rs-rows">
+                <details id="ckDrill" class="rs-row" hidden><summary><span>怎麼練</span><span class="rs-val"></span></summary><div id="ckDrillBox" class="drill"></div></details>
+            </div>
+            <p class="ck-care">這是看動作，不是看病，也猜不出誰會受傷。哪裡會痛就先停，去看醫生或物理治療師。</p>
+        </div>
+        <div class="rs-foot">
+            <p id="ckStatus" class="rs-status" role="status"></p>
+            <button id="ckAgain" type="button" class="start-go"></button>
+            <button id="ckDone" type="button" class="rs-done">完成</button>
+        </div>
+    </div>
+
     <div id="resultScreen" class="result-screen" role="dialog" aria-modal="true" aria-labelledby="rsName" hidden>
         <div class="rs-bar">
             <button id="rsClose" type="button" class="rs-icon" aria-label="關閉成績單，回首頁"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>

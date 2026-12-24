@@ -58,12 +58,13 @@ export function focusOf(workoutId, history) {
 }
 
 // 一項：{ workout, goal（幾下或幾秒）, why（給人看的理由）, focus（弱點，沒有是 null） }；不是課表裡的動作回傳 null
-export function suggestStep(workoutId, history = [], goals = {}) {
+// checked：體檢看到的弱點（checkup.js 的 checkFocus），運動紀錄裡沒有弱點時才用
+export function suggestStep(workoutId, history = [], goals = {}, checked = null) {
     if (!PLAN_ORDER.includes(workoutId)) return null;
     const hold = goalKind(workoutId) === 'hold';
     const unit = unitOf(workoutId);
     const range = PLAN_RANGE[hold ? 'hold' : 'reps'];
-    const focus = focusOf(workoutId, history);
+    const focus = focusOf(workoutId, history) || checked;
     // 使用者自己設了目標：照設的（他比規則清楚自己要做多少）
     if (has(goals, workoutId) && validGoal(workoutId, goals[workoutId])) {
         return { workout: workoutId, goal: goals[workoutId], why: '照你設的目標', focus };
@@ -102,9 +103,9 @@ const withEasy = (step, history) => {
 };
 
 // 整套課表：照固定的順序，只排勾選的動作（picks 裡不認得的不理）
-export function suggestPlan(history = [], goals = {}, picks = PLAN_ORDER) {
+export function suggestPlan(history = [], goals = {}, picks = PLAN_ORDER, checked = () => null) {
     const list = Array.isArray(picks) ? picks : PLAN_ORDER;
-    return PLAN_ORDER.filter(id => list.includes(id)).map(id => withEasy(suggestStep(id, history, goals), history));
+    return PLAN_ORDER.filter(id => list.includes(id)).map(id => withEasy(suggestStep(id, history, goals, checked(id)), history));
 }
 
 // 「深蹲 11 下」
@@ -116,7 +117,7 @@ export function focusText(step) {
     const f = step.focus;
     if (!f) return '';
     const unit = goalKind(step.workout) === 'hold' ? ' 次' : ' 下';
-    return (f.sessions > 1 ? '最近 ' + f.sessions + ' 次' : '上次') + '有 ' + f.count + unit + errorShort(f.id);
+    return (f.check ? '體檢時' : f.sessions > 1 ? '最近 ' + f.sessions + ' 次' : '上次') + '有 ' + f.count + unit + errorShort(f.id);
 }
 // 開始這一項時講的：「課表開始：深蹲 11 下」「下一個：伏地挺身 8 下，趴好就開始」，有弱點時加「，記得胸口挺起來」
 //   上次太難的加「，太累就跪著做」（12/24），這時候不講弱點：一次只講一件事
@@ -170,6 +171,8 @@ export const roundsText = rounds => (rounds > 1 ? '，做 ' + rounds + ' 輪' : 
 export class PlanRun {
     constructor(steps, rounds = 1, warm = null) {
         this.warm = warm;
+        this.title = '智慧課表';   // 畫面上卡片的標題
+        this.check = false;        // 是不是動作體檢（checkup.js 的 CheckRun）
         const once = (Array.isArray(steps) ? steps : []).filter(Boolean);
         this.rounds = PLAN_ROUNDS.includes(rounds) ? rounds : 1;
         this.once = once;        // 一輪的項目（做完再做一次同一套用）
@@ -200,6 +203,19 @@ export class PlanRun {
     reached(workoutId, value) {
         const s = this.step;
         return !!s && !this.waiting && s.workout === workoutId && Number.isFinite(value) && value >= s.goal;
+    }
+
+    // 棒式撐到一半下來了，這一項要不要就這樣結束：課表是再撐一次，做到為止；體檢才會（checkup.js）
+    stopped() {
+        return false;
+    }
+
+    // 開始這一項、整套做完時講的
+    speech(step, first) {
+        return stepSpeech(step, first);
+    }
+    doneSpeech() {
+        return '課表完成，一共 ' + (this.rounds > 1 ? this.rounds + ' 輪' : this.steps.length + ' 項');
     }
 
     // 換下一項：回傳換過去的那一項（最後一項做完回傳 null，課表結束）
@@ -240,6 +256,11 @@ export class PlanRun {
         if (!this.restEnd) return false;
         this.restEnd = 0;
         return true;
+    }
+
+    // 「跳過…」那顆按鈕的字；現在不能跳過是 ''（不出現）
+    skipText() {
+        return this.restEnd ? '跳過休息' : '';
     }
 
     // 休息時要講的（每一格問一次，各講一次）：'soon' 剩 10 秒、'go' 休息完了；沒有是 null

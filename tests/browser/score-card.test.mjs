@@ -52,7 +52,7 @@ const card = page => page.evaluate(() => {
         tiles: Object.fromEntries([...document.querySelectorAll('#rsTiles div')].map(d => [d.querySelector('dt').textContent, d.querySelector('dd').textContent])),
         news: document.getElementById('rsNews').hidden ? null : text('rsNewsText'),
         fix: [text('rsFixHead'), text('rsFixTitle'), text('rsFixWhy')],
-        rows: Object.fromEntries([...document.querySelectorAll('.rs-row')].filter(r => !r.hidden).map(r => [r.id, r.querySelector('.rs-val').textContent]))
+        rows: Object.fromEntries([...document.querySelectorAll('#resultScreen .rs-row')].filter(r => !r.hidden).map(r => [r.id, r.querySelector('.rs-val').textContent]))
     };
 });
 const settled = (page, n) => page.waitForFunction(v => document.getElementById('rsCount').textContent === v, String(n), { timeout: 5000 });
@@ -75,7 +75,7 @@ test('按「結束」直接看到成績單：幾下、差幾下到目標、每�
     const line = await page.evaluate(() => document.querySelector('#summaryLines li').textContent);
     assert.match(line, /^深蹲 6 下：到位 4、再低一點 2/);
     // 第一個畫面就看得到「下次先改這一件事」整塊（不被下面固定的按鈕蓋住）
-    const fits = await page.evaluate(() => document.getElementById('rsFix').getBoundingClientRect().bottom <= document.querySelector('.rs-foot').getBoundingClientRect().top);
+    const fits = await page.evaluate(() => document.getElementById('rsFix').getBoundingClientRect().bottom <= document.querySelector('#resultScreen .rs-foot').getBoundingClientRect().top);
     assert.equal(fits, true);
     assert.deepEqual(page.errors, []);
     await context.close();
@@ -180,12 +180,12 @@ for (const [name, size] of [['手機', PHONE], ['320 寬的小手機', { width: 
         const m = await page.evaluate(() => {
             const root = document.getElementById('resultScreen');
             const small = [...root.querySelectorAll('button, summary')].filter(e => e.offsetParent).map(e => [e.id || e.textContent.slice(0, 12), e.getBoundingClientRect()]).filter(([, r]) => r.height < 43.5 || r.width < 43.5).map(([n]) => n);
-            return { over: root.scrollWidth - root.clientWidth, small, fixTop: document.getElementById('rsFix').getBoundingClientRect().top, foot: document.querySelector('.rs-foot').getBoundingClientRect().top };
+            return { over: root.scrollWidth - root.clientWidth, small, fixTop: document.getElementById('rsFix').getBoundingClientRect().top, foot: document.querySelector('#resultScreen .rs-foot').getBoundingClientRect().top };
         });
         assert.equal(m.over, 0);
         assert.deepEqual(m.small, []);
         assert.ok(m.fixTop + 60 < m.foot, '第一個畫面看得到「下次先改這一件事」：' + Math.round(m.fixTop) + ' / ' + Math.round(m.foot));
-        for (const row of await page.$$('.rs-row:not([hidden]) > summary')) await row.click();
+        for (const row of await page.$$('#resultScreen .rs-row:not([hidden]) > summary')) await row.click();
         // 圖表照實際的寬度畫（收起來的時候量不到寬度）
         const chart = await page.evaluate(() => [document.querySelector('#repChart svg').getBoundingClientRect().width, document.getElementById('repChart').clientWidth]);
         assert.ok(Math.abs(chart[0] - chart[1]) <= 1, chart.join(' / '));

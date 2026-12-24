@@ -89,6 +89,8 @@ import { PlanRun, stepSpeech, restSpeech, soonSpeech } from '../analysis/plan.js
 import { WarmUp } from '../analysis/warmup.js';
 import { setupWarmCard } from '../ui/warm-card.js';
 import { setupPlanCard } from '../ui/plan-card.js';
+import { CheckRun, checkFocus, clearChecks, loadChecks, missing, saveCheck } from '../analysis/checkup.js';
+import { setupCheckResult, setupCheckRow } from '../ui/check-card.js';
 import { shareText } from '../analysis/share-text.js';
 import { shareOrCopy } from '../ui/share.js';
 import { cardPlan } from '../analysis/share-card.js';
@@ -128,6 +130,7 @@ const msStatus = document.getElementById('msStatus');
 const msGo = document.getElementById('msGo');
 const msTest = document.getElementById('msTest');
 let resultScreen = null;     // 成績單那一層的開關（12/22，js/ui/result-screen.js，最下面啟動時接上）
+let checkScreen = null;      // 動作體檢的結果那一層（12/24，同一個開關）
 let resultAgain = false;     // 成績單按了「再做一組」：最下面那一行寫開鏡頭的進度、打不開的原因
 let screenCamera = false;   // 轉場畫面按了「開始」：最下面那一行改寫開鏡頭的進度（showScreenStatus）
 let startPick = null;       // 首頁的四個大按鈕（js/ui/start-pick.js；載入的後段才建好，換模型時用它重寫「開始深蹲 · MediaPipe lite」）
@@ -470,7 +473,7 @@ function placeTick(hint, pose, count, now) {
         advice: hint, tell: hint.kind === 'warn' ? spokenHint(hint.text) : '', view: pose ? pose.view.view : null,
         posed: isPosed(pose), pitch: cameraPitch(tilt.value, mirrored),
         started: !!count && (count.state === 'squat' || count.reps > 0 || count.holding === true),
-        anyView: !!shadowCoach && shadowCoach.timed   // 影子跟練要看著螢幕做，不叫他側身
+        anyView: (!!shadowCoach && shadowCoach.timed) || (checking() && !!plan.step && plan.step.view === 'front')   // 影子跟練要看著螢幕做、體檢看膝蓋的那一項要面對手機：不叫他側身
     }, now);
     // 站好之後次數、時間一直看得到，角度量不到（面對手機撐棒式、走回來太近）也一樣；還沒站好時先不出現，免得閃一下又換成人形框
     //   開著鏡頭換動作（智慧課表）：人形框還沒出來以前也留著，不然次數會不見半秒又回來
@@ -500,6 +503,9 @@ let strictStarting = false;  // 正在按「測驗 1 分鐘」開鏡頭（和 pl
 let planStarting = false;    // 正在按「開始課表」開鏡頭（其他方式開鏡頭時，之前沒走完的課表不算）
 let planOkSince = null;      // 第一項：從什麼時候開始站好（站好一下才講「課表開始：…」，先讓「站好了」講完）
 let strict = null;           // 測驗 1 分鐘（12/24，js/analysis/strict.js）；平常是 null
+// 2 分鐘動作體檢（12/24，js/analysis/checkup.js）：也是一套課表（CheckRun），差在只量不教、量完看四項結果
+const checking = () => !!plan && plan.check;
+let checkRow = { refresh() {}, setDisabled() {} };
 let planCard = { refresh() {}, setDisabled() {} };   // 首頁的課表卡片（js/ui/plan-card.js），下面設定好才換成真的
 // 這個動作在實測模式有哪幾組（沒開實測模式是空的）
 const testSets = () => (testMode.on ? conditionsFor(workout.id, testMode.exam, testMode.subject) : []);
@@ -507,7 +513,8 @@ const testSets = () => (testMode.on ? conditionsFor(workout.id, testMode.exam, t
 //   休息時試蹲一下就看得到提示的話，第 3 組就不是「沒有提示」了
 const trialOn = () => testMode.exam === 'trial' && !demo && testSets().length > 0;
 // 現在不能講話、不能說改好了：實測的一組（會影響做的人），除了有提示的那一組
-const hushed = () => (testSet ? !testSet.condition.coach : trialOn());
+//   動作體檢也不糾正（12/24）：要看平常怎麼做；次數照報（sayRep）
+const hushed = () => (testSet ? !testSet.condition.coach : trialOn() || checking());
 // 畫面上的次數、角度、骨架、紅字也蓋起來（css/style.css 的 #stage.blind）：看得到就等於有提示
 function setTest(set) {
     testSet = set;
@@ -558,6 +565,7 @@ function showScreenStatus() {
     const text = screenCamera ? statusText.textContent : modelStatus.textContent;
     if (msStatus.textContent !== text) msStatus.textContent = text;
     if (resultAgain && resultScreen.isOpen()) resultScreen.setStatus(statusText.textContent);
+    if (checkScreen && checkScreen.isOpen()) checkScreen.setStatus(statusText.textContent);
 }
 
 // 鏡頭畫面左上角的狀態標籤；kind 決定顏色：'ok' 綠、'warn' 橘、'error' 紅，沒有則為預設深藍
@@ -1206,7 +1214,11 @@ function showResult(result, now) {
         // 智慧課表剛換下一項、人還沒站好：不數，當成沒有人，骨架照畫；多做的那一下上一個動作也不算（js/analysis/plan-start.js）
         const resting = !!plan && plan.resting(now);
         const tracked = tracker.update(plan && !plan.counting(processed, now) ? null : processed, now);
-        if (plan && tracked.done && !plan.counts(tracked.done)) tracker.undo(tracked);
+        if (plan && tracked.done && !plan.counts(tracked.done)) {
+            const wrong = checking() ? plan.wrongView(tracked.done) : '';
+            tracker.undo(tracked);
+            if (wrong) planSay(wrong);      // 體檢：側面、面對手機站錯邊（12/24）
+        }
         // 測驗（12/24）：倒數完才開始算，開始以前就蹲下去的、時間到以後才站起來的那一下不算
         if (strict && tracked.done && !strict.covers(tracked.done)) tracker.undo(tracked);
         const ghost = resting ? null : shadowTick(tracked, processed, now);
@@ -1344,8 +1356,10 @@ let aiAutoSwitching = false;
 function showActivity(processed, now) {
     // 智慧課表（11/14）：同一張卡片寫現在第幾項、做到了自動換哪一個
     if (plan) {
-        setActivityCard('智慧課表', plan.cardText(workoutLocked), '', null);
-        restSkip.hidden = !plan.restEnd;
+        setActivityCard(plan.title, plan.cardText(workoutLocked), '', null);
+        const skip = plan.skipText();
+        if (restSkip.textContent !== skip && skip) restSkip.textContent = skip;
+        restSkip.hidden = !skip;
         return;
     }
     restSkip.hidden = true;
@@ -1493,7 +1507,8 @@ function planAdvance() {
     plan.advance(performance.now());
     // 次數框上面的小字換成這一項的目標（換動作的當下課表還停在上一項：上一項存紀錄時要記它的目標）
     showGoal(null);
-    planSay((!next ? '課表完成，一共 ' + (plan.rounds > 1 ? plan.rounds + ' 輪' : plan.steps.length + ' 項') : next.rest ? restSpeech(next) : stepSpeech(next, false)) + result);
+    planSay((!next ? plan.doneSpeech() : next.rest ? restSpeech(next) : plan.speech(next, false)) + result);
+    if (!next && checking()) setTimeout(() => { if (checking() && plan.finished && currentStream) closeCamera(); }, STRICT_BYE_MS);      // 體檢做完自動看結果
     return true;
 }
 // 輪和輪中間的休息（12/24）：不提醒站位、不數，次數框倒數；人可以走開喝水。剩 10 秒講下一項是什麼，時間到講「開始」
@@ -1532,8 +1547,13 @@ function warmDone(head) {
     showGoal(null);
     planSay(head + stepSpeech(plan.step, !head));
 }
-// 「跳過休息」「跳過暖身」：按畫面上的按鈕，或叫「教練，跳過」
+// 「跳過休息」「跳過暖身」「跳過這一項」（動作體檢）：按畫面上的按鈕，或叫「教練，跳過」
 function skipRest() {
+    if (checking() && !plan.finished) {
+        plan.drop();
+        planAdvance();
+        return true;
+    }
     if (plan && plan.warming) {
         plan.warm.skip();
         warmDone('');
@@ -1580,14 +1600,15 @@ function planTick(ok) {
         else if (planOkSince === null) planOkSince = now;
         else if (now - planOkSince >= PLAN_INTRO_MS) {
             plan.introduced = true;
-            planSay(stepSpeech(plan.step, true));
+            planSay(plan.speech(plan.step, true));
         }
     }
 }
 // 首頁按「開始課表」：選好第一項、開鏡頭（和按四個大按鈕一樣，開鏡頭前的準備都在 #startBtn）
 // warm：先暖身（12/24）
-function startPlan(steps, rounds, warm = false) {
-    plan = new PlanRun(steps, rounds, warm ? new WarmUp() : null);
+const startPlan = (steps, rounds, warm = false) => runPlan(new PlanRun(steps, rounds, warm ? new WarmUp() : null));
+function runPlan(run) {
+    plan = run;
     planOkSince = null;
     if (plan.finished) {
         plan = null;
@@ -1740,14 +1761,14 @@ function showCount(tracked) {
         // 破紀錄（12/24）：比以前最久的那一次還久的那一秒說；正在倒數「3、2、1」時不插話，等「時間到」一起說
         const broke = breaksRecord(Math.floor(result.seconds)) && !(call && call.kind === 'countdown') && recordWatch.take();
         if (broke) showRepToast(['新紀錄', '', '以前最久 ' + formatSeconds(recordWatch.best)], 'good');
-        if (reached && planReached()) return null;
+        if ((reached || (plan && result.hold && plan.stopped(result.hold))) && planReached()) return null;
         if (call) sayGoal(broke ? { ...call, text: call.text + '，新紀錄' } : call);
         else if (broke && canSpeak('count')) speech.offer('count', '新紀錄', performance.now());
     } else {
         if (result.rep) {
             // 正面數的那一下（12/14）沒有深度：提示、語音都只說第幾下
             finishRep(result.rep, result.rep.front ? 'front' : result.rep.depth);
-            if (plan && plan.reached(workout.id, result.reps) && planReached()) return null;
+            if (plan && plan.reached(workout.id, result.reps, tracker.items) && planReached()) return null;
         }
         // 測驗只寫合格的幾下
         text = String(strict ? strict.valid : testSet && recorder.recording ? setReps(testSet) : result.reps);
@@ -1764,7 +1785,7 @@ function showCount(tracked) {
 let recordFor = '';
 function breaksRecord(value) {
     const now = workout.id + sessionStart;
-    if (now !== recordFor) recordWatch.start(demo || testMode.on ? null : bestBefore(workout.id, loadHistory()));
+    if (now !== recordFor) recordWatch.start(demo || testMode.on || checking() ? null : bestBefore(workout.id, loadHistory()));
     recordFor = now;
     return recordWatch.update(value, tracker.items);
 }
@@ -1843,6 +1864,7 @@ function sayJudge({ ok, n, why }) {
 // record：這一下破紀錄（12/24）；fixed：剛才提醒的改好了
 function sayRep(rep, depth, { tired = null, score = null, cues = [], record = false, fixed = false } = {}) {
     speech.started();
+    if (checking() && workout.kind === 'reps' && canSpeak('count')) speech.offer('count', rep.n + ' 下', performance.now());
     if (hushed()) return;
     let line;
     if (workout.kind === 'hold') {
@@ -2008,6 +2030,13 @@ function interruptCounter() {
 function finishSession() {
     // 棒式撐到一半就結束：撐到現在的算一次
     if (workout.kind === 'hold' && tracker.counter.current) tracker.interrupt();
+    // 動作體檢（12/24）：記這一項量到什麼，不存成一次運動：做 5 下是為了量，拿去和平常的比、排課表都不對
+    if (checking()) {
+        if (plan.step && plan.step.workout === workout.id) plan.record(tracker.items);
+        sessionStart = Date.now();
+        resetCounter();
+        return;
+    }
     const record = recordFor === workout.id + sessionStart && recordWatch.broken;   // 這一組破紀錄了：智慧課表換下一項時講
     const s = summarize(workout.id, tracker.items, sessionStart, Date.now());
     // 每一下的圖表（10/27）：紀錄裡只存總結的數字，所以只畫剛做完的這一次；要在下面清掉計次之前算
@@ -2323,6 +2352,8 @@ historyCsvBtn.addEventListener('click', () => {
 });
 document.getElementById('clearHistory').addEventListener('click', () => {
     clearHistory();
+    clearChecks();
+    checkRow.refresh();
     summaryBox.hidden = true;
     shownSummary = null;
     showHistory();
@@ -2713,11 +2744,12 @@ function showStage(on) {
     if (on) {
         resultReady = false;
         resultScreen.close({ refocus: false });
+        checkScreen.close({ refocus: false });
     }
     if (on) releaseStage = backStack().push(() => closeCamera());
     else if (releaseStage) releaseStage();
     coverPage(on);
-    if (on && (focused === startBtn || focused === document.body || modelScreenEl.contains(focused) || resultRoot.contains(focused))) stopBtn.focus();
+    if (on && (focused === startBtn || focused === document.body || modelScreenEl.contains(focused) || resultRoot.contains(focused) || document.getElementById('checkScreen').contains(focused))) stopBtn.focus();
     if (!on && (stage.contains(focused) || focused === document.body)) focusHome();
 }
 
@@ -2736,7 +2768,8 @@ function closeCamera({ quiet = false } = {}) {
     stopStream();
     finishSession();
     // 智慧課表到關鏡頭為止（做到一半按「結束」：做完的幾項已經各存成一次運動）
-    if (plan && plan.finished) {
+    const checked = checking() ? plan.result(Date.now()) : null;
+    if (plan && plan.finished && !plan.check) {
         againPlan = { steps: plan.once, rounds: plan.rounds };
         rsAgain.textContent = '再做一次課表';
     }
@@ -2765,7 +2798,8 @@ function closeCamera({ quiet = false } = {}) {
     againTest = !!tested;
     if (tested) rsAgain.textContent = '再考一次';
     if (resultReady && asking && !tested) nextSetRow.show({ s: shownSummary.s, plan: runSessions.length > 1, goal: ownGoal(shownSummary.s.workout), ended: Date.now() });
-    if (resultReady) resultScreen.open();
+    if (checked) showCheck(checked, true);
+    else if (resultReady) resultScreen.open();
     else if (why) notice.show(why, pose ? retryCamera : null);
 }
 
@@ -3692,8 +3726,42 @@ planCard = setupPlanCard({
     rounds: document.getElementById('planRounds'),
     start: document.getElementById('planStart'),
     hint: document.getElementById('planHint')
-}, { getHistory: loadHistory, getGoals: () => goals, onStart: startPlan });
+}, { getHistory: loadHistory, getGoals: () => goals, getChecked: id => checkFocus(loadChecks(), id), onStart: startPlan });
+// 2 分鐘動作體檢（12/24，js/analysis/checkup.js、js/ui/check-card.js）：一項接一項量完，自動看四項結果；量到的弱點，課表會提醒
+const startCheck = () => runPlan(new CheckRun());
+checkRow = setupCheckRow({ title: byId('checkTitle'), text: byId('checkText'), start: byId('checkStart'), see: byId('checkSee') }, {
+    onStart: startCheck,
+    onSee: () => { const list = loadChecks(); if (list.length) showCheck(list[list.length - 1], false); }
+});
+checkScreen = setupResultScreen({
+    root: byId('checkScreen'),
+    title: byId('ckTitle'),
+    buttons: [byId('ckClose'), byId('ckDone')],
+    again: byId('ckAgain'),
+    status: byId('ckStatus'),
+    setInert: coverPage,
+    backStack: backStack(),
+    onClose: refocus => { if (refocus) byId('checkStart').focus({ preventScroll: true }); },
+    // 四項都量到了：接著做今天的課表；有的沒量到：再測一次
+    onAgain: () => (checkFull ? byId('planStart').click() : startCheck())
+});
+const checkResult = setupCheckResult({ when: byId('ckWhen'), rows: byId('ckRows'), fix: byId('ckFix'), fixTitle: byId('ckFixTitle'), fixWhy: byId('ckFixWhy'), more: byId('ckMore'), again: byId('ckAgain') },
+    { drillRow: setupDrillRow({ row: byId('ckDrill'), box: byId('ckDrillBox'), jump: byId('ckHow') }) });
+let checkFull = false;
+// check：{ date, rows }；fresh：剛量完的（存起來，課表跟著換）
+function showCheck(check, fresh) {
+    const list = loadChecks(), before = [...list].reverse().find(c => c.date < check.date) || null;
+    if (fresh) {
+        saveCheck(check);
+        checkRow.refresh();
+        planCard.refresh();
+    }
+    checkFull = !missing(check.rows);
+    checkResult.show(check, before);
+    checkScreen.open();
+}
 function showPlanBlock() {
+    checkRow.setDisabled(!isCameraSupported() || testMode.on);
     if (!isCameraSupported()) planCard.setDisabled(true, '此瀏覽器不支援鏡頭功能');
     else planCard.setDisabled(testMode.on, '實測模式開著時不能用課表（每一組由主持人選）');
 }
