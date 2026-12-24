@@ -1,9 +1,9 @@
-# 期末報告素材（整理到 12/24）
+# 期末報告素材（整理到 12/25）
 
-書面報告可以直接複製這裡的段落和表格。
+書面報告的[初稿](https://claude.ai/artifact/C6cHMEZMQzrF2RQmErSVii)12/25 寫好了（沒有公開，要看先跟組員要）。這份是初稿的數字和段落從哪裡來，也用來核對。
 
 - 每一個數字都能在網站的[研究成果頁](https://ttweew.github.io/claude-workspace/results.html)找到，圖也可以從那一頁截。
-- 數字更新時先改研究成果頁，再改這裡（`tests/results.test.mjs` 會核對兩邊一樣）。
+- 數字更新時先改研究成果頁，再改這裡（`tests/results.test.mjs` 會核對兩邊一樣），最後改初稿。
 - 〔　〕是要你們自己補的。
 
 ## 一、摘要
@@ -27,6 +27,8 @@
 ## 三、文獻回顧：別人怎麼做、準不準
 
 這一節的數字是別人的，不是我們量的。[ ] 裡的編號，出處在第八節。
+
+先看為什麼需要：丹麥的一項研究請物理治療師當面教 29 位物理治療系的學生一個肩膀的動作，自己練兩週再檢查，姿勢正確的只有 13 位，時間和姿勢都照做的只有 7 位 [18]。
 
 ### 市面上的產品
 
@@ -250,13 +252,14 @@
 15. Luna A, Casertano L, Timmerberg J, et al. Artificial intelligence application versus physical therapist for squat evaluation: A randomized controlled trial. *Scientific Reports*. 2021;11:18109. doi:10.1038/s41598-021-97343-y。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC8437936)
 16. Oliosi E, Ferreira S, Giordano AP, et al. Evaluation of smartphone camera positioning on artificial intelligence pose estimation accuracy for exercise detection: Observational study. *JMIR mHealth and uHealth*. 2026;14:e82412. doi:10.2196/82412。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC12978916)
 17. Hando BR, Scott WC, Bryant JF, et al. Association between markerless motion capture screenings and musculoskeletal injury risk for military trainees: A large cohort and reliability study. *Orthopaedic Journal of Sports Medicine*. 2021;9(10):23259671211041656. doi:10.1177/23259671211041656。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC8558809)
+18. Faber M, Andersen MH, Sevel CT, et al. The majority are not performing home-exercises correctly two weeks after their initial instruction—an assessor-blinded study. *PeerJ*. 2015;3:e1102. doi:10.7717/peerj.1102。[全文](https://pmc.ncbi.nlm.nih.gov/articles/PMC4517955)
 
-3、15、16、17 是免費公開的論文，12/24 下載全文、核對過上面的數字，書目也用 OpenAlex 對過。網頁 12/24 打開原文核對過，只有 **4、7、10** 這三個打不開（網站擋自動讀取），看的是搜尋結果的摘要：**貼進書面報告前，自己點開核對一次**。產品的營收、會員數、銷售量是公司自己說的。
+3、15～18 是免費公開的論文，12/24 下載全文、核對過上面的數字，書目也用 OpenAlex 對過。網頁 12/24 打開原文核對過，只有 **4、7、10** 這三個打不開（網站擋自動讀取），看的是搜尋結果的摘要：**貼進書面報告前，自己點開核對一次**。產品的營收、會員數、銷售量是公司自己說的。
 
 ## 九、你們要自己補的
 
 - 〔組員、學校、指導老師〕、〔研究動機〕
-- 〔文獻回顧〕：第三節先整理好了，第八節的 4、7、10 自己點開核對。骨架模型本身的論文還沒放，可以補 MediaPipe 用的 BlazePose（Bazarevsky 等人，2020，[arXiv:2006.10204](https://arxiv.org/abs/2006.10204)）
+- 〔文獻回顧〕：第三節整理好了，第八節的 4、7、10 自己點開核對。骨架模型、濾波、DTW、隨機森林的論文放在初稿的參考文獻（第 19～24 篇）
 - 〔分工〕：書面報告要寫清楚哪些是組員做的、哪些是用 AI 工具（Claude）協助做的。學校如果有規定，照學校的格式寫。
 - 〔12 月之後的實測〕：使用說明最上面的「先自己試 5 分鐘」、實測任務卡
 - 〔老師的意見〕：深蹲從膝蓋 90° 換成大腿平行，先給老師看[動作標準](standards.md)的出處
