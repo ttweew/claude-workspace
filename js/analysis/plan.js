@@ -70,7 +70,7 @@ export function suggestStep(workoutId, history = [], goals = {}) {
     }
     // 看上次運動那天做得最多的一組；多做幾下、少做幾下的規則在 sets.js（成績單寫的「下次做幾下」是同一個數字）
     const found = lastBest(workoutId, history);
-    if (!found) return { workout: workoutId, goal: PLAN_START[workoutId], why: '還沒有紀錄，先從 ' + PLAN_START[workoutId] + unit + '開始', focus };
+    if (!found) return { workout: workoutId, goal: PLAN_START[workoutId], why: (recent(workoutId, history).length ? '只做過測驗，先從 ' : '還沒有紀錄，先從 ') + PLAN_START[workoutId] + unit + '開始', focus };
     const last = found.best, done = amountOf(last), judged = judgedCount(last), form = formOf(last), effort = savedEffort(last);
     const goal = clamp(nextTime(last), range), good = form === 'good';
     const step = why => ({ workout: workoutId, goal, why, focus });

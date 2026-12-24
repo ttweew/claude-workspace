@@ -1,34 +1,19 @@
 // 成績單（第二輪打磨 1，12/22）：做完一組，第一眼要看到的幾樣東西
 //   做了幾下（棒式：最久撐多久）、一格一下的圓環、AI 評分、和上次比、下次先改哪一件事（js/analysis/coach.js 的 topFix）
 // 這裡只算要寫什麼，畫面在 js/ui/score-card.js。數字都從總結（session.js）和每一下（counter.reps、counter.holds）來，和下面的詳細分析一樣
+import { MARKS } from './marks.js';
 import { WORKOUTS, isWorkout, formatSeconds } from './workouts.js';
 import { judgedCount, frontCount, kneesCount } from './session.js';
 import { validGoal } from './goal.js';
-import { FRONT_HOLD_TEXT, KNEES_OK_TEXT, hasKnees } from './front-count.js';
+import { FRONT_HOLD_TEXT } from './front-count.js';
 import { changed } from './progress.js';
 import { setNumber, lastWord } from './set-number.js';
 import { amountOf } from './sets.js';
 import { followUp } from './follow-up.js';
+import { isTest, minuteText, sameSort, savedStrict, strictNews } from './strict.js';
 
-// 每一下在圓環上的一格：一個字母（存進運動紀錄用，以前的紀錄也畫得出圓環）
-//   g 做對、c 再改一點（有錯誤，或再低一點就到位）、s 太淺、f 只數次數（看不到姿勢）；棒式一次一格：g 做對、c 有錯誤、f 只計時
-//   k 正對手機、膝蓋沒有內夾（12/24）：和 f 一樣是藍色，因為還不知道蹲多深，不能算「做對」；內夾的是 c
-// 顏色照畫面上每一下的提示（main.js 的 finishRep）：到位但有錯誤的也算「再改一點」
-export const MARKS = {
-    g: { name: '做對', cls: 'good' },
-    c: { name: '再改一點', cls: 'close' },
-    s: { name: '太淺', cls: 'shallow' },
-    k: { name: KNEES_OK_TEXT, cls: 'front' },
-    f: { name: '只數次數', cls: 'front' }
-};
-export function markOf(workoutId, item) {
-    const wrong = Array.isArray(item.errors) && item.errors.length > 0;
-    if (item.front) return !hasKnees(item) ? 'f' : wrong ? 'c' : 'k';
-    if (WORKOUTS[workoutId].kind === 'hold') return wrong ? 'c' : 'g';
-    if (item.depth === 'shallow') return 's';
-    return item.depth === 'good' && !wrong ? 'g' : 'c';
-}
-export const marksOf = (workoutId, items) => items.map(it => markOf(workoutId, it)).join('');
+// 每一下在圓環上的一格（g 做對、c 再改一點、s 太淺…）在 marks.js（12/24 搬出去：測驗也要看每一下算不算）
+export { MARKS, markOf, marksOf } from './marks.js';
 
 // 存在運動紀錄裡的（只在這台裝置，不上傳雲端：js/cloud/sync.js 的白名單沒有）：可能是舊的（沒有）、或被改過，對不起來就當作沒有
 export function savedMarks(s) {
@@ -38,7 +23,10 @@ export const savedScore = s => (Number.isInteger(s.score) && s.score >= 0 && s.s
 
 // 大數字：計次是幾下，棒式是最久的一次撐多久（無條件捨去，和畫面上的秒數一樣）
 export const amount = amountOf;
+// 測驗（12/24，strict.js）：合格幾下
 export function bigText(s) {
+    const test = savedStrict(s);
+    if (test) return { value: String(test.valid), unit: '下合格' };
     return WORKOUTS[s.workout].kind === 'hold' ? { value: formatSeconds(s.best), unit: '' } : { value: String(s.count), unit: '下' };
 }
 
@@ -66,7 +54,8 @@ export function ringPlan(s, marks) {
 // 圓環下面的三格數字；算不出來的那一格不放（例如全部是正面數的，沒有分數、沒有到位）
 // sway：身體晃動的短字（shortStability）：棒式只撐一次時，「總共」「幾次」和大數字一樣，換成晃動
 export function tiles(s, score, sway = null) {
-    const out = [];
+    const out = [], test = savedStrict(s);
+    if (test) return [{ value: minuteText(test.seconds), label: '測驗' }, { value: s.count + ' 下', label: '做了' }, { value: s.count - test.valid + ' 下', label: '不算' }];
     if (score !== null) out.push({ value: String(score), label: 'AI 評分' });
     if (WORKOUTS[s.workout].kind === 'hold') {
         if (s.count > 1) out.push({ value: formatSeconds(s.total), label: '總共撐了' }, { value: s.count + ' 次', label: '撐了幾次' });
@@ -87,22 +76,23 @@ export function bestBefore(workoutId, earlier) {
     const same = (Array.isArray(earlier) ? earlier : []).filter(x => x && x.workout === workoutId);
     return same.length > 1 ? Math.max(...same.map(amount)) : null;
 }
-// 今天連著做的第幾組：「第 2 組」；第一組不寫
+// 今天連著做的第幾組：「第 2 組」；第一組、測驗不寫
 export function setText(s, earlier) {
-    const n = setNumber(s, earlier);
+    const n = isTest(s) ? 1 : setNumber(s, earlier);
     return n > 1 ? '第 ' + n + ' 組' : '';
 }
 // 和以前比的一句話。earlier：這一次以前的全部紀錄（舊的在前面）；幾分鐘前剛做完的叫「上一組」（set-number.js）
 //   record：是不是目前最好的一次
 //   上次要改的這次改好了（12/24，follow-up.js）：接在後面；做得比較少但是改好了，用「但是」：動作做好比多做幾下要緊
 export function news(s, earlier) {
+    if (savedStrict(s)) return strictNews(s, earlier);
     const n = compared(s, earlier), better = n.trend === 'first' ? '' : followUp(s, earlier);
     return better ? { ...n, text: n.text + (n.trend === 'down' ? '，但是' : '，') + better } : n;
 }
 function compared(s, earlier) {
     const w = WORKOUTS[s.workout], hold = w.kind === 'hold', unit = hold ? ' 秒' : ' 下';
-    const same = earlier.filter(x => x.workout === s.workout);
-    if (!same.length) return { trend: 'first', record: false, text: '第一次做' + w.name + '，下次就有得比了' };
+    const same = earlier.filter(x => sameSort(s, x));      // 測驗不算（12/24）
+    if (!same.length) return { trend: 'first', record: false, text: (earlier.some(x => x.workout === s.workout) ? '上次是測驗' : '第一次做' + w.name) + '，下次就有得比了' };
     const last = same[same.length - 1], d = amount(s) - amount(last), word = lastWord(s, last), best = bestBefore(s.workout, earlier);
     const record = best !== null && amount(s) > best;
     if (d > 0) return { trend: 'up', record, text: '比' + word + (hold ? '多撐 ' : '多 ') + d + unit + (record ? '，是目前最' + (hold ? '久' : '多') + '的一次' : '') };

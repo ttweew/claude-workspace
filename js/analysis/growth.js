@@ -3,7 +3,7 @@
 //
 // 為什麼一天一個點：一天常常做好幾組（10/20 實測一晚 23 組），每一組一個點會擠在一起、看不出一天一天的變化
 // 一天裡好幾組怎麼合起來（每一種數字都寫在 METRICS 裡）：
-//   一次最多幾下、最久撐幾秒：那天最好的一組（「我最多能做幾下」）
+//   一次最多幾下、最久撐幾秒：那天最好的一組（「我最多能做幾下」）；測驗合格幾下（12/24）：那天考最好的一次，沒考的天不畫
 //   到位比例、沒有錯誤的比例：那天全部的下數加起來再算（和總結的「到位比例 83%」同一個算法：四捨五入到整數 %），
 //     只做一組的那天就和那一組總結寫的一樣；正面數的那幾下（12/14 正面也數）沒判斷姿勢，不算在分母裡，
 //     那天全部是正面數的就沒有這個點
@@ -14,6 +14,7 @@ import { WORKOUTS, isWorkout } from './workouts.js';
 import { judgedCount } from './session.js';
 import { PARALLEL_SINCE } from './squat.js';
 import { changed, rateChanged } from './progress.js';
+import { isTest, savedStrict } from './strict.js';
 
 export const GROWTH = {
     MAX_DAYS: 30   // 最多畫最近 30 天（有紀錄的天）：手機上 30 個點還分得開；更早的看表格、CSV
@@ -25,7 +26,8 @@ export const METRICS = {
         { id: 'count', name: '一次最多幾下', unit: '下' },
         { id: 'good', name: '到位比例', unit: '%' },
         { id: 'clean', name: '沒有錯誤的比例', unit: '%' },
-        { id: 'similarity', name: '和示範動作相似', unit: '%' }
+        { id: 'similarity', name: '和示範動作相似', unit: '%' },
+        { id: 'test', name: '測驗合格幾下', unit: '下' }
     ],
     hold: [
         { id: 'best', name: '最久撐幾秒', unit: '秒' },
@@ -38,7 +40,7 @@ const sessionKey = s => s.workout + '-' + s.date;   // 和 js/cloud/sync.js 的 
 
 // 這台裝置的紀錄＋雲端讀回來的：同一筆（同一個動作、同一個開始時間）只算一次，用這台裝置上的
 // （兩邊的數字一樣：雲端的就是從這台裝置傳上去的；這台裝置上的還多了計次準確率、目標）
-// 回傳 { records（照時間排好）, cloudOnly（只在雲端的有幾筆：這台裝置只留最近 50 次、或清除過紀錄） }
+// 回傳 { records（照時間排好）, cloudOnly（只在雲端的有幾筆：這台裝置只留最近 300 次、或清除過紀錄） }
 export function mergeRecords(local, cloud = []) {
     const seen = new Map();
     for (const s of local) seen.set(sessionKey(s), s);
@@ -76,11 +78,18 @@ function dayValue(list, metric) {
             const sims = list.filter(s => isNum(s.similarity));
             return sims.length ? Math.round(sum(sims, s => s.similarity * s.count) / sum(sims, s => s.count)) : null;
         }
+        case 'test': {
+            const tests = list.map(savedStrict).filter(Boolean);
+            return tests.length ? Math.max(...tests.map(t => t.valid)) : null;
+        }
         case 'best': return Math.max(...list.map(s => s.best));
         case 'total': return sum(list, s => s.total);
         default: return null;
     }
 }
+
+// 這個動作可以看哪些數字：沒考過測驗的不列「測驗合格幾下」
+export const metricsOf = (records, id) => METRICS[WORKOUTS[id].kind].filter(m => m.id !== 'test' || records.some(s => s.workout === id && isTest(s)));
 
 // 有紀錄的動作（照首頁的順序）
 export function growthWorkouts(records) {

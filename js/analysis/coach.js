@@ -13,6 +13,7 @@ import { frontCount, kneesCount } from './session.js';
 import { savedPhases, FAST } from './phases.js';
 import { savedSides, compareSides } from './sides.js';
 import { SET_RANGE, amountOf, nextTime, savedEffort } from './sets.js';
+import { nextValid, savedStrict } from './strict.js';
 
 export const COACH = {
     MAX_LINES: 3,
@@ -49,7 +50,10 @@ export function coachFacts(s, series, { best = s, sets = 1 } = {}) {
         .map(([id, n]) => ({ id, name: errorShort(id), count: n, ...(learned.includes(id) ? { learned: true } : {}) }))
         .sort((a, b) => b.count - a.count);
     const f = { workout: s.workout, name: w.name, kind: w.kind, count: s.count, clean: s.clean, errors };
-    f.next = { goal: nextTime(best), now: amountOf(best), sets, effort: savedEffort(best) };
+    // 測驗（12/24，strict.js）：下次再考一次，合格的多一點；不是「下次做 28 下」
+    const test = savedStrict(s);
+    f.next = test ? { goal: nextValid(test.valid), now: test.valid, sets: 1, effort: null } : { goal: nextTime(best), now: amountOf(best), sets, effort: savedEffort(best) };
+    if (test) f.test = test;
     if (w.kind === 'hold') {
         // front：面對手機、只計時的那幾次（12/23），沒判斷姿勢
         Object.assign(f, { best: s.best, total: s.total, front: frontCount(s) });
@@ -203,6 +207,7 @@ export function topFix(f, items = []) {
 // 下次做幾下、撐幾秒（sets.js 的 nextTime，和智慧課表同一個數字）：「做 11 下」「撐到 30 秒」；不用加的寫「一樣做 10 下」
 //   今天做了好幾組：照最多的那一組算，寫清楚是第一組（後面幾組累了，本來就會少幾下）
 function nextStep(f) {
+    if (f.test) return '測驗合格 ' + f.next.goal + ' 下';
     const { goal, now, sets } = f.next, more = goal > now, first = sets > 1 ? '第一組' : '';
     return f.kind === 'hold' ? (more ? first + '撐到 ' : first + '一樣撐 ') + goal + ' 秒' : first + (more ? '做 ' : '一樣做 ') + goal + ' 下';
 }

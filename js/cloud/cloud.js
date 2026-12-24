@@ -175,7 +175,7 @@ export class Cloud {
 
     // 讀雲端上自己的紀錄（成長曲線用，11/1）：回傳和這台裝置的紀錄一樣格式的陣列（不能用的那幾筆不算，見 sync.js 的 fromCloud）
     // 雲端同步沒打開回傳 null（不載入 Firebase、不登入）；沒有網路、連不上時丟出錯誤（code：offline、timeout…），畫面改成只畫這台裝置的
-    // 匿名帳號跟著這個瀏覽器：讀到的是這台裝置傳上去的（這台裝置只留最近 50 次，雲端上的全部都在）
+    // 匿名帳號跟著這個瀏覽器：讀到的是這台裝置傳上去的（這台裝置只留最近 300 次，雲端上的全部都在）
     async loadRecords() {
         if (!this.enabled) return null;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) throw Object.assign(new Error('沒有網路'), { code: 'offline' });

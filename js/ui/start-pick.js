@@ -12,6 +12,7 @@
 // 「AI 全自動」打開時（12/23）：不用選動作，AI 認出來就自己開始數、換動作也跟著換。四個大按鈕下面一律是「直接開始 · AI 認動作」，
 // 不管上次做的是哪一個（以前剛做完深蹲時寫「開始深蹲」，要到最下面找一行寫著「不計次」的小字）；最下面那一行收起來
 import { WORKOUTS, getWorkout, setWorkout, onWorkoutChange, formatSeconds } from '../analysis/workouts.js';
+import { savedStrict } from '../analysis/strict.js';
 
 export const PICKS = ['squat', 'pushup', 'plank', 'lunge'];
 // 按鈕上第二行小字：還沒做過的寫網站算什麼（和示範動畫的說法一樣），做過的寫上次幾下（lastText）
@@ -35,6 +36,8 @@ export function lastText(history, id) {
     const s = [...(Array.isArray(history) ? history : [])].reverse().find(x => x && x.workout === id);
     if (!s) return '';
     if (WORKOUTS[id].kind === 'hold') return Number.isFinite(s.best) ? '上次撐 ' + formatSeconds(s.best) : '';
+    const test = savedStrict(s);      // 上次是測驗：寫合格幾下（12/24）
+    if (test) return '測驗 ' + test.valid + ' 下';
     return Number.isFinite(s.count) && s.count > 0 ? '上次 ' + s.count + ' 下' : '';
 }
 

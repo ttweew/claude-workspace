@@ -1,6 +1,7 @@
 // 運動總結：一次運動（開鏡頭到關鏡頭，或換動作之前）做了幾下、品質怎麼樣，並和上一次同一個動作比較
-// 紀錄存在這台裝置上（最多 50 次）；打開「雲端同步」才會存一份到雲端（js/cloud/）；首頁顯示「這次運動」和「運動紀錄」
+// 紀錄存在這台裝置上（最多 300 次）；打開「雲端同步」才會存一份到雲端（js/cloud/）；首頁顯示「這次運動」和「運動紀錄」
 
+import { minuteText, sameSort, savedStrict, strictName, strictNews } from './strict.js';
 import { WORKOUTS, isWorkout, formatSeconds } from './workouts.js';
 import { errorShort, errorRule, whyText } from './form.js';
 import { sameDepthRule } from './squat.js';
@@ -14,7 +15,9 @@ import { lastWord } from './set-number.js';
 import { learnedIn } from './learned.js';
 
 const KEY = 'workoutHistory';
-const MAX = 50;
+// 這台裝置留幾次。一次開鏡頭做的每個動作各算一次：智慧課表四個動作做 3 輪就是 12 次，以前留 50 次，練四天就把上禮拜的擠掉了，
+//   「比上次測驗多 2 下」「最近 7 天」就沒得比。一次約 0.6 KB，300 次不到 200 KB（瀏覽器給 5 MB）
+export const HISTORY_MAX = 300;
 // 一下超過 10 秒算中途停住（蹲著不動、去拿東西）：不算進「每下約幾秒」（10/28 保養），不然停 40 秒的一下會讓 9 下的平均變成 6 秒
 // 10/20 實測最慢的一下 5.3 秒（B 故意腳跟離地的第一下）；每一下的圖表的平均線、疲勞分析也用這個（rep-series.js、fatigue.js）
 export const PAUSE_REP = 10;
@@ -96,6 +99,7 @@ export function summarize(workoutId, items, startMs, endMs) {
 // 和前一次同一個動作比較：回傳幾句話（例如「比上次多 2 下」；幾分鐘前剛做完的寫「比上一組多 2 下」），第一次做回傳空陣列
 export function compare(s, previous) {
     if (!s || !previous) return [];
+    if (savedStrict(s)) return [strictNews(s, [previous]).text];
     const out = [], word = lastWord(s, previous);
     const unit = WORKOUTS[s.workout].kind === 'hold' ? '次' : '下';
     if (WORKOUTS[s.workout].kind === 'hold') {
@@ -155,7 +159,9 @@ export function autoList(list, note = () => '') {
 
 export function describe(s) {
     const w = WORKOUTS[s.workout];
-    const lines = [];
+    const lines = [], test = savedStrict(s);
+    // 測驗（12/24，strict.js）：先寫合格幾下，下面才是全部做了幾下
+    if (test) lines.push(strictName(s) + ' ' + minuteText(test.seconds) + '：合格 ' + test.valid + ' 下');
     if (w.kind === 'hold') {
         const front = frontCount(s);
         lines.push(w.name + ' ' + s.count + ' 次，最久 ' + formatSeconds(s.best) + '，總共 ' + formatSeconds(s.total)
@@ -256,12 +262,15 @@ export function validSession(s) {
     if (s.clean > s.count - front) return false;
     return front === s.count ? s.best === undefined && s.average === undefined : [s.best, s.average].every(isNum);
 }
+// 上一次同一個動作的；測驗和平常的分開找（12/24，strict.js 的 sameSort）。list：這一次以前的，舊的在前面
+export const previousOf = (s, list) => [...list].reverse().find(x => sameSort(s, x)) || null;
+
 // 存一次，回傳上一次同一個動作的總結（沒有的話 null）
 export function saveSession(s) {
     const list = loadHistory();
-    const previous = [...list].reverse().find(x => x.workout === s.workout) || null;
+    const previous = previousOf(s, list);
     list.push(s);
-    try { localStorage.setItem(KEY, JSON.stringify(list.slice(-MAX))); } catch (err) { /* 存不了就算了 */ }
+    try { localStorage.setItem(KEY, JSON.stringify(list.slice(-HISTORY_MAX))); } catch (err) { /* 存不了就算了 */ }
     return previous;
 }
 export function clearHistory() {

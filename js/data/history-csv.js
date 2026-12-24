@@ -1,14 +1,15 @@
 // 運動紀錄匯出 CSV（10/25 提案）：首頁「運動紀錄」→「下載 CSV」，自己用 Excel 畫圖、寫報告
-// 只有這台裝置上的紀錄（最多 50 次，js/analysis/session.js）；雲端上的不在這裡
+// 只有這台裝置上的紀錄（最多 300 次，js/analysis/session.js）；雲端上的不在這裡
 // 紀錄可能被改過：loadHistory 先整理掉欄位不對的那一筆；每一欄再檢查一次，不對的留空（不寫出 NaN、[object Object]）
 import { WORKOUTS, isWorkout } from '../analysis/workouts.js';
 import { errorName, countsReps, countAccuracy, ACTUAL_MAX, frontCount } from '../analysis/session.js';
 import { errorRule } from '../analysis/form.js';
 import { validGoal, goalText } from '../analysis/goal.js';
+import { savedStrict } from '../analysis/strict.js';
 
 // 只數次數的（12/14 正面也數）：沒判斷姿勢的下數；到位＋再低一點＋太淺＋只數次數的＝次數。棒式是面對手機、只計時的次數（12/23，有才寫）
 export const HISTORY_HEAD = ['日期', '時間', '動作', '次數', '沒有錯誤的', '到位', '再低一點', '太淺', '只數次數的', '最低角度', '平均角度', '每下秒數',
-    '相似度', '最久（秒）', '總共（秒）', '錯誤', '目標', '達成目標', '自己數的', '計次準確率', '分鐘'];
+    '相似度', '最久（秒）', '總共（秒）', '錯誤', '目標', '達成目標', '自己數的', '計次準確率', '分鐘', '測驗合格'];
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 const isCount = v => Number.isInteger(v) && v >= 0;
@@ -35,7 +36,7 @@ export function historyRow(s) {
         ? Object.entries(s.errors).filter(([id, n]) => errorRule(s.workout, id) && isCount(n) && n > 0).sort((a, b) => b[1] - a[1])
             .map(([id, n]) => errorName(id) + ' ' + n).join('；')
         : '';
-    const goal = validGoal(s.workout, s.goal) ? s.goal : null;
+    const goal = validGoal(s.workout, s.goal) ? s.goal : null, test = savedStrict(s);
     const done = goal === null ? null : hold ? (isNum(s.best) ? Math.floor(s.best) >= goal : null) : s.count >= goal;
     const actual = reps && isCount(s.actual) && s.actual <= ACTUAL_MAX ? s.actual : null;
     return [
@@ -58,7 +59,8 @@ export function historyRow(s) {
         done === null ? '' : done ? '是' : '否',
         actual === null ? '' : actual,
         actual === null ? '' : countAccuracy(s.count, actual) + '%',
-        isNum(s.minutes) && s.minutes >= 0 ? Math.round(s.minutes * 10) / 10 : ''
+        isNum(s.minutes) && s.minutes >= 0 ? Math.round(s.minutes * 10) / 10 : '',
+        test ? test.valid : ''
     ];
 }
 

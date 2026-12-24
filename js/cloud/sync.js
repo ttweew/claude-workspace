@@ -73,7 +73,7 @@ export function fromCloud(data) {
 // ---------- 哪幾筆已經上傳（這台裝置的 localStorage） ----------
 // 記的是雲端帳號（uid）和已上傳的代號；換了帳號（例如清掉瀏覽器資料後變成新的匿名帳號）就重新上傳全部
 const KEY = 'cloudSynced';
-const MAX = 500;   // 本機紀錄最多 50 次，記 500 個代號綽綽有餘
+const MAX = 500;   // 要比本機紀錄的上限多（session.js 的 HISTORY_MAX，300 次）：不然記不住的會一直重傳
 
 export function loadSynced(uid) {
     try {

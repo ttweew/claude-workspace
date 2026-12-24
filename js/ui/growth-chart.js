@@ -1,13 +1,13 @@
 // 首頁的「成長曲線」（11/1）：運動紀錄照日期畫成一條線，一天一個點（數字怎麼算在 js/analysis/growth.js）
 //   選動作、選數字（一次最多幾下、到位比例…）兩個選單放在圖的上面，同一列
 //   這台裝置的紀錄一定有；雲端同步打開時，打開這一塊才去讀雲端上的（js/cloud/cloud.js 的 loadRecords），
-//   只在雲端的那幾筆（這台裝置只留最近 50 次、清除過紀錄）也畫進來；讀不到就先畫這台裝置的，寫出原因
+//   只在雲端的那幾筆（這台裝置只留最近 300 次、清除過紀錄）也畫進來；讀不到就先畫這台裝置的，寫出原因
 // 畫法和「每一下」的圖表一樣（js/ui/rep-chart.js）：一個縱軸、字用文字的顏色、線和點用資訊藍；
 // 點上的 <title> 是滑鼠移上去的說明，手機摸不到，所以下面有「每一天的數字」表格
 import { cloud } from '../cloud/cloud.js';
-import { loadHistory } from '../analysis/session.js';
+import { HISTORY_MAX, loadHistory } from '../analysis/session.js';
 import { WORKOUTS } from '../analysis/workouts.js';
-import { METRICS, mergeRecords, growthWorkouts, growthSeries, growthLine } from '../analysis/growth.js';
+import { metricsOf, mergeRecords, growthWorkouts, growthSeries, growthLine } from '../analysis/growth.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const H = 160;
@@ -151,7 +151,7 @@ export function setupGrowth() {
         const id = workoutPick.value;
         const keepMetric = metricPick.value;
         metricPick.replaceChildren();
-        const metrics = id ? METRICS[WORKOUTS[id].kind] : [];
+        const metrics = id ? metricsOf(records, id) : [];
         metrics.forEach(m => option(metricPick, m.id, m.name));
         if (metrics.some(m => m.id === keepMetric)) metricPick.value = keepMetric;
         workoutPick.disabled = metricPick.disabled = !workouts.length;
@@ -166,7 +166,7 @@ export function setupGrowth() {
     // 資料從哪裡來（一行小字）
     function sourceText(localCount, total) {
         if (!cloud.available) return '這台裝置上的 ' + localCount + ' 次紀錄';
-        if (cloudState === 'off') return '只有這台裝置上的 ' + localCount + ' 次紀錄；打開「雲端同步」後，清除過、超過 50 次的舊紀錄也會畫進來';
+        if (cloudState === 'off') return '只有這台裝置上的 ' + localCount + ' 次紀錄；打開「雲端同步」後，清除過、超過 ' + HISTORY_MAX + ' 次的舊紀錄也會畫進來';
         if (cloudState === 'loading') return '正在讀雲端上的紀錄…（先畫這台裝置上的 ' + localCount + ' 次）';
         if (cloudState === 'failed') return '雲端暫時讀不到：先畫這台裝置上的 ' + localCount + ' 次紀錄，下次打開再試';
         return cloudOnly ? '這台裝置上的 ' + localCount + ' 次＋只在雲端的 ' + cloudOnly + ' 次，共 ' + total + ' 次'
