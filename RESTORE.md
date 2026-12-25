@@ -382,3 +382,6 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - `node report_draft/shots.mjs <專案> <輸出資料夾> [home,live,card,growth]`：報告圖 3-3、3-4 的手機畫面。鏡頭裡是電腦畫的人，跟著同一串骨架動，沒有真人；畫面改了就重拍（約 40 秒，要 `PLAYWRIGHT_CHROMIUM`）。
   - 核對數字：用 Claude_Docs 讀整份文件（結果會存成一個檔）→ `python3 -I doctext.py <那個檔> doc.xml` → `python3 -I xml2txt.py doc.xml > doc.txt` → `python3 -I numcheck.py doc.txt <專案的 docs>`：列出文件裡找不到的數字，再自己看。
   - `python3 -I refs_show.py <資料夾>`：把 OpenAlex、arXiv 抓下來的書目和摘要印出來。
+- 12/25 首頁載入時跳一下（#213）：`jump_exp/` 放回 `$S/jump_exp`。
+  - `node jump_exp/stages.mjs <專案>`：六種寬度，載入 AI 的每一個階段那一行多高、下面的卡片在哪。`node jump_exp/margin.mjs <專案>`：最長的幾句在 320 寬還剩多少空間。
+  - 完整回歸的基準 `reg_r22.txt` 改了一行：S10 的狀態從「AI 準備中：下載 AI 檔案…」變成「下載 AI 檔案…」（#213 改的字）。
