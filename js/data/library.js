@@ -54,8 +54,18 @@ export async function libraryAvailable() {
     }
 }
 
+// 請瀏覽器不要自己清掉（12/25）：網站存的東西預設是「手機空間不夠就可以刪」，實測那天會存好幾十段、還沒下載
+//   答不答應由瀏覽器決定（捷徑：Safari 只答應加到主畫面的網站，沒答應的 7 天沒打開就會清掉，所以錄影日卡片寫當天就要下載）
+let asked = false;
+function askToKeep() {
+    if (asked) return;
+    asked = true;
+    try { navigator.storage.persist().catch(() => {}); } catch (err) { /* 舊的瀏覽器沒有 */ }
+}
+
 // 存一段：name（檔名，不含 .json）、meta（錄製檔的 meta）、seconds、frames、blob（JSON）；回傳編號
 export async function saveRecording({ name, meta, seconds, frames, blob }) {
+    askToKeep();
     return run(['items', 'files'], 'readwrite', async s => {
         const id = await done(s.items.add({
             name, savedAt: Date.now(), workout: meta && meta.workout, test: meta && meta.test,

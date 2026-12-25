@@ -74,7 +74,7 @@
             <h2 id="setupTitle">1. 準備</h2>
             <div class="rate-setup">
                 <label>評分的人（代號）<input id="rater" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="raterNote"></label>
-                <label>動作<select id="workoutPick"></select></label>
+                <label>動作<select id="workoutPick"><option>深蹲</option><option>伏地挺身</option></select></label>
             </div>
             <p id="raterNote" class="note">代號例如 T1、T2，不寫名字。每位專家各評各的，不要討論。</p>
             <label class="drop" id="drop">
@@ -83,7 +83,7 @@
                 <span class="drop-sub">檔名是代號加第幾組，例如 A1、A3、B1、B3。影片只在這台電腦上播放，不會上傳</span>
             </label>
             <p id="loadStatus" class="load-status" role="status" aria-live="polite"></p>
-            <p id="standard" class="rate-standard"></p>
+            <p id="standard" class="rate-standard">做對：蹲到大腿差不多和地面平行，上身沒有太往前倒，腳跟踩著。</p>
             <button id="startBtn" type="button" class="primary-btn" disabled>開始評分</button>
         </section>
 
@@ -114,7 +114,7 @@
             <p id="doneText"></p>
             <button id="saveBtn" type="button" class="primary-btn">下載評分檔</button>
             <button id="againBtn" type="button">回去再看一次</button>
-            <p class="note">把這個檔案傳給主持人。主持人在<a href="report.html">實測報表</a>把實測檔和每位專家的評分檔一起選，就看得到比較。</p>
+            <p class="note">把這個檔案傳給主持人。分幾次評的，每次都下載一份、全部傳過去，網站會合起來。主持人在<a href="report.html">實測報表</a>把實測檔和每位專家的評分檔一起選，就看得到比較。</p>
         </section>
     </main>
 

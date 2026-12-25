@@ -138,6 +138,8 @@
 .seg.shallow { stroke: var(--danger); }
 .seg.front { stroke: var(--info); }
 .seg.none { stroke: var(--surface-2); }
+/* 首頁的卡片底色就是 --surface-2：還沒做的格子、沒記每一下的舊紀錄要亮一點才看得到（12/25 以前整圈看不見，左邊空一塊） */
+.ring-mini .seg.none { stroke: #4A4F56; }
 /* 棒式設了目標：亮的是撐到目標的幾分之幾（整圈長度當作 1） */
 .seg.arc {
     stroke-dasharray: var(--fill) 1;

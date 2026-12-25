@@ -1,6 +1,6 @@
 // 實測模式的控制列（js/data/test-mode.js）：鏡頭畫面左上角狀態列裡自己一行（手機橫拿時放在下方中間）
 // 主持人每一組選「這組要做的」→ 倒數 → 自動錄製 → 按「這組做完」→ 自動下載。錄製和下載在 main.js，這裡只管畫面
-// 錄過的組打勾（只記在這次打開的網頁裡），主持人看得出這位受測者這個動作還差哪一組
+// 錄過的組打勾，主持人看得出這位受測者這個動作還差哪一組。照這支手機裡今天的錄製檔打勾（12/25，recorded）
 // 另外兩種考法（12/24，js/data/exams.js）：「提示有沒有用」做完一組倒數休息 1 分鐘；「手機怎麼擺」12 顆按鈕排成一張表
 import { EXAMS, nextCode, PLACE_ANGLES, PLACE_CM, TRIAL_REST, metres } from '../data/exams.js';
 
@@ -20,7 +20,8 @@ export class TestBar {
         this.warn = root.querySelector('#testWarn');
         this.onPick = onPick;
         this.onRested = onRested;
-        this.done = new Set();    // 錄過的組：「代號|動作|這組要做的」
+        this.kept = new Set();    // 錄過、存在這支手機裡的組：「代號|動作|這組要做的」
+        this.loose = new Set();   // 存不進錄製檔、直接下載的組：只記在這次打開的網頁裡
         this.key = '';
         this.recKey = '';
         this.conditions = [];
@@ -38,6 +39,7 @@ export class TestBar {
         this.stopRest();
         if (this.root.hidden) return;
         this.key = subject + '|' + workout.id + '|';
+        this.subject = subject;
         this.next = exam === 'trial' ? nextCode(subject) : '';
         this.title.textContent = '實測 · 受測者 ' + subject + ' · ' + workout.name + (exam === 'basic' ? '' : ' · ' + EXAMS[exam]);
         this.buttons = conditions.map(c => {
@@ -53,12 +55,25 @@ export class TestBar {
         this.idle(note || (exam === 'place' && conditions.length ? '選手機擺在哪（公尺），選了就倒數、開始錄' : undefined));
     }
 
-    // 等主持人選下一組；note：上一組的結果（例如「✓ 已下載…」），沒有就是說明怎麼用
-    idle(note = '選這組要做的，選了就倒數、開始錄') {
+    // items：這支手機的錄製檔（js/data/library.js；打開網頁、存好、刪掉一段都重給一次）
+    //   以前只記在網頁裡：重新整理就忘了錄到哪裡；主持人卡叫人先試錄、再刪掉，刪掉以後第一位的 ✓ 卻還在，看起來像錄過了
+    //   只算今天的：前一天排練用過同一個代號，不算
+    recorded(items) {
+        const today = new Date().toDateString();
+        this.kept = new Set(items.filter(i => i.test && new Date(i.savedAt).toDateString() === today).map(i => i.test.subject + '|' + i.test.workout + '|' + i.test.condition));
+        if (!this.root.hidden && !this.picks.hidden) this.ticks();      // 倒數、錄製中：等回到選組再畫
+    }
+
+    has(key) {
+        return this.kept.has(key) || this.loose.has(key);
+    }
+
+    // 哪幾組打勾、下一組是哪個、可不可以換下一位
+    ticks() {
         let next = false;
         this.conditions.forEach((c, i) => {
             const b = this.buttons[i];
-            const done = this.done.has(this.key + c.id);
+            const done = this.has(this.key + c.id);
             // 表格裡的按鈕只寫幾公尺，哪個方向在那一列的最前面；念出來的名字是完整的
             b.textContent = (c.exam === 'place' ? metres(c.cm) : label(c)) + (done ? ' ✓' : '');
             b.classList.toggle('done', done);
@@ -71,11 +86,16 @@ export class TestBar {
             b.classList.toggle('next', now);
         });
         // 三組都做完了：換下一位
-        this.nextBtn.hidden = !this.next || !this.conditions.length || !this.conditions.every(c => this.done.has(this.key + c.id));
+        this.nextBtn.hidden = !this.next || !this.conditions.length || !this.conditions.every(c => this.has(this.key + c.id));
         if (!this.nextBtn.hidden) {
             this.nextBtn.dataset.code = this.next;
             this.nextBtn.textContent = '換下一位（受測者 ' + this.next + '）';
         }
+    }
+
+    // 等主持人選下一組；note：上一組的結果（例如「✓ 已下載…」），沒有就是說明怎麼用
+    idle(note = '選這組要做的，選了就倒數、開始錄') {
+        this.ticks();
         // 用鍵盤操作時：焦點本來在「這組做完」（要藏起來了），移到還沒錄的第一組
         const refocus = document.activeElement === this.action || document.activeElement === this.pauseBtn;
         this.picks.hidden = !this.conditions.length;
@@ -118,7 +138,8 @@ export class TestBar {
         this.action.textContent = '✕ 取消';
         this.action.hidden = false;
         this.setState('倒數中：' + label(c), '');
-        this.warn.textContent = '';
+        // 錄過的又按一次：不是重錄，就是換了人忘了改代號（實測報表只認最後一次，前一位的會不見）。錄的時候字還留著
+        this.warn.textContent = this.has(this.key + c.id) ? '受測者 ' + this.subject + ' 的這一組錄過了：再錄一次，上一次的就不算。換人了要先到「設定」改代號' : '';
         // 按的那一組藏起來了：焦點移到「取消」，用鍵盤的人不會掉到網頁最上面
         if (refocus) this.action.focus();
     }
@@ -147,7 +168,7 @@ export class TestBar {
     // 這組存好了：打勾、寫出檔名；count：網站算了幾下（棒式是 null）；how：已存好（存進錄製檔）、已存好、已下載、已下載
     // note：這一組拍得不好的地方（js/analysis/set-check.js），主持人當場就知道要重錄；沒有是空字串
     saved(c, fileName, count, how, note = '') {
-        this.done.add(this.recKey + c.id);
+        if (!this.kept.has(this.recKey + c.id)) this.loose.add(this.recKey + c.id);
         if (this.recKey !== this.key) return;   // 已經換到別的動作（例如關鏡頭後馬上選下一個）：只打勾
         this.action.classList.remove('stop');
         this.file.textContent = fileName;

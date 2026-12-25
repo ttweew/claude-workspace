@@ -59,6 +59,8 @@ test('一步一步站好：太近 → 面對鏡頭 → 側身，說的話和語�
     await page.waitForFunction(() => document.getElementById('hudReps').textContent === '1', null, { timeout: 30000 });
     const { seen, hud, said } = await page.evaluate(() => ({ seen: window.__place.filter(Boolean), hud: getComputedStyle(document.getElementById('hud')).visibility, said: window.__said }));
     const says = seen.map(x => x[0]).filter((s, i, a) => s && s !== a[i - 1]);
+    // 很慢的電腦：開鏡頭 0.8 秒後還沒認出人，會先說「站進框裡」，那時候真的還沒看到人（12/23 GitHub 上發生過一次）
+    if (says[0] === '站進框裡') says.shift();
     assert.deepEqual(says, ['看不到腳，請往後退', '側身站，才看得出蹲多深', '站好了，開始吧']);
     assert.ok(said.some(s => s.includes('看不到腳，請往後退')), JSON.stringify(said));
     assert.deepEqual(seen.map(x => x[1]).filter((s, i, a) => s !== a[i - 1]), ['全身入鏡:now 側身:next', '全身入鏡:done 側身:now', '全身入鏡:done 側身:done']);

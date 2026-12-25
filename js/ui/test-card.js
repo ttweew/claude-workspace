@@ -23,6 +23,7 @@ export function setupTestCard(mode, onChange) {
         box.classList.toggle('on', mode.on);
         more.hidden = !mode.on;
         note.hidden = !mode.on;
+        document.documentElement.classList.remove('has-test');   // 主程式接手了：不用再留位置（js/ui/first-paint.js），關掉時才不會留一塊空白
         examNote.textContent = examHint(mode.exam, mode.subject);
         if (mode.on) {
             const small = document.createElement('small');

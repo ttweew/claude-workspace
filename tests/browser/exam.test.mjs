@@ -3,7 +3,7 @@
 //   手機怎麼擺：12 顆按鈕排成一張表；其他動作寫要換哪個；實測報表的兩張卡片和 node 算的一樣
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, serve, open, script, rep, settings, leaning, violations } from './harness.mjs';
+import { launch, serve, open, closeCard, script, rep, settings, leaning, violations } from './harness.mjs';
 import { examSet } from '../exam-sets.mjs';
 import { analyzeOne } from '../../js/data/report-core.js';
 import { setResult, markRedos } from '../../js/data/test-report.js';
@@ -92,6 +92,65 @@ test('提示有沒有用：不提示的組什麼都看不到、聽不到；有�
     assert.equal(await text(page, 'testTitle'), '實測 · 受測者 E · 深蹲 · 提示有沒有用');
     assert.equal(await page.$$eval('#testPicks .done', l => l.length), 0);
     assert.equal(await page.isHidden('#testNext'), true);
+    assert.deepEqual(page.errors, []);
+    await context.close();
+});
+
+test('✓ 照手機裡今天的錄製檔：試錄的刪掉，✓ 也不見；重新整理還在；同一組再錄一次先說「上一次不算」；請瀏覽器不要自動清掉', async () => {
+    const { context, page } = await start('basic', 'a');
+    page.on('dialog', d => d.accept());
+    // 瀏覽器答不答應由它決定，這裡只看有沒有問、是不是只問一次
+    const hook = () => { window.__asked = 0; navigator.storage.persist = async () => { window.__asked++; return true; }; };
+    await page.evaluate(hook);
+    const ticks = () => page.$$eval('#testPicks button', l => l.map(b => b.classList.contains('done')));
+    const good = async () => { await begin(page, 'good'); await count(page, 1); await finish(page); };
+    const home = async () => {
+        await page.click('#stopBtn');
+        await page.waitForFunction(() => document.getElementById('stage').hidden, null, { timeout: 10000 });
+        await closeCard(page);
+    };
+    await camera(page);
+    assert.deepEqual(await ticks(), [false, false, false, false]);
+    await good();
+    assert.deepEqual(await ticks(), [true, false, false, false]);
+    assert.equal(await page.evaluate(() => window.__asked), 1);
+    // 同一組再按一次：先說清楚，主持人才不會用上一位的代號錄下一位
+    await begin(page, 'good');
+    assert.equal(await text(page, 'testWarn'), '受測者 A 的這一組錄過了：再錄一次，上一次的就不算。換人了要先到「設定」改代號');
+    const box = await page.$eval('#testBar .test-card', e => { const r = e.getBoundingClientRect(); return [r.left, r.right, r.bottom]; });
+    assert.ok(box[0] >= 0 && box[1] <= 390 && box[2] <= 844, '控制列在畫面裡：' + box);
+    await count(page, 1);
+    await finish(page);
+    assert.equal(await page.evaluate(() => window.__asked), 1, '只問一次');
+    // 主持人卡：試錄一組、確認存得進去，再刪掉。刪掉以後第一位還沒錄過
+    await home();
+    await page.$eval('#libraryBox', e => { e.open = true; });
+    await page.check('#homeLibrary .lib-all');
+    await page.click('#homeLibrary .lib-delete');
+    await page.waitForFunction(() => document.getElementById('libraryBox').hidden, null, { timeout: 10000 });
+    await camera(page);
+    assert.deepEqual(await ticks(), [false, false, false, false]);
+    await good();
+    // 重新整理（手機鎖住太久、不小心滑掉）：錄到哪裡還看得到
+    const again = async () => {
+        await page.goto(site.base + 'index.html?workout=squat');
+        await page.waitForFunction(() => /已就緒|失敗/.test(document.getElementById('poseStatus').textContent), null, { timeout: 60000 });
+        await camera(page);
+    };
+    await again();
+    assert.deepEqual(await ticks(), [true, false, false, false]);
+    // 前一天排練用過同一個代號：不算今天錄過
+    await page.evaluate(() => new Promise((done, fail) => {
+        const open = indexedDB.open('recordings');
+        open.onerror = fail;
+        open.onsuccess = () => {
+            const tx = open.result.transaction('items', 'readwrite'), all = tx.objectStore('items');
+            all.getAll().onsuccess = e => e.target.result.forEach(i => all.put({ ...i, savedAt: i.savedAt - 86400000 }));
+            tx.oncomplete = done;
+        };
+    }));
+    await again();
+    assert.deepEqual(await ticks(), [false, false, false, false]);
     assert.deepEqual(page.errors, []);
     await context.close();
 });

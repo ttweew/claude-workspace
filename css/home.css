@@ -34,7 +34,7 @@
     display: none;   /* 手機不放：四個動作的按鈕上就有火柴人 */
 }
 .home .last-card {
-    min-height: 80px;   /* 和 .has-last 先留的高度一樣 */
+    min-height: var(--last-h, 80px);   /* 還沒填好時先留的高度：上次多高（js/ui/first-paint.js），沒記過是 80 */
     margin: 14px 0 0;
 }
 .last-text {
@@ -69,6 +69,15 @@
 .last-week circle.on {
     fill: var(--accent);
     stroke: var(--accent);
+}
+/* 手機：圓環、間距縮一點，「上次伏地挺身 82 分」才排得進一行；再窄的先拿掉箭頭，最窄的拿掉近 7 天
+   （12/25 量過 320～430：以前 360 寬「82 分」的「分」自己一行，卡片從 80 長到 122，下面跟著往下跳） */
+@media (max-width: 429px) {
+    .home .last-card { gap: 10px; padding-inline: 12px; }
+    .home .last-card .ring-mini { width: 44px; height: 44px; }
+}
+@media (min-width: 360px) and (max-width: 389px) {
+    .home .last-card .chev { display: none; }
 }
 @media (max-width: 359px) {
     .last-week { display: none; }
@@ -178,6 +187,14 @@
 /* 有紀錄、選過動作的人：主程式還沒跑之前先把位置留好（js/ui/first-paint.js 在 <html> 記的），填進內容時下面不會往下跳 */
 .has-last .last-card[hidden] {
     display: flex !important;
+    visibility: hidden;
+}
+.has-test #testOnNote[hidden] {
+    display: block !important;
+    visibility: hidden;
+}
+/* 課表那一行：第一次來的人看到的就是寫好的；有紀錄的人數字不一樣，排好再出現（位置先留著） */
+.has-last .plan-line:not(.ready) {
     visibility: hidden;
 }
 .has-pick .quick-line[hidden] {
@@ -311,9 +328,6 @@
     font-size: 16px;
     font-weight: 600;
     line-height: 1.5;
-}
-.plan-line:empty {
-    min-height: 3em;
 }
 .check-row {
     display: flex;

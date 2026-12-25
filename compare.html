@@ -78,10 +78,11 @@
                 <span class="drop-sub">側面拍、整個人在畫面裡；手機錄的 MP4、MOV 都可以（iPhone 的 HEVC 影片在電腦的 Chrome 可能打不開，請用 Safari 或先轉檔）</span>
             </label>
             <p id="loadStatus" class="load-status" role="status" aria-live="polite"></p>
+            <!-- 先放最長的字，程式換成真的選項時寬度不變，旁邊的不會跳（12/25） -->
             <div class="compare-pick">
-                <label>動作<select id="workoutPick"></select></label>
-                <label>模型 A<select id="modelA"></select></label>
-                <label>模型 B<select id="modelB"></select></label>
+                <label>動作<select id="workoutPick"><option>深蹲</option><option>伏地挺身</option></select></label>
+                <label>模型 A<select id="modelA"><option>MediaPipe lite</option></select></label>
+                <label>模型 B<select id="modelB"><option>YOLO26n</option><option>MediaPipe lite</option></select></label>
                 <label>每秒幾格<select id="ratePick">
                     <option value="30">30 格（和鏡頭一樣）</option>
                     <option value="15">15 格（快一倍）</option>

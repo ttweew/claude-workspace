@@ -106,7 +106,7 @@
 
         <main id="content" tabindex="-1">
             <!-- 實測模式開著時，最上面一條黃色提醒（10/21 使用者回饋：重要但不容易發現的地方要用醒目的顏色；用完忘了關，平常運動也會一直錄） -->
-            <p id="testOnNote" class="attn-bar" role="status" hidden></p>
+            <p id="testOnNote" class="attn-bar" role="status" hidden>實測模式開著 · 受測者 A<small>選動作後每一組自動錄製。實測做完記得到「設定」關掉「實測模式」</small></p>
             <!-- 先選動作（10/19 組員回饋：很多人直接按「開啟鏡頭」，進了只看骨架的自由模式，不計次、沒有總結）：
                  四個大按鈕按了選好動作（js/ui/start-pick.js），轉場到選 AI 的畫面（#modelScreen，11/24）。
                  12/22 起按鈕直接寫在這裡（以前是程式放進來的，載入時下面的東西會往下跳）；火柴人是示範動畫蹲到底的樣子，
@@ -156,7 +156,8 @@
                     <p class="plan-title"><strong>智慧課表</strong><small>照你的紀錄排一套；做完一項自動換下一項，全程用講的帶，不用碰手機</small></p>
                     <button id="planStart" type="button" class="plan-start">開始課表</button>
                 </div>
-                <p id="planLine" class="plan-line"></p>
+                <!-- 第一次來的人看到的就是這一行（12/25 直接寫在這裡：以前先空著，填進來時小手機變三行、電腦變一行，下面會跳；tests/home.test.mjs 會和程式排的比） -->
+                <p id="planLine" class="plan-line"><span class="nb">暖身 2 分鐘</span> → <span class="nb">深蹲 10 下</span> → <span class="nb">伏地挺身 8 下</span> → <span class="nb">棒式 20 秒</span> → <span class="nb">弓箭步 10 下</span></p>
                 <details class="plan-more">
                     <summary>怎麼排的、要做哪幾項</summary>
                     <ul id="planSteps" class="plan-steps"></ul>
@@ -169,10 +170,10 @@
                 <p id="planHint" class="plan-hint" role="status" hidden></p>
                 <!-- 2 分鐘動作體檢（12/24，js/analysis/checkup.js、js/ui/check-card.js）：先量再排，量到的弱點課表會提醒 -->
                 <div class="check-row">
-                    <p class="check-text"><strong id="checkTitle"></strong><small id="checkText"></small></p>
+                    <p class="check-text"><strong id="checkTitle">先做 2 分鐘動作體檢</strong><small id="checkText">看蹲多低、膝蓋、左右、核心，找出先練哪一個</small></p>
                     <div class="check-acts">
                         <button id="checkSee" type="button" class="check-see" hidden>看結果</button>
-                        <button id="checkStart" type="button" class="check-start"></button>
+                        <button id="checkStart" type="button" class="check-start">開始體檢</button>
                     </div>
                 </div>
             </div>

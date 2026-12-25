@@ -24,6 +24,7 @@ export function setupLibraryPanel({ recBar, testBar, recordSaved, clock, onAvail
     function changed(items) {
         count = items.length;
         recBar.setCount(items.length);
+        if (ok) testBar.recorded(items);     // 不能存錄製檔的瀏覽器清單永遠是空的：✓ 只靠控制列自己記
         galleryOpen.hidden = !items.length;
         galleryOpen.textContent = '看錄製檔（' + items.length + '）';
         libraryBox.hidden = !items.length;

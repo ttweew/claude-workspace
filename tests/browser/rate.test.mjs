@@ -110,6 +110,40 @@ test('一段一段評：順序打亂、看不到檔名、沒有聲音；按鈕�
     await context.close();
 });
 
+test('分兩天評：第二天選別的影片，第一天評的還在；兩天的評分檔一起選，算同一位專家', async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await context.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    await page.goto(site.base + 'rate.html');
+    const day = async (videos, labels) => {
+        await page.reload();
+        await page.fill('#rater', 'T1');
+        await page.setInputFiles('#fileInput', videos);
+        await page.click('#startBtn');
+        for (const [i, label] of labels.entries()) {
+            await page.waitForFunction(() => document.getElementById('rateVideo').readyState >= 2, null, { timeout: 15000 });
+            if (label) await page.click('#choices [data-label="' + label + '"]');
+            if (i < labels.length - 1) await page.click('#nextBtn');
+        }
+    };
+    await day(VIDEOS.slice(0, 2), ['good', 'lean']);
+    await day(VIDEOS.slice(2), ['heel', 'other']);
+    // 第三次打開選第一天的：還在，不用重評
+    await day(VIDEOS.slice(0, 2), [null]);
+    assert.equal(await text(page, 'rateStatus'), '這一段之前按過 1 下');
+    // 四段一起選：四段都有
+    await day(VIDEOS, [null, null, null, null]);
+    await page.click('#nextBtn');
+    assert.equal(await text(page, 'doneText'), '評了 4 段、共 4 下');
+    // 把一段的刪光：那一段真的不見，別段不受影響
+    await page.click('#againBtn');
+    await page.click('#undoBtn');
+    await day(VIDEOS, [null, null, null, null]);
+    await page.click('#nextBtn');
+    assert.equal(await text(page, 'doneText'), '評了 3 段、共 3 下；還有 1 段一下都沒按');
+    assert.deepEqual(errors, []);
+    await context.close();
+});
+
 test('實測報表：實測檔和評分檔一起選，「專家怎麼看」和 node 算的一樣；壞掉的評分檔說原因', async () => {
     const sets = [['A', true, 5, 1], ['B', false, 4, 4]].flatMap(([s, coach, a, c]) => [examSet(s, 'try1', { wrong: a, minute: 1 }), examSet(s, 'try2', { wrong: 2, coach, minute: 2 }), examSet(s, 'try3', { wrong: c, minute: 3 })]);
     const rows = markRedos(await Promise.all(sets.map(async s => { const r = await analyzeOne(s.text); return setResult(r.info, r.items, r.kind, r.startedAt, s.name, r.model, r.more); })));

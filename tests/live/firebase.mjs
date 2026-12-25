@@ -87,6 +87,9 @@ const PLANK = cloudSession(summarize('plank', [{ seconds: 32.4, errors: ['sag'] 
 // 正面也數（12/14，格式第 2 版）：深蹲側面 1 下、正面 2 下
 const frontRep = () => ({ min: null, depth: null, errors: [], start: 0, end: 1.6, front: true });
 const FRONT = cloudSession(summarize('squat', [rep(85, 'good'), frontRep(), frontRep()], T + 2000, T + 60000));
+// 12/23 棒式也有正面的（面對手機、只計時）；12/24 多一種錯誤：深蹲的膝蓋內夾（cave）
+const FRONT_PLANK = cloudSession(summarize('plank', [{ seconds: 20.2, errors: [], front: true }], T + 3000, T + 40000));
+const CAVE = cloudSession(summarize('squat', [{ ...frontRep(), errors: ['cave'] }, frontRep()], T + 4000, T + 50000));
 const doc = (u, d) => `users/${u.uid}/sessions/${sessionId(d)}`;
 
 console.log('專案：' + CFG.projectId);
@@ -119,6 +122,11 @@ try {
     r = await write(doc(a, FRONT), FRONT, a);
     check(r.status === 200, '正面也數的紀錄（格式第 2 版）寫得進去' + (r.status === 200 ? '' : '：' + why(r) + '；Firebase 主控台的規則要重新發布（docs/firebase-setup.md 第 5 步）'));
 
+    for (const [d, name] of [[FRONT_PLANK, '面對手機的棒式（12/23 的規則）'], [CAVE, '有膝蓋內夾的深蹲（12/24 的規則）']]) {
+        r = await write(doc(a, d), d, a);
+        check(r.status === 200, name + '寫得進去' + (r.status === 200 ? '' : '：' + why(r) + '；Firebase 主控台的規則還不是最新的，要重新發布'));
+    }
+
     // 別人的、沒登入
     r = await write(doc(b, SQUAT), SQUAT, b);
     check(r.status === 200, '另一個帳號寫自己的');
@@ -146,6 +154,10 @@ try {
     for (const [name, d] of Object.entries(bad)) check((await write(doc(a, SQUAT), d, a)).status === 403, '被改過的擋下來：' + name);
     check((await write(`users/${a.uid}/sessions/squat-1`, SQUAT, a)).status === 403, '被改過的擋下來：代號和開始時間對不起來');
     check((await write(doc(a, SQUAT), { ...SQUAT, savedAt: 1 }, a, false)).status === 403, '被改過的擋下來：savedAt 自己填');
+
+    // 提醒，不算沒過：從別的網站也叫得動我們的金鑰，免費額度可能被別人用掉（資料有安全規則，碰不到）
+    const from = await fetch(`${AUTH}:lookup?key=${CFG.apiKey}`, { method: 'POST', headers: { Referer: 'https://example.com/', 'Content-Type': 'application/json' }, body: '{"idToken":"x"}' });
+    console.log(from.status === 403 ? 'PASS API 金鑰只有我們的網站能用' : '提醒 API 金鑰還沒限制網站（docs/firebase-setup.md「建議再做」）');
 
     // 刪掉自己的
     for (const d of [SQUAT, PLANK, FRONT]) check((await call('DELETE', `${FS}/${doc(a, d)}`, { token: a.token })).status === 200, '刪得掉自己的：' + sessionId(d));
