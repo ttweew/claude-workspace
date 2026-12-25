@@ -392,3 +392,8 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - `node maint1225/fuzz_storage.mjs <專案> <第幾份> <共幾份>`：每一個存在瀏覽器裡的設定換成壞掉的值，每一頁打不打得開。
   - `FAKE_NOW=2027-01-01T00:10:00+08:00 NODE_OPTIONS="--import $S/maint1225/shift.mjs" npm test`：假裝今天是別天。
   - `python3 -I maint1225/links.py <專案>`：頁面和文件裡指到專案裡的連結都在不在（`./`、`/claude-workspace/` 是對的）。`sweep.mjs <專案> <寬x高,…>`：每一頁有沒有左右超出。
+- 12/25 慢的電腦、慢的手機（#215、#216）：`flake_exp/` 多了幾個（真人資料要另外下載，這裡只有程式）。
+  - `bash flake_exp/slow_all.sh <專案> 6 <名字>`：全部瀏覽器測試，把網頁調慢 6 倍跑一次（三組同時跑，約 45 分鐘），找出會忽過忽不過的。單一個測試：`SLOW_CPU=6 node --test …`。
+  - `node flake_exp/pace_slow.mjs <專案> 1,6,12`：弓箭步那個測試在慢幾倍時，每秒幾格、每一下量到幾秒。
+  - `node flake_exp/fast_sim.mjs <專案> lunge,squat`：模擬的人 0.2～0.7 秒下去，每秒 6～30 格，量到幾秒、說太快的比例。
+  - `node flake_exp/fast_real.mjs <專案> <輸出> <第幾份/共幾份>` → `fr30_show.mjs`、`std_nums.mjs <輸出…>`：真人的「下去太快」新舊算法各報幾下（`docs/standards.md` 的數字）。`curve.mjs`：兩種算法差很多的那幾下，角度的曲線長什麼樣子。
