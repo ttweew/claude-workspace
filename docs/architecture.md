@@ -434,6 +434,8 @@ npx playwright install chromium
 npm run test:browser
 ```
 
+跟時間有關的測試，先把網頁調慢試一次（12/25）：`SLOW_CPU=6 npm run test:browser`。GitHub 的電腦有時候很慢，網站看到的格子會變少，寫死的答案就會不對；照網站真的看到的格子算答案（`tests/browser/harness.mjs` 的 `usedFrames`），快慢都會過。
+
 | 檔案 | 測什麼 |
 |---|---|
 | `tests/browser/harness.mjs` | 共用工具：在本機開網站（也可以開別的資料夾，例如發布時加了版本號的複本）；假的 MediaPipe（網站向 CDN 要 MediaPipe 時給一個假的模組，每一格照時間回傳排好的骨架，背景執行緒和主畫面兩種都有；記下網站真的拿到哪幾格，`usedFrames` 讀出來在 node 照一樣的格子重算）；假鏡頭（一直重畫的畫布）；假的講話（記下講了什麼）；每一下的提示出現時記下 AI 判斷那一行和左右邊（11/7，`window.__toasts`，提示 2.5 秒就收起來）；選動作、開鏡頭、等做完、關鏡頭看總結；假的 Firebase（AI 教練、雲端同步的匿名登入和 Firestore，`window.__fakeCloud` 決定雲端上有什麼）；假的 YOLO 可以播另一串骨架（12/5，`yoloFrames`，模型對照測 YOLO 漏數一下）；假的 MediaPipe 拿到測試影片 `fixtures/frames.webm` 的畫面時讀出是第幾格，送回主畫面（12/9，`seenFrames`，模型對照頁算完會關掉背景執行緒） |
@@ -531,17 +533,17 @@ npm run test:browser
 
 ## 八、外部套件和安全更新
 
-網站本身不用安裝套件；用到的外部程式都固定版本（官方更新不會讓網站突然壞掉），所以要自己定期檢查有沒有安全更新。10/26 第一次檢查，11/10 總體檢再查一次（新版不只看安全，也實際比過輸出和速度）：
+網站本身不用安裝套件；用到的外部程式都固定版本（官方更新不會讓網站突然壞掉），所以要自己定期檢查有沒有安全更新。10/26 第一次檢查，11/10 總體檢再查一次（新版不只看安全，也實際比過輸出和速度），12/25 第三次（只看版本和安全問題，沒有再比一次輸出；錄影和報告前網站用的都不換）：
 
-| 套件 | 用在哪 | 固定的版本 | 11/10 最新 | 安全問題 | 決定 |
+| 套件 | 用在哪 | 固定的版本 | 12/25 最新 | 安全問題 | 決定 |
 |---|---|---|---|---|---|
-| MediaPipe（`@mediapipe/tasks-vision`） | 網站：找骨架（`js/config.js`） | 1.0.1 | 1.2.2（11/3 才出） | npm 的安全資料庫沒有紀錄 | 不換。11/10 用同一批 150 格畫面比 1.0.1、1.1.1、1.2.0、1.2.2（lite、full 模型，CPU 和軟體模擬的 GPU）：骨架座標、關節角度完全一樣（差 0），每格花的時間也一樣，所以換了不會更準、不會更快；新版的 AI 引擎檔大 24%（11.8 → 14.6 MB，第一次打開要多下載），1.2.2 還拿掉給不支援 SIMD 的舊瀏覽器用的版本（例如 iOS 16.4 以前的 iPhone 會完全不能用）。10/26 寫的「新版的 AI 輸出會變」實測沒有變 |
-| Firebase JS SDK | 網站：雲端同步、AI 教練（`js/cloud/config.js`） | 12.19.0 | 13.2.0（11/2 出） | `npm audit` 報 4 個「高」，都來自 Firestore 的 Node.js 版用的 `@grpc/grpc-js`（伺服器端的問題），13.2.0 也一樣。網站載入的是瀏覽器版：只用 WebChannel，沒有 grpc | 可以換、還沒換。13.x 的登入（auth 1.13.7～1.13.9）修了「開網站時剛好遇到伺服器忙，存著的匿名帳號被清掉」（清掉就讀不到以前的雲端紀錄）和幾個切到背景時的錯誤；AI 那一包升到 3.0.0，改的是我們沒用到的功能。11/10 用 13.2.0 的檔案測過：本機模擬器的雲端同步 35 項、AI 教練 13 項（真的 Firebase AI 程式＋假的 Google 伺服器）都過，和 12.19.0 一樣。這個開發環境連不到 `www.gstatic.com`，沒辦法確認官方網址上已經有 13.2.0 的檔案；確認之後改 `FIREBASE_VERSION` 一行 |
+| MediaPipe（`@mediapipe/tasks-vision`） | 網站：找骨架（`js/config.js`） | 1.0.1 | 1.5.0（11/10 是 1.2.2） | npm 的安全資料庫沒有紀錄 | 不換。11/10 用同一批 150 格畫面比 1.0.1、1.1.1、1.2.0、1.2.2（lite、full 模型，CPU 和軟體模擬的 GPU）：骨架座標、關節角度完全一樣（差 0），每格花的時間也一樣，所以換了不會更準、不會更快；新版的 AI 引擎檔大 24%（11.8 → 14.6 MB，第一次打開要多下載），1.2.2 還拿掉給不支援 SIMD 的舊瀏覽器用的版本（例如 iOS 16.4 以前的 iPhone 會完全不能用）。10/26 寫的「新版的 AI 輸出會變」實測沒有變 |
+| Firebase JS SDK | 網站：雲端同步、AI 教練（`js/cloud/config.js`） | 12.19.0 | 13.5.1（11/10 是 13.2.0） | `npm audit` 報 4 個「高」，都來自 Firestore 的 Node.js 版用的 `@grpc/grpc-js`（伺服器端的問題），13.2.0 也一樣。網站載入的是瀏覽器版：只用 WebChannel，沒有 grpc | 可以換、還沒換。13.x 的登入（auth 1.13.7～1.13.9）修了「開網站時剛好遇到伺服器忙，存著的匿名帳號被清掉」（清掉就讀不到以前的雲端紀錄）和幾個切到背景時的錯誤；AI 那一包升到 3.0.0，改的是我們沒用到的功能。11/10 用 13.2.0 的檔案測過：本機模擬器的雲端同步 35 項、AI 教練 13 項（真的 Firebase AI 程式＋假的 Google 伺服器）都過，和 12.19.0 一樣。這個開發環境連不到 `www.gstatic.com`，沒辦法確認官方網址上已經有 13.2.0 的檔案；確認之後改 `FIREBASE_VERSION` 一行。12/25：等 1 月錄影、報告完再換，錄影前不動登入 |
 | LiteRT.js（`@litertjs/core`、`@litertjs/wasm-utils`） | 網站：執行 YOLO（`vendor/litertjs/`、AI 引擎 `js/config.js` 的 `LITERT_URLS`） | 2.6.0（11/21 加入） | 2.6.0 | `npm audit` 0 個 | 11/21 加入（選 YOLO 時才下載）。換版本照 `vendor/litertjs/README.md` |
-| firebase-tools | 只在測試：GitHub Actions 的 `rules`、本機的模擬器 | 15.34.1（10/26 從 15.32.1 換） | 15.35.0 | 15.34.1、15.35.0 都是 15 個「中」，沒有「高」 | 不用換，不影響網站 |
-| Playwright、axe-core | 只在測試：GitHub Actions 的 `browser`、本機的瀏覽器測試 | 1.63.0、4.14.0（11/10 從 4.10.3 換） | 1.65.0、4.14.0 | 沒有紀錄 | axe-core 換成 4.14.0：無障礙的規則比較新，45 項瀏覽器測試用新版跑一樣全過（沒有抓到新問題）。Playwright 不換：本機的開發環境裝的就是 1.63.0，本機和 GitHub 用同一版，測到的才一樣 |
+| firebase-tools | 只在測試：GitHub Actions 的 `rules`、本機的模擬器 | 15.34.1（10/26 從 15.32.1 換） | 16.0.1 | 12/25 多 1 個「高」：它用的 `tar`（解壓縮模擬器用），只在測試時跑、下載的是 Google 官方的檔案 | 不用換，不影響網站 |
+| Playwright、axe-core | 只在測試：GitHub Actions 的 `browser`、本機的瀏覽器測試 | 1.63.0、4.14.0（11/10 從 4.10.3 換） | 1.66.1、4.14.1 | 沒有紀錄 | axe-core 換成 4.14.0：無障礙的規則比較新，45 項瀏覽器測試用新版跑一樣全過（沒有抓到新問題）。Playwright 不換：本機的開發環境裝的就是 1.63.0，本機和 GitHub 用同一版，測到的才一樣 |
 
-GitHub Actions（11/10）：`ubuntu-latest` 10/19 起換成 Ubuntu 26.04，測試和發布已經在上面跑、都通過。`actions/checkout@v4` 這幾個步驟還是給 Node.js 20 的版本，GitHub 現在強制用 Node.js 24 跑（每次有警告，功能正常），`setup-java@v4` 不再更新：11/16 報告後換成新版（發布流程報告前不動）。
+GitHub Actions（12/25）：GitHub 9/23 起拿掉了 Node.js 20，`actions/checkout@v4` 這幾個舊的步驟是被強制用 Node.js 24 跑的，每次都有警告，`setup-java@v4` 也不再更新。12/25 換成給 Node.js 24 的新版：checkout、setup-node 是 v7，setup-java、cache、configure-pages 是 v6，upload-pages-artifact、deploy-pages 是 v5。我們用到的設定（`node-version`、`path`…）新版都還在；發布時會多排除「.」開頭的隱藏檔，網站用不到。`ubuntu-latest` 10/19 起是 Ubuntu 26.04，測試和發布都通過。
 
 下次怎麼檢查：
 
