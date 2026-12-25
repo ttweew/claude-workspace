@@ -135,14 +135,14 @@
                 <!-- 選過動作之後回到首頁（做完一組、或網址 ?workout= 指定了動作）：「開始深蹲 · MediaPipe lite」不用再選，直接用上次選的 AI 開始
                      （js/ui/start-pick.js 把 #startBtn 放進來；要換 AI 再按一次上面的「深蹲」）；自由模式（沒選動作）時藏起來 -->
                 <p id="quickLine" class="quick-line" hidden></p>
-                <!-- AI 的狀態、開鏡頭失敗的原因：固定留兩行的高度，載入完下面的東西不會往上跳 -->
+                <!-- AI 的狀態、開鏡頭失敗的原因：載入中每一句都排得進一行（手機寬 320 也是），下面的東西不會跳 -->
                 <div class="start-status">
                     <!-- aria-live：狀態改變時，螢幕閱讀器會唸出來 -->
                     <p id="status" class="idle" aria-live="polite">尚未開啟鏡頭</p>
                     <p id="modelStatus" aria-live="polite">AI 準備中…</p>
                     <!-- AI 載入進度條：不顯示百分比，用文字說明目前在做什麼 -->
                     <div id="modelProgress" role="progressbar" aria-label="AI 載入進度"><div class="fill"></div></div>
-                    <p id="modelHint">第一次約 18 MB，之後很快</p>
+                    <p id="modelHint">第一次約 18 MB</p>
                     <!-- 自動重試也失敗之後才出現（12/22） -->
                     <button id="modelRetry" type="button" class="retry-btn" hidden>重新載入 AI</button>
                     <noscript><p>請開啟瀏覽器的 JavaScript 功能，才能使用本網站。</p></noscript>

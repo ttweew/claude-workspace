@@ -641,7 +641,9 @@ const STAGE_TEXT = { download: '下載 AI 檔案…', start: '啟動 AI 運算�
 function showLoadingStage(progress) {
     const text = progress.stage === 'start' && progress.delegate === 'GPU' ? '啟動 GPU 加速…' : STAGE_TEXT[progress.stage];
     const width = progress.stage === 'download' ? progress.fraction * 85 : progress.stage === 'start' ? 90 : 96;
-    setModelStatus('AI 準備中：' + text);
+    // 前面不加「AI 準備中：」（12/25）：加了就和後面的「第一次約 18 MB」排不進同一行，寬 375 以下的手機變兩行，
+    // 下面的卡片往下跳 22 像素、載好又跳回來
+    setModelStatus(text);
     modelProgress.firstElementChild.style.width = width + '%';
 }
 
@@ -3235,7 +3237,7 @@ function showModelChoice() {
         : autoRemembered()
         ? '自動：這台裝置之前量到 full 跟不上，所以用 lite（再選一次「自動」會重新判斷）'
         : '實驗中：先用比較準的 full；開鏡頭、站進畫面後量到這台裝置跟不上，會自動改用 lite 並記住';
-    modelHint.textContent = '第一次約 ' + Math.round(firstDownloadBytes(modelToLoad()) / 1e6) + ' MB，之後很快';
+    modelHint.textContent = '第一次約 ' + Math.round(firstDownloadBytes(modelToLoad()) / 1e6) + ' MB';
     showModelNote();
 }
 
