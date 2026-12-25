@@ -394,6 +394,8 @@ export async function open(browser, frames, { width = 1280, height = 900, mobile
         return body ? route.fulfill({ body, contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' } }) : route.fulfill({ status: 404 });
     });
     await context.addInitScript(INIT);
+    // SLOW_CPU=6 npm run test:browser：把網頁調慢 6 倍（12/25）。GitHub 的電腦有時候很慢，跟時間有關的測試先在自己的電腦這樣試
+    if (process.env.SLOW_CPU) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW_CPU) });
     return { context, page };
 }
 
