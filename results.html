@@ -436,7 +436,7 @@
                         <tbody>
                             <tr><th scope="row">每秒幾格</th><td>四種裝置都是 GPU、每秒 30 格（大部分手機鏡頭送畫面的上限）</td></tr>
                             <tr><th scope="row">AI 在背景算</th><td>主畫面忙碌 88～97% → 16～17%，按鈕的反應 27～32 → 4 毫秒（PR #42）</td></tr>
-                            <tr><th scope="row">骨架跟手</th><td>動作中骨架落後身體 6.8 → 3.0 像素（往前預測；每秒 30 格、延遲 40 毫秒的模擬）</td></tr>
+                            <tr><th scope="row">骨架跟手</th><td>動作中骨架落後身體 6.8 → 3.0 像素（往前預測；每秒 30 格、延遲 40 毫秒<span class="nb">的模擬）</span></td></tr>
                             <tr><th scope="row">第二次打開</th><td>AI 檔案（約 18 MB）存在手機裡，約 0.5 秒就能用，沒有網路也能用（PR #43）</td></tr>
                             <tr><th scope="row">運動 30 分鐘</th><td>連續做 549 下深蹲（假的 AI、電腦）：每秒 30 格、主畫面忙碌約 13% 從頭到尾不變，記憶體只多 0.7 MB，每 2 分鐘算到的次數都是 36～37 下（10/29）</td></tr>
                             <tr><th scope="row">全部 AI 一起開 30 分鐘</th><td>AI 全自動（深蹲、伏地挺身、弓箭步輪流，換了 51 次動作）、手勢錄影（17 段）、每一下的 AI 判斷和分數一起開（假的 AI、電腦）：每秒 29～30 格、主畫面忙碌約 11% 從頭到尾不變，記憶體只多 0.65 MB，和只做深蹲時差不多（11/8）</td></tr>
@@ -452,7 +452,7 @@
                 <p class="prose">同一個人用四種裝置錄影，網站用 3D 座標估計大腿、小腿多長（取中間值）。換裝置只差 2 公分以內，代表穩定；還沒有用捲尺量真的長度，所以還不能說「準」。</p>
                 <div class="table-wrap">
                     <table class="result-table device-table">
-                        <thead><tr><th scope="col">裝置</th><th scope="col">運算、速度</th><th scope="col">大腿、小腿（公分）</th></tr></thead>
+                        <thead><tr><th scope="col">裝置</th><th scope="col">運算、速度</th><th scope="col">大腿、小腿<span class="nb">（公分）</span></th></tr></thead>
                         <tbody>
                             <tr><th scope="row">Android 手機</th><td>GPU、每秒 30 格</td><td>36.7、39.5</td></tr>
                             <tr><th scope="row">Windows 筆電（Chrome）</th><td>GPU、每秒 30 格</td><td>37.5、37.6</td></tr>

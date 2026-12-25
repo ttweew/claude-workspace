@@ -1,7 +1,7 @@
 // 成績單的上半部（第二輪打磨 1，12/22）：一格一下的圓環、中間的大數字、三格數字、和上次比、下次先改哪一件事
 // 要寫什麼由 js/analysis/score-card.js 算好，這裡只放進畫面；首頁「上次的成績」那張小卡片也用同一個圓環
 import { WORKOUTS, formatSeconds } from '../analysis/workouts.js';
-import { MARKS, amount, bigText, goalState, tiles, news, whenText, lastedText, ringPaths, ringPlan, legend, shortScore, savedMarks, savedScore, setText } from '../analysis/score-card.js';
+import { MARKS, amount, bigText, goalState, tiles, news, whenText, lastedText, ringPaths, ringPlan, legend, savedMarks, savedScore, setText } from '../analysis/score-card.js';
 import { savedStrict, strictName } from '../analysis/strict.js';
 import { weekOf } from '../analysis/week.js';
 import { setLine } from './nowrap.js';
@@ -143,9 +143,18 @@ export function setRow(row, value) {
 // 首頁「上次的成績」小卡片：最近一次的圓環（小的）、幾分、下次先改什麼；右邊七個小圓點是最近 7 天哪幾天有運動、做到每週目標了沒。沒有紀錄就收起來
 export function setupLastCard({ card, ring, title, sub, week, weekText }, { onOpen }) {
     card.addEventListener('click', () => onOpen());
+    // 記下這張卡片多高：下次打開先留一樣高（js/ui/first-paint.js），「今天要做什麼運動？」才不會往下跳
+    //   大小一變就記：做完一組時首頁是藏起來的，回到首頁才量得到；手機轉成橫的也會變
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
+        const h = Math.round(card.getBoundingClientRect().height);
+        try { if (h) localStorage.setItem('lastCardSize', innerWidth + ':' + h); } catch (err) { /* 不能存就算了 */ }
+    }).observe(card);
     return {
         // goal：每週想運動幾天（js/analysis/week.js）
         show(s, fix, history = [], goal) {
+            // 主程式接手了：不用再留位置（以前清除紀錄以後，這裡會留一塊空白）
+            document.documentElement.classList.remove('has-last');
+            document.documentElement.style.removeProperty('--last-h');
             card.hidden = !s;
             if (!s) return;
             drawRing(ring, s, savedMarks(s), { cx: 26, cy: 26, r: 21 });

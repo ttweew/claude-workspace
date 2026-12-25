@@ -1,12 +1,13 @@
-// 細節（docs/design-plan.md「第二輪」，12/22）：真的打開每一頁量，手機 390 和電腦 1440 寬
+// 細節（docs/design-plan.md「第二輪」，12/22）：真的打開每一頁量，手機 360、390、平板 768 和電腦 1440 寬
+//   （12/25 加 360 和 768：以前只量 390、1440，兩個寬度都好，360 寬的首頁卻一直在跳）
 //   按得到的東西夠不夠大（44×44）、有沒有一行只剩一個字、有沒有左右超出、載入時版面會不會跳、按下去有沒有反應、跳過導覽列
 // 樣式表裡寫的數字（字級、圓角、動畫時間）在 tests/design.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, serve, open, violations } from './harness.mjs';
+import { launch, serve, open, settings, violations } from './harness.mjs';
 
 const PAGES = ['index', 'replay', 'help', 'results', 'report', 'compare', 'protractor', 'battle', 'rate'];
-const SIZES = [{ width: 390, height: 844, mobile: true }, { width: 1440, height: 900 }];
+const SIZES = [{ width: 360, height: 780, mobile: true }, { width: 390, height: 844, mobile: true }, { width: 768, height: 1024 }, { width: 1440, height: 900 }];
 
 let browser, site;
 test.before(async () => {
@@ -192,6 +193,60 @@ test('換頁：新的一頁真的有淡入（不是只寫在樣式表裡），�
         await page.waitForFunction(() => window.__fade && window.__fade !== 'started', null, { timeout: 10000 });
         assert.equal(await page.evaluate(() => window.__fade), 'finished', next);
     }
+    assert.deepEqual(page.errors, []);
+    await context.close();
+});
+
+// 12/25：上面量的是「有沒有剛好畫出來」，只有 390、1440 兩種寬度。這裡把主程式擋住，量它填字以前和以後每一塊的高度、位置：
+//   以前 360 寬「上次深蹲 82 分」的「分」自己一行（+42 像素）、課表那行小手機少留一行、電腦多留一行、實測模式的黃字沒有先留
+test('首頁：程式填字以前和以後，上次的成績、課表、體檢、實測提醒都一樣高（手機三種寬度、平板；第一次來、有紀錄、實測模式）', async () => {
+    // 左右腳差很多：「先改：左腳在前時，再低一點」是最長的一句，手機上要兩行
+    const rec = { workout: 'lunge', date: Date.now() - 86400000, minutes: 1, count: 12, clean: 12, errors: {}, good: 9, close: 2, shallow: 1, best: 80, average: 88, tempo: 2.3, similarity: 91, score: 100, sides: { left: { n: 6, drop: 40 }, right: { n: 6, drop: 80 } } };
+    const history = JSON.stringify([rec]), test = JSON.stringify({ on: true, subject: 'A', exam: 'basic' });
+    const parts = ['#lastCard', '#testOnNote', '#pickTitle', '#planLine', '.check-row', '#moreTitle'];
+    const look = async (width, set) => {
+        const { context, page } = await open(browser, [], { width, height: 844, mobile: width < 700 });
+        await page.addInitScript(v => { for (const k in v) localStorage.setItem(k, v[k]); }, { cloudAsked: '1', ...set });
+        let free;
+        const held = new Promise(ok => { free = ok; });
+        await page.route('**/js/pages/main.js*', async r => { await held; await r.continue(); });
+        await page.goto(site.base, { waitUntil: 'commit' });
+        await page.waitForSelector('footer', { state: 'attached' });
+        await page.waitForTimeout(200);
+        const sizes = () => page.evaluate(list => Object.fromEntries(list.map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, [Math.round(r.top + scrollY), Math.round(r.height)]]; })), parts);
+        const before = await sizes();
+        free();
+        await page.waitForFunction(() => document.getElementById('planSteps').children.length > 0, null, { timeout: 30000 });
+        await page.waitForTimeout(200);
+        const after = await sizes(), size = await page.evaluate(() => localStorage.getItem('lastCardSize'));
+        await context.close();
+        return { size, moved: parts.filter(s => before[s].some((v, i) => Math.abs(v - after[s][i]) > 1)).map(s => width + ' 寬 ' + s + '：' + before[s] + ' → ' + after[s]) };
+    };
+    const all = await Promise.all([320, 360, 390, 768].map(async width => {
+        const first = await look(width, {}), back = await look(width, { workoutHistory: history });
+        assert.match(back.size, new RegExp('^' + width + ':\\d+$'), '記下這張卡片多高，下次先留好');
+        if (width === 360) assert.ok(Number(back.size.split(':')[1]) > 90, '這個例子要改的地方是兩行，才考得到：' + back.size);
+        // 卡片比較高的時候：第二次打開也不跳。別的寬度記的高度不能用（轉成橫的、換了視窗大小）
+        const again = await look(width, { workoutHistory: history, lastCardSize: back.size }), other = await look(width, { lastCardSize: '9999:150', workoutHistory: JSON.stringify([{ ...rec, sides: undefined, errors: { lean: 6 } }]) });
+        const testing = (await look(width, { testMode: test })).moved.filter(s => !/#moreTitle/.test(s) && !/check-row/.test(s));      // 實測模式時課表下面多一句「先關掉」：在很下面，不管
+        return [...first.moved, ...again.moved, ...other.moved, ...testing];
+    }));
+    assert.deepEqual(all.flat(), []);
+});
+
+test('先留的位置程式接手以後要收掉：清除紀錄、關掉實測模式，都不會留下一塊空白', async () => {
+    const { context, page } = await open(browser, [], { width: 390, height: 844, mobile: true });
+    page.on('dialog', d => d.accept());
+    const rec = { workout: 'squat', date: Date.now() - 86400000, minutes: 1, count: 12, clean: 12, errors: {}, good: 9, close: 2, shallow: 1, best: 62, average: 71, tempo: 2.3, score: 82 };
+    await page.addInitScript(v => { if (!localStorage.getItem('cloudAsked')) for (const k in v) localStorage.setItem(k, v[k]); }, { cloudAsked: '1', workoutHistory: JSON.stringify([rec]), testMode: '{"on":true,"subject":"A","exam":"basic"}' });
+    await page.goto(site.base);
+    await page.waitForFunction(() => /已就緒/.test(document.getElementById('poseStatus').textContent), null, { timeout: 60000 });
+    const room = id => page.$eval('#' + id, e => Math.round(e.getBoundingClientRect().height));
+    assert.ok(await room('lastCard') >= 80 && await room('testOnNote') > 40);
+    await settings(page, async () => { await page.click('#testToggle'); });
+    assert.equal(await room('testOnNote'), 0);
+    await page.evaluate(() => document.getElementById('clearHistory').click());
+    assert.equal(await room('lastCard'), 0);
     assert.deepEqual(page.errors, []);
     await context.close();
 });

@@ -11,6 +11,9 @@ import { unjudgedRules } from '../js/analysis/form.js';
 import { shouldAskCloud, loadAsked, saveAsked } from '../js/ui/cloud-ask.js';
 import { cleanDone, progressText } from '../js/ui/task-card.js';
 import { WORKOUTS } from '../js/analysis/workouts.js';
+import { planLine, suggestPlan } from '../js/analysis/plan.js';
+import { WARM_TEXT } from '../js/analysis/warmup.js';
+import { homeLine } from '../js/analysis/checkup.js';
 
 test('四個大按鈕：計次、計時的動作都有，自由模式不在裡面', () => {
     assert.deepEqual(PICKS.slice().sort(), Object.keys(WORKOUTS).filter(id => id !== 'free').sort());
@@ -27,6 +30,17 @@ test('四個大按鈕直接寫在 index.html（12/22）：順序、名稱、小�
         assert.equal(text.match(/wb-name">([^<]+)/)[1], WORKOUTS[id].name);
         assert.equal(text.match(/wb-sub">([^<]+)/)[1], SUB[id]);
     }
+});
+
+// 12/25：以前這幾行先空著、程式填進來才長高，下面的東西會跳。現在第一次來的人看到的字直接寫在 index.html，要和程式填的一樣
+test('首頁先寫好的字（課表、體檢、實測模式的提醒）和程式填的一樣', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const inner = id => html.match(new RegExp('id="' + id + '"[^>]*>([\\s\\S]*?)</(?:p|strong|small|button)>'))[1].replace(/<[^>]+>/g, '');
+    assert.equal(inner('planLine'), [WARM_TEXT, planLine(suggestPlan([], {}))].join(' → '));
+    const line = homeLine([]);
+    assert.deepEqual([inner('checkTitle'), inner('checkText'), inner('checkStart')], [line.title, line.text, line.button]);
+    const note = html.match(/id="testOnNote"[^>]*>([^<]+)<small>([^<]+)</), code = readFileSync(new URL('../js/ui/test-card.js', import.meta.url), 'utf8');
+    assert.ok(note[1].startsWith('實測模式開著 · 受測者 ') && code.includes("'實測模式開著 · 受測者 '") && code.includes("'" + note[2] + "'"), note[0]);
 });
 
 test('按鈕上的「上次 10 下」：同一個動作最近一次；棒式寫撐多久（無條件捨去）；沒做過、資料被改過是空的', () => {

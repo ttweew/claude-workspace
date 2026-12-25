@@ -45,25 +45,33 @@ export function panelSays(says) {
     return right === wrong ? null : right > wrong;
 }
 
-// ratings：readRatings 的結果（一位專家一份；同一位交了兩份以最後存的為準）；rows：實測報表的每一組（test-report.js 的 setResult）
+// 一位專家的好幾份評分檔合起來：10 段影片很少一次評完，每次評完下載一份；深蹲、弓箭步也是分開兩份
+//   同一段影片（同一個動作、同一位受測者的同一組）評了兩次，用後來存的
+function perRater(ratings) {
+    const all = new Map();
+    for (const r of [...ratings].sort((a, b) => a.savedAt - b.savedAt)) {
+        if (!all.has(r.rater)) all.set(r.rater, new Map());
+        for (const v of r.videos) all.get(r.rater).set(r.workout + (v.who ? '|誰|' + v.who.subject + '|' + v.who.trial : '|檔名|' + v.name), { ...v, workout: r.workout });
+    }
+    return [...all].map(([rater, videos]) => ({ rater, videos: [...videos.values()] })).sort((a, b) => a.rater.localeCompare(b.rater));
+}
+
+// ratings：readRatings 的結果（一位專家可以有好幾份，見 perRater）；rows：實測報表的每一組（test-report.js 的 setResult）
 // 回傳 null（沒有評分檔），或 {
 //   raters（專家代號）, reps: [{ subject, trial, n, site（網站說做對）, says: { 代號: true／false }, panel }],
 //   between: [{ a, b, n, same, kappa }]（專家兩兩比）, site: { n, same, kappa, counts, precision… }（網站和專家合起來的看法比）,
 //   trial（trialSummary：對錯照專家的）, missing: [說明]（評了但對不到錄製檔的） }
 export function expertReport(ratings, rows) {
-    const latest = new Map();
-    for (const r of ratings) if (!latest.has(r.rater) || r.savedAt >= latest.get(r.rater).savedAt) latest.set(r.rater, r);
-    const list = [...latest.values()].sort((a, b) => a.rater.localeCompare(b.rater));
+    const list = perRater(ratings);
     if (!list.length) return null;
     const sets = rows.filter(r => r.exam === 'trial' && !r.redo && Array.isArray(r.reps));
     const reps = [], missing = [], seen = new Set();
     for (const row of sets) {
         const said = {};
         for (const r of list) {
-            if (r.workout !== row.workout) continue;
-            const v = r.videos.find(x => x.who && x.who.subject === row.subject && x.who.trial === row.trial);
+            const v = r.videos.find(x => x.workout === row.workout && x.who && x.who.subject === row.subject && x.who.trial === row.trial);
             if (!v || !v.marks.length) continue;
-            seen.add(r.rater + '|' + v.name);
+            seen.add(v);
             const map = alignMarks(v.marks.map(m => m.t), row.reps.map(x => x.end));
             map.forEach((k, j) => { if (k !== null) (said[j] ||= {})[r.rater] = v.marks[k].label === 'good'; });
         }
@@ -72,7 +80,7 @@ export function expertReport(ratings, rows) {
         });
     }
     for (const r of list) for (const v of r.videos) {
-        if (v.marks.length && !seen.has(r.rater + '|' + v.name)) missing.push(r.rater + ' 評的「' + v.name + '」：' + (v.who ? '沒有受測者 ' + v.who.subject + ' 第 ' + v.who.trial + ' 組的錄製檔' : '檔名看不出是誰的第幾組'));
+        if (v.marks.length && !seen.has(v)) missing.push(r.rater + ' 評的「' + v.name + '」：' + (v.who ? '沒有受測者 ' + v.who.subject + ' 第 ' + v.who.trial + ' 組的錄製檔' : '檔名看不出是誰的第幾組'));
     }
     const raters = list.map(r => r.rater);
     const between = raters.flatMap((a, i) => raters.slice(i + 1).map(b => ({ a, b, ...agreement(reps.filter(x => a in x.says && b in x.says).map(x => [x.says[a], x.says[b]])) })));

@@ -57,9 +57,11 @@ function restore() {
         v.seen = v.marks.length > 0;
     }
 }
+// 只動這次選的影片：上次評的別批影片要留著（分兩天評，第二天選的是另外幾段）
 function save() {
-    const all = saved();
-    all[rater() + '|' + workout()] = Object.fromEntries(list.filter(v => v.marks.length).map(v => [videoKey(v), v.marks.map(m => [m.t, m.label])]));
+    const all = saved(), kept = { ...mine(all) };
+    for (const v of list) { if (v.marks.length) kept[videoKey(v)] = v.marks.map(m => [m.t, m.label]); else delete kept[videoKey(v)]; }
+    all[rater() + '|' + workout()] = kept;
     try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (err) { /* 不能存（無痕模式）：這次照樣能評 */ }
 }
 

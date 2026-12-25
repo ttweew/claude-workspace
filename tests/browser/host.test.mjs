@@ -73,9 +73,9 @@ test('實測那天：設定 → 錄三組（錄的時候不報數、不糾正；
     assert.match(await text(page, 'testWarn'), /^有 \d+% 的時間.*後退。調整好，按同一組再錄一次$/);
     const box = await page.$eval('#testWarn', e => { const r = e.getBoundingClientRect(); return [r.left, r.right, r.height]; });
     assert.ok(box[0] >= 0 && box[1] <= 390 && box[2] > 0, '黃字在畫面裡：' + box);
-    // 按下一組，黃字就收起來
+    // 同一組再錄一次：剛才的黃字收起來，說清楚上一次的不算（12/25）
     await page.click('#testPicks button[data-condition="heel"]');
-    assert.equal(await text(page, 'testWarn'), '');
+    assert.match(await text(page, 'testWarn'), /^受測者 B 的這一組錄過了：再錄一次，上一次的就不算/);
     await page.waitForTimeout(600);
     await page.click('#testAction');
 

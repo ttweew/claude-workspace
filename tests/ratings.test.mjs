@@ -1,6 +1,7 @@
 // 專家評分（12/24）：評分檔（js/data/ratings.js）、專家和網站比（js/data/expert-report.js）；頁面在 tests/browser/rate.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { RATE_WORKOUTS, RATE_STANDARD, looksLikeRatings, rateChoices, rateName, ratingText, readRatings, shuffled, videoWho } from '../js/data/ratings.js';
 import { agreement, alignMarks, expertReport, panelSays } from '../js/data/expert-report.js';
 import { trialVerdict } from '../js/data/trial-report.js';
@@ -22,6 +23,11 @@ test('按得到哪些：做對、太淺、網站看得出來的每一種錯、�
     assert.equal(rateName('squat', 'lean'), '上身前傾');
     for (const bad of ['plank', 'free', 'constructor', '', null]) assert.deepEqual(rateChoices(bad), []);
     assert.equal(rateName('squat', 'constructor'), '');
+});
+
+test('rate.html 先寫好的標準（第一個動作：深蹲）和程式填的一樣', () => {
+    const html = readFileSync(new URL('../rate.html', import.meta.url), 'utf8');
+    assert.equal(html.match(/id="standard"[^>]*>([^<]+)</)[1], RATE_STANDARD[RATE_WORKOUTS[0]]);
 });
 
 test('看檔名是誰的第幾組：A1、a-3、代號有數字的、網站自己的檔名；看不出來就說看不出來', () => {
@@ -110,7 +116,19 @@ test('從錄製檔和三位專家的評分檔算到結論：和網站比、專�
     const extra = readRatings(ratingText({ rater: 'T1', workout: 'squat', videos: [{ name: 'Z1.mp4', size: 1, marks: [{ t: 1, label: 'good' }] }, { name: '影片.mp4', size: 1, marks: [{ t: 1, label: 'good' }] }] }));
     assert.deepEqual(expertReport([extra], rows).missing, ['T1 評的「Z1.mp4」：沒有受測者 Z 第 1 組的錄製檔', 'T1 評的「影片.mp4」：檔名看不出是誰的第幾組']);
     assert.equal(expertReport([], rows), null);
-    // 同一位專家交了兩份：用後來存的
-    const old = { ...file('T1', () => true), savedAt: 1 };
-    assert.equal(expertReport([file('T1'), old], rows).site.same, 1);
+    // 同一位專家同一段影片評了兩次：用後來存的
+    const whole = file('T1'), old = { ...file('T1', () => true), savedAt: 1 };
+    assert.equal(expertReport([whole, old], rows).site.same, 1);
+    // 分兩天評、每天下載一份：合起來和一次評完一樣（12/25 以前只認最後一份，第一天評的全部不見）
+    const half = (from, subjects, savedAt) => ({ ...from, savedAt, videos: from.videos.filter(v => subjects.includes(v.who.subject)) });
+    const once = expertReport([whole], rows), days = [half(whole, ['A', 'B'], 1), half(whole, ['C', 'D'], 2)];
+    for (const files of [days, [...days].reverse()]) {
+        const r2 = expertReport(files, rows);
+        assert.deepEqual([r2.raters, r2.reps, r2.site, r2.missing], [['T1'], once.reps, once.site, []]);
+    }
+    // 第二天把 A 重評了一次：只有 A 用新的，其他段照舊
+    const again = expertReport([half(whole, ['A', 'B', 'C', 'D'], 1), half(file('T1', s => s === 'A'), ['A'], 2)], rows);
+    assert.deepEqual(again.reps.map(x => x.says.T1 === once.reps.find(y => y.subject === x.subject && y.trial === x.trial && y.n === x.n).says.T1), again.reps.map(x => x.subject !== 'A'));
+    // 同一位專家評了另一個動作：不會把深蹲的蓋掉
+    assert.deepEqual(expertReport([{ ...whole, savedAt: 1 }, { ...whole, savedAt: 2, workout: 'lunge' }], rows).reps, once.reps);
 });

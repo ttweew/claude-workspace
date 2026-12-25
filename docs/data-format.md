@@ -18,7 +18,7 @@
 
 重播分析頁的「實測報表」（`report.html`，10/21）一次讀很多個實測檔：正確答案只看檔案裡的 `meta.test`（經過比對清單：受測者代號、動作、這組要做的；應該做幾下或撐幾秒用網站自己的設定，不用檔案裡寫的數字），網站算的用重播分析同一套算法重算；`meta.test` 對不上的檔案列成「不是實測模式錄的檔案」。同一個人、同一個動作、同一組有好幾個檔案時，`meta.startedAt` 最晚的那一個為準。
 
-專家評分頁（`rate.html`，12/24）下載的評分檔 `ratings_<代號>_<動作>_<日期>_<時間>.json`：`{ "format": "ai-sport-ratings", "version": 1, "rater": "T1", "workout": "squat", "videos": [{ "name": "A1.mp4", "size": 位元組, "marks": [{ "t": 按的時候影片第幾秒, "label": "good" }] }] }`。`label` 是 `good`、`shallow`（太淺）、網站的錯誤代號或 `other`；影片是誰的第幾組看檔名（`A1`＝受測者 A 第 1 組）。沒有影像。讀檔時每一欄都比對，不對的不收（`js/data/ratings.js` 的 `readRatings`）。
+專家評分頁（`rate.html`，12/24）下載的評分檔 `ratings_<代號>_<動作>_<日期>_<時間>.json`：`{ "format": "ai-sport-ratings", "version": 1, "rater": "T1", "workout": "squat", "videos": [{ "name": "A1.mp4", "size": 位元組, "marks": [{ "t": 按的時候影片第幾秒, "label": "good" }] }] }`。`label` 是 `good`、`shallow`（太淺）、網站的錯誤代號或 `other`；影片是誰的第幾組看檔名（`A1`＝受測者 A 第 1 組）。沒有影像。讀檔時每一欄都比對，不對的不收（`js/data/ratings.js` 的 `readRatings`）。同一位專家可以有好幾份（分幾次評、不同動作），實測報表會合起來；同一段影片評了兩次，用 `savedAt` 比較晚的那一次（12/25）。
 
 ## 兩種格式，用途不同
 

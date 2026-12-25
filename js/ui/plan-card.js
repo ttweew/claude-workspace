@@ -32,6 +32,7 @@ export function setupPlanCard(els, { getHistory, getGoals, getChecked = () => nu
         steps = all.filter(s => picks.includes(s.workout));
         // 每一項（「棒式 20 秒」）不拆成兩行，只在箭頭的地方換行
         els.line.replaceChildren(...[...(warm() ? [WARM_TEXT] : []), ...planLine(steps).split(' → ')].flatMap((s, i) => (i ? [' → ', noBreak(s)] : [noBreak(s)])), roundsText(rounds));
+        els.line.classList.add('ready');
         els.list.replaceChildren(...all.map(step => {
             const li = document.createElement('li');
             const label = document.createElement('label');
