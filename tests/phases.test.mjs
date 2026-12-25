@@ -169,6 +169,28 @@ test('下去太快：像掉下去才算，不是錯誤；2 下以上、三成以
     assert.notEqual(topFix(...facts([0.3, 0.9, 0.9, 0.9])).title, '下去慢一點', '只有一下不說');
 });
 
+// 12/25：GitHub 的電腦慢的時候，0.2 秒掉下去那一下沒有認出來（tests/browser/pace.test.mjs）。慢的手機也一樣：每秒 10 格時，弓箭步以前只認得出兩成
+test('下去太快：每秒 10 格的手機也認得出來；真的 0.4 秒以上的不管幾格都不算；每秒 30 格時和「下去幾秒」同一個數字', () => {
+    // 從每一種時間差開始拍（0.2 秒只有兩三格，剛好拍到哪幾格差很多）
+    const LUNGE = k => ({ pose: lunge({ u: k, front: 'LEFT', drop: 0.34 }), ...place });
+    const share = (id, pose, down, fps) => {
+        const all = [0, 0.02, 0.04, 0.06, 0.08].flatMap(late => reps(id, pose, [down, 0.3, 0.9, 0.9], { fps, n: 3, stand: 2.5 + late }));
+        return all.filter(it => dropped(id, it)).length / all.length;
+    };
+    for (const [id, pose] of [['squat', SQUAT], ['lunge', LUNGE]]) {
+        for (const fps of [30, 15, 10]) assert.ok(share(id, pose, 0.2, fps) >= 0.9, id + ' 0.2 秒，每秒 ' + fps + ' 格：認出 ' + share(id, pose, 0.2, fps));
+        for (const fps of [30, 10, 6]) for (const down of [0.4, 0.7]) assert.equal(share(id, pose, down, fps), 0, id + ' ' + down + ' 秒，每秒 ' + fps + ' 格');
+    }
+    for (const it of reps('squat', SQUAT, [0.6, 0.2, 0.8, 0.5])) assert.equal(it.phases.drop, it.phases.down);
+});
+
+test('下去太快：骨架跳一格（膝蓋 100°、160°、92°）不是掉下去', () => {
+    const v = [174, 174, 173, 165, 150, 135, 120, 108, 100, 160, 92, 85, 80, 80, 85, 110, 140, 165, 174, 174, 174, 174], track = v.map((x, i) => ({ t: i * 100, v: x }));
+    const s = splitRep(track, { start: 400, bottom: 1200, end: 1700 });
+    assert.ok(s && s.down > 0.7, JSON.stringify(s));
+    assert.equal(dropped('squat', { phases: s }), false);
+});
+
 test('AI 模型看的秒數照舊：訓練時用的是計次的開始、結束', () => {
     const it = item(1, 0.9);
     it.start += 0.3;
