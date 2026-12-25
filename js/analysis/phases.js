@@ -14,6 +14,7 @@ export const PHASES = {
     KEEP_MS: 20000,      // 留最近這麼久：一下最多 12 秒，加上前後
     GAP_MS: 500,         // 中間這麼久看不到：不知道那段時間在做什麼，這一下不分
     DIP_MS: 200,         // 頓一下不到這麼久、又接著動的，還算在動
+    SPARSE_MS: 50,       // 兩格隔超過這麼久（每秒不到 20 格）：頭尾會糊開，「掉多快」要修（dropTime）
     NEAR: 0.08,          // 離最低點不到全程的 8%：還算在底部（蹲著停的時候，膝蓋的角度會晃個 5、6 度）
     MIN_POINTS: 8
 };
@@ -37,8 +38,28 @@ function crossing(track, speed, i, j, limit) {
     return track[i].t + Math.max(0, Math.min(1, k)) * (track[j].t - track[i].t);
 }
 
+// 從站直掉到底部幾秒，給「下去太快」用（12/25）。平常就是上面的「下去幾秒」；慢的手機要修
+//   為什麼：每秒格數少，動作的頭尾會糊開。模擬的人 0.2 秒掉下去，每秒 30 格量到 0.25 秒，10 格 0.36 秒，6 格 0.54 秒，就認不出像掉下去一樣
+//   怎麼修：只看中間變化最大的那一段，從最高掉了兩成到八成花多久，兩格中間照比例算。慢慢開始、慢慢停的動作（3u²−2u³），這一段剛好是全部的 0.426
+//   最多只修兩格的時間：骨架跳一格（手肘 89°、152°、88°）中間那一段也會很短，那不是掉下去（真人的 2900 下裡有 24 下）
+const CORE = 0.426;
+function dropTime(pts, first, end, down) {
+    let gap = 0, top = -Infinity, hit = -1;
+    for (let i = first; i <= end; i++) { top = Math.max(top, pts[i].v); if (i > first) gap = Math.max(gap, pts[i].t - pts[i - 1].t); }
+    if (gap <= PHASES.SPARSE_MS) return down;
+    const range = top - Math.min(...pts.slice(first, end + 1).map(p => p.v)), high = top - 0.2 * range, low = top - 0.8 * range;
+    const cross = (i, v) => pts[i - 1].t + (pts[i - 1].v - v) / (pts[i - 1].v - pts[i].v) * (pts[i].t - pts[i - 1].t);
+    // 第一次掉到八成；再往回找最後一次經過兩成
+    for (let i = first + 1; i <= end && hit < 0; i++) if (pts[i].v <= low && pts[i - 1].v > low) hit = i;
+    let from = hit;
+    while (from > first && pts[from - 1].v < high) from--;
+    if (hit < 0 || from === first) return down;
+    const core = (cross(hit, low) - cross(from, high)) / CORE;
+    return Math.min(down, Math.max(core, down - 2 * gap));
+}
+
 // track：這一下前後的曲線 [{ t（毫秒）, v（關節的角度，往下變小）}]，照時間排好；rep：{ start, bottom, end }（毫秒，計次的）
-// 回傳 { total（整下幾秒）, down, hold, up（秒；中間有一段看不到、分不出來時是 null）, tail（回到最高的時間，毫秒）, done } ；點太少是 null
+// 回傳 { total（整下幾秒）, down, hold, up（秒；中間有一段看不到、分不出來時是 null）, drop（掉到底部幾秒，dropTime）, tail（回到最高的時間，毫秒）, done } ；點太少是 null
 //   after、before：上一下的結尾、下一下的開頭（毫秒）；一下的頭尾不會走進別的一下
 export function splitRep(track, rep, { after = -Infinity, before = Infinity } = {}) {
     const pts = track.filter(p => p.t >= Math.max(after, rep.start - PHASES.BEFORE_MS) && p.t <= Math.min(before, rep.end + PHASES.AFTER_MS));
@@ -82,7 +103,10 @@ export function splitRep(track, rep, { after = -Infinity, before = Infinity } = 
         return moving(i) ? pts[i].t : crossing(pts, speed, i - step, i, limit);
     };
     const downTo = settle(j, 1, falling, -down), upFrom = Math.max(downTo, settle(k, -1, rising, up));
-    return downTo > head.t && tail.t > upFrom ? { total, down: (downTo - head.t) / 1000, hold: (upFrom - downTo) / 1000, up: (tail.t - upFrom) / 1000, tail: tail.t, done } : none;
+    if (!(downTo > head.t && tail.t > upFrom)) return none;
+    let first = from;
+    while (first > 0 && pts[first].t > head.t) first--;
+    return { total, down: (downTo - head.t) / 1000, hold: (upFrom - downTo) / 1000, up: (tail.t - upFrom) / 1000, drop: dropTime(pts, first, Math.min(low, at(downTo)), downTo - head.t) / 1000, tail: tail.t, done };
 }
 
 // 把 total（一位小數）照 parts 的比例分開，每一份也是一位小數，加起來剛好等於 total：畫面上「1.6 秒＝下去 0.8、停 0.1、上來 0.7」對得起來
@@ -118,10 +142,10 @@ export function savedPhases(s) {
 // 下去太快：像掉下去（12/24）。快慢本身不算做錯：一下 0.5～8 秒，長肌肉的效果差不多（ACSM 2026，docs/standards.md），所以不算錯誤、不扣分；
 //   只有快到像掉下去才提醒，因為那時候控制不住姿勢。從站直自由落到深蹲的底部（約 40 公分）要 0.29 秒
 //   真人標「做對」的深蹲只有 1% 不到 0.2 秒、5% 不到 0.47 秒；伏地挺身肩膀只降約 25 公分，5% 不到 0.31～0.34 秒（Mendeley、MM-Fit）
-//   取 0.35、0.25 秒：畫面上寫 0.3、0.2 秒以下的才算
+//   取 0.35、0.25 秒：畫面上寫 0.3、0.2 秒以下的才算（慢的手機頭尾會糊開，看修過的 drop：12/25，dropTime）
 const DROP = { squat: 0.35, lunge: 0.35, pushup: 0.25 };
 export const FAST = { id: 'fast', short: '下去太快', speech: '下去慢一點', again: '下去數 1、2' };
-export const dropped = (workoutId, rep) => hasPhases(rep) && Object.prototype.hasOwnProperty.call(DROP, workoutId) && rep.phases.down < DROP[workoutId];
+export const dropped = (workoutId, rep) => hasPhases(rep) && Object.prototype.hasOwnProperty.call(DROP, workoutId) && (rep.phases.drop ?? rep.phases.down) < DROP[workoutId];
 
 // 記最近的角度；計次完成的那一刻人還在往上，之後幾格再把那一下的「上來」補完
 // 只分量得到角度的那幾下（側面、斜側面）：面對手機看的是屁股的高度，剛開始蹲時屁股幾乎沒動，開始的時間抓不準
@@ -156,7 +180,7 @@ export class PhaseMeter {
     settle(before = Infinity) {
         const { item, rep } = this.open, s = splitRep(this.track, rep, { after: this.after, before });
         // from、to：從開始往下到回到最高（秒，和 item.start 同一個時間）
-        if (s) item.phases = { from: s.tail / 1000 - s.total, to: s.tail / 1000, total: s.total, down: s.down, hold: s.hold, up: s.up };
+        if (s) item.phases = { from: s.tail / 1000 - s.total, to: s.tail / 1000, total: s.total, down: s.down, hold: s.hold, up: s.up, ...(s.down === null ? {} : { drop: s.drop }) };
         if (!(s ? s.done : this.track[this.track.length - 1].t > rep.end + PHASES.AFTER_MS)) return;
         this.after = s ? s.tail : rep.end;
         this.open = null;

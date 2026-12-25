@@ -395,7 +395,16 @@ export async function open(browser, frames, { width = 1280, height = 900, mobile
     });
     await context.addInitScript(INIT);
     // SLOW_CPU=6 npm run test:browser：把網頁調慢 6 倍（12/25）。GitHub 的電腦有時候很慢，跟時間有關的測試先在自己的電腦這樣試
-    if (process.env.SLOW_CPU) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW_CPU) });
+    if (process.env.SLOW_CPU) {
+        const cdp = await context.newCDPSession(page), setOffline = context.setOffline.bind(context);
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW_CPU) });
+        // 多開的這條連線不知道測試斷了網，重新整理以後 navigator.onLine 會變回 true：斷網的時候兩條都要說
+        await cdp.send('Network.enable');
+        context.setOffline = async offline => {
+            await setOffline(offline);
+            await cdp.send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+        };
+    }
     return { context, page };
 }
 
