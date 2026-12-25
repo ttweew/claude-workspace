@@ -102,6 +102,29 @@ for (const size of SIZES) {
     });
 }
 
+// 12/25：上面那一項在 GitHub 上有時過、有時不過（390 寬跳 0.04）。載入中的兩句話排不進同一行，寬 375 以下的手機一定變兩行，
+//   下面的卡片往下跳 22 像素，載好又跳回來。AI 載得快、那一格沒畫出來，上面就量不到；這裡每換一句話就量一次高度，不靠運氣
+test('首頁載入 AI 時，狀態那一行從頭到尾一樣高，下面的卡片不會跳（手機 320、360、390 寬）', async () => {
+    for (const width of [320, 360, 390]) {
+        const { context, page } = await open(browser, [], { width, height: 844, mobile: true });
+        await page.addInitScript(() => {
+            window.__lines = [];
+            document.addEventListener('DOMContentLoaded', () => {
+                const box = document.querySelector('.start-status');
+                const note = () => window.__lines.push([box.innerText.replace(/\s+/g, ' ').trim(), Math.round(box.getBoundingClientRect().height)]);
+                note();
+                new MutationObserver(note).observe(box, { childList: true, subtree: true, characterData: true, attributes: true });
+            });
+        });
+        await page.goto(site.base);
+        await page.waitForFunction(() => document.getElementById('modelStatus').textContent.includes('已就緒'), null, { timeout: 30000 });
+        const lines = await page.evaluate(() => window.__lines), ready = lines[lines.length - 1];
+        assert.ok(lines.some(l => l[0].includes('下載 AI 檔案')), width + ' 寬：有量到下載的階段');
+        assert.deepEqual(lines.filter(l => l[1] !== ready[1]), [], width + ' 寬：載好以後高 ' + ready[1]);
+        await context.close();
+    }
+});
+
 test('按下去縮小一點，放開彈回來；系統設定「減少動態效果」也看得出按下去', async () => {
     const { context, page } = await open(browser, [], { width: 1280, height: 900 });
     await page.goto(site.base + 'battle.html');

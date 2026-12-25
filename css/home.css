@@ -200,7 +200,7 @@
 .start-status p {
     margin: 0;
 }
-/* 「AI 準備中…」和「第一次約 18 MB，之後很快」排在同一行 */
+/* 「下載 AI 檔案…」和「第一次約 18 MB」排在同一行（改長了會變兩行，下面的卡片會跳：tests/browser/detail.test.mjs） */
 #modelStatus, #modelHint {
     display: inline;
 }
