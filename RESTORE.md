@@ -385,3 +385,10 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
 - 12/25 首頁載入時跳一下（#213）：`jump_exp/` 放回 `$S/jump_exp`。
   - `node jump_exp/stages.mjs <專案>`：六種寬度，載入 AI 的每一個階段那一行多高、下面的卡片在哪。`node jump_exp/margin.mjs <專案>`：最長的幾句在 320 寬還剩多少空間。
   - 完整回歸的基準 `reg_r22.txt` 改了一行：S10 的狀態從「AI 準備中：下載 AI 檔案…」變成「下載 AI 檔案…」（#213 改的字）。
+- 12/25 保養（#214）：`maint1225/` 放回 `$S/maint1225`（都是合成資料；要 `PLAYWRIGHT_CHROMIUM`）。
+  - `node maint1225/heights.mjs <專案> <寬度,…>`：把主程式擋住，量首頁每一塊「還沒填」和「填好」的高度、位置（第一次、第二次打開）。`lonely.mjs <專案> <寬度,…>`：每一頁落單的字、載入時誰在跳。`lastcard.mjs`：「上次的成績」每一種字會多高。
+  - `node maint1225/soak.mjs <專案> record|sets <幾組>`：同一頁連續錄幾十組、做幾十組，記憶體、元素、監聽有沒有一直長（40 組約 6 分鐘）。
+  - `node maint1225/bigday.mjs <專案>`：錄影那天的量（88 段、54 MB），電腦放慢 4 倍：實測報表、zip 要多久。
+  - `node maint1225/fuzz_storage.mjs <專案> <第幾份> <共幾份>`：每一個存在瀏覽器裡的設定換成壞掉的值，每一頁打不打得開。
+  - `FAKE_NOW=2027-01-01T00:10:00+08:00 NODE_OPTIONS="--import $S/maint1225/shift.mjs" npm test`：假裝今天是別天。
+  - `python3 -I maint1225/links.py <專案>`：頁面和文件裡指到專案裡的連結都在不在（`./`、`/claude-workspace/` 是對的）。`sweep.mjs <專案> <寬x高,…>`：每一頁有沒有左右超出。
