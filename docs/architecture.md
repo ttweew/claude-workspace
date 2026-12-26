@@ -60,6 +60,9 @@ claude-workspace/
 │                       knees.mjs 正對手機看膝蓋內夾：四份公開資料一起考（12/24，見 knees.md）、
 │                       tilt.mjs 手機左右歪幾度：感測器和身體量的對不對得起來（12/24，路線圖 133）、
 │                       coco.mjs 角度準不準：網站的 AI 算的角度和 COCO 的人工標註差幾度（12/26，見 angle-accuracy.md）、
+│                       rehab24.mjs 沒看過的考題：和動作捕捉比次數、角度、深度（REHAB24-6，12/27，見 rehab24.md）、
+│                       rehab26.mjs 三支 iPhone 同時拍的深蹲：從哪個方向拍，數得到、抓得到錯、角度差幾度（REHAB26-ViewAngles，12/27）、
+│                       npy.mjs 讀 Python 存的 .npy 數字檔（不裝套件，rehab26.mjs 用）、
 │                       exam-report.mjs 錄影日的結果 → 書面報告 5.8 節和簡報要填的字（12/26）、
 │                       spoken.mjs 一整組看，網站會不會開口：同一種錯連續兩下才算（12/26，alexgym.mjs、mendeley.mjs 共用）、
 │                       curve.mjs 學習曲線：多找幾個人、同一群人多做幾下，AI 模型各準多少（12/5）、
@@ -169,10 +172,10 @@ claude-workspace/
 | | `calibrate.js` | 個人校正：側身站直不動約 2 秒，記下站直的膝蓋角度和手機傾斜，「站直」門檻和上身前傾的判斷依每個人調整 |
 | | `validate.js` | 驗證實驗 A：記下關節角度、和量角器比較的統計（平均誤差、標準差、±5° 以內的比例）、CSV；照片量角器量的也存在這裡（`source: 'photo'`）。11/22 準確度比賽：每一筆記下哪個模型算的（`model`）、照片量角器另一個模型算的（`other`）；分模型統計（`statsByModel`）、同一張照片兩個模型誰準（`duels`）；CSV 最後多四欄 |
 | | `protractor.js` | 照片量角器的計算（10/22）：三個點的角度（2D，和網站一樣）、AI 找到的三個點、存成驗證實驗 A 的一筆（來源寫「照片」；11/22 起寫上模型、另一個模型的角度） |
-| | `reps.js` | 計算次數（伸直 → 彎下去 → 伸直）、計時（姿勢對時計時），四個動作共用；棒式每一次記下最後一格趴著的時間（`lying`，重播看停止錄製時還在不在撐，11/1）；設了 `front` 的動作（深蹲、弓箭步，12/14 打開）正面拍時改看屁股往下多少（`front-count.js`；屁股回來一大半就算，角度那邊要先看到伸直才開始下一下）：角度那邊是 `angleUpdate`，正面那邊數完一下時這一下有正面的格子（`frontFrames`）、角度那邊沒數就算；結果多了深度計要的 `low`、`hip`、`off`（12/22，不影響計次） |
+| | `reps.js` | 計算次數（伸直 → 彎下去 → 伸直）、計時（姿勢對時計時），四個動作共用；棒式每一次記下最後一格趴著的時間（`lying`，重播看停止錄製時還在不在撐，11/1）；設了 `front` 的動作（深蹲、弓箭步，12/14 打開）正面拍時改看屁股往下多少（`front-count.js`；屁股回來一大半就算，角度那邊要先看到伸直才開始下一下）：角度那邊是 `angleUpdate`，正面那邊數完一下時這一下有正面的格子（`frontFrames`）、角度那邊沒數就算；結果多了深度計要的 `low`、`hip`、`off`（12/22，不影響計次）。12/27 起：`anyView`（弓箭步）側面也看屁股，兩下之間沒有站直到門檻時用屁股結束這一下（`split`，伏地挺身共用）；膝蓋彎了、屁股卻沒有跟著往下的不算（`lifted`，抬腿、拉大腿、踏步） |
 | | `prop.js` | 棒式撐起來了嗎（12/23）：肩膀比手肘高多少（`propHeight`，同一邊的比，再照地板的方向比一次）、門檻 `PROP`（側面、正面）、`PropMeter`（照時間平滑；看不到手肘是 null）。`reps.js` 的 `HoldTimer` 用：趴平在地上不計時、3 秒後這一次結束 |
 | | `press-count.js` | 伏地挺身哪個方向都數（12/22）：看肩膀離手多高。`PRESS`（門檻，怎麼選的在 [mmfit.md](mmfit.md)「任何方向都數」）、`pressPoints`、`onFloor`（手撐在地上：手腕不比腳踝高）、`PressCounter`（撐直的高度看最近 20 秒手撐在地上的格子；`handsStill` 手不動、`stillLow` 肩膀還沒回來）；腳比手靠近手機時手在畫面上比腳高，改看腿平不平（`FLAT`，12/23）|
-| | `pushup.js` | 伏地挺身的計次（12/22）：`PushupCounter` 把手肘的角度（`RepCounter`：深度、錯誤、AI 照舊）和肩膀的高度（`PressCounter`）合起來，同一下只算一次；手肘沒伸直就往下時用肩膀結束這一下（`split`）；看不到手肘時只數次數（`rep.front`）、畫面寫原因（`explain`、`NO_ELBOW`） |
+| | `pushup.js` | 伏地挺身的計次（12/22）：`PushupCounter` 把手肘的角度（`RepCounter`：深度、錯誤、AI 照舊）和肩膀的高度（`PressCounter`）合起來，同一下只算一次；手肘沒伸直就往下時用肩膀結束這一下（`reps.js` 的 `split`）；看不到手肘時只數次數（`rep.front`）、畫面寫原因（`explain`、`NO_ELBOW`） |
 | | `front-count.js` | 正面也數（12/14；12/22 改看屁股自己在畫面上往下多少）：數深蹲、弓箭步。`HIP_RULES`（往下腿長的幾成）、`hipPoints`（一格的屁股、軀幹、肩寬、腿長）、`FrontCounter`（`push` 平滑、`findTall` 找站得最直的那一格、`standing` 是不是站好了、`step` 往下再回來、`moved` 走路和彎腰不算）；`FRONT_INFO`（正面時狀態列的說明）、`FRONT_REP_TEXT`（提示、重播的表寫「只數次數」）、`FRONT_WORKOUTS`。正面數的那一下 `rep.front`：沒有角度、深度，不記錯誤（`tracker.js`），AI 不判（`ai-judge.js` 的 `judgeRep` 回傳 null；每一種錯都沒量到的那一下也不判，12/22）；總結另外記 `front`（`session.js` 的 `frontCount`、`judgedCount`：到位、沒有錯誤的比例只算側面數的），雲端格式第 2 版（`js/cloud/sync.js`）；`facing` 有沒有正對手機（12/24，看膝蓋用）、`frontText` 這一下寫「只數次數」還是「膝蓋沒有內夾」 |
 | | `workouts.js` | 運動模式：自由、深蹲、伏地挺身、棒式、弓箭步各看哪些角度、門檻多少；使用者選的模式；棒式（`PLANK`，12/23）：斜約 45° 以內都計時，YOLO 改看肩、髖、腳踝有沒有一直線；撐起來才算（`prop.js`）、跪姿看肩到膝蓋、面對手機只計時（`faced`，`hold.front`） |
 | | `squat.js` | 深蹲的門檻與次數（用 `reps.js`）；蹲多深看大腿離水平幾度（12/23，`thighLevel`、`SQUAT.PARALLEL`、`levelText`，標準的出處在 [standards.md](standards.md)），數幾下還是看膝蓋 |
@@ -320,7 +323,7 @@ npm test
 |---|---|
 | `tests/skeleton.test.mjs` | 平滑真的變穩、壞掉的數字不會擴散、亂七八糟的輸入不會當掉；3D 座標穩定化更接近真實位置，而且骨頭長度限制比只做平滑更準 |
 | `tests/analysis.test.mjs` | 角度計算、深蹲次數與深度、正面拍不計算、小幅晃動不誤算、入鏡提示（蹲低時腳被擋住不叫人往後退） |
-| `tests/front-count.test.mjs` | 正面也數（12/14，`js/analysis/front-count.js`、`RepCounter` 的 `front`），只用合成的點、合成的人和示範動畫的火柴人：一格量四個數字（看可信度、在畫面裡，不看畫骨架的擋鬼點；腳踝看得到一隻就好）；站直 → 蹲 → 站直算一下（時間、最低的比例）；蹲得不夠、太快、一開始就蹲著的不算；弓箭步最低時看不到腳踝照樣算；坐著休息、踢腿、走來走去不算；**合成的人**（針孔鏡頭，手機放四種高度、每秒 30 和 15 格）從手機旁邊走到定位再做、停在最低 4 秒、每一下往前移，都數得到；角度那邊數了以後要重新站直；火柴人正面蹲 3 下數 3 下；計次加上 front：正面只數次數（沒有角度、深度，提示是說明）、側面照舊、轉身的四種情況都不重複數、沒設 front 照舊不數；12/14 起正面數完的那一格是斜側面、量不到膝蓋、看不出角度也算（這一下有正面的格子就算），整下側面不算 |
+| `tests/front-count.test.mjs` | 正面也數（12/14，`js/analysis/front-count.js`、`RepCounter` 的 `front`），只用合成的點、合成的人和示範動畫的火柴人：一格量四個數字（看可信度、在畫面裡，不看畫骨架的擋鬼點；腳踝看得到一隻就好）；站直 → 蹲 → 站直算一下（時間、最低的比例）；蹲得不夠、太快、一開始就蹲著的不算；弓箭步最低時看不到腳踝照樣算；坐著休息、踢腿、走來走去不算；**合成的人**（針孔鏡頭，手機放四種高度、每秒 30 和 15 格）從手機旁邊走到定位再做、停在最低 1.5～4 秒（軀幹、肩膀和腿一起變短也一樣，12/27）、每一下往前移，都數得到；角度那邊數了以後要重新站直；火柴人正面蹲 3 下數 3 下；計次加上 front：正面只數次數（沒有角度、深度，提示是說明）、側面照舊、轉身的四種情況都不重複數、沒設 front 照舊不數；12/14 起正面數完的那一格是斜側面、量不到膝蓋、看不出角度也算（這一下有正面的格子就算），整下側面不算 |
 | `tests/plank.test.mjs`（用 `tests/person.mjs`） | 棒式的計時（12/23）：撐著、趴平（手放三種地方）分得出來；撐完趴下來時間要停；跪姿也計時、塌腰照樣抓得到；面對手機只計時，成績單、總結、建議、語音、雲端、CSV 都寫「只計時」；坐著彎腰不算 |
 | `tests/press-count.test.mjs` | 伏地挺身哪個方向都數（12/22，`js/analysis/press-count.js`、`pushup.js`），只用示範動畫的火柴人和合成的點：肩膀離手多高、手有沒有撐在地上；正面、斜前面每一下都數到、只有次數、說明不會一直閃；側面手肘每下都伸直時和只看手肘的一模一樣；手肘沒伸直就接著做也分得開、有深度、休息不算進下一下；手肘在最低點亂跳不會算成兩下；最低時看不到手肘只數次數；站著蹲、舉手、手離地、撐著不動、只點一下都不算；剛按開始時離手機很近、AI 暫時找不到人、每秒 10 格、做到一半轉身；還沒趴下時說怎麼開始；深度計跟著肩膀；重來、鏡頭中斷；整次運動的總結和紀錄 |
 | `tests/flow.test.mjs`（用 `tests/person.mjs`） | 照真的用法走一遍（12/23，[phone-placement.md](phone-placement.md)）：模擬的人（3D 骨架＋手機鏡頭）在手機旁邊按開始 → 走到定位 → 做 → 走回來，手機放地上、椅子上、桌上、櫃子上，站 2.5～4 公尺，正側面、斜著、面對手機：四個動作的次數（秒數）對、做對的不報錯、故意做錯的每一下都抓得到、停在最低點照樣數；同一個方向量到的比值不受手機高低影響；走路時骨架不會不見、不算次數 |
@@ -372,6 +375,8 @@ npm test
 | `tests/zenodo-squat.test.mjs` | 公開資料集 Zenodo 深蹲的工具（12/8，`tools/zenodo-squat.mjs`），只用示範動畫的火柴人做成資料集的 CSV：欄位、數字、Frame 連號、範圍都要對（空的格子、Infinity、NaN、十六進位、`constructor` 這種欄位名字都不讀），Windows 換行、BOM 照樣讀；前後補 1.5 秒站直、時間照每秒幾格；側面拍的數到 1 下、做對沒報錯，轉向正面的照設計不計算（看屁股的高度兩個都數到 1 下，12/9）；檔名、資料夾不認得的跳過；報告的每一段（只比剛好數到 1 下的、角度四捨五入、只寫代號；正面也數的試算：剛好 1 下、0 下、2 下以上、量不到分開數）；命令列的參數檢查 |
 | `tests/mmfit.test.mjs` | 公開資料集 MM-Fit 的工具（12/9，`tools/mmfit.mjs`），只用火柴人和手寫的標註：標註每一行要 4 個欄位、數字、10 種動作之一（`constructor` 這種名字、小數、負數、超過 500 行都不讀）；跪姿看膝蓋中位數；拍攝角度取看得到人的格子裡最多的那種、看不到手肘是兩邊都算不出來；錄製檔用網站的算法算（不是伏地挺身、壞掉的、沒記畫面大小的不算）；試算伸直的門檻算完一定改回來（出錯也一樣）；手臂最多伸到 142° 的火柴人，網站現在一下都不數、門檻放到 140° 以下就數得到；每一組對到模型 A、B 的錄製檔；報告的每一段；命令列的參數檢查；深蹲、弓箭步（12/9 第二輪：照動作找錄製檔、別的動作的檔案不看、看不到膝蓋的比例、段落照順序編號、一下都沒數到不列空表格、YOLO 判斷不了要看腳的錯寫出來；正面也數的試算把選門檻用的 w00～w08 和沒看過的段分開列） |
 | `tests/hip-count.test.mjs` | 正面也數的試算（12/9，`tools/hip-count.mjs`），只用手寫的高度、手做的點：屁股、腳踝四個點都要看得清楚（可信度 0.65）；站直當 1，低於門檻算蹲下、回到門檻以上算一下（兩個門檻中間不算）；一格亂跳不算一下、也不會拉高站直的高度（第 95 百分位）；量得到的格子少於 1 秒、站直的高度不是正的不數；弓箭步的門檻比深蹲高 |
+| `tests/front-shallow.test.mjs`、`tests/lunge-count.test.mjs`、`tests/lifted.test.mjs`（用 `tests/person.mjs`） | 12/27 從沒看過的考題找到的（[rehab24.md](rehab24.md)），電腦做的 3D 人照手機四種擺法拍：面對手機蹲到膝蓋 110° 也數得到，彎腰撿東西、走一步不算，蹲淺的不說膝蓋內夾；弓箭步兩下之間沒有站直、遠的那隻腳讀成直的，每一下都數得到、時間不重疊；側面拍把腳往後拉、踏步不算深蹲也不算弓箭步，真的蹲（膝蓋 125°～60°）都算 |
+| `tests/rehab24.test.mjs`、`tests/rehab26.test.mjs`、`tests/npy.test.mjs` | 沒看過的考題的工具（12/27），只用假標註和電腦做的人：分組、數到的那一下算在哪一段、動作捕捉的點換成同一種角度、差幾度的範圍照人重抽、深度分級；三支手機的方向、骨架檔是像素還是比例都讀得對、和正側面比、3D 的膝蓋；讀 .npy 檔 |
 | `tests/coco.test.mjs` | 角度準不準的工具（12/26，`tools/coco.mjs`），只用自己做的假標註：挑誰、AI 找到旁邊的人不算、左右腳認反看得出來、對到同一條腿才比、大腿用網站自己的算法；總表、報告素材、研究成果頁上的數字和 `angle-accuracy.md` 一樣 |
 | `tests/alexgym.test.mjs` | 公開資料集 ALEX-GYM-1 的工具（12/9，`tools/alexgym.mjs`、`tools/xlsx.mjs`），有網站重算的骨架就用它、看不清楚的點照可信度略過（12/23）；只用火柴人和自己做的 Excel 檔：Excel 的共用字串（分段的文字接起來）、行內字串、數字、跳過的格子、AA 欄、XML 跳脫字；被改過的整份不讀（不是 zip、沒有工作表、文字編號不對、格子位置不對、壓縮炸彈）；骨架檔每一下的形狀、數字都檢查，全部是 0 的格子是沒偵測到人；16 格補成每秒 30 格（前面站直、直線補、最後回到站直，中間缺太多格的當作沒看到人）；評分表對到每一下（腳跟往上移 30% 的那一下才報腳跟離地；列數不一樣、缺欄、讀不到都說原因）；報告的每一段（現在的腳跟門檻和規則一樣）；命令列的參數檢查；一整組看網站會不會開口（12/26，`tools/spoken.mjs`）：連續兩下才算，一半以上沒做到的影片才算做錯的 |
 | `tests/mendeley.test.mjs` | 公開資料集 Mendeley 的工具（12/10，`tools/mendeley.mjs`），只用火柴人和手寫的結果：檔名照資料集的固定格式（`constructor`、`../` 這種不認得）；資料集自己放錯的 13 支不用、本人的那一支留著（12/23）；錄製檔用網站的算法算、錄了幾秒；只算要的檔；三支手機和正面的長度差 3 秒還比、多一點就不比；同一段側面影片的參考答案要 B 找到人 80% 以上；站直的門檻暫時換掉，算完（出錯也一樣）一定改回來，不合理的門檻不收；報告的每一段；命令列會跑站直的門檻試算 |
@@ -397,7 +402,7 @@ npm test
 | `tests/score-card.test.mjs` | 成績單（12/22）：每一下的記號、圓環的格子、目標、三格數字、和以前比、第幾組、時間怎麼寫；被改過的紀錄當作沒有 |
 | `tests/depth-gauge.test.mjs` | 深度計（12/22）：圈和字跟著角度走、到位才變綠、棒式照目標、正面看屁股的高度；計次的結果和沒有深度計時一樣 |
 | `tests/placing.test.mjs` | 教人擺手機（12/22）：本來就站好的不出現、一步一步的順序、6 秒照他的、趴著的動作、手機斜了；手機的角度直拿橫拿都對；感測器要不要先問 |
-| `tests/results.test.mjs` | 研究成果頁（12/22）：長條、百分比和旁邊的幾分之幾一樣、最上面的合計是下面每一列加起來的、每個數字在 `docs/public-data.md` 都找得到、深度的圖沒有超出刻度、「動作標準」寫的門檻和程式一樣而且每個都有出處（[standards.md](standards.md)）、目錄沒有漏、外面的連結和授權；公開資料的報告照網站現在的模型寫 AI 用什麼訓練；慢的手機那一列、期末報告素材的數字和出處一樣（12/23） |
+| `tests/results.test.mjs` | 研究成果頁（12/22）：長條、百分比和旁邊的幾分之幾一樣、最上面的合計是下面每一列加起來的、每個數字在 `docs/public-data.md` 都找得到、深度的圖沒有超出刻度、「動作標準」寫的門檻和程式一樣而且每個都有出處（[standards.md](standards.md)）、目錄沒有漏、外面的連結和授權；公開資料的報告照網站現在的模型寫 AI 用什麼訓練；慢的手機那一列、期末報告素材的數字和出處一樣（12/23）；沒看過的考題寫的是第一次考的成績，不是改了以後的（12/27） |
 | `tests/squat-depth.test.mjs` | 深蹲蹲多深的試算（12/22，`tools/squat-depth.mjs`）：四分之一、中位數、四分之三和 ALEX-GYM-1 的報告同一種算法，門檻「以下」含剛好等於，讀不到資料不當掉 |
 | `tests/empty-set.test.mjs` | 一下都沒數到（12/22）：照順序找第一個卡住的地方、寫的門檻和計次的一樣、太短不說、切到別的 App 的時間不算 |
 | `tests/set-check.test.mjs` | 實測的一組要不要重錄（12/23）：拍得好、趴下準備的幾秒、不到兩成都不說；看不到人、拍不到腳、正面各說多少；按錯馬上停不說 |
@@ -528,7 +533,7 @@ BROWSER=webkit npm run test:browser
 | 換 YOLO 的模型檔（例如自己訓練的） | `tools/export-yolo.py` 轉檔，放進 `models/yolo/`；`js/config.js` 的 `YOLO_FILES`（檔名、大小）、`sw.js` 的 `AI_SHA256`、`models/yolo/README.md` 的表 |
 | 自己訓練有腳跟、腳尖的 YOLO | 照 [yolo-training.md](yolo-training.md)：`tools/yolo-dataset.py`（影片＋MediaPipe 的錄製檔 → 訓練資料）、`tools/yolo-train.py`（訓練、轉檔）；放進網站時 `js/ai/models.js` 那一筆寫 `feet: true`、`kpts: 21`，首頁選單是 `js/ai/model-choice.js` 的 `MODEL_CHOICES`、`js/pages/main.js` 的 `MODEL_TEXT`、`MODEL_GROUPS` |
 | 換成另一個模型時門檻要改多少 | 模型對照頁下載兩份錄製檔，`node tools/calibrate-models.mjs A.json B.json`（[yolo-training.md](yolo-training.md) 第 5 步）；門檻在 `js/analysis/` 的設定 |
-| 五份公開資料全部重算（改了計次、判斷錯誤的規則以後） | 照 [public-data.md](public-data.md)「怎麼重算」，約 1 分半；總表和研究成果頁一起改，`tests/results.test.mjs` 會核對兩邊一樣 |
+| 五份公開資料全部重算（改了計次、判斷錯誤的規則以後） | 照 [public-data.md](public-data.md)「怎麼重算」，約 1 分半；REHAB 兩份也重算（[rehab24.md](rehab24.md)，不能再當沒看過的考題，只看有沒有變差）；總表和研究成果頁一起改，`tests/results.test.mjs` 會核對兩邊一樣 |
 | 用公開資料集（EC3D）算網站在真人身上準不準 | 照 [ec3d.md](ec3d.md)：`tools/ec3d-export.py`（作者的 pickle → JSON）、`node tools/ec3d.mjs datasets/ec3d/ec3d.json`（報告）；標籤怎麼對到網站的說法在 `tools/ec3d-convert.mjs` 的 `LABELS` |
 | 改膝蓋內夾的門檻，或重考一次 | `js/analysis/form.js` 的 `CAVE`、`js/analysis/front-count.js` 的 `FACING`；`node tools/knees.mjs datasets`（四份資料約 25 秒，[knees.md](knees.md)），總表和研究成果頁一起改 |
 | 1/1～1/8 錄完，把結果填進書面報告、簡報 | 大家的 zip 和評分檔放同一個資料夾（不要放進 repo），`node tools/exam-report.mjs <資料夾> --out 結果.md`：印出報告 5.8 節每一張表、素材的表 5～7、簡報那一頁要填的字，照著貼就好 |
@@ -537,6 +542,7 @@ BROWSER=webkit npm run test:browser
 | 用影片＋標註（MM-Fit）算網站的伏地挺身、深蹲、弓箭步數得準不準、門檻改了會怎樣 | 照 [mmfit.md](mmfit.md)：剪出每一組 → 模型對照頁算兩個模型的錄製檔 → `node tools/mmfit.mjs 標註資料夾 錄製檔資料夾 [--exercise squats]`；要試的伸直門檻在 `tools/mmfit.mjs` 的 `UP_TRIALS` |
 | 試算正面也數（看屁股的高度） | 門檻在 `tools/hip-count.mjs` 的 `HIP_RULES`（12/9 用 MM-Fit w00～w08 選的；網站 12/22 起改看屁股往下多少，數字一樣）；試算（整組算完才數）是 `tools/hip-count.mjs` 的 `hipHeights`、`hipCount`，MM-Fit、Zenodo 的報告都會算一次；網站邊做邊數是 `FrontCounter`，`RepCounter` 設了 `front` 才會用（12/14 打開） |
 | 改伏地挺身哪個方向都數的門檻 | `js/analysis/press-count.js` 的 `PRESS`。改了要用 MM-Fit 的 65 組、休息的片段、Mendeley 重算（`tools/mmfit.mjs`、`tools/mendeley.mjs`；休息的片段在 `test-tools` 分支的 `rest_run/`、`push_exp/`），網站自己的示範動作也要數得到（`tests/press-count.test.mjs`） |
+| 沒看過的考題（和動作捕捉比、三支手機同時拍）再考一次 | 照 [rehab24.md](rehab24.md)「怎麼重跑」。兩份都只准非營利使用：不要拿來訓練，不要放畫面。看過成績以後再改的，要寫清楚 |
 | 量網站算的角度和人工標的差幾度（COCO） | 照 [angle-accuracy.md](angle-accuracy.md)「怎麼重跑」；挑誰、不算誰寫在 `tools/coco.mjs` |
 | 用有教練評分的骨架（ALEX-GYM-1）比網站的規則、試算門檻 | 照 [alexgym.md](alexgym.md)：`node tools/alexgym.mjs datasets/alexgym`；評分表的哪一欄對網站的哪條規則在 `tools/alexgym.mjs` 的 `EXERCISES`，腳跟門檻的試算在 `HEEL_TRIALS`、到位門檻在 `DEPTH_TRIALS`；別的 Excel 檔用 `tools/xlsx.mjs` 的 `readXlsx` |
 | 用三支手機同時拍的影片（Mendeley）比拍攝角度、試算深蹲站直的門檻 | 照 [mendeley.md](mendeley.md)：模型對照頁算兩個模型的錄製檔 → `node tools/mendeley.mjs datasets/mendeley/rec`；和正面比的長度差在 `MAX_LENGTH_GAP_S`、參考答案在 `REF_SIDE`、`REF_MIN_FOUND`，站直的門檻試算在 `STAND_TRIALS` |
@@ -580,3 +586,5 @@ GitHub Actions（12/25）：GitHub 9/23 起拿掉了 Node.js 20，`actions/check
 4. 新版先比過再換（工具在暫存區的 `audit1110/tools/`，也備份在 `test-tools` 分支）：MediaPipe 用 `mp_compare.mjs` 拿同一批畫面比新舊版本的骨架座標、角度、速度；Firebase 把網站複本的 `FIREBASE_VERSION` 改成新版，用新版的 npm 套件在本機模擬器跑雲端同步檢查（`fbcheck/cloud.py`）和 `ai_sdk_check.mjs`（AI 教練用真的 Firebase AI 程式，Google 的伺服器換成假的）。
 
 換 MediaPipe 版本見上面第六節；換 Firebase 版本改 `js/cloud/config.js` 的 `FIREBASE_VERSION`，再跑 `npm run test:rules` 和 `npm run test:live`；換 firebase-tools 改 `.github/workflows/test.yml`（兩個地方）和 `CLAUDE.md`。
+
+GitHub 上安裝這些工具時，只用 `npm_config_before`（`.github/workflows/test.yml`）那一天以前發布的版本（12/27）：它們用到的幾百個小套件沒有寫死版本，12/27 抓到 2 分鐘前才發布、還下載不到的一個，測試一項都沒跑就失敗；剛發布的版本也比較危險。換新版時把日期往後移，至少留一個星期。

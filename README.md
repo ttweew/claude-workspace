@@ -22,10 +22,12 @@
 
 | | 結果 |
 |---|---|
-| 側面拍，剛好數到一下 | 99.5%（663／666 段） |
-| 連續做約 10 下，整組次數全對 | 97.9%（187／191 組） |
+| 側面拍，剛好數到一下 | 99.7%（664／666 段） |
+| 連續做約 10 下，整組次數全對 | 98.4%（188／191 組） |
 | 做對的，沒有被說做錯 | 90.2%（788／874 下） |
 | 做錯的，網站抓得到 | 73.7%（123／167 下） |
+
+12/27 又找了兩份**從來沒看過**的資料考。和動作捕捉比：側面拍的深蹲 98 下全部數對，大腿的角度一半差在 3.1° 以內；弓箭步比較弱，88 下數到 67 下，找到原因改了以後 82 下（[docs/rehab24.md](docs/rehab24.md)）。
 
 怎麼算的、哪裡還不夠好，寫在[研究成果](https://ttweew.github.io/claude-workspace/results.html)頁和 [docs/public-data.md](docs/public-data.md)。這是看動作，不是醫療診斷。
 
@@ -44,7 +46,7 @@
 | 程式怎麼組成、怎麼測試、想改什麼要改哪裡 | [docs/architecture.md](docs/architecture.md)（第一次看程式先讀這份） |
 | 在自己的電腦上跑、測試用的網址、支援哪些手機、離線怎麼做 | [docs/developer-notes.md](docs/developer-notes.md) |
 | 動作標準照哪些論文 | [docs/standards.md](docs/standards.md)、[docs/coach-notes.md](docs/coach-notes.md)（50 部教練影片） |
-| 每一份公開資料怎麼考、結果 | [EC3D](docs/ec3d.md)、[ALEX-GYM-1](docs/alexgym.md)、[Mendeley](docs/mendeley.md)、[MM-Fit](docs/mmfit.md)、[Zenodo](docs/zenodo-squat.md)、[膝蓋內夾](docs/knees.md)、[角度準不準](docs/angle-accuracy.md)、[AI 評分](docs/score.md)、[自動認動作](docs/activity.md) |
+| 每一份公開資料怎麼考、結果 | [EC3D](docs/ec3d.md)、[ALEX-GYM-1](docs/alexgym.md)、[Mendeley](docs/mendeley.md)、[MM-Fit](docs/mmfit.md)、[Zenodo](docs/zenodo-squat.md)、[膝蓋內夾](docs/knees.md)、[角度準不準](docs/angle-accuracy.md)、[沒看過的考題](docs/rehab24.md)、[AI 評分](docs/score.md)、[自動認動作](docs/activity.md) |
 | 用真人資料訓練 AI、自己訓練 YOLO | [docs/real-mix.md](docs/real-mix.md)、[docs/yolo-training.md](docs/yolo-training.md) |
 | 手機放哪裡、站多遠 | [docs/phone-placement.md](docs/phone-placement.md) |
 | 錄製檔的格式、驗證實驗 | [docs/data-format.md](docs/data-format.md) |
