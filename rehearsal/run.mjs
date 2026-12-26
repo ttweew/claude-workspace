@@ -1,0 +1,14 @@
+import { readdirSync, writeFileSync } from 'node:fs';
+const W = '/tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad/wt_safari', O = W + '/../rehearsal';
+const { launch, serve } = await import(W + '/tests/browser/harness.mjs');
+const b = await launch(), site = await serve(), page = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage(), errs = [];
+page.on('pageerror', e => errs.push(String(e)));
+await page.goto(site.base + 'report.html');
+const files = readdirSync(O + '/files').map(f => O + '/files/' + f), t0 = Date.now();
+await page.setInputFiles('#fileInput', files);
+await page.waitForFunction(() => /^已分析/.test(document.getElementById('loadStatus').textContent), null, { timeout: 100000 });
+const secs = ((Date.now() - t0) / 1000).toFixed(1);
+const txt = await page.evaluate(() => { const T = id => { const e = document.getElementById(id); return e && !e.hidden ? e.innerText.replace(/\n{2,}/g, '\n') : '（沒有）'; }; return { status: T('loadStatus'), sum: T('reportSummary'), missing: T('missingBox'), trial: T('trialCard'), expert: T('expertCard'), place: T('placeCard'), metrics: T('metricsCard').slice(0, 1200), ai: T('aiDataSummary') }; });
+console.log('讀 ' + files.length + ' 個檔案花 ' + secs + ' 秒', errs); for (const [k, v] of Object.entries(txt)) console.log('\n=== ' + k + '\n' + v);
+for (const id of ['trialCard', 'expertCard', 'placeCard']) await (await page.$('#' + id)).screenshot({ path: O + '/' + id + '.png' });
+await b.close(); await site.close();

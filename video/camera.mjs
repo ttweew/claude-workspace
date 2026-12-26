@@ -1,0 +1,25 @@
+// 假鏡頭：客廳的牆、地板、瑜珈墊，和一個跟著骨架動的人（從 report_shots/shots.mjs 拿來的）
+export const CAMERA = frames => `(() => { const F = ${JSON.stringify(frames.map(f => f.map(p => [p[0], p[1]])))}; let idx = 0;
+  new BroadcastChannel('fake-idx').onmessage = e => { idx = e.data; };
+  const cam = async () => { const c = document.createElement('canvas'); c.width = 720; c.height = 1280; const g = c.getContext('2d');
+    const draw = () => { const f = F[Math.max(0, Math.min(idx, F.length - 1))]; const X = k => f[k][0] * 720, Y = k => f[k][1] * 1280;
+      const wall = g.createLinearGradient(0, 0, 0, 1000); wall.addColorStop(0, '#c9d3da'); wall.addColorStop(1, '#dfe5e8'); g.fillStyle = wall; g.fillRect(0, 0, 720, 1280);
+      const foot = Math.max(...[29, 30, 31, 32].map(Y)); const F0 = window.__floor = window.__floor || foot;
+      const floor = g.createLinearGradient(0, F0 - 70, 0, 1280); floor.addColorStop(0, '#b79f86'); floor.addColorStop(1, '#9c856d'); g.fillStyle = floor; g.fillRect(0, F0 - 70, 720, 1280);
+      g.fillStyle = '#f2f4f5'; g.fillRect(0, F0 - 82, 720, 12);
+      g.fillStyle = '#5f7f86'; g.beginPath(); g.ellipse((X(27) + X(28)) / 2, F0 + 8, 300, 26, 0, 0, 7); g.fill();
+      const limb = (a, b, w, col, w2) => { g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = w; g.beginPath(); g.moveTo(X(a), Y(a)); g.lineTo(X(b), Y(b)); g.stroke(); };
+      const mid = (a, b) => [(X(a) + X(b)) / 2, (Y(a) + Y(b)) / 2];
+      const far = { skin: '#c79a7c', cloth: '#27405f', shoe: '#3b3f45', top: '#c8553d' }, near = { skin: '#dcae8f', cloth: '#31507a', shoe: '#4a4f57', top: '#dd6a4f' };
+      const side = (s, c) => { limb(11 + s, 13 + s, 40, c.top); limb(13 + s, 15 + s, 30, c.skin); };
+      const leg = (s, c) => { limb(23 + s, 25 + s, 66, c.cloth); limb(25 + s, 27 + s, 50, c.cloth); limb(29 + s, 31 + s, 28, c.shoe); limb(27 + s, 29 + s, 28, c.shoe); };
+      leg(1, far); side(1, far);
+      const sh = mid(11, 12), hp = mid(23, 24); g.strokeStyle = near.top; g.lineCap = 'round'; g.lineWidth = 96; g.beginPath(); g.moveTo(sh[0] + (hp[0] - sh[0]) * .12, sh[1] + (hp[1] - sh[1]) * .12); g.lineTo(sh[0] + (hp[0] - sh[0]) * .9, sh[1] + (hp[1] - sh[1]) * .9); g.stroke();
+      leg(0, near);
+      const hd = mid(7, 8), nx = X(0) - hd[0], ny = Y(0) - hd[1], r = Math.max(46, Math.hypot(nx, ny) * 1.15);
+      g.strokeStyle = near.skin; g.lineWidth = 40; g.beginPath(); g.moveTo(sh[0], sh[1]); g.lineTo(hd[0], hd[1]); g.stroke();
+      g.fillStyle = near.skin; g.beginPath(); g.arc(hd[0] + nx * .25, hd[1] + ny * .25, r, 0, 7); g.fill();
+      g.fillStyle = '#3a2f2a'; g.beginPath(); g.arc(hd[0] - nx * .12, hd[1] - r * .3, r * .98, Math.PI * .85, Math.PI * 2.02); g.fill();
+      side(0, near); };
+    draw(); setInterval(draw, 33); return c.captureStream(30); };
+  Object.defineProperty(MediaDevices.prototype, 'getUserMedia', { configurable: true, writable: false, value: cam }); })();`;

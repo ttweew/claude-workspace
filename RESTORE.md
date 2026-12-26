@@ -397,3 +397,13 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - `node flake_exp/pace_slow.mjs <專案> 1,6,12`：弓箭步那個測試在慢幾倍時，每秒幾格、每一下量到幾秒。
   - `node flake_exp/fast_sim.mjs <專案> lunge,squat`：模擬的人 0.2～0.7 秒下去，每秒 6～30 格，量到幾秒、說太快的比例。
   - `node flake_exp/fast_real.mjs <專案> <輸出> <第幾份/共幾份>` → `fr30_show.mjs`、`std_nums.mjs <輸出…>`：真人的「下去太快」新舊算法各報幾下（`docs/standards.md` 的數字）。`curve.mjs`：兩種算法差很多的那幾下，角度的曲線長什麼樣子。
+- 12/26 Safari 的核心（#218）：`webkit/` 放回 `$S/webkit`。這個環境裝不了 WebKit 要的系統套件，所以用微軟官方的 Playwright 映像檔，解開來用 chroot 跑。
+  - `bash webkit/setup.sh 1.66.0`：下載、核對、解開、裝好 Playwright，約 2 分鐘、2.5 GB（要能連 mcr.microsoft.com 和 registry.npmjs.org）。版本照專案 `.github/workflows/test.yml` 的 `safari-part`。解開的 `root/` 不放進備份。
+  - `webkit/run.sh webkit <專案> --test tests/browser/<哪一個>`：跑一個檔；`webkit/all.sh webkit <專案> <名字>`：全部，分三組同時跑（約 15 分鐘），結果在 `webkit/out/`；`python3 -I webkit/fails.py <輸出檔…>`：只列沒過的。`WK=<別的資料夾>`：換另一版。
+  - `webkit/crash_loop.sh <專案> <第幾個> <幾次> <測試檔>`：同一個測試一直重跑，找瀏覽器自己當掉的；先執行 `echo /tmp/core.%e.%p.%s > /proc/sys/kernel/core_pattern`，當掉的現場會留在 `root/tmp/`，用 gdb 看。
+  - `webkit/look/shots.mjs`：每一頁在兩種核心各截一張、左右並排。`webkit/sim_*.mjs`：不開瀏覽器，用模擬的格子看「電腦慢、停住」會不會少數一下。
+- 12/26 錄影日的彩排（#219）：`rehearsal/` 放回 `$S/rehearsal`。`node rehearsal/make.mjs`（合成的 8 個人、144 組＋3 份評分檔）→ `node rehearsal/run.mjs`（真的頁面讀進去，和 `tools/exam-report.mjs` 算的對一遍；專案的資料夾寫死在第二行，先改）。
+- 12/26 想抓到更多的錯（#219，試過、不改）：`acc_exp/` 放回 `$S/acc_exp`：規則和 AI 一起判（`pool.mjs` → `combo.py`）、門檻放低（`mm_sag.mjs`、`mm_knee.mjs`）、看照片（`look.py`）。真人資料要另外下載。
+- 12/26 示範影片（54 秒）：`video/` 放回 `$S/video`。`node video/record.mjs <專案> video/rec1`（把網站走一遍，錄手機畫面；成績單以後的動作寫在 `after.mjs`）→ `node video/compose.mjs video/rec1 <輸出.mp4>`（右邊加說明，用 ffmpeg 接起來；說明的字在 `scenes.mjs`）。鏡頭裡是電腦畫的人，沒有真人。
+- 12/26 核對數字：`python3 -I cross/check.py`：報告初稿、問答、簡報裡的每一個分數和百分比，在專案的文件裡找不找得到。`deck_final/render.mjs <頁面名字…>`：簡報每一頁在本機截圖。
+- `proof_exp/updatepr.sh <編號> <資料夾>`：開著的 PR 換成新的內容（還是一個 commit）。`fb_help/key.mjs`：問 Firebase 的金鑰是不是只有我們的網站能用（只讀）。
