@@ -21,18 +21,8 @@ test.after(async () => {
 
 // 直拿的假鏡頭；記下畫面上出現過的字
 async function phone(list) {
-    const { context, page } = await open(browser, list, { width: 390, height: 844, mobile: true });
+    const { context, page } = await open(browser, list, { width: 390, height: 844, mobile: true, tall: true });
     await context.addInitScript(() => {
-        navigator.mediaDevices.getUserMedia = async () => {
-            const c = document.createElement('canvas');
-            [c.width, c.height] = [480, 640];
-            const g = c.getContext('2d');
-            let n = 0;
-            const draw = () => { g.fillStyle = '#5a88b8'; g.fillRect(0, 0, 480, 640); g.fillStyle = '#e8eef5'; g.fillRect(150 + (n++ % 20), 90, 160, 460); };
-            draw();
-            setInterval(draw, 33);
-            return c.captureStream(30);
-        };
         const seen = window.__seen = { banner: [], red: [], gone: 0 };
         document.addEventListener('DOMContentLoaded', () => {
             const watch = (box, text, list) => {

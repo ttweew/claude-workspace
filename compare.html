@@ -137,7 +137,8 @@
             </div>
             <p class="note">錄製檔可以拿到<a href="replay.html">重播分析</a>打開，看每一格的細節。</p>
         </section>
-        <video id="video" muted playsinline preload="auto" hidden></video>
+        <!-- 不能用 hidden（12/26）：Safari 對藏起來的影片不換畫面，每一格都拿到第一格；改成透明的 1 個點（css/compare.css） -->
+        <video id="video" muted playsinline preload="auto" aria-hidden="true"></video>
     </main>
 
     <script type="module" src="js/pages/compare.js"></script>

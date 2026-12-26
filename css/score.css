@@ -1006,12 +1006,15 @@
     gap: 16px;
     padding: 8px 20px 20px;
 }
-/* 圖還沒畫好時先留一樣大的位置，畫好了不會跳 */
+/* 圖還沒畫好時先留一樣大的位置，畫好了不會跳。圖是 4：5
+   寬和高都寫出來，不用 aspect-ratio（12/26）：手機橫拿時這一格的寬要讓左邊那一欄照著排，Safari 不會先照比例算，
+   左邊佔掉整個視窗，右邊的按鈕剩 0，跑到視窗外面 */
 .ss-art {
     justify-self: center;
+    width: min(320px, 38.4vh);
+    width: min(320px, 38.4dvh);
     height: min(400px, 48vh);
     height: min(400px, 48dvh);
-    aspect-ratio: 4 / 5;
     border-radius: 12px;
     background: #EDEBE6;
     overflow: hidden;
@@ -1077,7 +1080,12 @@
 @media (max-height: 560px) and (orientation: landscape) {
     #shareDialog { width: min(620px, calc(100% - 32px)); }
     .ss-body { grid-template-columns: auto 1fr; align-items: center; }
-    .ss-art { height: min(400px, calc(100vh - 116px)); height: min(400px, calc(100dvh - 116px)); }
+    .ss-art {
+        width: min(320px, calc(80vh - 92.8px));
+        width: min(320px, calc(80dvh - 92.8px));
+        height: min(400px, calc(100vh - 116px));
+        height: min(400px, calc(100dvh - 116px));
+    }
 }
 
 /* ---------- 動作體檢的結果（12/24，js/ui/check-card.js） ---------- */

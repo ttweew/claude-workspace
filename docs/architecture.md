@@ -339,6 +339,7 @@ npm test
 | `tests/ratings.test.mjs` | 專家評分（12/24）：看檔名是誰的、順序、被改過的評分檔不收；漏按、多按、網站漏數時對得起來；kappa 和教科書的例子一樣；從錄製檔和三份評分檔算到結論 |
 | `tests/report.test.mjs` | 實測報表：每一組的次數、抓到、誤報；重錄以最後一次為準；整體統計；CSV 防公式、加引號；讀 zip（壓縮、不壓縮、中文名、壞掉的跳過）；一個實測檔重算（合成資料）；四個指標（11/25）：10/20 的四格算出和 11/18 手算一樣的 87.5%、98%、92%、92.5%，分母 0 寫「—」，每個動作一列＋合計、棒式以組計、重錄不算，YOLO 判斷不了的組另外列，模型名字被改過當作 MediaPipe，研究成果頁的數字和四格對得上；三個大數字、YOLO 判斷不了的組不寫成沒抓到（12/23） |
 | `tests/protractor.test.mjs` | 照片量角器：三個點的角度（直角、一直線、重疊、縮放不變）；AI 的點算出來和網站的角度一樣；看不清楚的點不用；存進驗證實驗 A 的清單（來源、統計、CSV 最後一欄）；被改過的來源；記下的一筆寫上模型、另一個模型的角度（11/22） |
+| `tests/plain-error.test.mjs` | 檔案下載失敗時，三家瀏覽器的英文錯誤都換成同一句中文；網站自己寫的說明照原來的（12/26） |
 | `tests/library.test.mjs` | 錄影：暫停中不錄、已錄時間和錄製上限不算暫停、暫停的地方時間空一段（`meta.pauses`）；錄製檔清單被改過的項目整理掉；zip 的檔名、大小、CRC、解壓縮後一樣 |
 | `tests/ui.test.mjs` | 大字儀表板：前鏡頭左側那組在畫面左邊、後鏡頭對調；看不到顯示「—」；被擋住的那一側變淡，門檻附近不會一直閃；用 YOLO 時照靠近鏡頭的那一側（11/22）。提示音：還沒走進畫面不響、離開 1 秒後響且最多提醒 3 次、站位提示換來換去至少隔 2 秒、腳被擋住不響。每秒格數：鏡頭兩次叫醒之間送來幾格都算到。示範動畫：最低點的角度符合重點字、骨頭長度不變、不會穿過地面；點畫面的位置換回鏡頭畫面的座標（11/22） |
 | `tests/design.test.mjs` | 設計標準（12/22，[design-plan.md](design-plan.md)「第二輪」）：樣式表的字級、圓角、動畫時間、曲線只用固定的幾種；滑鼠效果都限定有滑鼠的裝置；綠色、紅色只用在有意思的地方；按鈕按下去有反應；每一頁都有「跳到主要內容」、分享預覽；數字和單位不拆開 |
@@ -434,6 +435,19 @@ npx playwright install chromium
 npm run test:browser
 ```
 
+同一套測試也在 **Safari 的核心**（WebKit，iPhone 上每一個瀏覽器用的都是它）跑（12/26）：
+
+```
+npm install --no-save playwright@1.66.0 axe-core@4.14.0
+npx playwright install --with-deps webkit
+BROWSER=webkit npm run test:browser
+```
+
+- 不是真的 iPhone：版面、存檔、影片、離線、程式的寫法考得到；真的鏡頭、講話、震動、權限的視窗，還是要拿 iPhone 試。
+- 和 Chromium 不一樣的地方都寫在 `harness.mjs`：假鏡頭改播一段影片（`fixtures/camera.webm`，5 分鐘；手機直拿的測試加 `open` 的 `tall`，改播 `camera-tall.webm`；Linux 上的 WebKit 畫布變成的鏡頭沒有畫面）、假的 AI 每格忙 2 毫秒（Safari 的碼表只準到 1 毫秒）、平常不裝離線功能（Service Worker 自己抓的檔案攔不到），要斷網的測試（`open` 的 `offline`）改成真的把本機的網站關掉（`cutNetwork`）。
+- 版本和 Chromium 分開，**不要換回 1.63**：它的 WebKit 在 Linux 上會自己當掉（畫圖用的 Skia 出錯，測試只寫「page, context or browser has been closed」）、放影片時會整個卡死。把影片一格一格截圖交給背景執行緒畫，四個一起跑 5 分鐘：1.63 當掉 3 次、卡死 1 次，1.66 都是 0 次。iPhone 不用 Skia 畫，和網站沒有關係。再遇到時，記錄裡會印「瀏覽器自己當掉了」。
+- 改網頁裡瀏覽器給的東西要改在原型上（`MediaDevices.prototype.getUserMedia = …`）：直接改 `navigator.mediaDevices`，WebKit 沒人用時會收掉、下次換一個新的，改的就不見了。
+
 跟時間有關的測試，先把網頁調慢試一次（12/25）：`SLOW_CPU=6 npm run test:browser`。GitHub 的電腦有時候很慢，網站看到的格子會變少，寫死的答案就會不對；照網站真的看到的格子算答案（`tests/browser/harness.mjs` 的 `usedFrames`），快慢都會過。
 
 | 檔案 | 測什麼 |
@@ -476,6 +490,8 @@ npm run test:browser
 | `tests/browser/host.test.mjs` | 實測那天的流程（12/23）：設定打開實測模式、填代號 → 錄三組（錄的時候不報數、不糾正，上面寫網站數到幾下；拍得不好當場說要重錄）→ 錄製檔 → 實測報表讀這支手機裡的檔案 |
 | `tests/browser/exam.test.mjs` | 另外兩種考法（12/24）：不提示的組次數、角度、骨架都看不到、不講話，休息時也一樣；有提示的組從第 1 下算、會糾正；三組做完換下一位；12 顆按鈕念得出是哪一種；報表兩張卡片和 node 算的一樣 |
 | `tests/browser/rate.test.mjs` | 專家評分頁（12/24）：看不到檔名、沒有聲音、按鈕和鍵盤、改刪取消、接著評、下載；實測檔和評分檔一起選，報表和 node 算的一樣 |
+| `tests/browser/offline.test.mjs` | 沒有網路也打得開（12/26）：有網路時每一頁打開過，斷網之後每一頁的標題、樣式、按鈕、選單都和有網路時一樣 |
+| `tests/browser/library.test.mjs` | 錄製檔存進手機（12/26）：存、列、讀、刪，內容一樣；存的是內容不是 Blob（Safari 私密瀏覽放不進 Blob）；以前存的 Blob 照樣讀得到 |
 | `tests/browser/growth.test.mjs` | 成長曲線（11/1）：這台裝置的紀錄（一天一個點、選動作和數字、表格）、雲端同步打開時只在雲端的也畫進來（被改過的不算、讀一次就記著）、雲端讀不到先畫這台裝置的、運動完多一個點、320 寬、axe-core；重播分析的疲勞分析、流暢度、穩定度和 node 用同一套程式算的一樣 |
 | `tests/browser/yolo.test.mjs` | 選 YOLO（11/21，假的 LiteRT.js 照時間回傳排好的骨架）：深蹲照樣數、鏡頭畫面和總結寫「不判斷腳跟離地」、錄製檔記 yolo26n-pose（腳跟、手指看不到、沒有 3D）、開著鏡頭 lite → YOLO26n → lite 次數接著數、首頁選單分兩組和說明、320 寬、axe-core |
 | `tests/browser/yolo-gpu.test.mjs` | 手機的 GPU 算錯（11/27，假的 GPU，手機畫面 390×844）：GPU 每個數字都是 0 → 啟動時就改用 CPU、深蹲 4 下照樣數、GPU 指定一般精度；GPU 啟動時正常、畫面上有人時算錯 → 前 2 格就改用 CPU、次數一下都沒少、換成 YOLO26s 不再試 GPU；GPU 算得對 → 對過 3 格之後只用 GPU；運算標籤寫原因 |
@@ -489,7 +505,7 @@ npm run test:browser
 | `tests/browser/protractor.test.mjs` | 照片量角器「也用另一個模型算」（11/21）：首頁選的模型和 YOLO26n 的角度並排、換關節兩邊一起換、改回不用收起來；320 寬、axe-core；準確度比賽（11/22）：記下時兩個模型的角度都存，使用說明分模型統計、寫同一張照片誰比較準 |
 | `tests/browser/coach.test.mjs` | 教練建議（10/31）：AI 教練關著用固定句子、唸出來、什麼都不送；打開時用 Gemini 的回答（假的 Firebase），送出去的只有數字；還沒開通時寫原因；首頁的開關、320 寬、axe-core；失敗的情況（10/31 保養）：沒有網路（真的斷網，什麼都不送）、超過 10 秒、英文和編出來的數字、429 都改用固定句子，列點的回答整理好；App Check（11/17）：替 AI 教練的 app 用網站金鑰設定一次、開鏡頭就先拿通行證、運動中不問 Gemini、關著時完全不載入，拿不到通行證（一直等、被拒絕）不問 Gemini、沒通過（403）寫原因 |
 
-每個 PR、每次合併到 `main` 也會跑（`.github/workflows/test.yml` 的 `browser`，Playwright、axe-core 在那裡臨時下載）。GitHub 上分成三組同時跑（`browser 1/3`～`3/3`，12/24：一個一個跑要 40 分鐘，分開約 15 分鐘），三組都過 `browser` 才算過；每一組裡面還是一個檔案一個檔案跑，跟時間有關的測試才不會互相影響。用電腦上已經有的 Chromium 時加 `PLAYWRIGHT_CHROMIUM=<Chromium 的位置>`，axe-core 放在別的地方時加 `AXE_CORE=<axe.min.js 的位置>`；`SITE_ROOT=<另一份網站的資料夾>` 可以拿同一套測試跑改之前的程式，比較改前改後。
+每個 PR、每次合併到 `main` 也會跑（`.github/workflows/test.yml` 的 `browser`，Playwright、axe-core 在那裡臨時下載）。GitHub 上分成三組同時跑（`browser 1/3`～`3/3`，12/24：一個一個跑要 40 分鐘，分開約 15 分鐘），Safari 核心另外分四組（`safari 1/4`～`4/4`，12/26），全部都過 `browser` 才算過；每一組裡面還是一個檔案一個檔案跑，跟時間有關的測試才不會互相影響。用電腦上已經有的 Chromium 時加 `PLAYWRIGHT_CHROMIUM=<Chromium 的位置>`，axe-core 放在別的地方時加 `AXE_CORE=<axe.min.js 的位置>`；`SITE_ROOT=<另一份網站的資料夾>` 可以拿同一套測試跑改之前的程式，比較改前改後。
 
 更多的情境（開關鏡頭、錄製、匯出、重播、離線、手機版面、背景執行緒當掉恢復、真的 AI 看照片等上百種）還在開發用的暫存區，要先準備好 MediaPipe、AI 模型和照片才能跑（GitHub 的 `test-tools` 分支有備份和還原的步驟），測過的情境與結果記錄在各 PR 的說明裡；之後常用的再陸續搬進 `tests/browser/`。
 

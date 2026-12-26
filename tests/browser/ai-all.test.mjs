@@ -10,7 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { launch, serve, open, script, rep, summary, violations, tool, settings } from './harness.mjs';
+import { BROWSER, launch, serve, open, script, rep, summary, violations, tool, settings } from './harness.mjs';
 import { demoLandmarks } from '../helpers.mjs';
 import { P } from '../../js/skeleton/landmarks.js';
 import { parseRecording, analyzeRecording } from '../../js/data/replay-core.js';
@@ -59,20 +59,27 @@ test('全部 AI 功能一起用：320 寬的手機、斷網；AI 全自動、手
         window.__fakeAI = { reply: '每一下都蹲到位，很穩。' };
     });
     // 有網路時打開一次：Service Worker 接手之後再打開首頁、重播分析，網頁、程式、AI 檔案都存起來
+    // Safari 核心（12/26）：有離線功能時假的 AI 送不進去（見 harness.mjs 的 open），斷網時假的鏡頭也播不了，改成按「結束」前才斷網；
+    //   沒有網路時打開每一頁，在 offline.test.mjs 考
+    const saved = BROWSER === 'chromium';
     await page.goto(site.base + 'index.html?workout=free');
     await ready(page);
-    await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 20000 });
-    await page.goto(site.base + 'replay.html');
-    await page.waitForLoadState('load');
-    await page.goto(site.base + 'index.html?workout=free');
-    await ready(page);
+    if (saved) {
+        await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 20000 });
+        await page.goto(site.base + 'replay.html');
+        await page.waitForLoadState('load');
+        await page.goto(site.base + 'index.html?workout=free');
+        await ready(page);
+    }
     await settings(page, () => page.click('#aiAutoToggle'));
     assert.equal(await page.isChecked('#gestureToggle'), true, '手勢控制錄影預設開著');
 
     // 斷網，重新打開首頁：從手機裡存的檔案打開，AI 照常
-    await context.setOffline(true);
-    await page.reload();
-    await ready(page);
+    if (saved) {
+        await context.setOffline(true);
+        await page.reload();
+        await ready(page);
+    }
     assert.match(await page.textContent('#poseStatus'), /已就緒/);
     assert.equal(await page.isChecked('#aiAutoToggle'), true, 'AI 全自動會記住');
     await page.click('#startBtn');
@@ -117,6 +124,7 @@ test('全部 AI 功能一起用：320 寬的手機、斷網；AI 全自動、手
     await tool(page, '#dataBtn');
 
     // 結束：總結的 AI 幾句、對照圖，說的是同一下；教練建議沒有網路用固定句子
+    if (!saved) await context.setOffline(true);
     await page.click('#stopBtn');
     await page.waitForFunction(() => !document.getElementById('summary').hidden, null, { timeout: 10000 });
     await page.waitForFunction(() => !document.getElementById('coachStatus').textContent.includes('想一下'), null, { timeout: 15000 });
@@ -143,7 +151,8 @@ test('全部 AI 功能一起用：320 寬的手機、斷網；AI 全自動、手
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     assert.deepEqual(await violations(page, '#summary'), []);
 
-    // 重播分析（還是斷網）：錄到的 4 下，AI 的幾句和 node 用同一套程式算的一樣，也畫對照圖
+    // 重播分析（還是斷網；沒有離線功能的要先連回來才打得開）：錄到的 4 下，AI 的幾句和 node 用同一套程式算的一樣，也畫對照圖
+    if (!saved) await context.setOffline(false);
     await page.goto(site.base + 'replay.html');
     await page.setInputFiles('#fileInput', { name: 'ai-all.json', mimeType: 'application/json', buffer: Buffer.from(recording) });
     await page.waitForFunction(() => !document.getElementById('squatCard').hidden && document.getElementById('squatTable').rows.length > 1, null, { timeout: 60000 });
@@ -185,9 +194,10 @@ async function speedAdvice(auto) {
         window.__adviceShown = false;
         setInterval(() => { if (!document.getElementById('advice').hidden) window.__adviceShown = true; }, 50);
     });
-    await measured;
+    const fine = (await measured).text().includes('設定剛好');
     await page.waitForTimeout(1000);
     const out = {
+        fine,   // 量完覺得設定剛好：本來就沒有建議可以給
         shown: await page.evaluate(() => window.__adviceShown),
         advice: await boxOf(page, '#advice .advice-card'),
         card: await boxOf(page, '#activity .activity-card'),
@@ -205,7 +215,9 @@ test('速度建議：AI 全自動開著時不跳（站遠按不到，會藏起 A
     assert.ok(on.card, 'AI 全自動的卡片看得到');
     assert.equal(on.title, 'AI 全自動');
     const off = await speedAdvice(false);
-    assert.equal(off.shown, true, 'AI 全自動關著：照常跳建議');
-    assert.ok(off.advice, '建議看得到');
-    assert.equal(off.card, null, '建議出現時 AI 自動辨識動作的卡片先藏起來（和以前一樣）');
+    // Safari 核心在沒有顯示卡的電腦上，每秒只算得到二十幾格，量出來可能是「設定剛好」：那就不該跳（12/26）；Chromium 一定有建議
+    if (BROWSER === 'chromium') assert.equal(off.fine, false);
+    assert.equal(off.shown, !off.fine, 'AI 全自動關著：有建議就照常跳');
+    assert.equal(!!off.advice, !off.fine, '建議看得到');
+    assert.equal(!!off.card, off.fine, '建議出現時 AI 自動辨識動作的卡片先藏起來（和以前一樣）');
 });

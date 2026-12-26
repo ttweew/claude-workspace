@@ -61,10 +61,34 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node --test --test-concurrency=1 --test-shard=${{ matrix.part }}/3 tests/browser/*.test.mjs
 
-  # 三組都過才算過：名字還是 browser，合併前看的一樣是 test、rules、browser 三個
+  # 同一套測試在 Safari 的核心（WebKit，12/26）：iPhone 上每一個瀏覽器用的都是它。Chromium 全過、iPhone 卻壞掉的，在這裡先看到
+  # 第一次跑就找到三個（docs/devlog.md 12/26）。比 Chromium 慢，分四組
+  safari-part:
+    name: safari ${{ matrix.part }}/4
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    # 卡住的（沒有過也沒有失敗）不要一直等：一項最多 15 分鐘，整組最多 50 分鐘
+    timeout-minutes: 50
+    env:
+      BROWSER: webkit
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # Playwright 的版本和上面的 Chromium 分開：1.63 的 WebKit 在 Linux 上會自己當掉、放影片時會整個卡死（docs/architecture.md「怎麼測試」）。
+      #   1.66 是 WebKit 27.2，沒有這兩個問題，也比較接近現在的 iPhone
+      - run: npm install --no-save playwright@1.66.0 axe-core@4.14.0
+      - run: npx playwright install --with-deps webkit
+      - run: node --test --test-concurrency=1 --test-timeout=900000 --test-shard=${{ matrix.part }}/4 tests/browser/*.test.mjs
+
+  # 全部都過才算過：名字還是 browser，合併前看的一樣是 test、rules、browser 三個
   browser:
-    needs: browser-part
+    needs: [browser-part, safari-part]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.browser-part.result }}" = success
+      - run: test "${{ needs.browser-part.result }} ${{ needs.safari-part.result }}" = "success success"

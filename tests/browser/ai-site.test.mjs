@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launch, serve, open, violations, ROOT } from './harness.mjs';
+import { launch, serve, open, violations, ROOT, cutNetwork } from './harness.mjs';
 import { syntheticSet, syntheticSubject } from '../synthetic-sets.mjs';
 import { analyzeOne } from '../../js/data/report-core.js';
 import { aiJudge, aiJudgeFeatures, judgeText } from '../../js/analysis/ai-judge.js';
@@ -72,7 +72,7 @@ test('背景執行緒開不起來（改在主畫面算）：重播分析、實�
 });
 
 test('斷網：有網路時打開過重播分析，斷網後重新整理、讀檔，AI 判斷照常（模型檔存在手機裡）', async () => {
-    const { context, page } = await open(browser, []);
+    const { context, page } = await open(browser, [], { offline: true });
     const expected = await expectedCells(SET);
     // 第 1 次：註冊 Service Worker（網頁載入完才註冊）；等它接手這一頁
     await page.goto(site.base + 'replay.html');
@@ -83,11 +83,11 @@ test('斷網：有網路時打開過重播分析，斷網後重新整理、讀�
     for (const f of ['/replay.html', '/js/pages/replay.js', '/js/analysis/ai-judge.js', '/js/analysis/ai-model.js', '/js/analysis/forest.js', '/js/data/replay-worker.js']) {
         assert.ok(stored.includes(f), '存起來的檔案有 ' + f + '：' + stored.join(' '));
     }
-    await context.setOffline(true);
+    await cutNetwork(context, site, true);
     const offline = await replay(page, site.base);
     assert.deepEqual(offline.cells, expected);
     assert.match(offline.line, /^AI 判斷（模型用火柴人和 22 段真人錄影（公開資料）訓練）：/);
-    await context.setOffline(false);
+    await cutNetwork(context, site, false);
     assert.deepEqual(page.errors, []);
     await context.close();
 });
