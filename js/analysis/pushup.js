@@ -4,15 +4,9 @@
 //     現在肩膀回到上面就算撐起來了：等 WAIT_MS 看手肘會不會自己伸直，沒有就在手肘最直的那一格結束，下一下從那一格開始
 //   正面、斜前面，或手肘量不到：看肩膀數，只數次數（rep.front，和深蹲、弓箭步的正面也數一樣）
 
-import { RepCounter } from './reps.js';
+import { RepCounter, WAIT_MS } from './reps.js';
 import { PressCounter, PRESS } from './press-count.js';
 
-// 肩膀回來一半時手肘多半還在伸直的路上：再等這麼久。等到一半又往下了就不等
-const WAIT_MS = 600;
-// 肩膀最低的前後這麼久看得到手肘，才判斷這一下多深
-const SEEN_MS = 200;
-// 撐在上面時手肘的角度會上下跳幾度：第一次到「最直 − 這麼多」就算撐到最直了，後面撐著的時間不算進這一下
-const STRAIGHT_NEAR = 3;
 // 手撐好了、可是手肘這麼久都量不到：說明只數次數、怎麼拍才看得到（畫面上的說明，不是警告）
 const BLIND_MS = 1500;
 // 說明出現之後至少留這麼久：斜前面拍時，每做一下原因就消失又出現，字會一直閃
@@ -36,7 +30,6 @@ export class PushupCounter extends RepCounter {
     }
 
     forget() {
-        this.due = null;      // 肩膀已經回到上面、等手肘伸直的那一下 { rep（press-count.js 的）, until }
         this.soft = false;    // 現在的「撐直」是看肩膀判斷的（手肘沒有到伸直的門檻）
         this.posed = false;   // 這一格手撐在地上（main.js 的站位引導也用這個：斜前面拍時身體看起來不是躺平的）
         this.elbowAt = null;  // 最近一次量得到手肘（側面、斜側面、趴著）的時間
@@ -109,26 +102,9 @@ export class PushupCounter extends RepCounter {
         }
     }
 
-    // 肩膀回到上面、手肘沒有伸到門檻：肩膀最低（press.bottom）之後，手肘第一次伸到最直（差不到 STRAIGHT_NEAR）時結束這一下，
-    // 之後的格子是下一下的開頭
+    // 肩膀回到上面、手肘沒有伸到門檻（reps.js 的 split）
     split(press) {
-        const cur = this.current, all = cur.samples, { low, top } = this.front;
-        const after = all.filter(s => s.t >= press.bottom), most = Math.max(...after.map(s => s.v));
-        const k = after.length ? all.findIndex(s => s.t >= press.bottom && s.v >= most - STRAIGHT_NEAR) : all.length - 1;
-        const own = all.slice(0, k + 1), rest = all.slice(k), at = rest[0];
-        const least = list => list.reduce((a, b) => (b.v < a.v ? b : a));
-        const bottom = least(own), next = least(rest);
-        // 肩膀最低的時候剛好看不到手肘，或手肘沒量到彎：不知道有多深，只數次數，不要說他太淺
-        const seen = bottom.v <= this.config.down && own.some(s => Math.abs(s.t - press.bottom) <= SEEN_MS);
-        // 手肘常常只看得到一部分的格子：頭尾照肩膀的時間，秒數才對
-        Object.assign(cur, { samples: own, min: bottom.v, bottom: bottom.t, start: Math.min(cur.start, press.start) });
-        const rep = seen ? this.finish(Math.max(at.t, press.end)) : this.finishFront(press);
-        // finish 會叫肩膀那邊重新找最高點（同一下不要再數）；這裡肩膀那邊已經數過、可能正在往下，照原來的繼續
-        Object.assign(this.front, { low, top });
-        this.lastTop = at;
-        this.current = rest.length > 1
-            ? { start: rest[1].t, min: next.v, minAux: null, bottom: next.t, reachedDown: next.v <= this.config.down, views: new Set(cur.views), samples: rest, after: press.end } : null;
-        this.state = this.current ? (this.current.reachedDown ? 'squat' : 'down') : 'stand';
+        const rep = super.split(press);
         this.soft = true;
         return rep;
     }

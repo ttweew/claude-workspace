@@ -49,7 +49,7 @@ export const LUNGE_CONFIG = {
     metric: pose => lungeKnee(pose),
     frontPrompt: '請側身對著鏡頭，正面拍膝蓋角度不準',
     // 正面也數（12/14，front-count.js）：面對鏡頭時看屁股往下多少數次數，不判斷深度和姿勢
-    front: HIP_RULES.lunge,
+    front: HIP_RULES.lunge, anyView: true,
     frontInfo: FRONT_INFO
 };
 

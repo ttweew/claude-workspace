@@ -48,8 +48,9 @@ test('長條照比例、圓點和「差 5° 以內」的虛線在對的位置（
         await page.goto(site.base + 'results.html');
         const m = await page.evaluate(measure);
         const at = width + ' 寬：';
-        // 數次數 11 條（12/26 補上 ALEX-GYM-1 的弓箭步）、做對的沒被說做錯 7 條、做錯的抓得到 4 條、面對手機看膝蓋 4 條（12/24）、「改了什麼」以前和現在 24 條
-        assert.equal(m.bars.length, 11 + 7 + 4 + 4 + 24, at + '每一條都有');
+        // 數次數 11 條（12/26 補上 ALEX-GYM-1 的弓箭步）、做對的沒被說做錯 7 條、做錯的抓得到 4 條、面對手機看膝蓋 6 條（12/27 加 REHAB26）、
+        //   沒看過的考題 7 條（12/27）、「改了什麼」以前和現在 30 條
+        assert.equal(m.bars.length, 11 + 7 + 4 + 6 + 7 + 30, at + '每一條都有');
         for (const b of m.bars) {
             assert.ok(b.want === 0 ? b.got === 0 : Math.abs(b.got - b.want) < 1, at + JSON.stringify(b));
             assert.ok(b.width >= 90, at + '長條夠長，看得出高低：' + JSON.stringify(b));

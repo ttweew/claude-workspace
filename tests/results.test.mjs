@@ -30,7 +30,7 @@ const tables = [...section('public').matchAll(/<table class="result-table bar-ta
 const sum = rows => [rows.reduce((s, r) => s + r.n, 0), rows.reduce((s, r) => s + r.of, 0)];
 
 test('長條的長度和旁邊的幾分之幾一樣（改了數字忘了改長條會被抓到）', () => {
-    assert.deepEqual(tables.map(t => t.length), [11, 7, 4, 4], '數次數、做對的、做錯的、面對手機看膝蓋的四張表都讀得到');
+    assert.deepEqual(tables.map(t => t.length), [11, 7, 4, 6], '數次數、做對的、做錯的、面對手機看膝蓋的四張表都讀得到');
     for (const r of tables.flat()) {
         assert.ok(r.n <= r.of, r.name);
         assert.equal(r.bar, percent(r.n, r.of), r.name + ' ' + r.small);
@@ -57,7 +57,7 @@ test('最上面的四個大數字：百分比算得對，而且就是下面每�
 test('頁面上的每一個「幾分之幾」，出處的總表都找得到', () => {
     const missing = [...new Set(tables.flat().map(r => r.n + '／' + r.of))].filter(x => !doc.includes(x + ' '));
     assert.deepEqual(missing, []);
-    for (const x of ['368／371', '663／666', '187／191', '788／874', '123／167']) assert.ok(doc.includes(x), x);
+    for (const x of ['369／371', '664／666', '188／191', '788／874', '123／167']) assert.ok(doc.includes(x), x);
 });
 
 // GitHub 首頁（README，12/26）也寫了這四個數字：老師點報告裡的連結會先看到那一頁
@@ -68,6 +68,20 @@ test('README 的四個大數字和研究成果頁一樣', () => {
     assert.deepEqual([...rows].sort(), [...stats].sort());
 });
 
+// 沒看過的考題（12/27）：第一次考的成績照登，不能換成改了以後的
+test('沒看過的考題：長條和幾分之幾一樣；每個數字在 docs/rehab24.md 都找得到，表上是第一次考的成績', () => {
+    const part = section('exam'), rows = barRows(part), exam = read('docs/rehab24.md'), first = exam.slice(exam.indexOf('## 考試成績'), exam.indexOf('## 考完以後改了什麼'));
+    assert.equal(rows.length, 7);
+    for (const r of rows) {
+        assert.equal(r.bar, percent(r.n, r.of), r.name);
+        const n = r.name.startsWith('蹲多深') ? '| 98 下有 **' + r.n + ' 下一樣' : r.of + ' 下 | ' + r.n + '（';
+        assert.ok(first.replace(/\*\*(\d+)（/g, '$1（').includes(n.replace(/^\| /, '')), r.name + ' ' + n);
+    }
+    const numbers = [...new Set(text(part + section('headline').split('組員實測')[0].split('沒看過的考題')[1]).match(/\d+／\d+|\d+\.\d°/g))];
+    assert.ok(numbers.length >= 14, numbers.join(' '));
+    assert.deepEqual(numbers.filter(x => !exam.includes(x) && !rows.some(r => r.n + '／' + r.of === x)), []);
+});
+
 test('改之前、改之後：長條照同一個總數畫，數字和總表一樣', () => {
     const cards = [...section('fixed').matchAll(/<li class="ba">[\s\S]*?<\/li>/g)].map(m => {
         const small = m[0].match(/<small>([^<]+)<\/small>/)[1];
@@ -75,7 +89,7 @@ test('改之前、改之後：長條照同一個總數畫，數字和總表一�
         const of = small.match(/(\d+) [組下]/);
         return { small, rows, of: of ? Number(of[1]) : null };
     });
-    assert.equal(cards.length, 12);
+    assert.equal(cards.length, 15);
     for (const c of cards) {
         assert.equal(c.rows.length, 2, c.small);
         // 沒寫總數的（休息時多算幾下）：以比較多的那次當 100%；分數（AI 評分，12/23）滿分就是 100
