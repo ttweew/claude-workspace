@@ -1,0 +1,3 @@
+import { pathToFileURL } from 'node:url'; import { join } from 'node:path'; const W = process.argv[2], imp = p => import(pathToFileURL(join(W, p)).href);
+const { WorkoutTracker } = await imp('js/analysis/tracker.js'), { PosePipeline } = await imp('js/skeleton/pipeline.js'), { parseRecording } = await imp('js/data/replay-core.js'), { syntheticSet } = await imp('tests/synthetic-sets.mjs'), { demoLandmarks } = await import(pathToFileURL(join(W, 'js/skeleton/demo.js')).href).catch(() => ({}));
+const p = parseRecording(syntheticSet('J', 'lunge', 'good', 1).text), pipe = new PosePipeline(), tr = new WorkoutTracker('lunge'); for (const f of p.frames) tr.update(pipe.process(f.raw, f.t, 640, 480), f.t); console.log(JSON.stringify(tr.items[0]).slice(0, 400));

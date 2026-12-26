@@ -1,0 +1,4 @@
+const W = process.argv[2]; const { film, FRAME, PHONES, pushup, squat, between, ease } = await import(W + '/tests/person.mjs'), { PosePipeline } = await import(W + '/js/skeleton/pipeline.js'), { WorkoutTracker } = await import(W + '/js/analysis/tracker.js'), { parseRecording } = await import(W + '/js/data/replay-core.js');
+const at = { x: -0.5, z: 2.5, yaw: 0 }, top = pushup({ desk: 0.72 }), s = [[1, () => ({ pose: squat(), ...at })], [0.8, u => ({ pose: between(squat(), top, ease(u)), ...at })], [2, () => ({ pose: top, ...at })]];
+const p = parseRecording(JSON.stringify(film(s, PHONES.椅子上, { workout: 'pushup', seed: 5 }))), pipe = new PosePipeline(), tr = new WorkoutTracker('pushup'); let last = '';
+for (const f of p.frames) { const o = tr.update(pipe.process(f.raw, f.t, FRAME.w, FRAME.h), f.t).count, k = JSON.stringify([o.off, o.prompt, o.state]); if (k !== last) console.log((f.t / 1000).toFixed(2), k, Object.keys(o).join(',')); last = k; }

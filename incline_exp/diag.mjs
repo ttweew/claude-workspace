@@ -1,0 +1,4 @@
+const W = process.argv[2]; const { demoLandmarks } = await import(W + '/tests/helpers.mjs'), { P } = await import(W + '/js/skeleton/landmarks.js'), { leaning } = await import(W + '/js/analysis/incline.js');
+const map = (lm, fn) => lm.map((p, i) => fn({ ...p }, i)), diagonal = lm => map(lm, p => ({ ...p, x: 0.5 + (p.x - 0.5) * 0.45, y: 0.85 + (p.y - 0.85) * 1.6 })); const a = 640 / 480;
+for (const d of [0, 0.5, 1]) { const L = diagonal(demoLandmarks('pushup', d)); const m = n => { const u = L[P['LEFT_' + n]], v = L[P['RIGHT_' + n]]; return { x: (u.x + v.x) / 2 * a, y: (u.y + v.y) / 2 }; }, s = m('SHOULDER'), h = m('HIP'), k = m('KNEE'), f = m('ANKLE'), w = m('WRIST'); const long = Math.hypot(s.x - f.x, s.y - f.y);
+  console.log(d, '斜', (Math.atan2(Math.abs(s.x - f.x), f.y - s.y) * 180 / Math.PI).toFixed(0), '手腕比腳踝低（以腿到肩的長度）', ((w.y - f.y) / long).toFixed(2), '手腕比肩膀低', ((w.y - s.y) / long).toFixed(2), leaning(L, a)); }

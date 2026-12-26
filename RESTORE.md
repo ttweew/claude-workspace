@@ -423,3 +423,7 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - 找原因：`miss.mjs`、`why.mjs`（哪一下沒數到、差在哪一個條件）、`false4.mjs`、`kind.mjs`（抬腿被算成深蹲）、`cave26.mjs`、`r26_dir.mjs`（膝蓋內夾、換方向差幾度）、`holdsim.mjs`、`lunsim.mjs`（模擬的人）、`cavechk.mjs`（模擬的人夾幾公分、網站看到窄多少）。
   - 改規則時一次重算：`drop_exp/hold.sh`、`drop_exp/mc.mjs`（腳有沒有動、往後走會不會被當成蹲著）、`rehab_exp/lun2.sh`、`hipmin.sh`（弓箭步、腿抬起來）、`push_exp/pub.sh`（五份公開資料）、`rehab_exp/rows.sh` → `rowdiff.py`（AI 的三個資料表差哪幾列）、`lunge_exp/gridfps.mjs`、`flow_exp/matrix_fps.mjs`（慢的手機）。
   - `split_exp/feat.mjs <專案> 5`：分腿蹲在「AI 全自動」看的 22 個數字上，和訓練資料差在哪裡。
+- 12/27 手撐桌子、AI 全自動認得分腿蹲（#223，`docs/activity.md`「分腿蹲、手撐桌子」、`docs/rehab24.md`）：`incline_exp/`、`split_exp/`、`accum_exp/` 放回 `$S/` 底下（只有程式和筆記；真人的骨架、畫面不放）。`split_exp/PLAN.md` 是每一步的紀錄。
+  - 比較兩個模型：`bash accum_exp/quickseed.sh <專案> <資料表> <代號> <種子>`（40 秒，用 `accum_exp/steps.mjs` 存好的特徵）、`bash act_exp/evalseed.sh …`（完整流程，2 分半），各跑 5 個種子，再用 `accum_exp/qsum.py`、`split_exp/seedsum.py` 看平均。**改過示範動畫，要先刪掉 `act_exp/fire_22.json`**（火柴人的題目存在那裡，12/27 就是被舊的騙了）。
+  - `split_exp/auto24.mjs`、`exam_new.sh`：REHAB24-6 打開 AI 全自動從頭放；`accum_exp/daily.mjs`：繫鞋帶、撿東西、坐下站起來會不會自己開始數；`accum_exp/getup_sim.mjs`：做完伏地挺身單膝跪著站起來。
+  - `incline_exp/match.mjs`：手撐桌子剛好數對幾下；`final_same.sh`：趴在地上的、休息的、別的動作下數有沒有變。

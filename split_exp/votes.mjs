@@ -1,0 +1,10 @@
+// 正面深蹲（單數的人）：每 3 秒一段，兩個模型投票的平均，哪些變成「不確定」。node votes.mjs <專案> <動作> <方向> <模型.json> [<模型2.json>…]（old＝網站現在的）
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { readFileSync, existsSync } from 'node:fs';
+const S = '/tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad', D = S + '/datasets/rehab24', [, , W, EX, VIEW, ...MODELS] = process.argv, imp = p => import(pathToFileURL(join(W, p)).href);
+const { parseRecording } = await imp('js/data/replay-core.js'), { windowsOfFrames } = await imp('tools/real-activity.mjs'), { predictModel } = await imp('js/analysis/forest.js'), OLD = (await import(pathToFileURL(S + '/wt_rehab/js/analysis/activity-model.js').href)).default;
+const models = MODELS.map(m => [m.split('/').pop().replace('_all.json', ''), m === 'old' ? OLD : JSON.parse(readFileSync(m, 'utf8'))]), sum = {}, per = {};
+for (const s of JSON.parse(readFileSync(D + '/sets.json', 'utf8')).filter(s => s.exercise === +EX && s.view === VIEW && s.person % 2 && existsSync(D + '/rec/' + s.name + '.json'))) {
+  const p = parseRecording(readFileSync(D + '/rec/' + s.name + '.json', 'utf8')), from = (s.reps[0].first - s.from) / 30, to = (s.reps.at(-1).last - s.from) / 30;
+  for (const w of windowsOfFrames(p.frames, p.meta.videoWidth, p.meta.videoHeight)) if (w.t - 3 >= from - 0.25 && w.t <= to + 0.25) for (const [n, m] of models) { const { label, probs } = predictModel(m, w.x), c = Math.max(...probs), k = c >= 0.6 ? label : '?'; const a = sum[n] ??= { n: 0, p: m.classes.map(() => 0), k: {} }; a.n++; probs.forEach((v, i) => a.p[i] += v); a.k[k] = (a.k[k] || 0) + 1; const q = per[n] ??= {}; const z = q['人' + s.person] ??= { n: 0, k: {} }; z.n++; z.k[k] = (z.k[k] || 0) + 1; }
+}
+for (const [n, a] of Object.entries(sum)) console.log(n.padEnd(6), models[0][1].classes.map((c, i) => c + ' ' + (a.p[i] / a.n).toFixed(2)).join(' '), '｜', Object.entries(per[n]).map(([p, z]) => p + '：' + Object.entries(z.k).sort((x, y) => y[1] - x[1]).map(([k, v]) => k + Math.round(v / z.n * 100)).join(' ')).join('  '));

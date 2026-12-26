@@ -1,0 +1,9 @@
+// 模擬的人手撐桌子、椅子：角度、斜不斜、數到幾下。node sim.mjs <專案>
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; const [, , W] = process.argv, imp = p => import(pathToFileURL(join(W, p)).href);
+const { film, FRAME, PHONES, pushup, squat, lunge, walk, between, ease, hump, crouch } = await imp('tests/person.mjs'), { PosePipeline } = await imp('js/skeleton/pipeline.js'), { WorkoutTracker } = await imp('js/analysis/tracker.js'), { leaning } = await imp('js/analysis/incline.js'), { P } = await imp('js/skeleton/landmarks.js');
+const { parseRecording } = await imp('js/data/replay-core.js');
+for (const [name, desk] of [['地上', 0], ['椅子', 0.45], ['桌子', 0.72], ['流理臺', 0.9], ['更高', 1.1]]) for (const [pn, phone] of Object.entries(PHONES)) for (const yaw of [0, 30, 45]) {
+  const at = { x: -Math.cos(yaw * Math.PI / 180) * 0.5, z: 2.5 + Math.sin(yaw * Math.PI / 180) * 0.5, yaw }, top = pushup({ desk }), s = [[1, () => ({ pose: squat(), ...at })], [0.8, u => ({ pose: between(squat(), top, ease(u)), ...at })], [1, () => ({ pose: top, ...at })]];
+  for (let i = 0; i < 6; i++) s.push([2, u => ({ pose: pushup({ desk, bend: hump(u) }), ...at })], [0.3, () => ({ pose: top, ...at })]); s.push([0.8, u => ({ pose: between(top, squat(), ease(u)), ...at })], [1, () => ({ pose: squat(), ...at })]);
+  const rec = parseRecording(JSON.stringify(film(s, phone, { workout: 'pushup', seed: 5 }))), pipe = new PosePipeline(), tr = new WorkoutTracker('pushup'); let lean = 0, n = 0; for (const f of rec.frames) { const pose = pipe.process(f.raw, f.t, FRAME.w, FRAME.h); tr.update(pose, f.t); if (pose && f.t > 2800 && f.t < 16600) { n++; lean += leaning(pose.landmarks, FRAME.w / FRAME.h); } }
+  if (yaw === 0 || process.env.ALL) console.log(name, pn, yaw + '°', '數到', tr.items.length, '／6', '斜的格子', Math.round(lean / n * 100) + '%', tr.items.map(q => q.front ? '·' : q.depth + Math.round(q.min) + (q.errors.length ? '!' + q.errors : '')).join(' ')); }

@@ -1,0 +1,9 @@
+// REHAB26（5 個人、3 支 iPhone、每 10° 轉一次）：每一組每 0.5 秒的特徵。node steps26.mjs <專案>
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+const S = '/tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad', D = S + '/datasets/rehab26', W = process.argv[2], imp = p => import(pathToFileURL(join(W, p)).href);
+const { parseSegments, setsOf, framesOf, SIZE } = await imp('tools/rehab26.mjs'), { readNpy } = await imp('tools/npy.mjs'), { PosePipeline } = await imp('js/skeleton/pipeline.js'), { ActivityMeter, ACTIVITY_FEATURES } = await imp('js/analysis/activity.js');
+const files = new Map(), out = [];
+for (const set of setsOf(parseSegments(readFileSync(D + '/Segmentation.csv', 'utf8')))) { const f = join(D, 'mediapipe', 'ex' + set.exercise, set.video + '_cam' + set.camera + '_2d.npy'); if (!files.has(f)) files.set(f, existsSync(f) ? await readNpy(f) : null); if (!files.get(f)) continue;
+  const frames = framesOf(files.get(f), set, SIZE), pipe = new PosePipeline(), meter = new ActivityMeter(), steps = []; for (const q of frames) { const x = meter.features(pipe.process(q.raw, q.t, SIZE.width, SIZE.height), q.t); if (x !== undefined) steps.push([+(q.t / 1000).toFixed(3), x ? ACTIVITY_FEATURES.map(k => x[k] ?? null) : null]); }
+  out.push({ src: 'rehab26', label: { 6: 'squat' }[set.exercise] || 'ex' + set.exercise, person: set.person, side: 'A', v: set.v, turned: set.turned, camera: set.camera, reps: set.reps.length, name: `${set.person}_${set.turned}_${set.camera}_ex${set.exercise}`, end: frames.length / 30, steps }); }
+writeFileSync(S + '/accum_exp/steps_26.json', JSON.stringify(out)); const c = {}; for (const o of out) { const k = o.label + ' ' + o.reps + '下'; c[k] = (c[k] || 0) + 1; } console.log(out.length, JSON.stringify(c), '平均幾秒', (out.reduce((s, o) => s + o.end, 0) / out.length).toFixed(1));

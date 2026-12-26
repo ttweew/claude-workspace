@@ -1,0 +1,5 @@
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { readFileSync } from 'node:fs';
+const S = '/tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad', D = S + '/datasets/rehab24', [, , W, NAME, ...T] = process.argv, imp = p => import(pathToFileURL(join(W, p)).href);
+const { parseRecording } = await imp('js/data/replay-core.js'), { PosePipeline } = await imp('js/skeleton/pipeline.js'), { P } = await imp('js/skeleton/landmarks.js');
+const p = parseRecording(readFileSync(D + '/rec/' + NAME + '.json', 'utf8')), w = p.meta.videoWidth, h = p.meta.videoHeight, pipe = new PosePipeline(); let k = 0; const want = T.map(Number);
+for (const f of p.frames) { const pose = pipe.process(f.raw, f.t, w, h); if (k < want.length && f.t / 1000 >= want[k]) { k++; const L = pose?.landmarks; console.log((f.t / 1000).toFixed(2), L ? ['SHOULDER', 'ELBOW', 'WRIST', 'HIP', 'KNEE', 'ANKLE'].map(n => n.slice(0, 3) + ' ' + ['LEFT_', 'RIGHT_'].map(s => { const q = L[P[s + n]]; return (q.x * w).toFixed(0) + ',' + (q.y * h).toFixed(0) + '(' + q.visibility.toFixed(2) + ')'; }).join(' / ')).join('  ') : '沒人'); } }

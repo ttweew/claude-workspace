@@ -1,0 +1,13 @@
+// 一下一下對：標註的每一下，網站在那段時間裡數到幾下（看最低的那一刻）。node match.mjs <專案> <odd|even|all> [side|front] [EACH=1]
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { readFileSync, existsSync } from 'node:fs';
+const S = '/tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad', D = S + '/datasets/rehab24', [, , W, WHO, VIEW] = process.argv, imp = p => import(pathToFileURL(join(W, p)).href);
+const { parseRecording } = await imp('js/data/replay-core.js'), { PosePipeline } = await imp('js/skeleton/pipeline.js'), { WorkoutTracker } = await imp('js/analysis/tracker.js');
+const sets = JSON.parse(readFileSync(D + '/sets.json', 'utf8')).filter(s => s.exercise === 3 && (!VIEW || s.view === VIEW) && (WHO === 'all' || (s.person % 2 ? 'odd' : 'even') === WHO) && existsSync(D + '/rec/' + s.name + '.json')), by = {};
+for (const s of sets.sort((a, b) => b.view.localeCompare(a.view) || a.person - b.person)) {
+  const p = parseRecording(readFileSync(D + '/rec/' + s.name + '.json', 'utf8')), w = p.meta.videoWidth, h = p.meta.videoHeight, pipe = new PosePipeline(), tr = new WorkoutTracker('pushup'); for (const f of p.frames) tr.update(pipe.process(f.raw, f.t, w, h), f.t);
+  const b = by[s.view] ??= { n: 0, one: 0, miss: 0, two: 0, extra: 0, sets: 0, exact: 0, depth: {}, front: 0, errors: {} }, used = new Set(), cnt = s.reps.map(r => { const a = (r.first - s.from) / 30, z = (r.last - s.from) / 30, hit = tr.items.map((q, i) => [q, i]).filter(([q]) => q.bottom >= a - 0.2 && q.bottom <= z + 0.2); hit.forEach(([, i]) => used.add(i)); return hit.length; });
+  const extra = tr.items.length - used.size; b.sets++; b.n += cnt.length; b.one += cnt.filter(c => c === 1).length; b.miss += cnt.filter(c => c === 0).length; b.two += cnt.filter(c => c > 1).length; b.extra += extra; b.exact += cnt.every(c => c === 1) && !extra;
+  for (const q of tr.items) { if (q.front) b.front++; else b.depth[q.depth] = (b.depth[q.depth] || 0) + 1; for (const e of q.errors || []) b.errors[e] = (b.errors[e] || 0) + 1; }
+  if (process.env.EACH) console.log(s.name, '人' + s.person, s.view, '標', cnt.length, '每一下數到', cnt.join(''), '多', extra, extra || cnt.some(c => c > 1) ? tr.items.map(q => `${q.start.toFixed(1)}–${q.bottom.toFixed(1)}–${q.end.toFixed(1)}${q.front ? 'f' : ':' + Math.round(q.min)}`).join(' ') + ' ｜標 ' + s.reps.map(r => ((r.first - s.from) / 30).toFixed(1) + '–' + ((r.last - s.from) / 30).toFixed(1)).join(' ') : '');
+}
+for (const [v, b] of Object.entries(by)) console.log(v, `${b.sets} 組 ${b.n} 下：剛好 ${b.one}（${(b.one / b.n * 100).toFixed(1)}%）漏 ${b.miss} 兩下 ${b.two} 另外多 ${b.extra}；整組全對 ${b.exact}；深度 ${JSON.stringify(b.depth)} 只數次數 ${b.front} 錯誤 ${JSON.stringify(b.errors)}`);

@@ -1,0 +1,7 @@
+// 某一群錄影每一段的平均投票，照鏡頭分：node probs.mjs <專案> <src> <label> <side> <模型…>
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { readFileSync } from 'node:fs';
+const S = '/tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad', [, , W, SRC, LAB, SIDE, ...M] = process.argv, imp = p => import(pathToFileURL(join(W, p)).href);
+const { predictModel } = await imp('js/analysis/forest.js'), { ACTIVITY_FEATURES } = await imp('js/analysis/activity.js'), clips = [0, 1, 2, 3].flatMap(i => JSON.parse(readFileSync(`${S}/accum_exp/steps_${i}.json`, 'utf8'))).filter(c => c.src === SRC && c.label === LAB && c.side === SIDE);
+for (const m of M) { const F = [0, 1, 2, 3].map(k => JSON.parse(readFileSync(`${S}/act_exp/${m}_${k}.json`, 'utf8'))), C = F[0].classes, by = {};
+  for (const c of clips) { const o = by[c.cam || '-'] ??= { n: 0, clips: 0, p: C.map(() => 0), sure: 0, none: 0, all: 0 }; o.clips++; for (const [t, x] of c.steps) { o.all++; if (!x) { o.none++; continue; } const f = {}; ACTIVITY_FEATURES.forEach((k, i) => f[k] = x[i]); const p = predictModel(F[c.fold], f).probs; o.n++; p.forEach((v, i) => o.p[i] += v); if (p[C.indexOf(LAB)] >= .6) o.sure++; } }
+  for (const [k, o] of Object.entries(by)) console.log(m.padEnd(10), k.padEnd(9), o.clips, '段', C.map((c, i) => c + ' ' + (o.p[i] / o.n).toFixed(2)).join(' '), '有把握', (o.sure / o.n * 100).toFixed(0) + '%', '沒資料', (o.none / o.all * 100).toFixed(0) + '%'); }

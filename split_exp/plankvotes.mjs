@@ -1,0 +1,8 @@
+// EC3D 棒式：每一段的投票平均，看少掉的票跑去哪。node plankvotes.mjs <專案> <模型…>
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { readFileSync } from 'node:fs';
+const S = '/tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad', [, , W, ...M] = process.argv, imp = p => import(pathToFileURL(join(W, p)).href);
+const { windowsOfFrames } = await imp('tools/real-activity.mjs'), { predictModel } = await imp('js/analysis/forest.js'), ec = await imp('tools/ec3d-convert.mjs');
+const seqs = JSON.parse(readFileSync(S + '/ec3d-data2/ec3d.json', 'utf8')), list = Array.isArray(seqs) ? seqs : seqs.sequences, win = [];
+for (const s of list) { if (ec.checkSequence(s) || ec.WORKOUT_OF.get(s.exercise) !== 'plank') continue; const rec = ec.toRecording(s), end = rec.frames.at(-1).t / 1000; win.push(...windowsOfFrames(rec.frames, ec.VIEW.width, ec.VIEW.height).filter(w => w.t - 3 >= .5 && w.t <= end - .5)); }
+for (const m of M) { const model = JSON.parse(readFileSync(m, 'utf8')), sum = model.classes.map(() => 0); win.forEach(w => predictModel(model, w.x).probs.forEach((v, i) => sum[i] += v / win.length)); console.log(m.split('/').pop().padEnd(16), model.classes.map((c, i) => c + ' ' + sum[i].toFixed(3)).join(' ')); }
+const q = k => { const v = win.map(w => w.x[k]).filter(Number.isFinite).sort((a, b) => a - b); return v.length ? [.1, .5, .9].map(u => v[Math.floor((v.length - 1) * u)]).join('/') : null; }; console.log(win.length, '段', ['tilt', 'tiltRange', 'knee', 'hip', 'elbow', 'elbowRange', 'spread', 'step', 'hipMove', 'shoulderMove', 'handsMove', 'legs', 'hands', 'kneeTurn', 'ankleTurn'].map(k => k + ' ' + q(k)).join('  '));

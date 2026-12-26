@@ -1,0 +1,11 @@
+// 模擬的人做 6 下伏地挺身，單膝跪著站起來、站著休息：AI 全自動會不會換成弓箭步。node getup_sim.mjs <有 kneel 的專案> <模型.json…>
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { readFileSync } from 'node:fs';
+const [, , W, ...M] = process.argv, imp = p => import(pathToFileURL(join(W, p)).href), P = await imp('tests/person.mjs'), { parseRecording } = await imp('js/data/replay-core.js'), { PosePipeline } = await imp('js/skeleton/pipeline.js'), { AutoSegmenter } = await imp('js/analysis/auto-segments.js'), { ActivityMeter } = await imp('js/analysis/activity.js');
+for (const m of M) { const model = JSON.parse(readFileSync(m, 'utf8')), r = { n: 0, push: 0, lunge: 0, sw: 0, other: {} }; let seed = 40;
+  for (const [name, cam] of Object.entries(P.PHONES)) for (const yaw of [0, 20, 40, 160, 180, 200]) for (const front of ['LEFT', 'RIGHT']) for (const hold of [0.5, 1.5]) {
+    const at = P.lyingAt(2.6, yaw), push = Array.from({ length: 6 }, () => [2.2, u => ({ pose: P.pushup({ bend: P.hump(u) }), ...at })]), low = P.kneel({}), half = P.kneel({ front, lean: 25, hand: true }), up = P.lunge({ u: 0, step: 0.7, split: 0.6, front }), stand = P.squat({ knee: 176, hands: '垂著' });
+    const move = (a, b, s) => [s, u => ({ pose: P.between(a, b, P.ease(u)), ...at })], stay = (p, s) => [s, () => ({ pose: p, ...at })];
+    const rec = parseRecording(JSON.stringify(P.film([stay(P.pushup({}), 1), ...push, move(P.pushup({}), low, 1.2), stay(low, 0.6), move(low, half, 0.8), stay(half, hold), move(half, up, 0.9), move(up, stand, 0.5), stay(stand, 6)], cam, { seed: seed++, workout: 'free' }))), pipe = new PosePipeline(), seg = new AutoSegmenter(); seg.meter = new ActivityMeter(model); let cur = 'free'; const sw = [];
+    for (const f of rec.frames) { seg.update(pipe.process(f.raw, f.t, P.FRAME.w, P.FRAME.h), f.t); if (seg.current !== cur) { cur = seg.current; sw.push(cur); } }
+    r.n++; const parts = seg.done(); r.push += parts.some(s => s.workout === 'pushup' && s.items.length >= 5); r.lunge += parts.filter(s => s.workout === 'lunge').reduce((a, s) => a + s.items.length, 0); r.sw += sw.includes('lunge'); for (const s of sw) if (s !== 'pushup' && s !== 'lunge') r.other[s] = (r.other[s] || 0) + 1; }
+  console.log(m.split('/').pop(), JSON.stringify(r)); }
