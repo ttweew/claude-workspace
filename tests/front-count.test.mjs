@@ -65,8 +65,8 @@ test('正面也數：一格量四個數字：屁股的位置、軀幹長、肩�
     for (const none of [null, undefined, 'x', []]) assert.equal(hipPoints(none), null);
 });
 
-test('正面也數：屁股要往下腿長的多少（和 12/9 選的一樣），深度計的圈在同一個地方滿', () => {
-    assert.deepEqual(Object.fromEntries(Object.entries(HIP_RULES).map(([k, r]) => [k, [r.drop, r.down]])), { squat: [0.25, 0.75], lunge: [0.2, 0.8] });
+test('正面也數：屁股要往下腿長的多少（深蹲 12/27 從 0.25 改成 0.16，蹲得淺的人也數）；深度計的圈照舊在 0.75、0.8 滿', () => {
+    assert.deepEqual(Object.fromEntries(Object.entries(HIP_RULES).map(([k, r]) => [k, [r.drop, r.deep, r.down]])), { squat: [0.16, 0.25, 0.75], lunge: [0.16, 0.2, 0.8] });
     for (const r of Object.values(HIP_RULES)) assert.ok(r.up > r.down && r.up < 1);
 });
 
@@ -109,8 +109,12 @@ test('正面也數：站直 → 蹲到 6 成 → 站直算一下；記下離開�
 test('正面也數：兩個門檻中間不算；太快的不算；量不到的格子不影響', () => {
     const c = new FrontCounter(HIP_RULES.squat), s = { t: 0 };
     feed(c, s, 0.4, 0.4, 1000);
-    // 只蹲到 0.8（在 0.75 和 0.9 中間）：不算
-    assert.deepEqual([...feed(c, s, 0.4, 0.32, 500), ...feed(c, s, 0.32, 0.4, 500), ...feed(c, s, 0.4, 0.4, 300)], []);
+    // 只蹲到 0.87：不算；0.8（蹲得淺，12/27 起）：算，但是還不夠低（deep），不看膝蓋
+    assert.deepEqual([...feed(c, s, 0.4, 0.348, 500), ...feed(c, s, 0.348, 0.4, 500), ...feed(c, s, 0.4, 0.4, 300)], []);
+    const shallow = [...feed(c, s, 0.4, 0.32, 500)];
+    assert.ok(c.low && !c.deep);
+    shallow.push(...feed(c, s, 0.32, 0.4, 500), ...feed(c, s, 0.4, 0.4, 300));
+    assert.equal(shallow.length, 1);
     // 蹲很深但來回不到 0.5 秒（偵測跳動）：不算
     assert.deepEqual([...feed(c, s, 0.4, 0.2, 130), ...feed(c, s, 0.2, 0.4, 130), ...feed(c, s, 0.4, 0.4, 300)], []);
     // 中間有 1 秒看不到人：照樣算這一下
@@ -169,9 +173,9 @@ test('正面也數：3 秒以上沒看到人（可能手機移動過、換了人
 // ---------- 合成的人走來走去：站在 d 公尺外，手機鏡頭在 h 公尺高、往上仰 deg 度（針孔鏡頭，畫面直拿） ----------
 // 12/22 才發現：以前站直的高度記最近 20 秒，按了「開始」從手機旁邊走到定位再做，前面 20 秒一下都數不到
 const PHONES = { 地上: [0.2, 12], 椅子上: [0.5, 5], 桌上: [1, 0], 櫃子上: [1.5, -12] };
-function person({ d, dip = 0, lean = 0, kick = 0, step = 0 }, [h, deg]) {
-    const a = deg * Math.PI / 180, hip = 0.92 - dip, chest = [hip + 0.5 * Math.cos(lean), d - 0.5 * Math.sin(lean)];
-    const body = { 11: [-0.18, ...chest], 12: [0.18, ...chest], 23: [-0.1, hip, d], 24: [0.1, hip, d], 27: [-0.12, 0.08 + kick, d - step], 28: [0.12, 0.08 + step * 0.1, d + step] };
+function person({ d, dip = 0, lean = 0, kick = 0, step = 0, narrow = 0 }, [h, deg]) {
+    const a = deg * Math.PI / 180, hip = 0.92 - dip, chest = [hip + 0.5 * Math.cos(lean), d - 0.5 * Math.sin(lean)], w = 0.18 * (1 - narrow);
+    const body = { 11: [-w, ...chest], 12: [w, ...chest], 23: [-0.1, hip, d], 24: [0.1, hip, d], 27: [-0.12, 0.08 + kick, d - step], 28: [0.12, 0.08 + step * 0.1, d + step] };
     const lm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.9 }));
     for (const [i, [x, y, z]] of Object.entries(body)) {
         const up = y - h, deep = z * Math.cos(a) + up * Math.sin(a), q = 0.5 - 0.9 * (up * Math.cos(a) - z * Math.sin(a)) / deep;
@@ -220,7 +224,7 @@ test('正面也數：走來走去、踢腿、只蹲一點點都不算', () => {
         everywhere('走來走去', w, 0, pace);
         everywhere('踢腿', w, 0, kicks);
     }
-    everywhere('蹲 12 公分', 'squat', 0, [stand(3, 1), ...times(5, () => [[1.5, u => ({ d: 3, dip: 0.12 * hump(u) })], stand(3, 0.3)])]);
+    everywhere('蹲 10 公分', 'squat', 0, [stand(3, 1), ...times(5, () => [[1.5, u => ({ d: 3, dip: 0.1 * hump(u) })], stand(3, 0.3)])]);
 });
 
 test('正面也數：蹲到底停 4 秒、上身很前傾，不會被當成站在比較遠的地方；每一下往前移一點也照樣數', () => {
@@ -228,6 +232,24 @@ test('正面也數：蹲到底停 4 秒、上身很前傾，不會被當成站�
         [1, u => ({ d: 3, dip: 0.42 * (1 - half(u)), lean: lean * (1 - half(u)) })], stand(3, 1)];
     everywhere('停 4 秒', 'squat', 3, [stand(3, 1), ...times(3, () => hold(0.9))]);
     everywhere('往前移', 'squat', 8, [stand(3.4, 1), ...times(8, i => [[1.5, u => ({ d: 3.4 - 0.12 * (i + u), dip: 0.42 * hump(u), lean: 0.6 * hump(u) })]]), stand(2.44, 1)]);
+});
+
+// 12/27 REHAB24-6：有人每一下都在底下停 1 秒多，上身前傾、手往前伸，腿剩 0.83 倍，軀幹、肩膀在畫面上也剩 0.83 倍，
+//   和站遠一點的人一模一樣，10 下漏了 8 下。分得開的只有腳：真的蹲著，腳沒有動
+test('正面也數：蹲到底停一下，軀幹、肩膀和腿一起變短，腳沒動就是還蹲著：照樣數，停著的時候也不會變回站直', () => {
+    for (const [dip, lean, narrow] of [[0.16, 0.6, 0.18], [0.24, 0.75, 0.28], [0.24, 0.75, 0.5]]) {
+        const at = v => ({ d: 3, dip: dip * v, lean: lean * v, narrow: narrow * v });
+        const one = sec => [[0.8, u => at(half(u))], [sec, () => at(1)], [0.8, u => at(1 - half(u))], stand(3, 0.6)];
+        everywhere(`往下 ${dip} 公尺、停 1.5 秒`, 'squat', 5, [stand(3, 1), ...times(5, () => one(1.5))]);
+        everywhere(`往下 ${dip} 公尺、停 3 秒`, 'squat', 3, [stand(3, 1), ...times(3, () => one(3))]);
+        const c = new FrontCounter(HIP_RULES.squat), hold = [];
+        let t = 0;
+        for (const [sec, f] of [stand(3, 1), ...one(1.5)]) for (let k = 1; k <= sec * 30; k++) {
+            const { ratio } = c.update(person(f(k / (sec * 30)), PHONES.桌上), t += 1000 / 30);
+            if (sec === 1.5) hold.push(ratio);
+        }
+        assert.ok(Math.max(...hold.slice(5)) < 0.85, '停著的時候最高 ' + Math.max(...hold.slice(5)));
+    }
 });
 
 test('正面也數：clearLow（角度那邊已經數了這一下）以後要重新站直才數下一下', () => {
@@ -240,14 +262,15 @@ test('正面也數：clearLow（角度那邊已經數了這一下）以後要重
     assert.equal([...feed(c, s, 0.4, 0.24, 600), ...feed(c, s, 0.24, 0.4, 600)].length, 1);
 });
 
-test('正面也數：弓箭步的門檻比較高（蹲到 0.78 算，深蹲不算）', () => {
-    const run = rule => {
-        const c = new FrontCounter(rule), s = { t: 0 };
+test('正面也數：弓箭步往下 16% 就算（12/27 以前要 20%）；深度計的圈照舊往下 20% 才滿', () => {
+    // 站直時腿長 0.4：往下 12%、18%、22%。腳沒有動、軀幹只縮一點點（step 前後踩開的真人在 tests/lunge-count.test.mjs）
+    const run = low => {
+        const c = new FrontCounter(HIP_RULES.lunge), s = { t: 0 };
         feed(c, s, 0.4, 0.4, 1000);
-        return [...feed(c, s, 0.4, 0.31, 600), ...feed(c, s, 0.31, 0.4, 600), ...feed(c, s, 0.4, 0.4, 300)].length;
+        const down = feed(c, s, 0.4, low, 600), deep = c.deep;
+        return [[...down, ...feed(c, s, low, 0.4, 600), ...feed(c, s, 0.4, 0.4, 300)].length, deep];
     };
-    assert.equal(run(HIP_RULES.lunge), 1);
-    assert.equal(run(HIP_RULES.squat), 0);
+    assert.deepEqual([run(0.352), run(0.328), run(0.31)], [[0, false], [1, false], [1, true]]);
 });
 
 test('正面也數：示範動畫的火柴人正面拍（經過網站的骨架處理）蹲 3 下數到 3 下', () => {

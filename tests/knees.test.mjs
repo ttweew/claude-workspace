@@ -99,7 +99,7 @@ test('紅字：屁股下去的時候才看，持續 0.4 秒才說；沒有正對
     const red = f.update(pose, 2000, Infinity, true).red;
     assert.ok(red && (red.size ?? red.length) > 0, '兩條腿標紅');
     const rule = errorRule('squat', 'cave');
-    assert.equal(whyText(rule, 32), '兩膝比兩腳窄 32%，超過 15% 算膝蓋內夾');
+    assert.equal(whyText(rule, 32), '兩膝比兩腳窄 32%，超過 25% 算膝蓋內夾');
 });
 
 // ---------- 做完之後 ----------
@@ -122,7 +122,7 @@ test('總結：都沒有內夾要說出來；不算進「到位」「沒有錯�
     assert.deepEqual([good.front, good.knees, good.clean, good.errors], [5, 5, 0, {}]);
     assert.deepEqual([bad.knees, bad.errors, bad.peaks], [5, { cave: 2 }, { cave: 32 }]);
     assert.deepEqual(describe(good), ['深蹲 5 下：面對手機的 5 下只看膝蓋', '每下約 2 秒', '膝蓋都沒有往內夾；側身才看得到蹲多深、上身有沒有太前傾']);
-    assert.deepEqual(describe(bad).slice(2), ['要注意：膝蓋內夾 2 下', '最嚴重的一下：兩膝比兩腳窄 32%，超過 15% 算膝蓋內夾']);
+    assert.deepEqual(describe(bad).slice(2), ['要注意：膝蓋內夾 2 下', '最嚴重的一下：兩膝比兩腳窄 32%，超過 25% 算膝蓋內夾']);
     assert.equal(describe(mixed)[0], '深蹲 4 下：到位 2、再低一點 0、太淺 0；面對手機的 2 下，看得到膝蓋的 1 下');
     assert.equal(describe(mixed)[2], '看得到姿勢的每一下都沒有偵測到錯誤，面對手機的膝蓋也沒有往內夾');
     // 紀錄可能被改過：不是 1～front 的整數就整筆不用

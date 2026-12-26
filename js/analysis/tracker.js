@@ -154,7 +154,7 @@ export class WorkoutTracker {
         const during = hold ? !!this.counter.current : count.state === 'down' || count.state === 'squat';
         // 畫面上的紅字和記到這一下的錯誤要是同一件事（12/23）：真的彎下去了（squat）才跳新的紅字，準備、起身、兩下之間不跳
         //   只看開始往下（down）不夠：起身時手肘會彎一點，MM-Fit 還有 14 組跳出來；棒式在計時才馬上說（form.js 的 HOLD_WAIT_MS）
-        const low = this.facesPhone && !hold && !!this.counter.front && !!this.counter.front.low;
+        const low = this.facesPhone && !hold && !!this.counter.front && this.counter.front.deep;
         const facing = low && !!pose && !!pose.view && pose.view.view === 'front' && this.counter.front.facing(pose.width / pose.height);
         const form = this.form.update(pose, timeMs, hold ? (this.counter.lastGood === timeMs ? 0 : HOLD_WAIT_MS) : count.state === 'squat' ? 0 : Infinity, facing);
         // 畫面上出現過的才記

@@ -8,7 +8,7 @@ import { KNEE_INFO } from '../../js/analysis/front-count.js';
 
 const far = { x: 0, z: 2.6, yaw: 90 }, still = sec => [sec, () => ({ pose: squat(), ...far })];
 const rep = cave => [[2.6, u => { const v = hump(u); return { pose: squat({ knee: 174 - 112 * v, cave: cave * v }), ...far }; }], still(0.4)];
-const SHOT = film([still(2.5), ...[0, 0, 0.07, 0.08, 0.06].flatMap(rep), still(60)], PHONES.桌上, { workout: 'squat' });
+const SHOT = film([still(2.5), ...[0, 0, 0.08, 0.09, 0.08].flatMap(rep), still(60)], PHONES.桌上, { workout: 'squat' });
 // 假鏡頭是 640×480、模擬的手機是直拿的：左右縮成一樣的比例，人才不會變胖
 const squeeze = FRAME.w / FRAME.h * 480 / 640;
 const FRAMES = SHOT.frames.map(f => f.landmarks.map(([x, ...rest]) => [0.5 + (x - 0.5) * squeeze, ...rest]));
@@ -42,7 +42,7 @@ test('面對手機深蹲：內夾的當下跳紅字、做完一下寫出來、�
     assert.deepEqual(toasts.map(t => t.text), ['第 1 下 · 膝蓋沒有內夾', '第 2 下 · 膝蓋沒有內夾', '第 3 下 · 膝蓋內夾', '第 4 下 · 膝蓋內夾', '第 5 下 · 膝蓋內夾']);
     // 紅字：蹲第 3 下時（次數還是 2）才出現，前兩下沒有；說出窄多少
     assert.ok(seen.red.length && seen.red.every(([n]) => Number(n) >= 2), JSON.stringify(seen.red));
-    assert.ok(seen.red.every(([, text, why]) => text === '膝蓋往內夾了，往腳尖的方向打開' && /^兩膝比兩腳窄 \d+%，超過 15% 算膝蓋內夾$/.test(why)), JSON.stringify(seen.red));
+    assert.ok(seen.red.every(([, text, why]) => text === '膝蓋往內夾了，往腳尖的方向打開' && /^兩膝比兩腳窄 \d+%，超過 25% 算膝蓋內夾$/.test(why)), JSON.stringify(seen.red));
     assert.ok(seen.status.includes(KNEE_INFO), seen.status.join('｜'));
     assert.deepEqual(seen.angles, [], '面對手機時不寫關節角度');
     // 講的話：第 3 下是第一次，不講；第 4 下連續第二次才講

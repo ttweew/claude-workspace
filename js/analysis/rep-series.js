@@ -33,7 +33,7 @@ export function depthHeight(workoutId, rep) {
 // 「到位」那條線畫在多高
 export const goodHeight = workoutId => depthHeight(workoutId, { min: DEPTH_LINES[workoutId].good, level: DEPTH_LINES[workoutId].good });
 // 面對手機做的深蹲（12/24）：沒有深度，長條畫膝蓋打開多少（rep.knees：兩膝的距離是兩腳的幾 %）
-//   公開資料的真人（Mendeley 正對手機、標「做對」的 568 下）九成在 104～179%，中間值 130～140%；85% 以下是內夾（form.js 的 CAVE）
+//   公開資料的真人（Mendeley 正對手機、標「做對」的 568 下）九成在 104～179%，中間值 130～140%；75% 以下是內夾（form.js 的 CAVE）
 export const KNEE_BAR = { low: 50, high: 170, line: 100 - CAVE * 100 };
 export const kneesHeight = rep => (hasKnees(rep) ? Math.max(DEPTH_BAR.least, Math.min(1, (rep.knees - KNEE_BAR.low) / (KNEE_BAR.high - KNEE_BAR.low))) : DEPTH_BAR.least);
 // 這一組的長條畫什麼：有側面做的畫深度；全部面對手機、看了膝蓋的畫膝蓋；都沒有是 null

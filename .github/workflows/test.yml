@@ -11,6 +11,12 @@ on:
 permissions:
   contents: read
 
+# 安裝套件時只用這一天以前發布的版本（12/27）：我們寫死的只有 firebase-tools、playwright、axe-core，它們用到的幾百個小套件都是抓最新的。
+#   12/27 抓到 2 分鐘前才發布、還下載不到的一個，測試一項都沒跑就失敗。剛發布的版本也比較危險：帳號被盜發布的，通常幾天內才會被發現、拿掉
+#   換新版時這個日期要一起往後移（docs/architecture.md「八、外部套件和安全更新」）
+env:
+  npm_config_before: '2026-12-20'
+
 jobs:
   test:
     runs-on: ubuntu-latest

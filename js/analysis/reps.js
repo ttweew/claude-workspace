@@ -65,6 +65,20 @@ export const bentSeconds = rep => exact(rep.end - rep.start);
 //   面對手機數的那幾下沒有角度，用計次的開始、結束（屁股離開站直的高度算起，本來就幾乎是整下）
 export const repSeconds = rep => (rep.phases && Number.isFinite(rep.phases.total) ? exact(rep.phases.total) : bentSeconds(rep));
 
+// 屁股（伏地挺身是肩膀）回到上面一大半時，關節多半還在伸直的路上：再等這麼久。等到一半又往下了就不等
+export const WAIT_MS = 600;
+// 身體最低的前後這麼久量得到關節，才判斷這一下多深
+const SEEN_MS = 200;
+// 停在上面時關節的角度會上下跳幾度：第一次到「最直 − 這麼多」就算伸到最直了，後面停著的時間不算進這一下
+const STRAIGHT_NEAR = 3;
+
+// 膝蓋彎成幾度，屁股就該往下腿長的幾成：大腿、小腿一樣長，兩段各斜一半（90° 是 0.29、130° 是 0.09）
+const sinkFor = knee => 1 - Math.cos((180 - knee) * Math.PI / 360);
+// 屁股往下不到該有的這麼多，就不是蹲下去：是腿抬起來了。側面拍時把腿往旁邊抬、把腳往後拉、踏步，膝蓋在畫面上都會彎，屁股不會動（12/27）
+//   真的蹲的 2,300 多下（REHAB 兩份、EC3D、ALEX-GYM-1、MM-Fit）最少是 0.49 倍，只有一下不到 0.65；
+//   REHAB24-6 抬腿 420 下，以前選深蹲會多數 12 下、選弓箭步 11 下，裡面 21 下不到 0.28 倍
+const LIFTED = 0.4;
+
 // config：{ up, down, good, close, metric(pose, counter), level?, aux(pose, counter)?, position(pose)?, shallowMs?, quick?, frontPrompt, decorate(rep)? }
 //   up：角度 ≥ 這個算伸直；down：≤ 這個才算有彎下去；good／close：判斷深度
 //   level：判斷深度改看別的 { of(pose, counter), top, good, close }（深蹲看大腿），有這個就不用 good／close
@@ -72,6 +86,7 @@ export const repSeconds = rep => (rep.phases && Number.isFinite(rep.phases.total
 //   metric：這一格要看的角度（算不出來回傳 null）；aux：另外記錄最小值的角度（例如深蹲的髖部），可省略
 //   position：姿勢對不對（例如伏地挺身要趴下），不對時回傳提示文字，可省略
 //   front：正面也數的門檻（front-count.js 的 HIP_RULES），可省略；frontInfo：正面數的時候的說明（不是警告），可省略
+//   anyView：不管從哪個方向拍都看屁股（弓箭步，12/27），可省略
 export class RepCounter {
     constructor(config) {
         this.config = { ...REP_DEFAULTS, ...config };
@@ -95,6 +110,7 @@ export class RepCounter {
         this.offSince = null;     // 從什麼時候開始姿勢不對
         this.lastTop = null;      // 最近一格伸直的角度 { t, v }：每一下的曲線從這裡開始（算動作相似度用）
         this.views = [];          // 正面也數：最近幾秒每一格是不是正面拍 { t, front }（看出拍攝角度的格子才記）
+        this.due = null;          // 身體已經回到上面、等關節伸直的那一下 { rep（front-count.js、press-count.js 的）, until }
         if (this.front) this.front.reset();
     }
 
@@ -103,14 +119,14 @@ export class RepCounter {
     //   level（現在做到哪裡，depthScale 那把尺）、low、hip、off：深度計用（depth-gauge.js） }
     update(pose, timeMs) {
         // 正面也數：每一格都看屁股的位置（側面拍時也一路記站直的地方，轉成正面時馬上能數）
-        const fr = this.front ? this.front.update(pose ? pose.landmarks : null, timeMs) : null;
+        const fr = this.front ? this.front.update(pose ? pose.landmarks : null, timeMs, pose ? pose.width / pose.height : 1) : null;
         if (this.front) this.noteView(pose, timeMs);
         const out = this.angleUpdate(pose, timeMs);
         // 深度計（12/22，depth-gauge.js）要的：這一下到目前最低的角度（還沒開始彎是 null）；
         // 正面拍（持續 frontMs 才算）時看屁股往下多少 { ratio, low（蹲下去、等站起來）}，不是正面拍是 null
         out.low = this.lowest();
         out.hip = fr && this.frontSince !== null && timeMs - this.frontSince >= this.config.frontMs
-            ? { ratio: fr.ratio, low: !!this.front.low } : null;
+            ? { ratio: fr.ratio, low: this.front.deep } : null;
         // 正面也數：屁股回到站直的高度、數到一下。站起來的那一格是什麼角度都可以，只要這一下過程中有被判成正面的格子（frontFrames）：
         //   12/14 MM-Fit 的弓箭步（MediaPipe）左右腳輪流做，一隻腳那一下判成斜側面、另一隻判成正面，正面那一下站起來的那一格
         //   常常剛好跳成斜側面、或量不到膝蓋，以前只在正面的格子數，兩邊都不數（w15 一組 10 下只數到 7 下）
@@ -118,10 +134,27 @@ export class RepCounter {
         //   有就算最好（MM-Fit 弓箭步 MediaPipe 正面 43 組數對 34 組，其他三種 27～30 組），側面拍的組三份資料都沒有多數；
         //   正面的格子不到 3 成的那幾下（MM-Fit 弓箭步 14 下），12 下在數對的組裡
         // 不重複數：角度那邊這一格剛數了、或蹲到底的那一下還在進行（等它數），正面這邊就不數；角度那邊數了的那一下 finish 會 clearLow
-        if (fr && fr.rep && !out.rep && !(this.current && this.current.reachedDown) && this.frontFrames(fr.rep) > 0) {
-            out.rep = this.finishFront(fr.rep);
-            // 屁股回來一大半就算了，膝蓋可能還沒伸直：角度那邊要先看到伸直，才能開始下一下（不然同一次站起來會再算一次）
-            if (out.value === null || out.value < this.config.up) this.state = 'wait';
+        // 弓箭步（anyView，12/27，REHAB24-6）：側面也看屁股。
+        //   有人兩下之間不會完全站直（兩個人膝蓋最直只到 136～148°），以前一直等 150°，好幾下併成一下：屁股回到上面就等 WAIT_MS，
+        //     膝蓋還沒伸直、或又往下了，就在膝蓋最直的那一格結束（split）。伏地挺身 12/22 起就是這樣（pushup.js）
+        //   遠的那隻腳被擋住時常常讀得太直 10～20°，膝蓋這邊看不出有彎下去：屁股有往下就算，只數次數
+        const any = this.config.anyView, down = !!this.current && this.current.reachedDown;
+        let rep = null;
+        if (out.rep || !down) this.due = null;
+        if (fr && fr.rep && !out.rep) {
+            if (down) this.due = any ? { rep: fr.rep, until: timeMs + WAIT_MS } : null;
+            else if (any || this.frontFrames(fr.rep) > 0) {
+                rep = this.finishFront(fr.rep);
+                // 屁股回來一大半就算了，膝蓋可能還沒伸直：角度那邊要先看到伸直，才能開始下一下（不然同一次站起來會再算一次）
+                if (out.value === null || out.value < this.config.up) this.state = 'wait';
+            }
+        }
+        if (this.due && (timeMs >= this.due.until || this.front.low)) {
+            rep = this.split(this.due.rep);
+            this.due = null;
+        }
+        if (rep) {
+            out.rep = rep;
             out.reps = this.reps.length;
             out.state = this.state;
         }
@@ -140,6 +173,30 @@ export class RepCounter {
         let n = 0;
         for (const v of this.views) if (v.front && v.t >= rep.start && v.t <= rep.end) n++;
         return n;
+    }
+
+    // 身體已經回到上面、關節沒有伸到門檻（by：屁股或肩膀那邊數到的這一下）：最低（by.bottom）之後，關節第一次伸到最直
+    // （差不到 STRAIGHT_NEAR）時結束這一下，之後的格子是下一下的開頭
+    split(by) {
+        const cur = this.current, all = cur.samples;
+        const after = all.filter(s => s.t >= by.bottom), most = Math.max(...after.map(s => s.v));
+        const k = after.length ? all.findIndex(s => s.t >= by.bottom && s.v >= most - STRAIGHT_NEAR) : all.length - 1;
+        const own = all.slice(0, k + 1), rest = all.slice(k), at = rest[0];
+        const least = list => list.reduce((a, b) => (b.v < a.v ? b : a));
+        const bottom = least(own), next = least(rest);
+        // 身體最低的時候剛好看不到關節，或沒量到彎：不知道有多深，只數次數，不要說他太淺
+        const seen = bottom.v <= this.config.down && own.some(s => Math.abs(s.t - by.bottom) <= SEEN_MS);
+        // 關節常常只看得到一部分的格子：頭尾照身體的時間，秒數才對
+        Object.assign(cur, { samples: own, min: bottom.v, bottom: bottom.t, start: Math.min(cur.start, by.start) });
+        const rep = seen ? this.finish(Math.max(at.t, by.end), true) : this.finishFront(by);
+        this.lastTop = at;
+        // 身體比關節晚一點到最高：下一下從這一下結束的地方開始，兩下才不會重疊
+        // 捷徑：伏地挺身照舊從手肘那一格開始（648 下有 3 下重疊，最多 0.27 秒）：AI 訓練用的秒數是這樣量的，下次重新訓練時再一起改
+        const from = ms => (this.config.anyView ? Math.max(ms, rep.end * 1000) : ms);
+        this.current = rest.length > 1
+            ? { start: from(rest[1].t), min: next.v, minAux: null, bottom: next.t, reachedDown: next.v <= this.config.down, views: new Set(cur.views), samples: rest, after: by.end } : null;
+        this.state = this.current ? (this.current.reachedDown ? 'squat' : 'down') : 'stand';
+        return rep;
     }
 
     // 角度那邊（側面、斜側面拍）：伸直 → 彎下去 → 伸直算一下；正面拍時只等進行中的那一下、記站直
@@ -273,15 +330,22 @@ export class RepCounter {
         return !cur ? null : this.config.level ? cur.level : cur.min;
     }
 
+    // 膝蓋彎了、屁股卻沒有跟著往下：是把腿抬起來（LIFTED）。量不到屁股、腿長時不知道，不擋；伏地挺身不看這個
+    lifted(cur, timeMs) {
+        const sank = this.front && this.front.sank ? this.front.sank(cur.start, timeMs) : null;
+        return sank !== null && sank < LIFTED * sinkFor(cur.min);
+    }
+
     // 這一下夠不夠久、可以算：不到 minRepMs 的不算（通常是偵測跳動）；
     // 有設 shallowMs 的動作（深蹲、弓箭步），太淺又不到 shallowMs 的也不算（換姿勢，見 SHALLOW_QUICK_MS）
     counts(cur, timeMs) {
         const c = this.config, ms = timeMs - cur.start;
-        if (ms < c.minRepMs) return false;
+        if (ms < c.minRepMs || this.lifted(cur, timeMs)) return false;
         return !(c.shallowMs && ms < c.shallowMs && cur.min > (c.quick ?? c.close));
     }
 
-    finish(timeMs) {
+    // counted：屁股（肩膀）那邊已經數過這一下、可能正在往下（split），照原來的繼續
+    finish(timeMs, counted = false) {
         const cur = this.current;
         const rep = {
             n: this.reps.length + 1,
@@ -301,7 +365,7 @@ export class RepCounter {
         if (this.config.decorate) this.config.decorate(rep);
         this.reps.push(rep);
         // 角度那邊數了這一下：正面也數那邊同一次蹲下去不要再數
-        if (this.front) this.front.clearLow();
+        if (this.front && !counted) this.front.clearLow();
         return rep;
     }
 
@@ -340,6 +404,7 @@ export class RepCounter {
         this.frontSince = null;
         this.offSince = null;
         this.views = [];
+        this.due = null;
         if (this.front) this.front.reset();
     }
 }
