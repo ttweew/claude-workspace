@@ -24,6 +24,7 @@ import { SQUAT_CONFIG, DEPTH_RULE } from '../js/analysis/squat.js';
 import { PUSHUP_CONFIG } from '../js/analysis/workouts.js';
 import { HIP_RULES, hipHeights, hipCount } from './hip-count.mjs';
 import { mainView, VIEWS } from './mmfit.mjs';
+import { spokenErrors } from './spoken.mjs';
 
 // 檔名：資料集自己的代號（subject_001，不是名字）、動作、做對或做錯、哪一支手機、哪一個模型；外面來的檔名先比對格式
 const FILE = /^subject_(\d{3})_(squat|push_up)_(good|bad)_(front|side|diagonal)_([AB])\.json$/;
@@ -303,6 +304,8 @@ export function repRows(videos) {
         rows.push({
             side, exercise, quality, videos: list.length, counted: list.filter(v => v.sides[side].items.length).length,
             videosFlagged: list.filter(v => v.sides[side].items.some(it => (it.errors || []).length)).length,
+            // 一整組看（12/26）：同一種錯連續兩下，網站才會開口（tools/spoken.mjs）
+            videosSpoken: list.filter(v => spokenErrors(v.sides[side].items).size).length,
             n: items.length, flagged, errors, aiGood, aiN, depth, median: median(items.map(it => it.min).filter(Number.isFinite).map(Math.round))
         });
     }
@@ -366,10 +369,11 @@ export function reportLines({ videos, skipped, trials = [] }) {
 
     const reps = repRows(videos);
     lines.push('', '## 5. 做對、做錯：網站報的錯（側面拍、網站有數到的）', '',
-        '資料集沒寫做錯的是哪一種錯。好的判斷：做對的影片很少報錯、做錯的影片常常報錯。', '',
-        '| 模型 | 動作 | 資料集 | 段數 | 有數到的段 | 有報錯的段 | 數到的下數 | 有報錯的下數 | 報的錯 |', '|---|---|---|---|---|---|---|---|---|');
+        '資料集沒寫做錯的是哪一種錯。好的判斷：做對的影片很少報錯、做錯的影片常常報錯。會開口：同一種錯連續兩下，網站才會講。', '',
+        '| 模型 | 動作 | 資料集 | 段數 | 有數到的段 | 有報錯的段 | 網站會開口的段 | 數到的下數 | 有報錯的下數 | 報的錯 |', '|---|---|---|---|---|---|---|---|---|---|');
     for (const r of reps) {
         lines.push('| ' + who(r.side) + ' | ' + EXERCISES[r.exercise].name + ' | ' + QUALITY_NAMES[r.quality] + ' | ' + r.videos + ' | ' + r.counted + ' | ' + pct(r.videosFlagged, r.counted)
+            + ' | ' + pct(r.videosSpoken, r.counted)
             + ' | ' + r.n + ' | ' + pct(r.flagged, r.n) + ' | ' + errorText(r.errors) + ' |');
     }
     // 沒有腳跟、腳尖的模型（YOLO）判斷不了要看腳的錯：寫出來，不然「沒報錯」看起來像真的沒錯

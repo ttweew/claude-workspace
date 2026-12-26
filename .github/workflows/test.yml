@@ -79,8 +79,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      # Playwright 的版本和上面的 Chromium 分開：1.63 的 WebKit 在 Linux 上會自己當掉、放影片時會整個卡死（docs/architecture.md「怎麼測試」）。
-      #   1.66 是 WebKit 27.2，沒有這兩個問題，也比較接近現在的 iPhone
+      # Playwright 的版本和上面的 Chromium 分開：1.63 的 WebKit 在 Linux 上會自己當掉（docs/architecture.md「怎麼測試」）。
+      #   1.66 是 WebKit 27.2，不會當掉，也比較接近現在的 iPhone
       - run: npm install --no-save playwright@1.66.0 axe-core@4.14.0
       - run: npx playwright install --with-deps webkit
       - run: node --test --test-concurrency=1 --test-timeout=900000 --test-shard=${{ matrix.part }}/4 tests/browser/*.test.mjs
