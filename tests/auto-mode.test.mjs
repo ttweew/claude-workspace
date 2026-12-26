@@ -70,12 +70,12 @@ function run(frames, { canSwitch = () => true } = {}) {
     finish();
     return { switches, counts: counts.filter(([id]) => id !== 'free') };
 }
-// 一開始就選對動作，全部的格子都給它算：幾下
+// 一開始就選對動作，全部的格子都給它算：每一下
 function full(set, id) {
     const parsed = parseRecording(set.text);
     const pipeline = new PosePipeline(), tracker = new WorkoutTracker(id);
     for (const f of parsed.frames) tracker.update(pipeline.process(f.raw, f.t, 640, 480), f.t);
-    return tracker.items.length;
+    return tracker.items;
 }
 
 test('自由模式開始（合成受測者 K、I、J）：認出深蹲、伏地挺身、弓箭步就換過去，每一下都數到（和一開始就選對的一樣多）', () => {
@@ -83,11 +83,12 @@ test('自由模式開始（合成受測者 K、I、J）：認出深蹲、伏地�
         const set = syntheticSet(subject, id, 'good', 1);
         const r = run(framesOf([set]));
         assert.equal(r.switches[0].to, id, subject + ' ' + id);
-        // 大約 5 秒認出來；那時已經做了一下，是重算出來的
-        assert.ok(r.switches[0].at < 7000, subject + ' ' + id + ' ' + r.switches[0].at);
-        assert.equal(r.switches[0].backfilled, 1, subject + ' ' + id);
-        assert.deepEqual(r.counts, [[id, full(set, id)]], subject + ' ' + id);
-        assert.equal(full(set, id), 10);
+        // 4～6 秒認出來；那時已經做完的（0 或 1 下）是重算出來的，正在做的那一下接著數（12/27 起快的 4.6 秒就認出來，第 1 下還沒做完）
+        const items = full(set, id), at = r.switches[0].at;
+        assert.ok(at < 7000, subject + ' ' + id + ' ' + at);
+        assert.equal(r.switches[0].backfilled, items.filter(it => it.end * 1000 <= at).length, subject + ' ' + id);
+        assert.deepEqual(r.counts, [[id, items.length]], subject + ' ' + id);
+        assert.equal(items.length, 10);
     }
 });
 

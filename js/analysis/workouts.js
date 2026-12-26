@@ -15,6 +15,7 @@ import { hipSag, SAG, PIKE, LINE_WIDE, KneelState, kneelingNow } from './form.js
 import { HIP_RULES, FRONT_INFO, FRONT_HOLD_TEXT, frontText, hasKnees } from './front-count.js';
 import { PRESS, pressPoints, onFloor } from './press-count.js';
 import { PropMeter } from './prop.js';
+import { leaning } from './incline.js';
 
 // 趴著：身體和地面的夾角在這個以內（伏地挺身最高點約 25°，棒式約 10°；站著約 90°）
 const LYING = 45;
@@ -59,7 +60,8 @@ export const LUNGE_CONFIG = {
 export const PUSHUP_CONFIG = {
     up: 140, down: 120, good: 95, close: 110,
     metric: (pose, counter) => clearerAngle(pose, counter, 'ELBOW'),
-    position: pose => (lying(pose) ? null : '伏地挺身：趴下撐好、側面對著鏡頭就開始計算'),
+    // 手撐在桌子、椅子上（12/27，incline.js）：身體是斜的，也算撐好了
+    position: pose => (lying(pose) || leaning(pose.landmarks, pose.width / pose.height) ? null : '伏地挺身：趴下撐好、側面對著鏡頭就開始計算'),
     frontPrompt: '請側身對著鏡頭，正面拍手肘角度不準',
     // 任何方向都數（12/22，press-count.js、pushup.js）：看不到手肘時看肩膀離手的高度，只數次數；這兩個數字只給深度計畫圈用
     front: { down: 1 - PRESS.DROP, up: 1 - PRESS.TOP },

@@ -16,10 +16,11 @@
 //   - 這一下裡手腕動得比肩膀多（HANDS）：伏地挺身是手不動、肩膀在動
 //   - 手沒有撐在地上（onFloor）：站著時手腕比腳踝高很多；撐著時手腕在畫面上不會比腳踝高
 //     腳比手靠近手機時（斜後面拍）例外：手比較遠，在畫面上會比腳踝高，改看腿是不是平的（12/23，模擬的人找到的）
+//   - 手撐在椅子、桌子上（12/27）：手比腳高，可是身體是斜的一直線，也算撐著（incline.js；要從側面拍）
 // 只數次數：深度、姿勢還是要側面拍才看得準（js/analysis/pushup.js 把兩邊合起來）
-// 捷徑：手撐在椅子、桌子上的伏地挺身（上斜），正面拍時手比腳高，這裡不數；側面拍照舊用手肘數得到
 
 import { P, MIN_VISIBILITY } from '../skeleton/landmarks.js';
+import { leaning } from './incline.js';
 
 export const PRESS = {
     DROP: 0.2,
@@ -76,7 +77,7 @@ export function pressPoints(landmarks, aspect = 1) {
     const hip = middleOf(P.LEFT_HIP, P.RIGHT_HIP), foot = middleOf(P.LEFT_ANKLE, P.RIGHT_ANKLE) || middleOf(P.LEFT_KNEE, P.RIGHT_KNEE);
     const flat = hip && foot ? Math.abs(hip.x - foot.x) * aspect >= PRESS.FLAT * Math.abs(hip.y - foot.y) : null;
     const wrist = mean(wrists), shoulder = mean(shoulders);
-    return { height: wrist - shoulder, wrist, shoulder, flat,
+    return { height: wrist - shoulder, wrist, shoulder, flat, lean: leaning(landmarks, aspect),
         legs: { ANKLE: leg(P.LEFT_ANKLE, P.RIGHT_ANKLE), KNEE: leg(P.LEFT_KNEE, P.RIGHT_KNEE), HIP: leg(P.LEFT_HIP, P.RIGHT_HIP) } };
 }
 
@@ -88,6 +89,7 @@ export function onFloor(list, h0) {
         const v = of.filter(x => x.legs[part] !== null).map(x => (x.wrist - x.legs[part]) / h0);
         return v.length && v.length * 2 >= of.length ? middle(v) : null;
     };
+    if (list.filter(x => x.lean).length * 2 > list.length) return true;      // 撐在桌子、椅子上（incline.js）
     const first = list.filter(x => !(x.t > list[0].t + START_MS));
     if (list.filter(x => x.flat).length * 2 > list.length && below('HIP', first) >= PRESS.HIP) return true;
     for (const part of ['ANKLE', 'KNEE', 'HIP']) if (below(part) !== null) return below(part) >= PRESS[part];
@@ -139,6 +141,13 @@ export class PressCounter {
         return high - low > PRESS.DROP * high && lastOf(v) - low < PRESS.BACK * (high - low);
     }
 
+    // 手撐在桌子、椅子上（incline.js），肩膀下去了、還沒回來：手肘量到伸直也不可能是真的（pushup.js）
+    // 趴在地上時用 stillLow 就好；撐桌子時手肘在最低點常常跳一下，一下算成兩下（REHAB24-6 的 1 號，61 下裡 3 下 → 1 下）
+    leaningLow() {
+        const v = this.low ? this.track.filter(x => x.t >= this.low.start) : [];
+        return v.filter(x => x.lean).length * 2 > v.length;
+    }
+
     // from（毫秒）以後，肩膀有沒有再往下過；量得到的格子太少時不知道（true：不擋）
     dropped(from) {
         const v = this.track.filter(x => x.t >= from).map(x => x.height);
@@ -160,7 +169,7 @@ export class PressCounter {
         const avg = key => mean(this.recent.map(r => r[key]));
         // step：這一格代表多久（和上一格隔多久；第一格不知道，算每秒 30 格的）
         const step = this.track.length ? Math.max(0, Math.min(STEP_MS, timeMs - lastOf(this.track).t)) : 33;
-        const row = { t: timeMs, step, height: avg('height'), wrist: avg('wrist'), shoulder: avg('shoulder'), legs: now.legs, flat: now.flat };
+        const row = { t: timeMs, step, height: avg('height'), wrist: avg('wrist'), shoulder: avg('shoulder'), legs: now.legs, flat: now.flat, lean: now.lean };
         // 這一格手是不是撐在地上（用這一格自己的高度當單位）
         row.floor = row.height > 0 && onFloor([row], row.height);
         this.track.push(row);

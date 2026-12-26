@@ -82,9 +82,14 @@ test('伏地挺身（示範動畫）：手肘 89° 到位；只下去一半是�
 test('伏地挺身：站著彎手肘不算，提示趴下', () => {
     const pipeline = new PosePipeline();
     const counter = WORKOUTS.pushup.create();
-    // 把伏地挺身的骨架轉 90°（變成站著）
+    // 把伏地挺身的骨架轉 90°，再把身體扶正（變成站直了彎手肘）
+    // 只轉不扶正的話，身體還斜著 15～23°、手撐在胸前的高度，那是推牆壁（12/27 起，斜著撐在東西上算撐好了：incline.js）
     let t = 0, prompt = null;
-    const upright = depth => demoLandmarks('pushup', depth).map(p => ({ ...p, x: 0.5 + (p.y - 0.5) * 0.75, y: 0.5 - (p.x - 0.5) * 1.333 }));
+    const upright = depth => {
+        const turned = demoLandmarks('pushup', depth).map(p => ({ ...p, x: 0.5 + (p.y - 0.5) * 0.75, y: 0.5 - (p.x - 0.5) * 1.333 }));
+        const foot = turned[P.LEFT_ANKLE], neck = turned[P.LEFT_SHOULDER], slope = (neck.x - foot.x) / (neck.y - foot.y);
+        return turned.map(p => ({ ...p, x: p.x - (p.y - foot.y) * slope }));
+    };
     for (let k = 0; k < 3; k++) {
         for (let i = 0; i <= 80; i++) {
             const out = counter.update(pipeline.process(upright(Math.abs(Math.sin(i / 80 * Math.PI))), t += 33, W, H), t);
