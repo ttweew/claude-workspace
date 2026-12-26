@@ -417,3 +417,9 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
 - 12/26 示範影片（54 秒）：`video/` 放回 `$S/video`。`node video/record.mjs <專案> video/rec1`（把網站走一遍，錄手機畫面；成績單以後的動作寫在 `after.mjs`）→ `node video/compose.mjs video/rec1 <輸出.mp4>`（右邊加說明，用 ffmpeg 接起來；說明的字在 `scenes.mjs`）。鏡頭裡是電腦畫的人，沒有真人。
 - 12/26 核對數字：`python3 -I cross/check.py`：報告初稿、問答、簡報裡的每一個分數和百分比，在專案的文件裡找不找得到。`deck_final/render.mjs <頁面名字…>`：簡報每一頁在本機截圖。
 - `proof_exp/updatepr.sh <編號> <資料夾>`：開著的 PR 換成新的內容（還是一個 commit）。`fb_help/key.mjs`：問 Firebase 的金鑰是不是只有我們的網站能用（只讀）。
+- 12/27 沒看過的考題（#222，`docs/rehab24.md`）：`rehab_exp/` 放回 `$S/rehab_exp`。影片、骨架是非營利授權，不放進備份，要自己下載；算分在專案的 `tools/rehab24.mjs`、`rehab26.mjs`，這裡只有「把影片給網站的 AI 看」和找原因的程式。
+  - `PREREG24.md`、`PREREG26.md`：跑之前寫好的算法（`.sha256` 是當時的指紋）；`PLAN2.md`、`PLAN3.md`：看過成績以後打算改什麼、怎麼再考。放回 `$S/datasets/rehab24/PREREG.md`、`$S/datasets/rehab26/PREREG.md`。
+  - `get24.sh`：下載 REHAB24-6（大檔用 `zip64.py`、`zsearch.py` 只抓需要的部分）。`truth.py`：動作捕捉 → 每一段的標準答案。`run2.sh <工作清單> <輸出> 3 lite`：影片給網站的 AI 看（三個同時跑，全部約 1.5 小時；每 12 段重新整理網頁，不然跑到第 25 段左右會抓不到檔案）。
+  - 找原因：`miss.mjs`、`why.mjs`（哪一下沒數到、差在哪一個條件）、`false4.mjs`、`kind.mjs`（抬腿被算成深蹲）、`cave26.mjs`、`r26_dir.mjs`（膝蓋內夾、換方向差幾度）、`holdsim.mjs`、`lunsim.mjs`（模擬的人）、`cavechk.mjs`（模擬的人夾幾公分、網站看到窄多少）。
+  - 改規則時一次重算：`drop_exp/hold.sh`、`drop_exp/mc.mjs`（腳有沒有動、往後走會不會被當成蹲著）、`rehab_exp/lun2.sh`、`hipmin.sh`（弓箭步、腿抬起來）、`push_exp/pub.sh`（五份公開資料）、`rehab_exp/rows.sh` → `rowdiff.py`（AI 的三個資料表差哪幾列）、`lunge_exp/gridfps.mjs`、`flow_exp/matrix_fps.mjs`（慢的手機）。
+  - `split_exp/feat.mjs <專案> 5`：分腿蹲在「AI 全自動」看的 22 個數字上，和訓練資料差在哪裡。

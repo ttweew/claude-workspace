@@ -1,0 +1,11 @@
+// 事後：漏掉的每一下，網站看到的角度（兩下之間最直、這一下最彎）和動捕的比
+import { pathToFileURL } from 'node:url'; import { readFile } from 'node:fs/promises'; import { join } from 'node:path';
+const [, , P, D, EX, VIEW] = process.argv, im = f => import(pathToFileURL(P + '/' + f).href), R = await im('tools/rehab24.mjs'), { analyzeRecording, parseRecording, ANGLE_KEYS } = await im('js/data/replay-core.js');
+const sets = JSON.parse(await readFile(join(D, 'sets.json'), 'utf8')).filter(s => s.exercise === +EX && s.view === VIEW), A = ANGLE_KEYS.length, L = ANGLE_KEYS.indexOf('LEFT_KNEE'), K = ANGLE_KEYS.indexOf('RIGHT_KNEE'), w = EX === '5' ? 'lunge' : 'squat', f0 = x => (Number.isFinite(x) ? x.toFixed(0) : '—');
+for (const s of sets) { const p = parseRecording(await readFile(join(D, 'rec', s.name + '.json'), 'utf8')), r = await analyzeRecording(p, p.meta.videoWidth, p.meta.videoHeight, { workout: w }), truth = R.truthSeries(JSON.parse(await readFile(join(D, 'truth', s.video + '.json'), 'utf8'))), c = s.reps.map(() => 0);
+    for (const x of r.reps) { const i = R.labelOf(x, s); if (i >= 0) c[i]++; }
+    const site = i => { const a = r.angles[i * A + L], b = r.angles[i * A + K]; return w === 'lunge' ? Math.max(a, b) : Number.isNaN(a) ? b : a; }, tr = i => { const q = truth[s.from + i]; return q ? (w === 'lunge' ? Math.max(q.LEFT.knee, q.RIGHT.knee) : Math.min(q.LEFT.knee, q.RIGHT.knee)) : NaN; };
+    const range = (a, b, f) => { const l = []; for (let i = Math.max(0, a - s.from); i <= Math.min(r.n - 1, b - s.from); i++) { const v = f(i); if (Number.isFinite(v)) l.push(v); } return l; };
+    console.log(s.name, '人' + s.person, '數到', c.join(''), '對錯', s.reps.map(x => (x.correct ? 'o' : 'x')).join(''));
+    s.reps.forEach((x, i) => { if (c[i] === 1) return; const next = s.reps[i + 1], low = range(x.first, x.last, site), lowT = range(x.first, x.last, tr), up1 = range(x.first - 15, x.first + 20, site), up2 = range(x.last - 20, x.last + 15, site), u1T = range(x.first - 15, x.first + 20, tr), u2T = range(x.last - 20, x.last + 15, tr); console.log('   第', i + 1, '下', c[i] ? '數成 ' + c[i] : '漏', '秒', ((x.last - x.first) / 30).toFixed(1), '｜網站：開始最直', f0(Math.max(...up1)), '最彎', f0(Math.min(...low)), '結束最直', f0(Math.max(...up2)), '｜動捕：', f0(Math.max(...u1T)), f0(Math.min(...lowT)), f0(Math.max(...u2T))); });
+}

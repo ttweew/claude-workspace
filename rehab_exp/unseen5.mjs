@@ -1,0 +1,5 @@
+// 考弓箭步的新規則：斜 45° 考的時候還沒跑完的那幾組（檔案時間在 report_old.md 之後）
+import { pathToFileURL } from 'node:url'; import { readFile, stat } from 'node:fs/promises'; import { existsSync } from 'node:fs'; import { join } from 'node:path';
+const [, , D, ...PS] = process.argv, sets = JSON.parse(await readFile(join(D, 'sets.json'), 'utf8')).filter(s => s.exercise === 5 && s.view === 'half'), cut = (await stat(join(D, 'report_old.md'))).mtimeMs;
+for (const P of PS) { const R = await import(pathToFileURL(P + '/tools/rehab24.mjs').href), seen = [], fresh = []; for (const s of sets) { const f = join(D, 'rec', s.name + '.json'); if (!existsSync(f)) { console.log('還沒有', s.name); continue; } ((await stat(f)).mtimeMs < cut ? seen : fresh).push(await R.scoreSet(s, await readFile(f, 'utf8'), null)); }
+  for (const [n, l] of [['看過的', seen], ['沒看過的', fresh]]) { const c = R.countSummary(l); console.log(P.split('/').pop(), n, l.length + ' 組', c.exact + '/' + c.reps, '漏', c.missed, '兩下', c.twice, '多', c.extra, '整組', c.setsRight + '/' + c.sets, '｜', l.map(x => x.set.name.replace('PM_', '') + ':' + x.counts.join('')).join(' ')); } }

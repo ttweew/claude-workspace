@@ -1,0 +1,4 @@
+// 弓箭步每個方向：看得到膝蓋（有深度）的幾下、只數次數的幾下
+import { pathToFileURL } from 'node:url'; import { readFile } from 'node:fs/promises'; import { join } from 'node:path';
+const [, , P, D, EX = '5'] = process.argv, im = f => import(pathToFileURL(P + '/' + f).href), { parseRecording, analyzeRecording } = await im('js/data/replay-core.js');
+for (const v of ['side', 'half', 'front']) { let a = 0, f = 0, sp = 0; for (const s of JSON.parse(await readFile(join(D, 'sets.json'), 'utf8')).filter(s => s.exercise === +EX && s.view === v)) { const p = parseRecording(await readFile(join(D, 'rec', s.name + '.json'), 'utf8')), r = await analyzeRecording(p, p.meta.videoWidth, p.meta.videoHeight, { workout: EX === '5' ? 'lunge' : 'squat' }); for (const x of r.reps) x.front ? f++ : a++; } console.log(P.split('/').pop(), v, '有深度', a, '只數次數', f); }

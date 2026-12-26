@@ -1,0 +1,7 @@
+#!/bin/bash
+# hold.sh <門檻>：深蹲「蹲到底停一下」的條件，在每一份資料上（專案副本 lun_try，環境變數 HOLD）
+S=/tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad; export HOLD=$1 ANYVIEW=1 LDROP=0.16 STUCK=600; O=$S/drop_exp/h_$1; mkdir -p $O; W=${W:-$S/lun_try}; cd $S/lunge_exp
+nice -n 5 node grid.mjs $W squats all A $S/lunge_exp/only.mjs d > $O/A.txt 2>&1 & nice -n 5 node grid.mjs $W squats all B $S/lunge_exp/only.mjs d > $O/B.txt 2>&1 &
+nice -n 5 node restgrid.mjs $W squats A $S/lunge_exp/only.mjs d > $O/rA.txt 2>&1 & nice -n 5 node restgrid.mjs $W squats B $S/lunge_exp/only.mjs d > $O/rB.txt 2>&1 & wait
+nice -n 5 node zall.mjs $W $O/z.json > /dev/null 2>&1 & nice -n 5 node $S/drop_exp/r26count.mjs $W $S/datasets/rehab26 > $O/r26.txt 2>&1 & nice -n 5 node walk.mjs $W > $O/walk.txt 2>&1 & HALF=1 nice -n 5 node $S/rehab_exp/ex5.mjs $W $S/datasets/rehab24 6 > $O/r24.txt 2>&1 & nice -n 5 node $S/drop_exp/men.mjs $W $O/men.json & wait
+echo "== 停住 $1"; cut -c1-110 $O/A.txt $O/B.txt; cut -c1-26 $O/rA.txt $O/rB.txt | paste -sd' '; node -e "const r=JSON.parse(require('fs').readFileSync('$O/z.json'));console.log('Zenodo 剛好',r.filter(x=>x[2]===1).length,'多',r.filter(x=>x[2]>1).length,'漏',r.filter(x=>x[2]===0).length);const m=JSON.parse(require('fs').readFileSync('$O/men.json'));console.log('Mendeley 全部',Object.values(m).reduce((n,x)=>n+x.n,0),'只數次數',Object.values(m).reduce((n,x)=>n+x.front,0))"; cat $O/r26.txt; paste -sd' ' $O/r24.txt; grep -v "0/5/0  0/5/0  0/5/0  0/5/0  0/5/0  0/5/0  0/5/0  0/5/0" $O/walk.txt | head -4
