@@ -30,7 +30,7 @@ const tables = [...section('public').matchAll(/<table class="result-table bar-ta
 const sum = rows => [rows.reduce((s, r) => s + r.n, 0), rows.reduce((s, r) => s + r.of, 0)];
 
 test('長條的長度和旁邊的幾分之幾一樣（改了數字忘了改長條會被抓到）', () => {
-    assert.deepEqual(tables.map(t => t.length), [10, 7, 4, 4], '數次數、做對的、做錯的、面對手機看膝蓋的四張表都讀得到');
+    assert.deepEqual(tables.map(t => t.length), [11, 7, 4, 4], '數次數、做對的、做錯的、面對手機看膝蓋的四張表都讀得到');
     for (const r of tables.flat()) {
         assert.ok(r.n <= r.of, r.name);
         assert.equal(r.bar, percent(r.n, r.of), r.name + ' ' + r.small);
@@ -43,7 +43,7 @@ test('最上面的四個大數字：百分比算得對，而且就是下面每�
     assert.equal(stats.length, 4);
     for (const s of stats) assert.equal(s.value, percent(s.n, s.of), s.label);
     const [count, good, bad] = tables;
-    const single = count.filter(r => /^(EC3D|ALEX-GYM-1)/.test(r.small));
+    const single = count.filter(r => /每段一[下次]$/.test(r.small) && !r.small.startsWith('Zenodo'));   // ALEX-GYM-1 的弓箭步一段兩下，不算在裡面
     assert.equal(single.length, 4);
     assert.deepEqual([stats[0].n, stats[0].of], sum(single), '側面剛好數到一下：EC3D 三個動作、ALEX-GYM-1 深蹲');
     const sets = count.filter(r => r.small.startsWith('MM-Fit'));
@@ -125,13 +125,15 @@ test('動作標準：網站怎麼判斷，和程式裡的門檻一樣；每個�
     for (const url of links) assert.ok(standards.includes(url), url);
 });
 
-test('公開資料的四個指標（弓箭步）：用上面兩張表的下數算出來一樣', () => {
-    const good = tables[1].find(r => r.name === '弓箭步'), bad = tables[2].find(r => r.name.startsWith('弓箭步'));
-    const s = scores({ tp: bad.n, fn: bad.of - bad.n, fp: good.of - good.n, tn: good.n });
-    const line = '精確率 ' + percentText(s.precision) + '、召回率 ' + percentText(s.recall) + '、準確率 ' + percentText(s.accuracy) + '、F1 ' + percentText(s.f1);
-    assert.ok(text(section('public')).includes(line), line);
-    assert.ok(doc.includes(line));
-    assert.ok(text(section('public')).includes('EC3D，' + (good.of + bad.of) + ' 下'));
+test('公開資料的四個指標（弓箭步的膝蓋、深蹲的腳跟）：用上面兩張表的下數算出來一樣', () => {
+    for (const [from, goodName, badName] of [['EC3D', '弓箭步', '弓箭步，前膝超過腳尖'], ['ALEX-GYM-1', '深蹲，只看腳跟', '深蹲，腳跟離地']]) {
+        const pick = (rows, name) => rows.find(r => r.name === name && r.small.startsWith(from)), good = pick(tables[1], goodName), bad = pick(tables[2], badName);
+        const s = scores({ tp: bad.n, fn: bad.of - bad.n, fp: good.of - good.n, tn: good.n });
+        const line = '精確率 ' + percentText(s.precision) + '、召回率 ' + percentText(s.recall) + '、準確率 ' + percentText(s.accuracy) + '、F1 ' + percentText(s.f1);
+        assert.ok(text(section('public')).includes(line), line);
+        assert.ok(doc.includes(line), line);
+        assert.ok(text(section('public')).includes(from + '，' + (good.of + bad.of) + ' 下'));
+    }
 });
 
 test('手機放哪裡：模擬的人那張表，是 docs/phone-placement.md 每一格加起來的', () => {

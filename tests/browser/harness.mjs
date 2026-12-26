@@ -224,7 +224,9 @@ const FilesetResolver = { async forVisionTasks(base) { return { wasmLoaderPath: 
 class PoseLandmarker { static async createFromOptions() { return fake; } }`;
 }
 export const fakeModule = frames => fakeBody(frames) + '\nexport { FilesetResolver, PoseLandmarker };\n';
-export const fakeWorkerScript = frames => '(() => {\n' + fakeBody(frames) + '\nself.Vision = { FilesetResolver, PoseLandmarker };\n})();\n';
+// AI_FREEZE=900 npm run test:browser：AI 的背景執行緒每 5 秒停住 900 毫秒（12/27；網頁停住的是 FREEZE，見 open）
+const AI_FREEZE = process.env.AI_FREEZE ? `setInterval(() => { for (const until = Date.now() + ${Number(process.env.AI_FREEZE)}; Date.now() < until;); }, 5000);\n` : '';
+export const fakeWorkerScript = frames => '(() => {\n' + fakeBody(frames) + '\nself.Vision = { FilesetResolver, PoseLandmarker };\n' + AI_FREEZE + '})();\n';
 
 // 假的 YOLO（11/21）：YOLO 的背景執行緒（js/ai/yolo-worker.js）向網站要 vendor/litertjs/litert-core.js（LiteRT.js）時給假的：
 //   不載入 AI 引擎、不跑模型；每一格照網站送來的時間（和假的 MediaPipe 一樣：第一次偵測開始，每 1000/30 毫秒換下一格）
@@ -330,20 +332,51 @@ export async function seenFrames(page) {
 // 網站的碼表（12/26）：開鏡頭之後，兩格之間最多走 0.1 秒。電腦停住，裡面的時間也停住
 //   為什麼：GitHub 的電腦常常突然停住零點幾秒。時間照走的話，假的人自己做下去，網站沒看到最低點就不算「到位」、
 //     換動作時少數一下；每次沒過的測試都不一樣，一項一項改不完（#218、#219 合併後各沒過一項）
-//   假的 AI 看的是網站給的時間，所以人會跟著停。兩種停法都要管：整個網頁停住（計時器沒有每 20 毫秒跳一次），
-//     網頁沒停、鏡頭的畫面沒送來（Linux 的 WebKit 電腦忙的時候一半是這種）。中間有人看過碼表就從那裡接下去，時間不會倒退
+//   假的 AI 看的是網站給的時間，所以人會跟著停。三種停法都要管：整個網頁停住（計時器沒有每 20 毫秒跳一次）；
+//     網頁沒停、鏡頭的畫面沒送來（Linux 的 WebKit 電腦忙的時候一半是這種）；網頁、鏡頭都沒停，AI 的背景執行緒停住（12/27，#221 的 Safari：
+//     「每一下都到位」少一句，AI_FREEZE=900 重現得出來），送出去的那一格過 0.1 秒還沒回來，就等它。最多等 3 秒，再久當作真的壞掉
+//   中間有人看過碼表就從那裡接下去，時間不會倒退
 //   停掉幾毫秒記在 window.__paused。真的停很久時網站怎麼辦（超過 1.5 秒，那一下作廢），在 tests/analysis.test.mjs 考
 const STEADY = `
   const MOST = 100, real = performance.now.bind(performance), paused = window.__paused = [];
   let lost = 0, beat = null, told = 0, frame = null;
+  const waits = new Map();   // 在等 AI 的每一格：[開始等時網站的時間, 真的時間, 在 paused 的第幾個]
   const skip = ms => { lost += ms; paused.push(Math.round(ms)); };
   const look = () => {
     const t = real();
     if (beat !== null) {
       if (t - beat > MOST) skip(t - beat - MOST);
       beat = t;
+      for (const [key, w] of waits) {
+        const over = t - lost - w[0] - MOST;
+        if (t - w[1] > 3000) waits.delete(key);
+        else if (over > 0) { lost += over; w[2] ??= paused.push(0) - 1; paused[w[2]] += over; }
+      }
     }
     return Math.max(told, t - lost);
+  };
+  const ask = key => waits.set(key, [look(), real(), null]), answered = key => { look(); waits.delete(key); };
+  // 送一格給 AI：先抓畫面（createImageBitmap），再交給背景執行緒（js/ai/pose.js、yolo.js 的 detect），結果回來才算完
+  const grab = window.createImageBitmap && window.createImageBitmap.bind(window), post = Worker.prototype.postMessage;
+  if (grab) window.createImageBitmap = (source, ...more) => {
+    if (!(source instanceof HTMLVideoElement && source.srcObject)) return grab(source, ...more);
+    const key = {};
+    ask(key);
+    const done = grab(source, ...more), end = () => setTimeout(() => answered(key), 0);
+    done.then(end, end);
+    return done;
+  };
+  Worker.prototype.postMessage = function (m, ...more) {
+    if (m && m.type === 'detect') {
+      const key = {};
+      ask(key);
+      this.addEventListener('message', function back(e) {
+        if (!e.data || e.data.id !== m.id || !/^(result|detect-error)$/.test(e.data.type)) return;
+        this.removeEventListener('message', back);
+        answered(key);
+      });
+    }
+    return post.call(this, m, ...more);
   };
   Performance.prototype.now = () => (told = look());
   setInterval(look, 20);
@@ -530,7 +563,7 @@ export async function open(browser, frames, { width = 1280, height = 900, mobile
 }
 
 // 電腦停住過幾毫秒，最久的在前面（已經從網站的碼表扣掉，見 STEADY）
-const freezes = page => page.evaluate(() => window.__paused.slice().sort((a, b) => b - a));
+const freezes = page => page.evaluate(() => window.__paused.map(Math.round).sort((a, b) => b - a));
 
 // 等不到的時候說清楚當下的樣子（12/26）：GitHub 的機器上才會發生的，光寫「逾時」看不出是少數一下、鏡頭停住，還是電腦太慢
 async function stuck(page) {

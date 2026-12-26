@@ -59,6 +59,7 @@ claude-workspace/
 │                       ec3d-export.py、ec3d-convert.mjs、ec3d.mjs 公開資料集 EC3D（4 位真人）算網站的規則、AI 模型準不準（12/5，見 ec3d.md）、
 │                       knees.mjs 正對手機看膝蓋內夾：四份公開資料一起考（12/24，見 knees.md）、
 │                       tilt.mjs 手機左右歪幾度：感測器和身體量的對不對得起來（12/24，路線圖 133）、
+│                       coco.mjs 角度準不準：網站的 AI 算的角度和 COCO 的人工標註差幾度（12/26，見 angle-accuracy.md）、
 │                       exam-report.mjs 錄影日的結果 → 書面報告 5.8 節和簡報要填的字（12/26）、
 │                       spoken.mjs 一整組看，網站會不會開口：同一種錯連續兩下才算（12/26，alexgym.mjs、mendeley.mjs 共用）、
 │                       curve.mjs 學習曲線：多找幾個人、同一群人多做幾下，AI 模型各準多少（12/5）、
@@ -371,6 +372,7 @@ npm test
 | `tests/zenodo-squat.test.mjs` | 公開資料集 Zenodo 深蹲的工具（12/8，`tools/zenodo-squat.mjs`），只用示範動畫的火柴人做成資料集的 CSV：欄位、數字、Frame 連號、範圍都要對（空的格子、Infinity、NaN、十六進位、`constructor` 這種欄位名字都不讀），Windows 換行、BOM 照樣讀；前後補 1.5 秒站直、時間照每秒幾格；側面拍的數到 1 下、做對沒報錯，轉向正面的照設計不計算（看屁股的高度兩個都數到 1 下，12/9）；檔名、資料夾不認得的跳過；報告的每一段（只比剛好數到 1 下的、角度四捨五入、只寫代號；正面也數的試算：剛好 1 下、0 下、2 下以上、量不到分開數）；命令列的參數檢查 |
 | `tests/mmfit.test.mjs` | 公開資料集 MM-Fit 的工具（12/9，`tools/mmfit.mjs`），只用火柴人和手寫的標註：標註每一行要 4 個欄位、數字、10 種動作之一（`constructor` 這種名字、小數、負數、超過 500 行都不讀）；跪姿看膝蓋中位數；拍攝角度取看得到人的格子裡最多的那種、看不到手肘是兩邊都算不出來；錄製檔用網站的算法算（不是伏地挺身、壞掉的、沒記畫面大小的不算）；試算伸直的門檻算完一定改回來（出錯也一樣）；手臂最多伸到 142° 的火柴人，網站現在一下都不數、門檻放到 140° 以下就數得到；每一組對到模型 A、B 的錄製檔；報告的每一段；命令列的參數檢查；深蹲、弓箭步（12/9 第二輪：照動作找錄製檔、別的動作的檔案不看、看不到膝蓋的比例、段落照順序編號、一下都沒數到不列空表格、YOLO 判斷不了要看腳的錯寫出來；正面也數的試算把選門檻用的 w00～w08 和沒看過的段分開列） |
 | `tests/hip-count.test.mjs` | 正面也數的試算（12/9，`tools/hip-count.mjs`），只用手寫的高度、手做的點：屁股、腳踝四個點都要看得清楚（可信度 0.65）；站直當 1，低於門檻算蹲下、回到門檻以上算一下（兩個門檻中間不算）；一格亂跳不算一下、也不會拉高站直的高度（第 95 百分位）；量得到的格子少於 1 秒、站直的高度不是正的不數；弓箭步的門檻比深蹲高 |
+| `tests/coco.test.mjs` | 角度準不準的工具（12/26，`tools/coco.mjs`），只用自己做的假標註：挑誰、AI 找到旁邊的人不算、左右腳認反看得出來、對到同一條腿才比、大腿用網站自己的算法；總表、報告素材、研究成果頁上的數字和 `angle-accuracy.md` 一樣 |
 | `tests/alexgym.test.mjs` | 公開資料集 ALEX-GYM-1 的工具（12/9，`tools/alexgym.mjs`、`tools/xlsx.mjs`），有網站重算的骨架就用它、看不清楚的點照可信度略過（12/23）；只用火柴人和自己做的 Excel 檔：Excel 的共用字串（分段的文字接起來）、行內字串、數字、跳過的格子、AA 欄、XML 跳脫字；被改過的整份不讀（不是 zip、沒有工作表、文字編號不對、格子位置不對、壓縮炸彈）；骨架檔每一下的形狀、數字都檢查，全部是 0 的格子是沒偵測到人；16 格補成每秒 30 格（前面站直、直線補、最後回到站直，中間缺太多格的當作沒看到人）；評分表對到每一下（腳跟往上移 30% 的那一下才報腳跟離地；列數不一樣、缺欄、讀不到都說原因）；報告的每一段（現在的腳跟門檻和規則一樣）；命令列的參數檢查；一整組看網站會不會開口（12/26，`tools/spoken.mjs`）：連續兩下才算，一半以上沒做到的影片才算做錯的 |
 | `tests/mendeley.test.mjs` | 公開資料集 Mendeley 的工具（12/10，`tools/mendeley.mjs`），只用火柴人和手寫的結果：檔名照資料集的固定格式（`constructor`、`../` 這種不認得）；資料集自己放錯的 13 支不用、本人的那一支留著（12/23）；錄製檔用網站的算法算、錄了幾秒；只算要的檔；三支手機和正面的長度差 3 秒還比、多一點就不比；同一段側面影片的參考答案要 B 找到人 80% 以上；站直的門檻暫時換掉，算完（出錯也一樣）一定改回來，不合理的門檻不收；報告的每一段；命令列會跑站直的門檻試算 |
 | `tests/real-mix.test.mjs` | 網站的 AI 加真人資料（12/15，`tools/real-mix.mjs`），只用火柴人當「真人」的錄製檔：做出來的錯誤量起來是那一種錯、大小對（前傾多 30～40°、腳跟多 25～35%、塌腰和屁股太高約 27°，用工具實際的大小 `MADE`）；面向左邊也往前倒；站直的格子一點都不改；只讀做對、側面、模型 A 的錄製檔，檔名、內容不對的寫原因；四種訓練法、每次留一位、規則、另外的資料只在深蹲比；報告的樣子；命令列參數不對、沒有能用的檔案時結束代碼是 1；12/23：弓箭步做出來的錯、沒有腳的（YOLO）看頭朝哪邊、MM-Fit 的錄製檔（同一段錄影一個代號、規則說有錯的不當做對）、`--yolo`、EC3D 的弓箭步當測試 |
@@ -454,7 +456,7 @@ BROWSER=webkit npm run test:browser
 
 跟時間有關的測試，先把網頁調慢試一次（12/25）：`SLOW_CPU=6 npm run test:browser`。GitHub 的電腦有時候很慢，網站看到的格子會變少，寫死的答案就會不對；照網站真的看到的格子算答案（`tests/browser/harness.mjs` 的 `usedFrames`），快慢都會過。
 
-一直很慢和突然停一下是兩回事，也試一次（12/26）：`FREEZE=900 npm run test:browser`，每 5 秒整個停住 0.9 秒。測試裡的碼表（`harness.mjs` 的 `STEADY`）在開鏡頭之後，兩格之間最多走 0.1 秒：電腦停住，網站的時間和假的人一起停住，寫死的次數、「到位」才不會忽對忽錯；測試裡的 `waitForTimeout` 也照這個碼表等。所以瀏覽器測試考不到「真的停很久時網站怎麼辦」（超過 1.5 秒，那一下作廢），那個在 `tests/analysis.test.mjs` 考。
+一直很慢和突然停一下是兩回事，也試一次（12/26）：`FREEZE=900 npm run test:browser`，每 5 秒整個停住 0.9 秒。測試裡的碼表（`harness.mjs` 的 `STEADY`）在開鏡頭之後，兩格之間最多走 0.1 秒：電腦停住，網站的時間和假的人一起停住，寫死的次數、「到位」才不會忽對忽錯；測試裡的 `waitForTimeout` 也照這個碼表等。停住的也可能只有 AI 的背景執行緒（12/27，`AI_FREEZE=900 npm run test:browser`）：網頁照跑，送出去的那一格一直沒回來，碼表一樣停下來等，最多等 3 秒。所以瀏覽器測試考不到「真的停很久時網站怎麼辦」（超過 1.5 秒，那一下作廢），那個在 `tests/analysis.test.mjs` 考。
 
 | 檔案 | 測什麼 |
 |---|---|
@@ -535,6 +537,7 @@ BROWSER=webkit npm run test:browser
 | 用影片＋標註（MM-Fit）算網站的伏地挺身、深蹲、弓箭步數得準不準、門檻改了會怎樣 | 照 [mmfit.md](mmfit.md)：剪出每一組 → 模型對照頁算兩個模型的錄製檔 → `node tools/mmfit.mjs 標註資料夾 錄製檔資料夾 [--exercise squats]`；要試的伸直門檻在 `tools/mmfit.mjs` 的 `UP_TRIALS` |
 | 試算正面也數（看屁股的高度） | 門檻在 `tools/hip-count.mjs` 的 `HIP_RULES`（12/9 用 MM-Fit w00～w08 選的；網站 12/22 起改看屁股往下多少，數字一樣）；試算（整組算完才數）是 `tools/hip-count.mjs` 的 `hipHeights`、`hipCount`，MM-Fit、Zenodo 的報告都會算一次；網站邊做邊數是 `FrontCounter`，`RepCounter` 設了 `front` 才會用（12/14 打開） |
 | 改伏地挺身哪個方向都數的門檻 | `js/analysis/press-count.js` 的 `PRESS`。改了要用 MM-Fit 的 65 組、休息的片段、Mendeley 重算（`tools/mmfit.mjs`、`tools/mendeley.mjs`；休息的片段在 `test-tools` 分支的 `rest_run/`、`push_exp/`），網站自己的示範動作也要數得到（`tests/press-count.test.mjs`） |
+| 量網站算的角度和人工標的差幾度（COCO） | 照 [angle-accuracy.md](angle-accuracy.md)「怎麼重跑」；挑誰、不算誰寫在 `tools/coco.mjs` |
 | 用有教練評分的骨架（ALEX-GYM-1）比網站的規則、試算門檻 | 照 [alexgym.md](alexgym.md)：`node tools/alexgym.mjs datasets/alexgym`；評分表的哪一欄對網站的哪條規則在 `tools/alexgym.mjs` 的 `EXERCISES`，腳跟門檻的試算在 `HEEL_TRIALS`、到位門檻在 `DEPTH_TRIALS`；別的 Excel 檔用 `tools/xlsx.mjs` 的 `readXlsx` |
 | 用三支手機同時拍的影片（Mendeley）比拍攝角度、試算深蹲站直的門檻 | 照 [mendeley.md](mendeley.md)：模型對照頁算兩個模型的錄製檔 → `node tools/mendeley.mjs datasets/mendeley/rec`；和正面比的長度差在 `MAX_LENGTH_GAP_S`、參考答案在 `REF_SIDE`、`REF_MIN_FOUND`，站直的門檻試算在 `STAND_TRIALS` |
 | 某個錯誤判斷要看腳跟、腳尖 | `js/analysis/form.js` 的規則加 `feet: true`：用沒有腳的模型（YOLO）時不判斷，鏡頭畫面、總結寫出來（`unjudgedRules`） |
