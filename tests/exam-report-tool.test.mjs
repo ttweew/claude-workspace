@@ -1,0 +1,73 @@
+// 錄影日的結果 → 報告、簡報要填的字（tools/exam-report.mjs，12/26）：模擬的人錄的假實測檔（exam-sets.mjs），一個 zip、幾個 json、兩份專家評分、一個壞掉的
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, rm, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { examSet } from './exam-sets.mjs';
+import { main } from '../tools/exam-report.mjs';
+import { makeZip } from '../js/data/zip.js';
+import { ratingText } from '../js/data/ratings.js';
+import { analyzeOne } from '../js/data/report-core.js';
+
+const PLAN = [['A', true, 6, 1], ['B', false, 5, 5]];
+
+test('資料夾裡的 zip、json、評分檔一起算；每一張表、簡報那一頁的數字；壞掉的、還沒錄的說出來', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'exam-')), sets = [];
+    try {
+        for (const [s, coach, a, c] of PLAN) sets.push(examSet(s, 'try1', { wrong: a, minute: 1 }), examSet(s, 'try2', { wrong: 3, coach, minute: 2 }), examSet(s, 'try3', { wrong: c, minute: 3 }));
+        const place = examSet('A', 'side200', { minute: 9 });
+        // A 的三組在 zip 裡，B 的在子資料夾，擺法直接放
+        const zip = await makeZip(sets.slice(0, 3).map(f => ({ name: f.name, blob: new Blob([f.text]) })));
+        await writeFile(join(dir, 'A.zip'), Buffer.from(await zip.arrayBuffer()));
+        await mkdir(join(dir, 'B'));
+        for (const f of sets.slice(3)) await writeFile(join(dir, 'B', f.name), f.text);
+        await writeFile(join(dir, place.name), place.text);
+        await writeFile(join(dir, 'broken.json'), '{"meta":');
+        await writeFile(join(dir, '說明.txt'), '不是錄製檔');
+        // 兩位專家照真的對錯按；T2 每一組的最後一下和 T1 不一樣
+        const ends = new Map();
+        for (const [i, f] of sets.entries()) if (i % 3 !== 1) ends.set(PLAN[Math.floor(i / 3)][0] + (i % 3 + 1), (await analyzeOne(f.text)).items.map(x => x.end));
+        const rated = (rater, last) => ratingText({ rater, workout: 'squat', videos: PLAN.flatMap(([s, , a, c]) => [[1, a], [3, c]].map(([trial, wrong]) => ({
+            name: s + trial + '.mp4', size: 1, marks: ends.get(s + trial).map((t, i) => ({ t: t + 6, label: (i < wrong) !== (last && i === 9) ? 'lean' : 'good' }))
+        }))) });
+        await writeFile(join(dir, 'ratings_T1.json'), rated('T1', false));
+        await writeFile(join(dir, 'ratings_T2.json'), rated('T2', true));
+
+        const out = join(dir, '結果.md'), text = await main([dir, '--out', out]);
+        assert.equal(await readFile(out, 'utf8'), text);
+        const has = line => assert.ok(text.includes(line), '要有「' + line + '」\n' + text);
+        has('# 錄影日的結果（7 組、2 份專家評分；');
+        has('| 第 2 組有提示 | 1 | 40% | 90% | +50% | 1／1 人 |');
+        has('| 第 2 組也不提示（對照） | 1 | 50% | 50% | 0% | 0／1 人 |');
+        has('有提示的人多進步 50 個百分點，但是人還太少');
+        // 專家：40 下裡 T2 有 4 下和 T1 不一樣；一半一半的不算過半數，剩 36 下，網站都對
+        has('| 網站和專家（過半數） | 36 | 100% | 1.00 |');
+        has('| 專家彼此 | 40 | 90% | 0.8');
+        has('**深蹲**（受測者 A）：錄了 1 種擺法，1 組裡 1 組次數剛好（100%）');
+        has('| 側面 | —（論文 0%） | —（論文 28.6%） | 5 下（論文 36.4%） | —（論文 23.8%） |');
+        has('- 人數：2 位');
+        has('- 第 3 組比第 1 組，做對的多了：50%；對照的人：0%');
+        has('- 12 種擺法裡，數對的有：1 種（深蹲，只錄了 1 種）');
+        has('- 網站和專家：100%；專家彼此：90%');
+        has('- 沒有讀到：broken.json：檔案壞了，讀不出來');
+        assert.ok(!text.includes('說明.txt'), '不是 json、zip 的不管');
+        assert.ok(!/undefined|NaN|null|\n{3,}/.test(text), text);
+    } finally {
+        await rm(dir, { recursive: true, force: true });
+    }
+});
+
+test('空的資料夾照樣印得出來，每一段都說沒有；忘了寫資料夾會說怎麼用', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'exam-'));
+    try {
+        const text = await main([dir]);
+        for (const line of ['沒有「提示有沒有用」的錄製檔。', '沒有專家的評分檔。', '沒有「手機怎麼擺」的錄製檔。', '沒有「做對、故意做錯」的錄製檔。', '- 人數：0 位']) assert.ok(text.includes(line), line + '\n' + text);
+        assert.ok(!/undefined|NaN|null/.test(text), text);
+        await assert.rejects(main([]), /用法：node tools\/exam-report\.mjs/);
+        await assert.rejects(main([dir, '--out']), /用法/);
+        await assert.rejects(main([join(dir, '沒有')]), /ENOENT/);
+    } finally {
+        await rm(dir, { recursive: true, force: true });
+    }
+});

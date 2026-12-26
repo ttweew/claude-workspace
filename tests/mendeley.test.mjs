@@ -160,6 +160,8 @@ test('Mendeley：找到人、拍攝角度、深蹲兩個模型和三支手機比
     const badA = reps.find(r => r.side === 'A' && r.exercise === 'squat' && r.quality === 'bad');
     assert.deepEqual([badA.videos, badA.counted, badA.videosFlagged, badA.n, badA.flagged, badA.errors.get('heel'), badA.median], [1, 1, 1, 4, 2, 2, 100]);
     assert.deepEqual(badA.depth, { good: 0, close: 2, shallow: 2 });
+    // 一整組看（12/26）：腳跟離地連續兩下，網站會開口；一下都沒報的不會
+    assert.deepEqual([badA.videosSpoken, reps.find(r => r.side === 'A' && r.exercise === 'squat' && r.quality === 'good').videosSpoken], [1, 0]);
     const badB = reps.find(r => r.side === 'B' && r.exercise === 'squat' && r.quality === 'bad');
     assert.deepEqual([badB.videos, badB.counted, badB.n], [1, 0, 0], '一下都沒數到');
     assert.equal(reps.find(r => r.side === 'B' && r.exercise === 'squat' && r.quality === 'good').flagged, 10);
@@ -209,7 +211,7 @@ test('Mendeley：報告的每一段（只寫資料集的代號）；YOLO 判斷�
     for (const s of ['2 人、7 段（深蹲 5 段、伏地挺身 2 段）；跳過 1 個（檔名不對）', 'A MediaPipe lite、B YOLO26n',
         '| B YOLO26n | 深蹲 | 側面 | 2 | 100% | 1 |', '| B YOLO26n | 斜側面 | 1 | 0 | 0 | 0 | 1 |', '| 正面 | 2 | 1／2（50%） | 0 | 1 |',
         '| A MediaPipe lite | 側面：網站（膝蓋的角度） | 1 | 0／1（0%） | 0 | 1 | 0 | -4 |', '長度差 3 秒以上的不比（側面 1 組、斜側面 0 組）', '側面的同一段，兩個模型數到的：1 段裡一樣 0 段、差 1 下 1 段、差 2 下以上 0 段。',
-        '| A MediaPipe lite | 深蹲 | 做錯 | 1 | 1 | 1／1（100%） | 4 | 2／4（50%） | 腳跟離地 2 |', 'B YOLO26n 沒有腳跟、腳尖的點，深蹲判斷不了「腳跟離地」。',
+        '| A MediaPipe lite | 深蹲 | 做錯 | 1 | 1 | 1／1（100%） | 1／1（100%） | 4 | 2／4（50%） | 腳跟離地 2 |', 'B YOLO26n 沒有腳跟、腳尖的點，深蹲判斷不了「腳跟離地」。',
         '| A MediaPipe lite | 深蹲 | 做錯 | 0 | 2 | 2 | 100° | 大腿離水平 5° 以內 |', '| s001 | 深蹲 | 做對 | 斜側面 | 30 | 100% | 正面 | 0 | 12 | 20% | 看不出來 | 0 | 量不到 |', '| s001 | 深蹲 | 做錯 | 側面 | 12 | ',
         '| s002 | 伏地挺身 | 做對 | 側面 | 30 | 100% | 側面 | 10 | — | 100% | 側面 | 9（塌腰 9） | — |']) {
         assert.ok(text.includes(s), '報告裡要有：' + s);

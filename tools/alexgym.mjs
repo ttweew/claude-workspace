@@ -17,6 +17,7 @@ import { judgeRep, modelSource } from '../js/analysis/ai-judge.js';
 import { errorShort, FORM_RULES } from '../js/analysis/form.js';
 import { DEPTH_RULE } from '../js/analysis/squat.js';
 import { readXlsx } from './xlsx.mjs';
+import { spokenErrors } from './spoken.mjs';
 
 // 每個動作：網站的動作、評分表一列是一下還是一段（unit）、檔名、評分表裡要比的欄（欄名的開頭，評分表就是這樣寫的）
 //   checks：評分表的一項 ↔ 網站的一條規則；ok 是「有做到」的分數（深蹲每項 1 分、弓箭步 0.5 分），0 是沒做到，其他的值不算
@@ -189,6 +190,32 @@ export function checkRows(set) {
     });
 }
 
+// 2b. 一整段影片看，網站會不會開口（12/26；同一種錯連續兩下才講，tools/spoken.mjs）：影片裡的每一下照評分表的先後排
+//   bad：至少一半的下數「沒做到」的影片；ok：每一下都「做到」的影片；其他的（偶爾一下沒做到）不算
+//   spoken 是開口講了這個錯的影片，once 是至少一下記到這個錯的影片（不一定連續，總結和表格看得到）
+export function setRows(set) {
+    return set.ex.checks.map(c => {
+        const videos = new Map();
+        for (const r of set.results) {
+            if (!judged(r) || !r.labels[c.rule]) continue;
+            if (!videos.has(r.video)) videos.set(r.video, { n: 0, bad: 0, items: [] });
+            const v = videos.get(r.video);
+            v.n++;
+            if (r.labels[c.rule] === 'bad') v.bad++;
+            v.items.push(...r.items);
+        }
+        const row = { rule: c.rule, name: c.name, videos: videos.size, bad: { n: 0, spoken: 0, once: 0 }, ok: { n: 0, spoken: 0, once: 0 } };
+        for (const v of videos.values()) {
+            const side = v.bad === 0 ? row.ok : v.bad * 2 >= v.n ? row.bad : null;
+            if (!side) continue;
+            side.n++;
+            if (spokenErrors(v.items).has(c.rule)) side.spoken++;
+            if (v.items.some(it => (it.errors || []).includes(c.rule))) side.once++;
+        }
+        return row;
+    });
+}
+
 // 深蹲「腳跟離地」的門檻改成幾 %（只是試算）：每一下的特徵（持續 0.4 秒的最大值）超過門檻，就是規則會報的（js/analysis/features.js：同一個量法）
 // 12/23 用網站自己的 AI 重算以後，14% → 12%（js/analysis/form.js 的 HEEL）
 export const HEEL_LIMIT = Math.round(FORM_RULES.squat.find(r => r.id === 'heel').why.limit);
@@ -264,6 +291,14 @@ export function reportLines(sets, { seconds }) {
         '| 動作 | 評分表 | 網站的規則 | 評分「沒做到」：網站抓到 | 評分「做到」：網站誤報 |', '|---|---|---|---|---|');
     for (const s of sets) {
         for (const r of checkRows(s)) lines.push('| ' + s.ex.name + ' | ' + r.name + ' | ' + errorShort(r.rule) + ' | ' + pct(r.caught, r.bad) + ' | ' + pct(r.false, r.ok) + ' |');
+    }
+    lines.push('', '### 一整段影片看：網站會不會開口（同一種錯連續兩下才講）', '',
+        '| 動作 | 評分表 | 影片 | 至少一半「沒做到」：網站開口 | 至少一下記到 | 每一下都「做到」：網站開口（講錯） | 至少一下記到 |', '|---|---|---|---|---|---|---|');
+    for (const s of sets) {
+        for (const r of setRows(s)) {
+            lines.push('| ' + s.ex.name + ' | ' + r.name + ' | ' + r.videos + ' 段 | ' + pct(r.bad.spoken, r.bad.n) + ' | ' + pct(r.bad.once, r.bad.n)
+                + ' | ' + pct(r.ok.spoken, r.ok.n) + ' | ' + pct(r.ok.once, r.ok.n) + ' |');
+        }
     }
     const squatSet = sets.find(s => s.ex.id === 'squat');
     if (squatSet) {

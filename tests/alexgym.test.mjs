@@ -7,9 +7,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readXlsx } from '../tools/xlsx.mjs';
 import {
-    EXERCISES, FPS, HEEL_LIMIT, HEEL_TRIALS, parsePose, toRecording, columnOf, analyzeExercise, countDist, checkRows, heelTrials,
+    EXERCISES, FPS, HEEL_LIMIT, HEEL_TRIALS, parsePose, toRecording, columnOf, analyzeExercise, countDist, checkRows, setRows, heelTrials,
     depthRows, aiRows, reportLines, main
 } from '../tools/alexgym.mjs';
+import { spokenErrors } from '../tools/spoken.mjs';
 import { demoLandmarks } from './helpers.mjs';
 import { P } from '../js/skeleton/landmarks.js';
 
@@ -244,6 +245,8 @@ test('ALEX-GYM-1：報告的每一段（規則對評分、腳跟門檻試算、�
     const heel = heelTrials(squat);
     assert.deepEqual(heel.find(t => t.limit === 12), { limit: 12, bad: 2, caught: 1, ok: 3, false: 2 }, '現在的門檻和規則一樣');
     assert.deepEqual(heel.find(t => t.limit === 20), { limit: 20, bad: 2, caught: 1, ok: 3, false: 1 });
+    // 一整段影片看（12/26）：影片 2 兩下都沒做到，只有一下報 → 不會開口、有記到；影片 4 每一下都做到，報的兩下中間隔著一下 → 不會講錯
+    assert.deepEqual(setRows(squat), [{ rule: 'heel', name: '腳掌整個貼地', videos: 2, bad: { n: 1, spoken: 0, once: 1 }, ok: { n: 1, spoken: 0, once: 1 } }]);
     const depth = depthRows(squat);
     assert.deepEqual([depth[0].n, depth[0].median, depth[0].good], [2, 72, 2], '有數到的才算：屁股低於膝蓋 55°、72°');
     assert.deepEqual([depth[1].n, depth[1].p25, depth[1].median, depth[1].p75, depth[1].good], [4, 80, 85, 95, 3]);
@@ -253,9 +256,29 @@ test('ALEX-GYM-1：報告的每一段（規則對評分、腳跟門檻試算、�
     const text = reportLines([squat], { seconds: { squat: 2, lunge: 4 } }).join('\n');
     for (const s of ['深蹲：7 下（2 段側面影片），跳過 1 下（骨架的格式不對）；每一下作者取樣 16 格，照 2 秒一下補成每秒 30 格。',
         '| 深蹲 | 7 下 | 1 | 6 | 0 | 0 |', '| 深蹲 | 腳掌整個貼地 | 腳跟離地 | 1／2（50%） | 2／3（66.7%） |', '| 12%（現在） | 1／2（50%） | 2／3（66.7%） |',
+        '| 深蹲 | 腳掌整個貼地 | 2 段 | 0／1（0%） | 1／1（100%） | 0／1（0%） | 1／1（100%） |',
         '| 20% | 1／2（50%） | 1／3（33.3%） |', '| 深蹲 | 屁股低於膝蓋：有 | 2 下 | 55°／72°／72° | 2／2（100%） |', '到位：深蹲看大腿離水平 5° 以內']) {
         assert.ok(text.includes(s), '報告裡要有：' + s);
     }
+});
+
+// 12/26：做的人聽到的是一整組。和網站用同一段程式（js/ui/speech-plan.js 的 ErrorStreak）
+test('一整組看網站會不會開口：同一種錯連續兩下才講；偶爾一下、兩種錯輪流、中間隔一下都不講；一半以上沒做到的影片才算做錯的', () => {
+    const said = (...reps) => [...spokenErrors(reps.map(errors => ({ errors })))].sort();
+    assert.deepEqual(said(['heel'], ['heel']), ['heel']);
+    assert.deepEqual(said(['heel'], [], ['heel'], [], ['heel']), []);
+    assert.deepEqual(said(['heel'], ['lean'], ['heel'], ['lean']), [], '兩種輪流，沒有一種連續兩下');
+    assert.deepEqual(said(['heel', 'lean'], ['heel', 'lean']), ['heel', 'lean']);
+    assert.deepEqual([...spokenErrors([{ errors: ['heel'] }, { front: true }, { errors: ['heel'] }])], [], '只數次數的那一下沒有錯誤代號，連續重新算');
+    assert.deepEqual([...spokenErrors([])], []);
+    const reps = (id, label, ...errors) => errors.map(e => res({ heel: label }, false, [it(e)], id));
+    const set = { ex: EXERCISES[0], skipped: [], videos: 4, results: [
+        ...reps('5', 'bad', ['heel'], ['heel'], []),                       // 連續兩下：開口
+        ...reps('6', 'ok', [], ['heel'], ['heel']),                        // 都做到、連續兩下看錯：講錯
+        ...reps('7', 'bad', ['heel']), ...reps('7', 'ok', ['heel'], []),   // 三下裡只有一下沒做到：不到一半，兩邊都不算
+        ...reps('8', 'ok', [], [], [])
+    ] };
+    assert.deepEqual(setRows(set), [{ rule: 'heel', name: '腳掌整個貼地', videos: 4, bad: { n: 1, spoken: 1, once: 1 }, ok: { n: 2, spoken: 1, once: 1 } }]);
 });
 
 test('ALEX-GYM-1：命令列（存報告、參數不對、資料夾裡沒有檔案）', async () => {
