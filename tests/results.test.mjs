@@ -60,6 +60,14 @@ test('頁面上的每一個「幾分之幾」，出處的總表都找得到', ()
     for (const x of ['368／371', '663／666', '187／191', '788／874', '123／167']) assert.ok(doc.includes(x), x);
 });
 
+// GitHub 首頁（README，12/26）也寫了這四個數字：老師點報告裡的連結會先看到那一頁
+test('README 的四個大數字和研究成果頁一樣', () => {
+    const rows = [...read('README.md').matchAll(/\| ([\d.]+)%（(\d+)／(\d+) [段組下]） \|/g)].map(m => [m[1], Number(m[2]), Number(m[3])]);
+    const stats = [...section('headline').matchAll(/<span class="stat-value">([\d.]+)%<\/span><span class="stat-label">[^<]+<\/span><span class="stat-of">(\d+)／(\d+) /g)].map(m => [m[1], Number(m[2]), Number(m[3])]);
+    assert.equal(rows.length, 4);
+    assert.deepEqual([...rows].sort(), [...stats].sort());
+});
+
 test('改之前、改之後：長條照同一個總數畫，數字和總表一樣', () => {
     const cards = [...section('fixed').matchAll(/<li class="ba">[\s\S]*?<\/li>/g)].map(m => {
         const small = m[0].match(/<small>([^<]+)<\/small>/)[1];

@@ -73,7 +73,7 @@ claude-workspace/
 │                       squat-depth.mjs 深蹲要蹲多深才算到位：三份有標深度的公開資料放在一起比，看膝蓋、看大腿各試幾個門檻（12/22；12/23 加上大腿，見 standards.md）、
 │                       xlsx.mjs 讀 Excel 檔的第一個工作表（不裝套件，ALEX-GYM-1 的評分表用）
 ├── tests/              自動測試（node --test tests/）
-├── docs/               文件（這份、資料格式、設計規劃、日後改進；YOLO 的校正和自己訓練：yolo-training.md；期末報告素材：final-report.md；五份公開資料的總表、研究成果頁的出處：public-data.md；手機放哪裡、站多遠（用模擬的人走一遍）：phone-placement.md；AI 評分在真人身上準不準：score.md；公開資料集 EC3D：ec3d.md、Zenodo 深蹲：zenodo-squat.md、MM-Fit：mmfit.md、ALEX-GYM-1：alexgym.md、Mendeley：mendeley.md；AI 加真人資料：real-mix.md）
+├── docs/               文件（這份、developer-notes.md（在自己電腦上跑、測試用的網址、支援哪些手機、離線；12/26 從 README 搬過來）、資料格式、設計規劃、日後改進；YOLO 的校正和自己訓練：yolo-training.md；期末報告素材：final-report.md；五份公開資料的總表、研究成果頁的出處：public-data.md；手機放哪裡、站多遠（用模擬的人走一遍）：phone-placement.md；AI 評分在真人身上準不準：score.md；公開資料集 EC3D：ec3d.md、Zenodo 深蹲：zenodo-squat.md、MM-Fit：mmfit.md、ALEX-GYM-1：alexgym.md、Mendeley：mendeley.md；AI 加真人資料：real-mix.md）
 └── .github/workflows/  自動化：發布網站、每次推送時跑測試
 ```
 
@@ -453,6 +453,8 @@ BROWSER=webkit npm run test:browser
 - 改網頁裡瀏覽器給的東西要改在原型上（`MediaDevices.prototype.getUserMedia = …`）：直接改 `navigator.mediaDevices`，WebKit 沒人用時會收掉、下次換一個新的，改的就不見了。
 
 跟時間有關的測試，先把網頁調慢試一次（12/25）：`SLOW_CPU=6 npm run test:browser`。GitHub 的電腦有時候很慢，網站看到的格子會變少，寫死的答案就會不對；照網站真的看到的格子算答案（`tests/browser/harness.mjs` 的 `usedFrames`），快慢都會過。
+
+一直很慢和突然停一下是兩回事，也試一次（12/26）：`FREEZE=900 npm run test:browser`，每 5 秒整個停住 0.9 秒。測試裡的碼表（`harness.mjs` 的 `STEADY`）在開鏡頭之後，兩格之間最多走 0.1 秒：電腦停住，網站的時間和假的人一起停住，寫死的次數、「到位」才不會忽對忽錯；測試裡的 `waitForTimeout` 也照這個碼表等。所以瀏覽器測試考不到「真的停很久時網站怎麼辦」（超過 1.5 秒，那一下作廢），那個在 `tests/analysis.test.mjs` 考。
 
 | 檔案 | 測什麼 |
 |---|---|
