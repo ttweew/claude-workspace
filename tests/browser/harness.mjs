@@ -327,14 +327,49 @@ export async function seenFrames(page) {
     return page.evaluate(() => window.__fakeSeen.slice());
 }
 
+// 網站的碼表（12/26）：開鏡頭之後，兩格之間最多走 0.1 秒。電腦停住，裡面的時間也停住
+//   為什麼：GitHub 的電腦常常突然停住零點幾秒。時間照走的話，假的人自己做下去，網站沒看到最低點就不算「到位」、
+//     換動作時少數一下；每次沒過的測試都不一樣，一項一項改不完（#218、#219 合併後各沒過一項）
+//   假的 AI 看的是網站給的時間，所以人會跟著停。兩種停法都要管：整個網頁停住（計時器沒有每 20 毫秒跳一次），
+//     網頁沒停、鏡頭的畫面沒送來（Linux 的 WebKit 電腦忙的時候一半是這種）。中間有人看過碼表就從那裡接下去，時間不會倒退
+//   停掉幾毫秒記在 window.__paused。真的停很久時網站怎麼辦（超過 1.5 秒，那一下作廢），在 tests/analysis.test.mjs 考
+const STEADY = `
+  const MOST = 100, real = performance.now.bind(performance), paused = window.__paused = [];
+  let lost = 0, beat = null, told = 0, frame = null;
+  const skip = ms => { lost += ms; paused.push(Math.round(ms)); };
+  const look = () => {
+    const t = real();
+    if (beat !== null) {
+      if (t - beat > MOST) skip(t - beat - MOST);
+      beat = t;
+    }
+    return Math.max(told, t - lost);
+  };
+  Performance.prototype.now = () => (told = look());
+  setInterval(look, 20);
+  const raf = window.requestAnimationFrame.bind(window), rvfc = HTMLVideoElement.prototype.requestVideoFrameCallback;
+  window.requestAnimationFrame = f => raf(t => f(t - lost));
+  HTMLVideoElement.prototype.requestVideoFrameCallback = function (f) {
+    return rvfc.call(this, (t, info) => {
+      if (beat !== null && this.srcObject) {
+        const t = look();
+        if (frame !== null && t - frame > MOST) skip(t - Math.max(told, frame + MOST));
+        frame = look();
+      }
+      f(t - lost, info);
+    });
+  };
+  const cameraOn = () => { beat = real(); frame = null; };`;
+
 // 假鏡頭（640×480；手機直拿 480×640）、假的講話（記下講了什麼，在 window.__said）；錄製前不倒數
 // 每一下的提示（#repToast，2.5 秒就收起來）：出現時記下第幾下、做錯了什麼、相似度（12/22 起分成三行，接起來）、AI 判斷那一行（11/7）、和規則不一樣（藍色）、提示的左右邊，在 window.__toasts
-const INIT = `(() => {
+const INIT = `(() => {${STEADY}
   try { localStorage.setItem('recordCountdown', '0'); } catch (e) {}${BROWSER === 'webkit' ? VIDEO_AS_CAMERA : ''}
   const seen = window.__fakeSeen = [];
   new BroadcastChannel('fake-seen').onmessage = e => seen.push(e.data);
   // 改在原型上（12/26）：WebKit 沒有人用 navigator.mediaDevices 時會把它收掉、下次再做一個新的，直接改在它身上會不見
   MediaDevices.prototype.getUserMedia = async () => {
+    cameraOn();
     const [w, h] = window.__tall ? [480, 640] : [640, 480];
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d'); let n = 0;
@@ -439,6 +474,21 @@ export async function open(browser, frames, { width = 1280, height = 900, mobile
     page.on('pageerror', e => page.errors.push(String(e)));
     // 整個網頁程式不見了（12/26）：不是網頁的程式錯誤，測試只會寫「page, context or browser has been closed」，這裡說清楚
     page.on('crash', () => console.log('瀏覽器自己當掉了：' + page.url()));
+    // 等幾毫秒：照網站的碼表算（12/26，STEADY），等的時候電腦停住多久就多等多久。
+    //   不然測試等了 9.5 秒，網站只過了 7.7 秒，還不到「沒有看到人」該出來的時候
+    const wait = page.waitForTimeout.bind(page), stopped = () => page.evaluate(() => (window.__paused || []).reduce((a, b) => a + b, 0)).catch(() => 0);
+    page.waitForTimeout = async ms => {
+        let seen = await stopped();
+        for (let left = ms; left > 0;) {
+            await wait(left);
+            const now = await stopped();
+            left = now - seen;
+            seen = now;
+        }
+    };
+    // 等到某件事的上限放寬 3 倍：電腦慢到每秒不到 10 格時，網站的時間也走得慢，40 秒的動作要更久才做完（只有真的壞掉時會多等）
+    const until = page.waitForFunction.bind(page);
+    page.waitForFunction = (f, arg, options = {}) => until(f, arg, { ...options, timeout: (options.timeout || 30000) * 3 });
     if (tall) await context.addInitScript('window.__tall = true;');
     await context.addInitScript(INIT);
     if (real) return { context, page };
@@ -463,6 +513,8 @@ export async function open(browser, frames, { width = 1280, height = 900, mobile
         const body = Object.prototype.hasOwnProperty.call(FAKE_FIREBASE, file) ? FAKE_FIREBASE[file] : null;
         return body ? route.fulfill({ body, contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' } }) : route.fulfill({ status: 404 });
     });
+    // FREEZE=900 npm run test:browser：每 5 秒整個停住 900 毫秒（12/26）。GitHub 的電腦會突然停一下，和一直很慢不一樣（用 Date.now 等，網站的碼表才不知道）
+    if (process.env.FREEZE) await context.addInitScript(`setInterval(() => { for (const until = Date.now() + ${Number(process.env.FREEZE)}; Date.now() < until;); }, 5000);`);
     // SLOW_CPU=6 npm run test:browser：把網頁調慢 6 倍（12/25）。GitHub 的電腦有時候很慢，跟時間有關的測試先在自己的電腦這樣試
     if (process.env.SLOW_CPU) {
         const cdp = await context.newCDPSession(page), setOffline = context.setOffline.bind(context);
@@ -477,11 +529,8 @@ export async function open(browser, frames, { width = 1280, height = 900, mobile
     return { context, page };
 }
 
-// 網站看的每一格之間隔多久 [毫秒, 前一格是第幾格]，最久的在前面。電腦整個停住時會很長；停超過 1.5 秒，進行中的那一下會作廢（reps.js 的 lostMs）
-async function freezes(page) {
-    const used = await usedFrames(page);
-    return used.slice(1).map((u, i) => [Math.round(u[1] - used[i][1]), used[i][0]]).sort((a, b) => b[0] - a[0]);
-}
+// 電腦停住過幾毫秒，最久的在前面（已經從網站的碼表扣掉，見 STEADY）
+const freezes = page => page.evaluate(() => window.__paused.slice().sort((a, b) => b - a));
 
 // 等不到的時候說清楚當下的樣子（12/26）：GitHub 的機器上才會發生的，光寫「逾時」看不出是少數一下、鏡頭停住，還是電腦太慢
 async function stuck(page) {
@@ -489,7 +538,7 @@ async function stuck(page) {
         toasts: (window.__toasts || []).map(t => t.text), video: [...document.querySelectorAll('video')].map(v => v.currentTime.toFixed(1) + '秒' + (v.paused ? '（停）' : '')) }));
     const used = await usedFrames(page), gaps = await freezes(page);
     return '畫面上 ' + now.reps + '；提示：' + (now.toasts.join('｜') || '沒有') + '；狀態「' + now.status + '」；看了 ' + used.length + ' 格，最後是第 ' + (used.length ? used[used.length - 1][0] : '—')
-        + ' 格；隔最久的（毫秒@第幾格）：' + gaps.slice(0, 5).map(g => g[0] + '@' + g[1]).join('、') + '；影片 ' + now.video.join('、');
+        + ' 格；電腦停住（毫秒）：' + (gaps.slice(0, 5).join('、') || '沒有') + '；影片 ' + now.video.join('、');
 }
 
 // 選好動作、開鏡頭、等假 AI 播完（done：網頁裡的判斷式，例如次數到 6），再按「結束」回首頁看總結
@@ -502,7 +551,7 @@ export async function workout(page, base, id, done, { settle = 1500, beforeStop 
     await page.waitForFunction(done, null, { timeout: 120000 }).catch(async err => { throw new Error('等不到：' + done + '。' + await stuck(page), { cause: err }); });
     await page.waitForTimeout(settle);
     const [slow] = await freezes(page);
-    if (slow && slow[0] > 700) console.log('電腦停住過 ' + slow[0] + ' 毫秒（第 ' + slow[1] + ' 格之後）：' + id);
+    if (slow > 700) console.log('電腦停住過 ' + slow + ' 毫秒：' + id);
     if (beforeStop) await beforeStop();
     await page.click('#stopBtn');
     await page.waitForFunction(() => !document.getElementById('summary').hidden, null, { timeout: 10000 });
