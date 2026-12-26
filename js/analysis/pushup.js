@@ -39,7 +39,7 @@ export class PushupCounter extends RepCounter {
 
     // 手撐著、肩膀還很低的時候手肘不可能是直的：斜前面拍時手肘的角度會亂跳（YOLO 在最低點跳到 140° 以上，一下算成兩下）
     straight(value) {
-        return super.straight(value) && !(this.current && this.front.stillLow(this.current.start));
+        return super.straight(value) && !(this.current && (this.front.stillLow(this.current.start) || this.front.leaningLow()));
     }
 
     update(pose, timeMs) {

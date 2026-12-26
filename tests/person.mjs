@@ -48,29 +48,66 @@ const both = f => Object.fromEntries(SIDES.map(([k, s]) => [k, f(s, k)]));
 // 深蹲：knee 膝蓋真正的角度；lean 上身前傾；heel 腳跟離地幾公尺；cave 兩個膝蓋各往內幾公尺（12/24，站著時兩膝比兩腳寬 4 公分）。
 //   小腿、上身前傾照真人的比例（js/data/synth.js）
 //   故意內夾（session 的 mistake 'cave'）是 8 公分，兩膝剩兩腳的 0.54 倍寬；REHAB26 真人故意做的是 0.43～0.69 倍（12/27）
-export function squat({ knee = 176, lean = null, heel = 0, cave = 0 } = {}) {
+// 手放在哪裡（12/27）：[離髖部（叉腰）或脖子往前、往上、往左幾公尺]、手肘往哪邊彎；沒寫的是垂著
+const HANDS = { 叉腰: { from: 'hip', wrist: [0.06, 0.06, 0.17], elbow: [-0.3, 0, 1] }, 抱胸: { from: 'neck', wrist: [0.2, -0.18, 0.06], elbow: [0.1, -1, 0.5] }, 往前: { from: 'neck', wrist: [0.5, -0.06, 0.16], elbow: [0, -1, 0.2] } };
+function armsAt(hands, hip, lean) {
+    const at = HANDS[hands];
+    if (!at) return {};
+    const base = at.from === 'hip' ? hip : [hip[0] + Math.sin(rad(lean)) * BONE.torso, hip[1] + Math.cos(rad(lean)) * BONE.torso];
+    return { wrists: both(s => [base[0] + at.wrist[0], base[1] + at.wrist[1], s * at.wrist[2]]), elbow: at.elbow };
+}
+// hands 沒給：越蹲手越往前伸（以前的樣子）；stance 每隻腳離中間幾公尺（12/27：站窄、手垂著的人，只看過這種樣子的 AI 認不出來）
+export function squat({ knee = 176, lean = null, heel = 0, cave = 0, hands = null, stance = 0.13 } = {}) {
     const flex = 180 - knee, shank = rad(flex * 0.26), a = BONE.ankle + heel;
     const k = [Math.sin(shank) * BONE.shank, a + Math.cos(shank) * BONE.shank], th = shank - rad(flex);
     const hip = [k[0] + Math.sin(th) * BONE.thigh, k[1] + Math.cos(th) * BONE.thigh, 0], tilt = lean ?? Math.min(40, flex * 0.36);
     const neck = [hip[0] + Math.sin(rad(tilt)) * BONE.torso, hip[1] + Math.cos(rad(tilt)) * BONE.torso], arm = rad(Math.min(88, flex * 1.1));
-    return body({ hip, lean: tilt, ankles: both(s => [0, a, s * 0.13]), knees: both(s => [k[0], k[1], s * (0.15 - cave)]),
-        wrists: both(s => [neck[0] + Math.sin(arm) * 0.54, neck[1] - Math.cos(arm) * 0.54, s * 0.16]),
-        feet: both(s => [[-0.05, 0.03 + heel, s * 0.13], [0.14, 0.02, s * 0.16]]) });
+    return body({ hip, lean: tilt, ankles: both(s => [0, a, s * stance]), knees: both(s => [k[0], k[1], s * (stance + 0.02 - cave)]),
+        ...(hands ? armsAt(hands, hip, tilt) : { wrists: both(s => [neck[0] + Math.sin(arm) * 0.54, neck[1] - Math.cos(arm) * 0.54, s * 0.16]) }),
+        feet: both(s => [[-0.05, 0.03 + heel, s * stance], [0.14, 0.02, s * (stance + 0.03)]]) });
 }
-// 弓箭步：u 0（站好）～1（最低）；split 兩腳前後距離；lean 上身前傾；push 前膝多往前推
-export function lunge({ u = 0, front = 'LEFT', split = 0.75, drop = 0.33, lean = 4, step = 1, push = 0 } = {}) {
+// 弓箭步：u 0（站好）～1（最低）；split 兩腳前後距離；lean 上身前傾；push 前膝多往前推；hands 手放哪裡（HANDS，沒寫是垂著）
+export function lunge({ u = 0, front = 'LEFT', split = 0.75, drop = 0.33, lean = 4, step = 1, push = 0, hands = null } = {}) {
     const half = split * step / 2, top = BONE.ankle + Math.sqrt((BONE.thigh + BONE.shank - 0.004) ** 2 - half ** 2), lift = 0.06 * step * (1 + u);
-    const isFront = k => k === front;
-    return body({ hip: [push * u, top - drop * u, 0], lean,
+    const isFront = k => k === front, hip = [push * u, top - drop * u, 0];
+    return body({ hip, lean, ...armsAt(hands, hip, lean),
         ankles: both((s, k) => (isFront(k) ? [half, BONE.ankle, s * 0.1] : [-half, BONE.ankle + lift, s * 0.1])),
         feet: both((s, k) => (isFront(k) ? [[half - 0.05, 0.03, s * 0.1], [half + 0.14, 0.02, s * 0.12]] : [[-half - 0.04, BONE.ankle + lift + 0.03 * step, s * 0.1], [-half + 0.08, 0.02, s * 0.12]])) });
 }
+// 站著把一隻腳抬起來（12/27）：抬腿、拉大腿前側、踏步。不是網站的四個動作，AI 要當作休息
+//   u 0（站好）～1（最高）；way 往前、往旁、往後抬直的腿（high 幾度），拉（腳往後拉到屁股），踏（膝蓋抬到前面）
+export function raise({ u = 0, side = 'LEFT', way = '旁', high = 45 } = {}) {
+    const top = BONE.ankle + BONE.thigh + BONE.shank - 0.004, long = BONE.thigh + BONE.shank - 0.004, a = rad(high) * u, on = (x, y, out, s) => [x, y, s * (0.1 + out)];
+    const straight = (dx, out) => s => on(dx * Math.sin(a) * long, top - Math.cos(a) * long, out * Math.sin(a) * long, s);
+    const ankle = {
+        前: straight(1, 0), 後: straight(-1, 0), 旁: straight(0, 1),
+        拉: s => on(-Math.sin(rad(150 * u)) * BONE.shank, top - BONE.thigh - Math.cos(rad(150 * u)) * BONE.shank, 0, s),
+        踏: s => on(Math.sin(a) * BONE.thigh, top - Math.cos(a) * BONE.thigh - BONE.shank, 0, s)
+    }[way];
+    return body({ hip: [0, top, 0], lean: way === '後' ? high * u / 4 : 0, ankles: both((s, k) => (k === side ? ankle(s) : [0, BONE.ankle, s * 0.1])) });
+}
+// 跪著（12/27）：front 沒給是兩膝著地、上身立著；給了就是單膝跪地，那隻腳踩在前面。從地上站起來一定會經過，看起來和弓箭步最低的時候一樣
+//   hand：手撐在前面那隻膝蓋上
+export function kneel({ front = null, lean = 5, hand = false } = {}) {
+    const h = 0.06 + BONE.thigh - 0.01, isFront = k => k === front, hip = [0, h, 0];
+    return body({ hip, lean, ...(hand && front ? { wrists: both((s, k) => (isFront(k) ? [0.36, BONE.ankle + BONE.shank + 0.08, s * 0.12] : [Math.sin(rad(lean)) * BONE.torso, h + Math.cos(rad(lean)) * BONE.torso - 0.54, s * 0.22])) } : {}),
+        knees: both((s, k) => (isFront(k) ? [BONE.thigh - 0.02, BONE.ankle + BONE.shank, s * 0.1] : [0.04, 0.06, s * 0.1])), ankles: both((s, k) => (isFront(k) ? [BONE.thigh - 0.04, BONE.ankle, s * 0.1] : [0.04 - BONE.shank, 0.12, s * 0.1])),
+        feet: both((s, k) => (isFront(k) ? [[BONE.thigh - 0.09, 0.03, s * 0.1], [BONE.thigh + 0.1, 0.02, s * 0.12]] : [[-BONE.shank, 0.17, s * 0.1], [0.02 - BONE.shank, 0.02, s * 0.12]])) });
+}
 // 伏地挺身：bend 0（撐直）～1（最低）；sag 屁股往下幾公尺（負的是翹高）
-export function pushup({ bend = 0, sag = 0, high = 0.6, low = 0.4 } = {}) {
-    const h = lerp(high, low, bend), len = BONE.shank + BONE.thigh + BONE.torso, a = Math.asin((h - 0.1) / len), on = d => [Math.cos(a) * d, 0.1 + Math.sin(a) * d];
-    const knee = on(BONE.shank), hip = on(BONE.shank + BONE.thigh), neck = on(len), hands = Math.sqrt(len ** 2 - (high - 0.1) ** 2) + 0.04;
+// desk：手撐的東西離地幾公尺（椅子 0.45、桌子 0.72）：以腳踝為軸整個人斜著，最低時胸口在手的上面，撐直時手臂伸直
+export function pushup({ bend = 0, sag = 0, high = 0.6, low = 0.4, desk = 0 } = {}) {
+    const len = BONE.shank + BONE.thigh + BONE.torso, flat = h => Math.asin((h - 0.1) / len), at = (a, d = len) => [Math.cos(a) * d, 0.1 + Math.sin(a) * d];
+    const hand = desk ? [at(flat(low + desk))[0], desk + 0.05] : [at(flat(high))[0] + 0.04, 0.05];
+    let a = flat(lerp(high, low, bend));
+    if (desk) {
+        let [bottom, top] = [flat(low + desk), Math.PI / 2];      // 撐直的角度：肩膀離手剛好是手臂的長度（二分法）
+        for (let i = 0; i < 40; i++) { const m = (bottom + top) / 2, q = at(m); if (Math.hypot(q[0] - hand[0], q[1] - hand[1]) < BONE.upper + BONE.fore) bottom = m; else top = m; }
+        a = lerp(top, flat(low + desk), bend);
+    }
+    const knee = at(a, BONE.shank), hip = at(a, BONE.shank + BONE.thigh), neck = at(a);
     return body({ hip: [hip[0], hip[1] - sag, 0], lean: 90 - Math.atan2(neck[1] - hip[1] + sag, neck[0] - hip[0]) * 180 / Math.PI,
-        ankles: both(s => [0, 0.1, s * 0.09]), knees: both(s => [knee[0], knee[1] - sag / 2, s * 0.09]), wrists: both(s => [hands, 0.05, s * 0.24]), elbow: [-0.75, 0.1, 0.65],
+        ankles: both(s => [0, 0.1, s * 0.09]), knees: both(s => [knee[0], knee[1] - sag / 2, s * 0.09]), wrists: both(s => [hand[0], hand[1], s * 0.24]), elbow: [-0.75, 0.1, 0.65],
         feet: both(s => [[-0.08, 0.13, s * 0.09], [0.03, 0.02, s * 0.1]]) });
 }
 // 棒式：手肘撐地

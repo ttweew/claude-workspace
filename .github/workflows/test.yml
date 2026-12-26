@@ -76,6 +76,9 @@ jobs:
       fail-fast: false
       matrix:
         part: [1, 2, 3, 4]
+    # 在微軟做好的映像檔裡跑（12/27）：WebKit 和它要的系統套件都裝好了。以前每次現裝，要向 Ubuntu 下載 140 MB，
+    #   平常 2 秒；12/27 有兩台只有每秒 92 KB，光安裝就 26、35 分鐘。後面那一串是映像檔的指紋，內容被換掉就不會用
+    container: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
     # 卡住的（沒有過也沒有失敗）不要一直等：一項最多 15 分鐘，整組最多 50 分鐘
     timeout-minutes: 50
     env:
@@ -86,9 +89,8 @@ jobs:
         with:
           node-version: 22
       # Playwright 的版本和上面的 Chromium 分開：1.63 的 WebKit 在 Linux 上會自己當掉（docs/architecture.md「怎麼測試」）。
-      #   1.66 是 WebKit 27.2，不會當掉，也比較接近現在的 iPhone
+      #   1.66 是 WebKit 27.2，不會當掉，也比較接近現在的 iPhone。這裡的版本要和上面映像檔的一樣：瀏覽器用映像檔裡的，不另外下載
       - run: npm install --no-save playwright@1.66.0 axe-core@4.14.0
-      - run: npx playwright install --with-deps webkit
       - run: node --test --test-concurrency=1 --test-timeout=900000 --test-shard=${{ matrix.part }}/4 tests/browser/*.test.mjs
 
   # 全部都過才算過：名字還是 browser，合併前看的一樣是 test、rules、browser 三個

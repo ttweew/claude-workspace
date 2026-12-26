@@ -64,7 +64,8 @@ export function whyEmpty(watch, workoutId, config = {}, hintText = t => t) {
         steps: ['往後退，到頭和腳都在畫面裡', '手機立直，放在腰的高度']
     };
     if (lying && posed < body * LITTLE) return {
-        id: 'stand', title: '沒有看到你趴下', text: '趴下撐好之後才開始' + (hold ? '計時' : '數') + '。',
+        // 手撐在桌子、椅子上（12/27，incline.js）面對手機時看起來像站著
+        id: 'stand', title: '沒有看到你趴下', text: '趴下撐好之後才開始' + (hold ? '計時。' : '數。手撐在桌子、椅子上做，要從側面拍才看得出來。'),
         steps: ['側面對著鏡頭趴下，手撐好', '手機放低一點，整個身體都要拍到']
     };
     // 棒式趴平在地上不算（12/23，prop.js）

@@ -23,6 +23,10 @@ test('照順序找第一個卡住的地方：沒有人 → 沒有全身 → 沒�
     assert.equal(id(watch([10000, { person: true, hint: OK, view: 'front', value: null }]), 'pushup', PUSHUP_CONFIG), 'front');
     assert.equal(whyEmpty(watch([10000, { person: true, hint: OK, view: 'front', value: null }]), 'squat', SQUAT_CONFIG).title, '面對鏡頭比較難數到', '深蹲面對鏡頭也會數，不能說一定要側面');
     assert.equal(id(watch([10000, side(null)]), 'plank'), 'bent');
+    // 手撐桌子、面對手機看起來像站著（12/27）：要說從側面拍。棒式沒有這種做法
+    const up = [10000, { person: true, hint: OK, view: 'front', posed: false }];
+    assert.match(whyEmpty(watch(up), 'pushup', PUSHUP_CONFIG).text, /桌子.*側面/);
+    assert.doesNotMatch(whyEmpty(watch(up), 'plank').text, /桌子/);
 });
 
 test('動作做不到位：寫最低（最直）到幾度、門檻是幾度，和計次的門檻一樣', () => {
