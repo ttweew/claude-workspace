@@ -400,7 +400,9 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
 - 12/26 Safari 的核心（#218）：`webkit/` 放回 `$S/webkit`。這個環境裝不了 WebKit 要的系統套件，所以用微軟官方的 Playwright 映像檔，解開來用 chroot 跑。
   - `bash webkit/setup.sh 1.66.0`：下載、核對、解開、裝好 Playwright，約 2 分鐘、2.5 GB（要能連 mcr.microsoft.com 和 registry.npmjs.org）。版本照專案 `.github/workflows/test.yml` 的 `safari-part`。解開的 `root/` 不放進備份。
   - `webkit/run.sh webkit <專案> --test tests/browser/<哪一個>`：跑一個檔；`webkit/all.sh webkit <專案> <名字>`：全部，分三組同時跑（約 15 分鐘），結果在 `webkit/out/`；`python3 -I webkit/fails.py <輸出檔…>`：只列沒過的。`WK=<別的資料夾>`：換另一版。
-  - `webkit/crash_loop.sh <專案> <第幾個> <幾次> <測試檔>`：同一個測試一直重跑，找瀏覽器自己當掉的；先執行 `echo /tmp/core.%e.%p.%s > /proc/sys/kernel/core_pattern`，當掉的現場會留在 `root/tmp/`，用 gdb 看。
+  - 瀏覽器自己當掉、卡死的時候：
+    - `webkit/crash_loop.sh <專案> <第幾個> <幾次> <測試檔>`：同一個測試一直重跑。先執行 `echo /tmp/core.%e.%p.%s > /proc/sys/kernel/core_pattern`，當掉的現場會留在 `root/tmp/`，用 gdb 看。
+    - `webkit/stress4.sh <webkit 的資料夾> plain 300 bitmap`：小網頁把影片一格一格截圖交給背景執行緒畫，四個同時跑 5 分鐘，印出當掉幾次（先把 `camera.webm` 放進 `root/opt/`）。1.63：當掉 3 次、卡死 1 次；1.66：0 次。換 Playwright 版本以前先跑這個。
   - `webkit/look/shots.mjs`：每一頁在兩種核心各截一張、左右並排。`webkit/sim_*.mjs`：不開瀏覽器，用模擬的格子看「電腦慢、停住」會不會少數一下。
 - 12/26 錄影日的彩排（#219）：`rehearsal/` 放回 `$S/rehearsal`。`node rehearsal/make.mjs`（合成的 8 個人、144 組＋3 份評分檔）→ `node rehearsal/run.mjs`（真的頁面讀進去，和 `tools/exam-report.mjs` 算的對一遍；專案的資料夾寫死在第二行，先改）。
 - 12/26 想抓到更多的錯（#219，試過、不改）：`acc_exp/` 放回 `$S/acc_exp`：規則和 AI 一起判（`pool.mjs` → `combo.py`）、門檻放低（`mm_sag.mjs`、`mm_knee.mjs`）、看照片（`look.py`）。真人資料要另外下載。
