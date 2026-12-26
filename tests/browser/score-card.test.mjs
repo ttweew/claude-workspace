@@ -97,15 +97,16 @@ test('點長條看那一下：先選最差的，點別條換那一下；做錯�
     r = await now();
     assert.match(r.title, /^第 4 下，/);
     assert.match(r.note, /^蹲到位了，和標準動作相似 \d+%。$/);
-    // 手指按著從第 1 條滑到第 6 條
+    // 手指按著從第 1 條滑到第 6 條。電腦很忙的時候，手指的動作還在排隊，馬上讀會讀到上一條（12/27，Safari 核心）：等畫面換好
+    const reads = title => page.waitForFunction(t => new RegExp(t).test(document.querySelector('.rp-now').textContent), title, { timeout: 5000 });
     const box = await page.locator('.rp-bars').boundingBox();
     await page.mouse.move(box.x + 8, box.y + 60);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2, box.y + 60, { steps: 4 });
-    assert.match((await now()).title, /^第 [34] 下/);
+    await reads('^第 [34] 下');
     await page.mouse.move(box.x + box.width - 8, box.y + 60, { steps: 4 });
     await page.mouse.up();
-    assert.match((await now()).title, /^第 6 下/);
+    await reads('^第 6 下');
     assert.deepEqual(page.errors, []);
     await context.close();
 });
@@ -213,7 +214,10 @@ test('速度建議：運動中不跳出來，做完在成績單最下面問；�
     assert.equal(await page.evaluate(() => !!window.__jumped), false, '運動中沒有跳出來');
     assert.equal(await page.isVisible('#rsAdvice'), !fine);
     if (fine) return context.close();
-    assert.match(await page.textContent('#rsAdviceText'), /full/);
+    const advice = await page.textContent('#rsAdviceText');
+    // 電腦更慢的時候（12/26：Safari 核心、每 5 秒停一次），量到每秒只算得到 19 格，建議是關掉其他 App：說得對，但是沒有「換 full」可以按
+    if (BROWSER !== 'chromium' && /^這台裝置 AI 每秒只算到 \d+ 格/.test(advice)) return context.close();
+    assert.match(advice, /full/);
     assert.deepEqual(await violations(page, '#rsAdvice'), []);
     await page.click('#rsAdviceYes');
     assert.equal(await page.isVisible('#rsAdvice'), false);

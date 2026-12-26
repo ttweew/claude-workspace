@@ -68,7 +68,7 @@
     <div class="page help results">
         <header class="help-head">
             <h1>研究成果</h1>
-            <p class="intro">網站目前量到的數字（整理到 12/24）：次數算得對不對、做錯抓不抓得到、角度準不準、跑得快不快、各種手機能不能用。每個數字都寫了怎麼量的；還不夠好的、還沒有的，也寫出來。</p>
+            <p class="intro">網站目前量到的數字（整理到 12/26）：次數算得對不對、做錯抓不抓得到、角度準不準、跑得快不快、各種手機能不能用。每個數字都寫了怎麼量的；還不夠好的、還沒有的，也寫出來。</p>
             <ul class="toc" aria-label="這一頁的內容">
                 <li><a href="#headline">一眼看完</a></li>
                 <li><a href="#public">公開資料的真人</a></li>
@@ -115,8 +115,8 @@
                         <tbody>
                             <tr><th scope="row">EC3D</th><td>4 位，371 段深蹲、弓箭步、棒式。每一段都標了做對，或哪一種錯。骨架是好幾台相機一起算的，比手機準</td></tr>
                             <tr><th scope="row">MM-Fit</th><td>21 段健身錄影，深蹲 64 組、弓箭步 62 組、伏地挺身 65 組。每一組標了做幾下</td></tr>
-                            <tr><th scope="row">Zenodo</th><td>17 位、226 下深蹲，標了標準或太淺。大多從斜前方拍</td></tr>
-                            <tr><th scope="row">ALEX-GYM-1</th><td>45 位、深蹲 295 下，教練替每一下評分：腳掌有沒有貼地、屁股有沒有低於膝蓋。骨架用網站的 AI 從影格重算</td></tr>
+                            <tr><th scope="row">Zenodo</th><td>17 位、226 下深蹲，標了標準或太淺。大多從斜前方拍。骨架是作者用同一種 AI（MediaPipe）算好的</td></tr>
+                            <tr><th scope="row">ALEX-GYM-1</th><td>45 位、深蹲 295 下、弓箭步 106 段，教練評分：腳掌有沒有貼地、屁股有沒有低於膝蓋。骨架用網站的 AI 從影格重算</td></tr>
                             <tr><th scope="row">Mendeley</th><td>25 位、281 段深蹲和伏地挺身，標了做對或做錯。三支手機同時拍。另外 13 段作者放錯了（重複，或又標做對又標做錯），沒有用</td></tr>
                         </tbody>
                     </table>
@@ -130,6 +130,7 @@
                             <tr><th scope="row">深蹲，面對手機<small>MM-Fit，每組約 10 下</small></th><td><span class="meter"><span class="ratio">64／64 組</span><span class="bar" aria-hidden="true"><span style="--v:100"></span></span></span></td></tr>
                             <tr><th scope="row">深蹲，斜前方<small>Zenodo，每段一下</small></th><td><span class="meter"><span class="ratio">224／226 段</span><span class="bar" aria-hidden="true"><span style="--v:99.1"></span></span></span></td></tr>
                             <tr><th scope="row">弓箭步，側面<small>EC3D，每段一下</small></th><td><span class="meter"><span class="ratio">126／127 段</span><span class="bar" aria-hidden="true"><span style="--v:99.2"></span></span></span></td></tr>
+                            <tr><th scope="row">弓箭步，側面<small>ALEX-GYM-1，每段左右腳各一下</small></th><td><span class="meter"><span class="ratio">105／106 段</span><span class="bar" aria-hidden="true"><span style="--v:99.1"></span></span></span></td></tr>
                             <tr><th scope="row">弓箭步，各種角度<small>MM-Fit，每組約 10 下</small></th><td><span class="meter"><span class="ratio">59／62 組</span><span class="bar" aria-hidden="true"><span style="--v:95.2"></span></span></span></td></tr>
                             <tr><th scope="row">棒式，側面<small>EC3D，每段一次</small></th><td><span class="meter"><span class="ratio">103／103 段</span><span class="bar" aria-hidden="true"><span style="--v:100"></span></span></span></td></tr>
                             <tr><th scope="row">伏地挺身，側面<small>MM-Fit，每組約 10 下</small></th><td><span class="meter"><span class="ratio">39／40 組</span><span class="bar" aria-hidden="true"><span style="--v:97.5"></span></span></span></td></tr>
@@ -167,7 +168,9 @@
                     </table>
                 </div>
                 </div>
-                <p class="prose">只算網站有在判的錯。用老師的四個指標看弓箭步（EC3D，87 下）：精確率 100%、召回率 70.7%、準確率 86.2%、F1 82.9%。漏掉的都是前膝只超過腳尖一點點的。</p>
+                <p class="prose">只算網站有在判的錯。做對、做錯都有標，標準也和我們一樣的有兩種，算得出老師的四個指標：</p>
+                <p class="prose"><strong>弓箭步，膝蓋超過腳尖</strong>（EC3D，87 下）：精確率 100%、召回率 70.7%、準確率 86.2%、F1 82.9%。沒有冤枉人，漏掉的都是只超過一點點的。</p>
+                <p class="prose"><strong>深蹲，腳跟離地</strong>（ALEX-GYM-1，295 下）：精確率 64.4%、召回率 67.9%、準確率 86.8%、F1 66.1%。難得多，網站說離地的 59 下，真的離地 38 下。</p>
                 <p class="prose"><strong>一整組看：</strong>上面是一下一下算。實際做的時候，同一種錯連續兩下，網站才開口，偶爾看錯一下不會講。教練說每一下腳掌都貼地的 45 段深蹲，網站講錯 3 段；至少一半沒貼地的 11 段，講對 8 段。標做對的伏地挺身 22 段，一段都沒有講錯；標做對的深蹲 22 段，講了 5 段，其中 2 段看影片，上身真的倒得很低。</p>
                 <h3 id="knees">面對手機：膝蓋有沒有往內夾</h3>
                 <div class="bar-block">
@@ -385,7 +388,22 @@
             </section>
 
             <section id="angle" aria-labelledby="angleTitle">
-                <h2 id="angleTitle">角度準不準：為什麼要側面拍</h2>
+                <h2 id="angleTitle">角度準不準</h2>
+                <h3>真人的照片：和人工標的關節比</h3>
+                <p class="prose">COCO 這份公開資料的照片，髖、膝、踝都是人工一點一點標的。挑整條腿都看得到的 984 個人，再另外挑 1,520 個膝蓋彎著的人，給網站自己的 AI 看，比兩邊算出來的角度差幾度。都是一般人的生活照、運動照，不是照網站的說明拍的。</p>
+                <div class="table-wrap">
+                    <table class="result-table">
+                        <thead><tr><th scope="col">比什麼</th><th scope="col">網站和人工標的差幾度</th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row">膝蓋</th><td>網站看得清楚的 942 條腿：一半差在 5.2° 以內，平均 10.1°</td></tr>
+                            <tr><th scope="row">膝蓋，側面</th><td>側面拍、靠近鏡頭的 136 條腿：一半差在 6.6° 以內，平均 11.6°</td></tr>
+                            <tr><th scope="row">大腿，蹲著</th><td>蹲著、坐著的 227 個人，大腿離水平幾度（網站判斷深蹲看的）：一半差在 6.3° 以內，平均 8.6°</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="prose">沒有固定偏大或偏小。人工標的自己就會差這麼多（照 COCO 官方量的誤差換算，一個人標的膝蓋角度平均差 12.0°），所以只能說「和人標的差不多」，不能說「網站只差 5°」。挑誰、不算誰是跑之前寫好的；做法和限制見 GitHub 的 <a href="https://github.com/ttweew/claude-workspace/blob/main/docs/angle-accuracy.md" target="_blank" rel="noopener">docs/angle-accuracy.md</a>。</p>
+                <p class="note"><strong>出處：</strong>COCO：Lin 等人，ECCV 2014（<a href="https://doi.org/10.1007/978-3-319-10602-1_48" target="_blank" rel="noopener">論文</a>）。標註 CC BY 4.0；照片各有授權，只拿來算，沒有放到網路上，也沒有拿來訓練。</p>
+                <h3>為什麼要側面拍</h3>
                 <p class="prose">用電腦做出知道正確角度的 3D 骨架，從不同方向「拍」成 2D，再用網站算膝蓋角度，比算出來的和正確的差幾度（2,223 種組合：拍攝方向 × 蹲多深 × 前傾 × 小腿角度）。</p>
                 <div class="table-wrap">
                     <table class="result-table">
@@ -398,7 +416,7 @@
                     </table>
                 </div>
                 <p class="prose">角度用畫面上的位置算，不用 AI 猜的 3D 座標：只有一支鏡頭時，前後的深度是猜的。拿一張雙腿伸直的照片量，用畫面算是 174°，用 3D 算只有 152°。</p>
-                <p class="prose">所以網站只在側面、斜側面拍時判斷深度和姿勢。真人的角度和量角器比（驗證實驗 A），工具做好了（數據面板「記下角度」、<a href="protractor.html">照片量角器</a>）。11/12 組員用量角器對照：擺好姿勢不動時，網站的角度和量角器幾乎一樣（量角器本身大概有 2～3° 的誤差）；動作中關節一直在動、數字跟著變，沒有拿來比。每一筆差幾度的數字還在整理，整理好再寫平均差幾度。</p>
+                <p class="prose">所以網站只在側面、斜側面拍時判斷深度和姿勢。照網站說明拍的真人，要和量角器比（驗證實驗 A），工具做好了（數據面板「記下角度」、<a href="protractor.html">照片量角器</a>）。11/12 組員用量角器對照：擺好姿勢不動時，網站的角度和量角器幾乎一樣（量角器本身大概有 2～3° 的誤差）；動作中關節一直在動、數字跟著變，沒有拿來比。每一筆差幾度的數字還在整理，整理好再寫平均差幾度。</p>
             </section>
 
             <section id="distance" aria-labelledby="distanceTitle">
@@ -481,7 +499,7 @@
                 <ul class="prose-list">
                     <li><strong>真的做錯的真人例子：</strong>深蹲「上身前傾」、伏地挺身「腰塌」「屁股太高」，公開資料都沒有標得清楚的。組員每一種錯故意做 5 下，最能補上。</li>
                     <li>照網站說明拍的真人：組員實測只有 2 位、都用筆電；公開資料是別人用自己的方式拍的。</li>
-                    <li>角度和量角器差幾度（驗證實驗 A：11/12 對照過，擺好不動時幾乎一樣，還沒有每一筆的數字）、3D 長度和捲尺差幾公分（實驗 D）。</li>
+                    <li>照網站說明拍的時候，角度和量角器差幾度（驗證實驗 A：11/12 對照過，擺好不動時幾乎一樣，還沒有每一筆的數字；別人的生活照和人工標的比過了，見「角度準不準」）、3D 長度和捲尺差幾公分（實驗 D）。</li>
                     <li>11/10 組員實體測試（真人、手機，15 段）：錄的時候沒開實測模式，檔案裡沒有「這組要做的」，還算不出故意做錯抓到幾成；當時的 AI 自動辨識動作（只看過火柴人）每一段最常猜的對不對：伏地挺身 8／9 段、深蹲 2／2、弓箭步 1／2、棒式 0／2。12/23 換成真人訓練的，還沒用這 15 段重算。</li>
                     <li>真的做到累的一組：疲勞分析的門檻目前只用「不累的組」訂。</li>
                     <li>動作穩定度的真人數字（深蹲、弓箭步的重心晃動，棒式的髖部晃動）：用 10/20 的實測檔重算後才能訂門檻。</li>
