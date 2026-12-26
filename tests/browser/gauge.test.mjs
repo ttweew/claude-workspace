@@ -143,7 +143,9 @@ test('工具列的「更多」：手機直拿時收著，打開焦點在第一�
     await page.click('#recordBtn');
     await tool(page, '#dataBtn');
     await page.setViewportSize({ width: 1366, height: 768 });
-    assert.deepEqual(await page.evaluate(() => ['labelBtn', 'dataBtn', 'fullscreenBtn', 'moreBtn'].map(id => document.getElementById(id).getBoundingClientRect().width > 0)), [true, true, true, false]);
+    // 全螢幕：瀏覽器支援才有這個按鈕（iPhone 不支援）
+    const canFull = await page.evaluate(() => !!document.fullscreenEnabled);
+    assert.deepEqual(await page.evaluate(() => ['labelBtn', 'dataBtn', 'fullscreenBtn', 'moreBtn'].map(id => document.getElementById(id).getBoundingClientRect().width > 0)), [true, true, canFull, false]);
     assert.deepEqual(page.errors, []);
     await context.close();
 });

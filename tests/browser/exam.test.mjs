@@ -100,7 +100,7 @@ test('✓ 照手機裡今天的錄製檔：試錄的刪掉，✓ 也不見；重
     const { context, page } = await start('basic', 'a');
     page.on('dialog', d => d.accept());
     // 瀏覽器答不答應由它決定，這裡只看有沒有問、是不是只問一次
-    const hook = () => { window.__asked = 0; navigator.storage.persist = async () => { window.__asked++; return true; }; };
+    const hook = () => { window.__asked = 0; StorageManager.prototype.persist = async () => { window.__asked++; return true; }; };
     await page.evaluate(hook);
     const ticks = () => page.$$eval('#testPicks button', l => l.map(b => b.classList.contains('done')));
     const good = async () => { await begin(page, 'good'); await count(page, 1); await finish(page); };

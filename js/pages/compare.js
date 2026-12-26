@@ -6,6 +6,7 @@
 
 import { setupOffline } from '../platform/offline.js';
 import { looksLikeVideo } from '../platform/video-source.js';
+import { plainError } from '../platform/plain-error.js';
 import { openSource } from '../ai/pose-source.js';
 import { MODEL_KEYS, profileOf, shortName, hasFeet } from '../ai/models.js';
 import { analyzeRecording, ANGLE_KEYS } from '../data/replay-core.js';
@@ -137,7 +138,7 @@ function seek(t) {
 // ---------- 跑兩個模型 ----------
 $('runBtn').addEventListener('click', () => run().catch(err => {
     console.error(err);
-    setStatus(runStatus, '對照中斷：' + err.message, true);
+    setStatus(runStatus, '對照中斷：' + plainError(err), true);
     finishRun();
 }));
 $('cancelBtn').addEventListener('click', () => {

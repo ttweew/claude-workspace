@@ -132,3 +132,14 @@
     font-size: 16px;
     text-transform: uppercase;
 }
+
+/* 拿來一格一格看的影片（畫面另外畫在 #frameView 上）。Safari 只替「在畫面裡、看得到」的影片換新的一格（12/26 用 Safari 的核心量過）：
+   display: none、visibility: hidden、放到畫面外面，讀到的都還是第一格；透明的 1 個點、固定在左上角（捲到哪裡都在畫面裡）就每一格都對 */
+#video {
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}

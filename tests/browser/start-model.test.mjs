@@ -108,14 +108,14 @@ test('按深蹲：按鈕放大成選 AI 的畫面（不開鏡頭）；選 YOLO �
     // 鏡頭打不開（沒有允許使用相機）：畫面留著，最下面寫原因；跳出說明的小視窗（12/22），改好按「再試一次」就開
     await page.evaluate(() => {
         window.__realCamera = navigator.mediaDevices.getUserMedia;
-        navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('denied', 'NotAllowedError'); };
+        MediaDevices.prototype.getUserMedia = async () => { throw new DOMException('denied', 'NotAllowedError'); };
     });
     await page.tap('#msGo');
     await page.waitForFunction(() => document.getElementById('msStatus').textContent.includes('相機權限被拒絕'), null, { timeout: 5000 });
     assert.equal((await screen(page)).hidden, false);
     assert.equal(await page.evaluate(() => document.getElementById('stage').hidden), true);
     assert.equal(await page.evaluate(() => document.getElementById('notice').open), true);
-    await page.evaluate(() => { navigator.mediaDevices.getUserMedia = window.__realCamera; });
+    await page.evaluate(() => { MediaDevices.prototype.getUserMedia = window.__realCamera; });
     await page.tap('#noticeMain');
     await page.waitForFunction(() => !document.getElementById('stage').hidden, null, { timeout: 10000 });
     // 鏡頭畫面蓋上來：轉場畫面已經收掉、焦點在「結束」；用 YOLO 數，畫面寫不判斷的錯誤

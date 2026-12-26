@@ -80,8 +80,14 @@ test('一段一段評：順序打亂、看不到檔名、沒有聲音；按鈕�
     assert.deepEqual(await violations(page), []);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
 
-    // 評完第 1 段就關掉：再打開、同一個代號、同一批影片，從第 2 段接著評
-    await page.click('#nextBtn');
+    // 評完第 1 段就關掉：再打開、同一個代號、同一批影片，從第 2 段接著評。換影片時按鈕不會跳來跳去（12/26）
+    const tops = await page.evaluate(async () => {
+        const next = document.getElementById('nextBtn'), seen = new Set(), t0 = performance.now();
+        next.click();   // 按過的那幾下跟著收起來，按鈕往上一次；之後就不該再動
+        while (performance.now() - t0 < 600) { await new Promise(requestAnimationFrame); seen.add(next.getBoundingClientRect().top); }
+        return [...seen];
+    });
+    assert.equal(tops.length, 1, '「下一段」跳過這些位置：' + tops);
     assert.equal(await text(page, 'rateAt'), '第 2／4 段');
     assert.deepEqual(await marks(page), []);
     await page.reload();

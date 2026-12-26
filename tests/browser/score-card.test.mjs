@@ -1,7 +1,7 @@
 // 成績單（第二輪打磨 1，12/22）：做完按「結束」直接看到成績單；上面的數字和真的做的一樣；點長條看那一下；再做一組、完成、Esc、點開以前的紀錄
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, serve, open, script, rep, workout, violations, layered } from './harness.mjs';
+import { BROWSER, launch, serve, open, script, rep, workout, violations, layered } from './harness.mjs';
 import { ADVICE } from '../../js/ai/advisor.js';
 
 let browser, site;
@@ -164,7 +164,7 @@ test('再做一組：直接開鏡頭、成績單收掉；一下都沒做就結�
 test('鏡頭打不開時：「再做一組」下面寫原因，成績單還在', async () => {
     const { context, page } = await setup();
     await workout(page, site.base, 'squat', () => document.getElementById('hudReps').textContent === '6');
-    await page.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('no', 'NotAllowedError'); }; });
+    await page.evaluate(() => { MediaDevices.prototype.getUserMedia = async () => { throw new DOMException('no', 'NotAllowedError'); }; });
     await page.click('#rsAgain');
     await page.waitForFunction(() => document.getElementById('rsStatus').textContent.length > 4, null, { timeout: 10000 });
     assert.equal(await page.evaluate(() => document.getElementById('resultScreen').hidden), false);
@@ -200,13 +200,19 @@ test('速度建議：運動中不跳出來，做完在成績單最下面問；�
     await page.goto(site.base + 'index.html?workout=squat');
     await page.waitForFunction(() => /已就緒|失敗/.test(document.getElementById('poseStatus').textContent), null, { timeout: 60000 });
     await page.evaluate(() => { setInterval(() => { if (!document.getElementById('advice').hidden) window.__jumped = true; }, 50); });
+    const measured = page.waitForEvent('console', { predicate: m => m.text().startsWith('速度量測：'), timeout: 60000 });
     await page.click('#startBtn');
     // 假的 AI 很快：量滿之後會建議換 full（量多久見 js/ai/advisor.js 的 ADVICE）
     await page.waitForFunction(() => document.getElementById('hudReps').textContent === '2', null, { timeout: 30000 });
     await page.waitForTimeout(ADVICE.warmupMs + (ADVICE.seconds + 3) * 1000 - 6000);
+    // Safari 核心在沒有顯示卡的電腦上比較慢，量出來可能是「設定剛好」：那就沒有建議可以問（12/26）；Chromium 一定有
+    const fine = (await measured).text().includes('設定剛好');
+    if (BROWSER === 'chromium') assert.equal(fine, false);
     await page.click('#stopBtn');
     await page.waitForFunction(() => !document.getElementById('resultScreen').hidden);
     assert.equal(await page.evaluate(() => !!window.__jumped), false, '運動中沒有跳出來');
+    assert.equal(await page.isVisible('#rsAdvice'), !fine);
+    if (fine) return context.close();
     assert.match(await page.textContent('#rsAdviceText'), /full/);
     assert.deepEqual(await violations(page, '#rsAdvice'), []);
     await page.click('#rsAdviceYes');

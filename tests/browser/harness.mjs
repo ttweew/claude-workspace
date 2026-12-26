@@ -53,37 +53,78 @@ export async function violations(page, selector = null) {
         .then(r => r.violations.map(v => v.id + ':' + v.nodes.length + ' (' + v.nodes[0].target.join(' ') + ')')), selector);
 }
 
+// 哪一種瀏覽器（12/26）：BROWSER=webkit 是和 iPhone 的 Safari 同一個核心，沒寫就是 Chromium（Android 的 Chrome）
+//   Firefox 沒有放進來：測試的電腦沒有顯示卡時它不給 WebGL2，AI 的頁面都考不了
+export const BROWSER = process.env.BROWSER === 'webkit' ? 'webkit' : 'chromium';
+
 // 有 PLAYWRIGHT_CHROMIUM 就用指定的 Chromium（例如雲端開發環境的 /opt/pw-browsers/chromium），不然用 Playwright 自己的
 export async function launch() {
-    const { chromium } = playwright();
-    const executablePath = process.env.PLAYWRIGHT_CHROMIUM || undefined;
+    const type = playwright()[BROWSER];
+    const executablePath = BROWSER === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM || undefined;
     // LANG：Linux 上沒有設語言時，瀏覽器把中文檔名（成績圖卡「深蹲_20261222.png」）換成 download（12/22）
     const env = { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' };
-    return chromium.launch(executablePath ? { executablePath, env } : { env });
+    return type.launch(executablePath ? { executablePath, env } : { env });
 }
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
-    '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.task': 'application/octet-stream' };
+    '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.task': 'application/octet-stream', '.webm': 'video/webm' };
 
-// 在本機開網站（127.0.0.1、隨便一個沒用的 port）；回傳 { base, close }
+// WebKit 的假鏡頭（12/26）：Linux 上的 WebKit，畫布的 captureStream 不會送出畫面（<video> 一直停在沒有畫面），
+//   改成在鏡頭的 <video> 放一段影片（畫面和畫布那個一樣，不會動）；真的 iPhone 用的是真的鏡頭，沒有這個問題
+//   影片有 5 分鐘（308 KB）：本來放 2 秒的一直重播，每次倒回去，Linux 上的播放程式（GStreamer）都有一點機會整個卡死
+//   ffmpeg -f lavfi -i "color=0x5a88b8:s=640x480:r=30:d=300" -vf "drawbox=x=200:y=60:w=160:h=360:color=0xe8eef5:t=fill,format=yuv420p"
+//     -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -b:v 0 -crf 50 -g 9999 -lag-in-frames 0 camera.webm
+//   手機直拿的測試（open 的 tall）放 camera-tall.webm：480×640、2 分鐘，白色方塊 x=150:y=90:w=160:h=460，其他一樣。
+//     直的、橫的弄錯，骨架會被拉寬，蹲得好好的也說「上身太前傾」
+const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
+const CAMERAS = new Map([['/__camera.webm', join(FIXTURES, 'camera.webm')], ['/__camera-tall.webm', join(FIXTURES, 'camera-tall.webm')]]);
+const VIDEO_AS_CAMERA = `
+  const camera = window.__tall ? '/__camera-tall.webm' : '/__camera.webm';
+  Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', {
+    configurable: true,
+    get() { return this.__stream || null; },
+    set(stream) {
+      this.__stream = stream;
+      if (stream) { this.loop = true; this.src = window.__cameraUrl || camera; } else { this.removeAttribute('src'); this.load(); }
+    }
+  });
+  // 先讀進來：斷網的測試開鏡頭時，本機的網站已經連不到了
+  fetch(camera).then(r => r.blob()).then(b => { window.__cameraUrl = URL.createObjectURL(b); }).catch(() => {});`;
+
+// 在本機開網站（127.0.0.1、隨便一個沒用的 port）；回傳 { base, close, power }
 // root：網站的資料夾（預設是這個專案；11/4 保養：發布時每個檔案加了版本號的複本）
+// power(false) 把網站關掉、power(true) 再打開（同一個網址；12/26，用在 cutNetwork）
 export function serve(root = ROOT) {
     const server = createServer(async (req, res) => {
         const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-        const file = normalize(join(root, path === '/' ? 'index.html' : path));
-        if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
+        const camera = CAMERAS.get(path), file = camera || normalize(join(root, path === '/' ? 'index.html' : path));
+        if (!file.startsWith(root) && !camera) { res.writeHead(403).end(); return; }
         try {
-            const body = await readFile(file);
-            res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' }).end(body);
+            const body = await readFile(file), type = { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' };
+            // 只要其中一段（12/26）：Safari 播影片時一定這樣要，給整個檔案（200）它就不播；GitHub Pages 本來就會分段給
+            const part = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+            if (!part || +part[1] >= body.length) { res.writeHead(200, { ...type, 'Accept-Ranges': 'bytes' }).end(body); return; }
+            const from = +part[1], to = Math.min(part[2] ? +part[2] : Infinity, body.length - 1);
+            res.writeHead(206, { ...type, 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${from}-${to}/${body.length}` }).end(body.subarray(from, to + 1));
         } catch (err) {
             res.writeHead(404).end();
         }
     });
     return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve({
         base: 'http://127.0.0.1:' + server.address().port + '/',
-        close: () => new Promise(done => server.close(done))
+        close: () => new Promise(done => server.close(done)),
+        power(on, port = server.address()?.port ?? this.port) {
+            this.port = port;
+            if (on) return new Promise(done => server.listen(port, '127.0.0.1', done));
+            server.closeAllConnections();
+            return new Promise(done => server.close(done));
+        }
     })));
 }
+
+// 斷網（off = true）、恢復（12/26）。Chromium 用 Playwright 的「離線」；Safari 核心的「離線」管不到離線功能
+//   （Service Worker）自己的連線，改成真的把本機的網站關掉。要斷網的測試，open() 要加 offline: true
+export const cutNetwork = (context, site, off) => (BROWSER === 'chromium' ? context.setOffline(off) : site.power(!off));
 
 // ---------- 假 AI ----------
 
@@ -129,12 +170,27 @@ export const leaning = degrees => lm => {
     });
 };
 
-// 假的 MediaPipe：第一次偵測時開始算時間，每 1000/30 毫秒換下一格；排完了就是「沒有人」
+// 假的 MediaPipe：第一次偵測時開始算時間（Safari 核心等畫面順了，見 CLOCK），每 1000/30 毫秒換下一格；排完了就是「沒有人」
 //   self.__fakeUsed：網站真的拿到的每一格 [第幾格, 時間]（測試用 usedFrames() 讀，在 node 照一樣的格子重算）
 //   電腦慢的時候網站來不及每格都拿（10/31 CI 的測試機器：跳了好幾格），算出來的數字會和每秒 30 格不一樣
 //   測試影片 fixtures/frames.webm（12/9，96×32，每一格用 6 條黑白條紋寫自己是第幾格，左邊是最低位）：網站真的拿到的是影片的第幾格
 //     （模型對照頁跳格準不準）。用 BroadcastChannel 送回主畫面（window.__fakeSeen，INIT 收）：模型對照頁算完會關掉背景執行緒，
 //     存在背景執行緒裡的就讀不到了。只看 96×32 的畫面，別的測試不多花時間
+//   Safari 的碼表只準到 1 毫秒（怕網站用時間認出是誰）：假的 AI 一瞬間就算完，量出來是 0 毫秒，網站當成還沒量到、不給速度建議。
+//   Safari 核心就讓它每一格忙 2 毫秒（12/26；真的 AI 都要好幾毫秒）
+// 什麼時候開始播（12/26）：Chromium 第一次偵測就開始；Safari 核心等連續 5 格都隔不到 0.2 秒（畫面順了），最多等 8 秒，等的時候一直是第 0 格
+//   GitHub 每次都是全新的機器，第一次開鏡頭會整個停住一兩秒。停超過 1.5 秒，網站照設計把進行中的那一下作廢，次數就少一下
+const CLOCK = `let t0 = null, firstAt = null, lastAt = null, steady = 0;
+function frameAt(ts) {
+    if (t0 === null) {
+        steady = lastAt !== null && ts - lastAt < 200 ? steady + 1 : 1;
+        lastAt = ts;
+        if (firstAt === null) firstAt = ts;
+        if (steady >= ${BROWSER === 'webkit' ? 5 : 1} || ts - firstAt > 8000) t0 = ts;
+    }
+    return t0 === null ? 0 : Math.floor((ts - t0) / (1000 / 30));
+}`;
+const BUSY = BROWSER === 'webkit' ? 'for (const until = performance.now() + 2; performance.now() < until;);' : '';
 function fakeBody(frames) {
     return `const FRAMES = ${JSON.stringify(frames)};
 const toPoints = f => f.map(([x, y, z, visibility]) => ({ x, y, z, visibility }));
@@ -150,14 +206,14 @@ function frameCode(source) {
     for (let b = 0; b < 6; b++) if (d[b * 4] > 128) n |= 1 << b;
     return n;
 }
-let t0 = null;
+${CLOCK}
 const fake = {
     detectForVideo(source, ts) {
+        ${BUSY}
         // 網站量畫面亮度、開頭試算用的小圖（64 寬）：不算
         if (source && source.width === 64) return { landmarks: [], worldLandmarks: [] };
         if (source && (source.videoWidth || source.width) === 96 && (source.videoHeight || source.height) === 32) seenChannel.postMessage(frameCode(source));
-        if (t0 === null) t0 = ts;
-        const i = Math.floor((ts - t0) / (1000 / 30));
+        const i = frameAt(ts);
         used.push([i, ts]);
         const f = FRAMES[i];
         return f ? { landmarks: [toPoints(f)], worldLandmarks: [toWorld(f)] } : { landmarks: [], worldLandmarks: [] };
@@ -191,7 +247,8 @@ const GPU = ${JSON.stringify(gpu)};
 const used = self.__fakeUsed = [];
 const compiles = self.__fakeCompiles = [];
 const runs = self.__fakeRuns = { GPU: 0, CPU: 0 };
-let t0 = null, drawn = null, ts = null;
+let drawn = null, ts = null;
+${CLOCK}
 const handler = self.onmessage;
 // 每一格（detect）重新看畫了什麼：同一格可以算好幾次（GPU 和 CPU 對答案時兩個都算）
 self.onmessage = e => {
@@ -234,8 +291,7 @@ export async function loadAndCompile(model, options) {
             runs[onGpu ? 'GPU' : 'CPU']++;
             if (onGpu && GPU !== 'ok') return [new Tensor(out)];
             const now = typeof ts === 'number' ? ts : performance.now();
-            if (t0 === null) t0 = now;
-            const i = Math.floor((now - t0) / (1000 / 30));
+            const i = frameAt(now);
             used.push([i, now]);
             const f = FRAMES[i];
             if (!f) return [new Tensor(out)];
@@ -271,16 +327,18 @@ export async function seenFrames(page) {
     return page.evaluate(() => window.__fakeSeen.slice());
 }
 
-// 假鏡頭（640×480）、假的講話（記下講了什麼，在 window.__said）；錄製前不倒數
+// 假鏡頭（640×480；手機直拿 480×640）、假的講話（記下講了什麼，在 window.__said）；錄製前不倒數
 // 每一下的提示（#repToast，2.5 秒就收起來）：出現時記下第幾下、做錯了什麼、相似度（12/22 起分成三行，接起來）、AI 判斷那一行（11/7）、和規則不一樣（藍色）、提示的左右邊，在 window.__toasts
 const INIT = `(() => {
-  try { localStorage.setItem('recordCountdown', '0'); } catch (e) {}
+  try { localStorage.setItem('recordCountdown', '0'); } catch (e) {}${BROWSER === 'webkit' ? VIDEO_AS_CAMERA : ''}
   const seen = window.__fakeSeen = [];
   new BroadcastChannel('fake-seen').onmessage = e => seen.push(e.data);
-  navigator.mediaDevices.getUserMedia = async () => {
-    const c = document.createElement('canvas'); c.width = 640; c.height = 480;
+  // 改在原型上（12/26）：WebKit 沒有人用 navigator.mediaDevices 時會把它收掉、下次再做一個新的，直接改在它身上會不見
+  MediaDevices.prototype.getUserMedia = async () => {
+    const [w, h] = window.__tall ? [480, 640] : [640, 480];
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d'); let n = 0;
-    const draw = () => { g.fillStyle = '#5a88b8'; g.fillRect(0, 0, 640, 480); g.fillStyle = '#e8eef5'; g.fillRect(200 + (n++ % 20), 60, 160, 360); };
+    const draw = () => { g.fillStyle = '#5a88b8'; g.fillRect(0, 0, w, h); g.fillStyle = '#e8eef5'; g.fillRect(w / 2 - 120 + (n++ % 20), h / 8, 160, h * 0.75); };
     draw(); setInterval(draw, 33);
     return c.captureStream(30);
   };
@@ -367,11 +425,23 @@ const MODEL = 'https://storage.googleapis.com/mediapipe-models/**';
 // 擋在整個環境上（context.route），Service Worker 發出的請求也攔得到
 // yoloOthers：假的 YOLO 畫面裡另外站著的人（fakeLiteRt 的 others，11/22）；yoloGpu：假的 GPU（fakeLiteRt 的 gpu，11/27）
 // yoloFrames：假的 YOLO 改播這一串（12/5，模型對照測「YOLO 中間漏數一下」）；沒給就和 MediaPipe 播同一串 frames
-export async function open(browser, frames, { width = 1280, height = 900, mobile = false, yoloOthers = [], yoloGpu = null, yoloFrames = null } = {}) {
-    const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
+// offline（12/26）：這個測試要斷網（cutNetwork）；tall（12/26）：鏡頭是手機直拿的 480×640
+export async function open(browser, frames, { width = 1280, height = 900, mobile = false, yoloOthers = [], yoloGpu = null, yoloFrames = null, offline = false, tall = false } = {}) {
+    // Safari 核心（12/26）：離線功能（Service Worker）自己去抓的檔案，Playwright 攔不到（只有 Chromium 攔得到），假的 AI 送不進去，
+    //   會變成真的連到外面。平常就不裝離線功能；要斷網的測試（offline）照樣裝，但是外面的網址一律連不到（proxy 指到沒有人的地方），所以沒有 AI
+    const real = BROWSER === 'webkit' && offline;
+    const context = await browser.newContext({
+        viewport: { width, height }, isMobile: mobile, hasTouch: mobile,
+        ...(BROWSER === 'webkit' && !offline ? { serviceWorkers: 'block' } : {}), ...(real ? { proxy: { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' } } : {})
+    });
     const page = await context.newPage();
     page.errors = [];
     page.on('pageerror', e => page.errors.push(String(e)));
+    // 整個網頁程式不見了（12/26）：不是網頁的程式錯誤，測試只會寫「page, context or browser has been closed」，這裡說清楚
+    page.on('crash', () => console.log('瀏覽器自己當掉了：' + page.url()));
+    if (tall) await context.addInitScript('window.__tall = true;');
+    await context.addInitScript(INIT);
+    if (real) return { context, page };
     for (const cdn of CDNS) {
         await context.route(cdn, route => {
             const file = new URL(route.request().url()).pathname.split('/').pop();
@@ -393,7 +463,6 @@ export async function open(browser, frames, { width = 1280, height = 900, mobile
         const body = Object.prototype.hasOwnProperty.call(FAKE_FIREBASE, file) ? FAKE_FIREBASE[file] : null;
         return body ? route.fulfill({ body, contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' } }) : route.fulfill({ status: 404 });
     });
-    await context.addInitScript(INIT);
     // SLOW_CPU=6 npm run test:browser：把網頁調慢 6 倍（12/25）。GitHub 的電腦有時候很慢，跟時間有關的測試先在自己的電腦這樣試
     if (process.env.SLOW_CPU) {
         const cdp = await context.newCDPSession(page), setOffline = context.setOffline.bind(context);
@@ -408,6 +477,21 @@ export async function open(browser, frames, { width = 1280, height = 900, mobile
     return { context, page };
 }
 
+// 網站看的每一格之間隔多久 [毫秒, 前一格是第幾格]，最久的在前面。電腦整個停住時會很長；停超過 1.5 秒，進行中的那一下會作廢（reps.js 的 lostMs）
+async function freezes(page) {
+    const used = await usedFrames(page);
+    return used.slice(1).map((u, i) => [Math.round(u[1] - used[i][1]), used[i][0]]).sort((a, b) => b[0] - a[0]);
+}
+
+// 等不到的時候說清楚當下的樣子（12/26）：GitHub 的機器上才會發生的，光寫「逾時」看不出是少數一下、鏡頭停住，還是電腦太慢
+async function stuck(page) {
+    const now = await page.evaluate(() => ({ reps: document.getElementById('hudReps').textContent, status: document.getElementById('poseStatus').textContent,
+        toasts: (window.__toasts || []).map(t => t.text), video: [...document.querySelectorAll('video')].map(v => v.currentTime.toFixed(1) + '秒' + (v.paused ? '（停）' : '')) }));
+    const used = await usedFrames(page), gaps = await freezes(page);
+    return '畫面上 ' + now.reps + '；提示：' + (now.toasts.join('｜') || '沒有') + '；狀態「' + now.status + '」；看了 ' + used.length + ' 格，最後是第 ' + (used.length ? used[used.length - 1][0] : '—')
+        + ' 格；隔最久的（毫秒@第幾格）：' + gaps.slice(0, 5).map(g => g[0] + '@' + g[1]).join('、') + '；影片 ' + now.video.join('、');
+}
+
 // 選好動作、開鏡頭、等假 AI 播完（done：網頁裡的判斷式，例如次數到 6），再按「結束」回首頁看總結
 //   beforeStop：按「結束」前要做的事（例如斷網，10/31 保養：看總結時沒有網路）
 export async function workout(page, base, id, done, { settle = 1500, beforeStop = null } = {}) {
@@ -415,8 +499,10 @@ export async function workout(page, base, id, done, { settle = 1500, beforeStop 
     await page.waitForFunction(() => /已就緒|失敗/.test(document.getElementById('poseStatus').textContent), null, { timeout: 60000 });
     await page.click('#startBtn');
     await page.waitForFunction(() => !document.getElementById('stage').hidden, null, { timeout: 10000 });
-    await page.waitForFunction(done, null, { timeout: 120000 });
+    await page.waitForFunction(done, null, { timeout: 120000 }).catch(async err => { throw new Error('等不到：' + done + '。' + await stuck(page), { cause: err }); });
     await page.waitForTimeout(settle);
+    const [slow] = await freezes(page);
+    if (slow && slow[0] > 700) console.log('電腦停住過 ' + slow[0] + ' 毫秒（第 ' + slow[1] + ' 格之後）：' + id);
     if (beforeStop) await beforeStop();
     await page.click('#stopBtn');
     await page.waitForFunction(() => !document.getElementById('summary').hidden, null, { timeout: 10000 });

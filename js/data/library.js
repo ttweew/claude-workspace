@@ -1,6 +1,8 @@
 // 錄製檔清單（10/20 使用者要求：像手機相簿一樣先存起來，最後再一起下載）
 // 每一段停止錄製後，JSON 自動存進這台裝置的瀏覽器（IndexedDB：關掉網頁、重新整理都還在，手機空間夠就放得下）
 // 兩個表：items（名字、時間、長度、大小…，列清單只讀這個）、files（錄製檔本身，下載時才讀，不會一次全部讀進記憶體）
+//   files 存「內容」（ArrayBuffer），不存 Blob（12/26）：Safari 的私密瀏覽不能把 Blob 放進 IndexedDB，整筆都存不了，
+//   實測時就變成每錄一組跳一次下載；一般模式的 Blob 放久了也有讀不出來的老問題。12/26 以前存的是 Blob，照樣讀得到
 // 存的資料可能被改過（清單是從這台裝置讀回來的）：顯示前都先整理（cleanItem），代號、動作都比對清單
 
 import { isWorkout, WORKOUTS } from '../analysis/workouts.js';
@@ -66,12 +68,13 @@ function askToKeep() {
 // 存一段：name（檔名，不含 .json）、meta（錄製檔的 meta）、seconds、frames、blob（JSON）；回傳編號
 export async function saveRecording({ name, meta, seconds, frames, blob }) {
     askToKeep();
+    const bytes = await blob.arrayBuffer();   // 先讀好才開始存：存到一半去等別的事，瀏覽器會把這次交易結束掉
     return run(['items', 'files'], 'readwrite', async s => {
         const id = await done(s.items.add({
             name, savedAt: Date.now(), workout: meta && meta.workout, test: meta && meta.test,
             seconds, frames, size: blob.size, downloaded: false
         }));
-        s.files.put(blob, id);
+        s.files.put(bytes, id);
         return id;
     });
 }
@@ -83,9 +86,10 @@ export async function listRecordings() {
 }
 
 export async function getRecordingFile(id) {
-    const blob = await run(['files'], 'readonly', s => done(s.files.get(id)));
-    if (!(blob instanceof Blob)) throw new Error('這一段的檔案不見了');
-    return blob;
+    const file = await run(['files'], 'readonly', s => done(s.files.get(id)));
+    if (file instanceof Blob) return file;   // 12/26 以前存的
+    if (file instanceof ArrayBuffer) return new Blob([file], { type: 'application/json' });
+    throw new Error('這一段的檔案不見了');
 }
 
 export async function markDownloaded(ids) {

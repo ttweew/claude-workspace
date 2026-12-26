@@ -25,7 +25,7 @@ const shown = page => page.waitForFunction(() => document.getElementById('notice
 const blocked = ({ name, ua }) => {
     if (ua) Object.defineProperty(navigator, 'userAgent', { get: () => ua });
     const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-    navigator.mediaDevices.getUserMedia = async (...a) => {
+    MediaDevices.prototype.getUserMedia = async (...a) => {
         window.__asked = (window.__asked || 0) + 1;
         if (!window.__allow) throw Object.assign(new Error('x'), { name });
         return real(...a);

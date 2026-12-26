@@ -135,6 +135,8 @@ test('iPhone：按「檢查手機立直」同意之後才量；手機斜了排�
         Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' });
         window.__asked = 0;
         DeviceOrientationEvent.requestPermission = async () => { window.__asked++; return 'granted'; };
+        // 手機直拿就是 0 度；Playwright 的 Safari 核心照電腦螢幕算，直的會說 90 度（12/26）
+        Object.defineProperty(ScreenOrientation.prototype, 'angle', { configurable: true, get: () => 0 });
         // 假的感測器：__beta 是手機的角度（90 是立直）
         window.__beta = null;
         setInterval(() => { if (window.__beta !== null) window.dispatchEvent(Object.assign(new Event('deviceorientation'), { beta: window.__beta, gamma: 0 })); }, 50);

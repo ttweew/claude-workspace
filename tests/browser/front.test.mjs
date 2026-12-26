@@ -13,12 +13,13 @@ const SQUAT = script([
     stand(45, 1), ...rep('squat', { yaw: 1 }), ...rep('squat', { yaw: 1 }), ...rep('squat', { yaw: 1 }), stand(60, 1)
 ]);
 
-// 伏地挺身：面對手機 3 下，再轉成側面 3 下；側面撐起來手肘只到約 133°（示範動畫的 0.25）就接著往下，累了的人常常這樣
+// 伏地挺身：面對手機 3 下，再轉成側面 3 下；側面撐起來手肘只到約 138°（示範動畫的 0.2，伸直要 140°）就接著往下，累了的人常常這樣
+//   12/26 以前是 0.25（133°）：肩膀只掉 22%，剛好在門檻（20%）邊上，電腦慢到每秒 10 格時 40 次有 34 次少數一兩下；0.2 每一次都對
 const wave = (i, n) => (1 - Math.cos(2 * Math.PI * i / n)) / 2;
 const press = (from, frames) => ({ id: 'pushup', depth: i => from + (1 - from) * wave(i, frames), frames });
 const PUSHUP = script([
     { id: 'pushup', depth: 0, frames: 75, yaw: 1 }, ...Array.from({ length: 3 }, () => ({ ...press(0, 48), yaw: 1 })), { id: 'pushup', depth: 0, frames: 30, yaw: 1 },
-    { id: 'pushup', depth: 0.25, frames: 40 }, ...Array.from({ length: 3 }, () => press(0.25, 48)), { id: 'pushup', depth: 0.25, frames: 60 }
+    { id: 'pushup', depth: 0.2, frames: 40 }, ...Array.from({ length: 3 }, () => press(0.2, 48)), { id: 'pushup', depth: 0.2, frames: 60 }
 ]);
 
 // 按了「開始」從手機旁邊走到定位再做（12/22）：人在畫面上從 1 倍縮到 0.6 倍，再面對手機做 3 下弓箭步

@@ -6,6 +6,7 @@ import { openCamera, stopCamera, shouldMirror, isCameraSupported } from '../plat
 import { keepScreenOn, allowScreenOff } from '../platform/screen.js';
 import { openSource } from '../ai/pose-source.js';
 import { yoloSupported } from '../ai/yolo.js';
+import { plainError } from '../platform/plain-error.js';
 import { Battle, SIDES, SIDE_NAMES, isBattleWorkout, isTarget, secondsText, tallyText, winText } from '../analysis/battle.js';
 import { Lineup, needWords } from '../analysis/lineup.js';
 import { RaiseHand, SHOW_AFTER_MS, HOLD_MS } from '../analysis/gesture.js';
@@ -173,7 +174,7 @@ async function openArena() {
     } catch (err) {
         console.error(err);
         closeArena();
-        setStatus('開不了：' + (err && err.name === 'NotAllowedError' ? '沒有允許使用鏡頭（網址列旁邊的鎖頭可以改）' : (err && err.message) || err), true);
+        setStatus('開不了：' + (err && err.name === 'NotAllowedError' ? '沒有允許使用鏡頭（網址列旁邊的鎖頭可以改）' : plainError(err)), true);
         return;
     }
     setStatus('');

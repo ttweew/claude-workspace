@@ -58,6 +58,7 @@
 - 專案裡的 `tests/browser/`（10/30 起，只用合成資料）：`npm run test:browser`。
   - 這個環境：`PLAYWRIGHT_CHROMIUM=/opt/pw-browsers/chromium AXE_CORE=<暫存區>/a11y/node_modules/axe-core/axe.min.js npm run test:browser`（Playwright 環境裡就有）。
   - 其他電腦的準備步驟見 docs/architecture.md「怎麼測試」。
+  - Safari 的核心（12/26 起）：`BROWSER=webkit`，GitHub 上的 `browser` 也包括它。改到存檔（IndexedDB）、影片、版面時最容易只在 Safari 壞。這個環境裝不了 WebKit（要 Ubuntu 的系統套件）：第一個對話的暫存區有微軟官方映像檔解開的 `webkit/`，`webkit/run.sh webkit <工作資料夾> --test tests/browser/<哪一個>`；不見了就用 `test-tools` 分支的 `webkit/setup.sh` 重建，約 2 分鐘。
 - 其他的（更多情境、完整回歸測試）放在第一個對話的暫存區：`/tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad`。
   - 內容：`reg2.sh`、`*check/`、`audit2/`、`fbcheck/`、`mp/`（MediaPipe）、`fb/`（Firebase）。
   - 容器被回收時會不見：照 GitHub 上 `test-tools` 分支的 `RESTORE.md` 還原。

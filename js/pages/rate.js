@@ -95,6 +95,9 @@ function open(i) {
     picked = null;
     $('rateCard').hidden = false;
     $('doneCard').hidden = true;
+    // 換影片時，瀏覽器先把影片的高度縮掉、讀到新的再撐開，下面的按鈕會跳一下（12/26 量到 81～93 像素、約 0.05 秒，
+    //   剛好按下去會按空）：先照上一段的高度撐著，讀到新的尺寸再放開
+    if (video.videoHeight) video.style.minHeight = video.offsetHeight + 'px';
     if (url) URL.revokeObjectURL(url);
     url = URL.createObjectURL(now().file);
     video.src = url;
@@ -178,6 +181,7 @@ $('slowBtn').addEventListener('click', () => {
     video.playbackRate = slow() ? 0.5 : 1;
 });
 for (const name of ['play', 'pause', 'ended']) video.addEventListener(name, () => { $('playBtn').textContent = video.paused || video.ended ? '播放' : '暫停'; });
+for (const name of ['loadedmetadata', 'error']) video.addEventListener(name, () => { video.style.minHeight = ''; });
 video.addEventListener('loadedmetadata', () => { if (Number.isFinite(video.duration)) seek.max = String(video.duration); });
 video.addEventListener('timeupdate', () => { seek.value = String(video.currentTime); });
 video.addEventListener('ended', () => { now().seen = true; say(status, '這一段播完了：你按了 ' + now().marks.length + ' 下' + (now().marks.length ? '' : '。漏按的話，按「倒回 3 秒」或拉上面的橫條再看一次')); });

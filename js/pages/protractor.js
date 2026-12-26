@@ -9,6 +9,7 @@ import { PosePipeline } from '../skeleton/pipeline.js';
 import { JOINTS, isJoint, jointOf, pointAngle, aiPoints, startPoints, defaultJoint, photoSnapshot } from '../analysis/protractor.js';
 import { addSnapshot } from '../analysis/validate.js';
 import { setupOffline } from '../platform/offline.js';
+import { plainError } from '../platform/plain-error.js';
 
 const $ = id => document.getElementById(id);
 const photoInput = $('photoInput'), drop = $('drop'), photoStatus = $('photoStatus');
@@ -100,7 +101,7 @@ async function runOther() {
         shot.otherKey = mine.key;
         setStatus(otherStatus, pose ? '' : shortName(mine.key) + ' 在這張照片裡找不到人');
     } catch (err) {
-        if (other === mine) setStatus(otherStatus, shortName(mine.key) + ' 用不了（' + err.message + '）', true);
+        if (other === mine) setStatus(otherStatus, shortName(mine.key) + ' 用不了（' + plainError(err) + '）', true);
     }
     if (photo === shot && points) draw();
 }
@@ -145,7 +146,7 @@ async function loadPhoto(file) {
             message = pose ? 'AI 找到人了：圈先放在 AI 找到的位置，請照你看到的拖到關節中心'
                 : 'AI 在這張照片裡找不到人：還是可以自己把三個圈拖到關節上，「AI 算的」會空著';
         } catch (err) {
-            message = 'AI 用不了（' + err.message + '）：還是可以自己把三個圈拖到關節上，「AI 算的」會空著';
+            message = 'AI 用不了（' + plainError(err) + '）：還是可以自己把三個圈拖到關節上，「AI 算的」會空著';
         }
         pickJoint(defaultJoint(photo.pose ? photo.pose.landmarks : null, photo.pose ? photo.pose.near : null));
         measureCard.hidden = false;
@@ -153,7 +154,7 @@ async function loadPhoto(file) {
         // 選了另一個模型：這張照片也給它看
         if (other) await runOther();
     } catch (err) {
-        setStatus(photoStatus, err.message, true);
+        setStatus(photoStatus, plainError(err), true);
     } finally {
         busy = false;
         photoInput.disabled = false;
