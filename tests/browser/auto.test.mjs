@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, serve, open, script, rep, summary, violations, closeCard, tool, settings, layered } from './harness.mjs';
+import { film, between, ease, hump, pushup, squat, FRAME, PHONES } from '../person.mjs';
 
 const stand = (id, frames) => ({ id, depth: 0, frames });
 // 站 4 秒，再深蹲 8 下（每下約 2.7 秒）：AI 大約做到第 2 下才認出深蹲
@@ -211,6 +212,41 @@ test('AI 全自動深蹲接弓箭步（11/8 保養）：換動作的那幾秒不
     assert.equal(read.auto, '這次做了 2 個動作（AI 全自動）：深蹲 5 下 → 弓箭步 6 下（每個動作各存成一次運動，下面是最後一個）');
     const said = await page.evaluate(() => window.__said);
     assert.ok(said.some(t => /^深蹲做完 5 下，AI 評分平均 \d+ 分；開始數弓箭步$/.test(t)), said.join('／'));
+    assert.deepEqual(page.errors, []);
+    await context.close();
+});
+
+// 一直認不出來（12/27，auto-mode.js 的 StuckMeter）：背對手機、手撐在椅子上做伏地挺身，從後面看不出手撐在東西上
+// 模擬的手機是直的、假鏡頭是橫的：左右照比例縮，人的形狀不變（和 checkup.test.mjs 一樣）；人因此看起來比較小，站近一點才不會先說「離太遠了」
+const squeeze = FRAME.w / FRAME.h * 480 / 640, UP = squat({ knee: 176, hands: '垂著' }), BACK = { x: 0, z: 1.9, yaw: 270 };
+const HARD = film([[1.5, () => UP], [1.2, u => between(UP, pushup({ desk: 0.45 }), ease(u))], ...Array.from({ length: 9 }, () => [2.6, u => pushup({ desk: 0.45, bend: hump(u) })])]
+    .map(([sec, pose]) => [sec, u => ({ pose: pose(u), ...BACK })]), PHONES.椅子上).frames.map(f => f.landmarks.map(([x, ...rest]) => [0.5 + (x - 0.5) * squeeze, ...rest]));
+
+test('AI 全自動一直認不出來（12/27）：卡片寫怎麼辦、只講一次；按「結束」說沒有認出你在做什麼、下一步按哪裡；320 寬、axe-core', async () => {
+    const { context, page } = await open(browser, HARD, { width: 320, height: 640, mobile: true });
+    await context.addInitScript(() => { try { localStorage.setItem('aiAuto', '1'); } catch (e) {} });
+    await page.goto(site.base + 'index.html?workout=free');
+    await ready(page);
+    await page.click('#startBtn');
+    await page.waitForFunction(() => !document.getElementById('stage').hidden, null, { timeout: 10000 });
+    await page.waitForFunction(() => /^還認不出來/.test(document.getElementById('activityText').textContent), null, { timeout: 40000 });
+    assert.deepEqual(await card(page), { hidden: false, title: 'AI 全自動', text: '還認不出來：側身對著鏡頭做，或按右上角「選擇動作」', button: null });
+    const box = await page.$eval('#activity .activity-card', el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right }; });
+    assert.ok(box.left >= 0 && box.right <= 320, '卡片在畫面裡：' + JSON.stringify(box));
+    assert.deepEqual(await violations(page, '#activity'), []);
+    // 再做 4 秒：字留著，不會每一格都講
+    await page.waitForTimeout(4000);
+    assert.equal((await card(page)).text, '還認不出來：側身對著鏡頭做，或按右上角「選擇動作」');
+    assert.ok(await page.isVisible('#demoBtn'), '寫的那顆按鈕真的在畫面上');
+    assert.deepEqual((await page.evaluate(() => window.__said)).filter(t => /認不出/.test(t)), ['還認不出你在做什麼，請側身對著鏡頭做']);
+    await page.click('#stopBtn');
+    await page.waitForFunction(() => document.getElementById('notice').open, null, { timeout: 10000 });
+    assert.deepEqual(await page.evaluate(() => [document.getElementById('noticeTitle').textContent, document.getElementById('noticeText').textContent, [...document.querySelectorAll('#noticeSteps li')].map(l => l.textContent)]), [
+        '沒有認出你在做什麼', 'AI 全自動認得深蹲、伏地挺身、棒式、弓箭步，這次看不出是哪一個。', ['側面對著鏡頭做，比較好認', '或在首頁直接選動作，一開始就會數']]);
+    assert.deepEqual(await violations(page, '#notice'), []);
+    // 照著做：關掉說明，首頁四個動作按得到
+    await page.click('#noticeClose');
+    assert.equal(await page.evaluate(() => document.getElementById('notice').open), false);
     assert.deepEqual(page.errors, []);
     await context.close();
 });

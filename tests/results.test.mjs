@@ -85,11 +85,11 @@ test('沒看過的考題：長條和幾分之幾一樣；每個數字在 docs/re
 test('改之前、改之後：長條照同一個總數畫，數字和總表一樣', () => {
     const cards = [...section('fixed').matchAll(/<li class="ba">[\s\S]*?<\/li>/g)].map(m => {
         const small = m[0].match(/<small>([^<]+)<\/small>/)[1];
-        const rows = [...m[0].matchAll(/--v:([\d.]+)"><\/span><\/span><span class="ratio">(\d+) ([組下分])</g)].map(r => ({ bar: r[1], n: Number(r[2]), unit: r[3] }));
-        const of = small.match(/(\d+) [組下]/);
+        const rows = [...m[0].matchAll(/--v:([\d.]+)"><\/span><\/span><span class="ratio">(\d+) ([組下分段])</g)].map(r => ({ bar: r[1], n: Number(r[2]), unit: r[3] }));
+        const of = small.match(/(\d+) [組下段]/);
         return { small, rows, of: of ? Number(of[1]) : null };
     });
-    assert.equal(cards.length, 17);
+    assert.equal(cards.length, 18);
     for (const c of cards) {
         assert.equal(c.rows.length, 2, c.small);
         // 沒寫總數的（休息時多算幾下）：以比較多的那次當 100%；分數（AI 評分，12/23）滿分就是 100

@@ -28,6 +28,7 @@ function legsInFrame(landmarks) {
 //   12/23 用真人影片縮小來量（MM-Fit＋真的 MediaPipe，docs/phone-placement.md）：深蹲、弓箭步縮到 0.2 還數得對，
 //   伏地挺身在 0.25 左右開始漏（50 下數到 43 下）、0.2 只剩一半。先提醒、不影響計次
 const FAR = 0.25;
+export const TOO_FAR = { text: '離太遠了，可以往前一點', kind: 'warn' };
 
 // 面對手機趴著時身體朝著鏡頭，畫面上只剩一點點長，人其實不遠：用肩寬估（身高約是肩寬的 4.7 倍，保守算 4 倍）
 //   12/23 模擬的人在 2.5 公尺外面對手機做伏地挺身，整組都說「離太遠了」；站著、側面時不影響（比身體短）
@@ -78,7 +79,7 @@ export function framingAdvice(landmarks, aspect = 1) {
     const kx = Math.min(1, aspect), ky = Math.min(1, 1 / aspect);
     const size = Math.max((Math.max(...xs) - Math.min(...xs)) * kx, (Math.max(...ys) - Math.min(...ys)) * ky, legChain(landmarks, kx, ky), shoulderWidth(landmarks, kx, ky) * BODY_WIDTHS);
     const centerX = (Math.max(...xs) + Math.min(...xs)) / 2;
-    if (size < FAR) return { text: '離太遠了，可以往前一點', kind: 'warn' };
+    if (size < FAR) return TOO_FAR;
     if (centerX < 0.2 || centerX > 0.8) return { text: '請站到畫面中間一點', kind: 'warn' };
     return { text: '已偵測到全身', kind: 'ok' };
 }

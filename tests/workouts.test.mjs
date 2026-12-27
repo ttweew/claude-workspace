@@ -182,12 +182,13 @@ test('自由模式不計算；秒數格式', () => {
 });
 
 // 直接給角度、拍攝方向、身體傾斜的假骨架（只測計次的規則，不經過骨架處理）
-// lying：肩、髖接近水平（身體和地面約 10°）；不然肩在髖正上方（站著，90°）
+// lying：肩、髖接近水平（身體和地面約 10°）；不然肩在髖正上方（站著，90°），手舉高（和腳踝在同一點的話，會被當成手撐在地上，reps.js 的 handsDown）
 function fakePose(angles, view, lying = false) {
     const landmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.9 }));
     for (const side of ['LEFT', 'RIGHT']) {
         landmarks[P[side + '_SHOULDER']] = lying ? { x: 0.3, y: 0.5, z: 0, visibility: 0.9 } : { x: 0.5, y: 0.3, z: 0, visibility: 0.9 };
         landmarks[P[side + '_HIP']] = lying ? { x: 0.6, y: 0.55, z: 0, visibility: 0.9 } : { x: 0.5, y: 0.6, z: 0, visibility: 0.9 };
+        if (!lying) landmarks[P[side + '_WRIST']] = { x: 0.5, y: 0.2, z: 0, visibility: 0.9 };
     }
     const a = {};
     for (const [k, v] of Object.entries(angles)) { a['LEFT_' + k] = v; a['RIGHT_' + k] = v; }

@@ -173,7 +173,8 @@ export class ActivityMeter {
 }
 
 // 畫面上的猜測（首頁）：同一個動作連續猜到 2 次（1 秒）才換上去，免得在兩個動作之間跳來跳去；
-// 把握不到 6 成時寫「還不確定」。回傳 { label（null：還不確定）, confidence }，看不到人、資料不夠時 null
+// 把握不到 6 成時寫「還不確定」。回傳 { label（null：還不確定）, confidence, like（這一次最像哪一個，不確定時也有，auto-mode.js 用）}，
+// 看不到人、資料不夠時 null
 export const SURE = 0.6;
 export class ActivityDisplay {
     constructor() {
@@ -193,9 +194,9 @@ export class ActivityDisplay {
             this.reset();
             return null;
         }
-        const label = guess.confidence >= SURE ? guess.label : null;
+        const label = guess.confidence >= SURE ? guess.label : null, like = guess.label;
         if (this.shown && label === this.shown.label) {
-            this.shown = { label, confidence: guess.confidence };
+            this.shown = { label, confidence: guess.confidence, like };
             this.pending = null;
             this.count = 0;
             return this.shown;
@@ -203,10 +204,10 @@ export class ActivityDisplay {
         this.count = this.pending === label ? this.count + 1 : 1;
         this.pending = label;
         if (!this.shown || this.count >= 2) {
-            this.shown = { label, confidence: guess.confidence };
+            this.shown = { label, confidence: guess.confidence, like };
             this.pending = null;
             this.count = 0;
-        }
+        } else this.shown = { ...this.shown, like };
         return this.shown;
     }
 }

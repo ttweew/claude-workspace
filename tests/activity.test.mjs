@@ -115,7 +115,7 @@ test('ActivityMeter：每 0.5 秒猜一次、剛開始的 2.7 秒不猜；時間
 test('畫面上的猜測：同一個動作連續 2 次才換、把握不到 6 成寫還不確定、看不到人收起來', () => {
     const d = new ActivityDisplay();
     const g = (label, confidence = 0.9) => ({ label, confidence });
-    assert.deepEqual(d.update(g('stand')), { label: 'stand', confidence: 0.9 }, '第一次猜到就寫');
+    assert.deepEqual(d.update(g('stand')), { label: 'stand', confidence: 0.9, like: 'stand' }, '第一次猜到就寫');
     assert.equal(d.update(undefined).label, 'stand', '這一格沒猜：不變');
     assert.equal(d.update(g('squat')).label, 'stand', '換成深蹲只猜到 1 次：還不換');
     assert.equal(d.update(g('squat', 0.8)).label, 'squat', '連續 2 次：換');
@@ -123,7 +123,8 @@ test('畫面上的猜測：同一個動作連續 2 次才換、把握不到 6 �
     assert.equal(d.update(g('pushup')).label, 'squat');
     assert.equal(d.update(g('squat')).label, 'squat', '中間只有 1 次不一樣：不換');
     assert.equal(d.update(g('lunge', 0.5)).label, 'squat');
-    assert.equal(d.update(g('pushup', 0.55)).label, null, '把握不到 6 成連續 2 次：還不確定');
+    assert.deepEqual(d.update(g('pushup', 0.55)), { label: null, confidence: 0.55, like: 'pushup' }, '把握不到 6 成連續 2 次：還不確定；最像哪一個也記著（auto-mode.js 試數用，12/27）');
+    assert.equal(d.update(g('lunge', 0.5)).like, 'lunge', '最像的每次都更新');
     assert.equal(d.update(null), null, '看不到人：收起來');
     assert.equal(d.update(g('plank')).label, 'plank', '重新開始：第一次猜到就寫');
 });
