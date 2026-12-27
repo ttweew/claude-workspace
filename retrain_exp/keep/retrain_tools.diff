@@ -1,0 +1,108 @@
+diff --git a/js/analysis/ai-judge.js b/js/analysis/ai-judge.js
+index 76ae122..06c15b5 100644
+--- a/js/analysis/ai-judge.js
++++ b/js/analysis/ai-judge.js
+@@ -83,11 +83,14 @@ function measured(features, id) {
+ // 沒量到的錯不能說（12/22）：量不到（null）在樹裡也是一種數字，MM-Fit 有兩下伏地挺身完全沒拍到屁股，AI 照樣說「塌腰」
+ //   那一種的票拿掉，從剩下的裡面選；把握照剩下的票算
+ export function aiJudgeFeatures(workoutId, features, family) {
+-    if (!hasAiModel(workoutId)) return null;
+-    const model = modelFor(workoutId, family), { probs } = predictModel(model, features);
++    return hasAiModel(workoutId) ? { ...voteOf(modelFor(workoutId, family), features), blind: blindErrors(workoutId, features) } : null;
++}
++// 一個模型的投票；重新教一次、比新舊（tools/retrain.mjs，12/28）也用這個，兩邊的算法才一樣
++export function voteOf(model, features) {
++    const { probs } = predictModel(model, features);
+     const votes = probs.map((p, i) => (i === 0 || measured(features, model.classes[i]) ? p : 0)), all = votes.reduce((a, b) => a + b, 0) || 1;
+     const top = votes.indexOf(Math.max(...votes));
+-    return { label: model.classes[top], confidence: votes[top] / all, good: votes[0] / all, blind: blindErrors(workoutId, features) };
++    return { label: model.classes[top], confidence: votes[top] / all, good: votes[0] / all };
+ }
+ 
+ // 一下（tracker 的 item：重播分析、實測報表算的）→ AI 判斷
+diff --git a/tools/evaluate.mjs b/tools/evaluate.mjs
+index 76aa4b8..5a673bd 100644
+--- a/tools/evaluate.mjs
++++ b/tools/evaluate.mjs
+@@ -8,8 +8,12 @@ import { errorRule } from '../js/analysis/form.js';
+ import { predictModel } from '../js/analysis/forest.js';
+ import { ruleJudge } from '../js/analysis/ai-judge.js';
+ 
+-// 公開資料的真人從哪一份來（資料表裡受測者代號的第一個字，tools/real-mix.mjs 存的）
+-export const SOURCES = { s: 'Mendeley', m: 'MM-Fit' };
++// 真人從哪一份來（資料表裡受測者代號的第一個字）：公開資料（tools/real-mix.mjs 存的）；j 是 1 月來錄影的人（12/28，tools/retrain.mjs，jA 就是代號 A）
++export const SOURCES = { s: 'Mendeley', m: 'MM-Fit', j: '1 月錄影' };
++// 訓練時一下當幾下用（12/28）：1 月真的做錯的只有幾個人，和幾百下改出來的錯混在一起，AI 幾乎學不到，所以加重（docs/score.md「1 月怎麼再教一次」）
++//   只在訓練時重複，考試一下還是一下
++export const WEIGHT = { j: 5 };
++export const weigh = rows => rows.flatMap(r => Array(WEIGHT[r.subject[0]] || 1).fill(r));
+ 
+ // 規則的判斷：'good' 或錯誤代號（和網站的「AI 判斷」並排時同一套：js/analysis/ai-judge.js 的 ruleJudge）
+ export function rulePrediction(row) {
+diff --git a/tools/real-mix.mjs b/tools/real-mix.mjs
+index 1983401..587b855 100644
+--- a/tools/real-mix.mjs
++++ b/tools/real-mix.mjs
+@@ -21,7 +21,8 @@ import { join } from 'node:path';
+ import { pathToFileURL } from 'node:url';
+ import { parseRecording, analyzeRecording, needsFrameSize } from '../js/data/replay-core.js';
+ import { datasetRows } from '../js/data/dataset.js';
+-import { trainModel, predictModel } from '../js/analysis/forest.js';
++import { trainModel, predictModel, modelClasses } from '../js/analysis/forest.js';
++import { isWorkout } from '../js/analysis/workouts.js';
+ import { errorShort, errorRule } from '../js/analysis/form.js';
+ import { featureColumns } from '../js/analysis/features.js';
+ import { headFacing } from '../js/analysis/view.js';
+@@ -240,7 +241,8 @@ export function rowsTable(rows, source = ROWS_SOURCE) {
+ }
+ 
+ // 資料表 → 資料表的列（js/data/dataset.js 的格式）；外面來的檔案可能被改過，每一筆都比對清單、數字的樣子，不對就整份不用（丟出原因）
+-const SUBJECT = /^(s\d{3}|m\d{2})$/, FROM = /^(subject_\d{3}_(squat|push_up)|w\d{2}_(pushups|lunges)_\d{1,2})(\+(lean|heel|sag|pike|knee))?$/;
++// 12/28 起也收 1 月來錄影的人（jA 是代號 A，tools/retrain.mjs 存的）：四個動作都可以有，錯是真的做錯的
++const SUBJECT = /^(s\d{3}|m\d{2}|j[A-Z0-9]{1,8})$/, FROM = /^((subject_\d{3}_(squat|push_up)|w\d{2}_(pushups|lunges)_\d{1,2})(\+(lean|heel|sag|pike|knee))?|jan_[A-Z0-9]{1,8}_[a-z]{1,10}_[a-z]{1,10})$/;
+ const isNum = v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e6;
+ export function readRowsTable(text) {
+     let data;
+@@ -256,9 +258,9 @@ export function readRowsTable(text) {
+         const bad = why => new Error('第 ' + (i + 1) + ' 筆' + why);
+         if (!r || typeof r !== 'object') throw bad('不是一筆資料');
+         const w = r.w;
+-        if (!REAL_WORKOUTS.includes(w)) throw bad('的動作不認得');
+-        if (!(r.c === 'good' || MADE[w].some(m => m.condition === r.c))) throw bad('的標記不認得');
+         if (typeof r.s !== 'string' || !SUBJECT.test(r.s) || typeof r.f !== 'string' || !FROM.test(r.f)) throw bad('的代號、來源不對');
++        if (!(REAL_WORKOUTS.includes(w) || (r.s[0] === 'j' && isWorkout(w)))) throw bad('的動作不認得');
++        if (!modelClasses(w).includes(r.c)) throw bad('的標記不認得');
+         if (!Number.isInteger(r.n) || r.n < 1 || r.n > 10000) throw bad('的第幾下不對');
+         if (!r.x || typeof r.x !== 'object' || Array.isArray(r.x)) throw bad('沒有特徵');
+         const features = {};
+diff --git a/tools/train.mjs b/tools/train.mjs
+index a6f770a..1c56f08 100644
+--- a/tools/train.mjs
++++ b/tools/train.mjs
+@@ -21,7 +21,7 @@ import { readFile, writeFile } from 'node:fs/promises';
+ import { pathToFileURL } from 'node:url';
+ import { buildDataset, readSources, labelLines } from './dataset.mjs';
+ import { splitBySubject, checkSplit, splitLine } from './split.mjs';
+-import { rulePrediction, fitSimilarity, similarityPrediction, score, addScores, ratio, learnedLimit, SOURCES } from './evaluate.mjs';
++import { rulePrediction, fitSimilarity, similarityPrediction, score, addScores, ratio, learnedLimit, SOURCES, weigh } from './evaluate.mjs';
+ import { curveLines } from './curve.mjs';
+ import { spanOf, spanText, sum } from './span.mjs';
+ import { trainModel, predictModel, featureUse } from '../js/analysis/forest.js';
+@@ -36,7 +36,7 @@ export { addScores };
+ // 一個動作：用 train 訓練、拿 test 比 → { workout, model, threshold（DTW 的門檻）, train, test（幾下）, forest, rules, dtw（成績） }
+ export function compareOne(workout, train, test, options = {}) {
+     const tr = train.filter(r => r.workout === workout), te = test.filter(r => r.workout === workout);
+-    const model = trainModel(workout, tr, options);
++    const model = trainModel(workout, weigh(tr), options);
+     const threshold = fitSimilarity(tr);
+     const limits = sideRules(workout).map(rule => ({ id: rule.id, rule: rule.why.limit, unit: rule.why.unit, learned: learnedLimit(model, tr, rule.id) }));
+     return {
+@@ -266,7 +266,7 @@ async function main(args) {
+             return;
+         }
+         if (out || moduleOut) {
+-            const models = WORKOUT_ORDER.filter(w => rows.some(r => r.workout === w)).map(w => trainModel(w, rows));
++            const models = WORKOUT_ORDER.filter(w => rows.some(r => r.workout === w)).map(w => trainModel(w, weigh(rows)));
+             // subjects：實測、合成的受測者（判斷「訓練時看過」用）；公開資料的真人另外記在 real（畫面上寫出來）
+             const file = { version: 1, synthetic: synth > 0, subjects: [...new Set(rows.filter(r => !real.includes(r)).map(r => r.subject))].sort(), models };
+             if (real.length) file.real = realSources(real);
