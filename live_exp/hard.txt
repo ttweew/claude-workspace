@@ -1,0 +1,4 @@
+subject_008_squat_good_side
+subject_002_squat_good_side
+subject_014_squat_bad_side
+subject_012_squat_good_side

@@ -436,3 +436,11 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - `base_exp/sweep.mjs`：把別人的門檻用答案調到最好；`calib.mjs`：手機歪幾度、有沒有個人校正；`paths.sh`：五份資料的路徑（`. base_exp/paths.sh` 以後用 `$P`）。
   - `base_exp/slide.cjs <簡報的 project 資料夾> <輸出> <投影片名稱…>`：把投影片畫成圖，順便看有沒有超出版面。
   - `qr/survey.cjs`：做問卷頁的 QR code 再讀回來確認；`qr/shot.cjs <專案> <頁面> <輸出.png> <寬> <高> [full]`：網頁截圖。
+- 12/27 iPhone 的瀏覽器核心算出來一樣嗎、骨架亂掉時重新找人（#230，`docs/angle-accuracy.md`）、每天自動檢查正式網站的試跑（#229）：`live_exp/` 放回 `$S/live_exp`（只有程式和清單；真人的影片、畫面、骨架不放）。
+  - 先把影片切成照片：`ffmpeg -i <影片> -vf fps=15,scale=480:-2 -q:v 3 frames/<名字>/%05d.jpg`（Mendeley）；原始大小放 `frames_big/`、MM-Fit 休息的片段放 `frames_rest/`。MediaPipe 放 `$S/mp`。
+  - `eng.mjs`：同一批照片給 Chromium、WebKit 各算一次（`eng_run.sh`）；`engcmp.mjs <專案> <A> <B>`：每一格差幾度、每一下判斷一不一樣。
+  - `refind.mjs <清單> <輸出> <第幾份> <共幾份> [off]`：跑網站真正的規則（把專案的 `js/ai/refind.js` 複製成 `live_exp/refind_core.mjs`），`off` 是不重找。`wkrun.sh`（WebKit）、`chbig.sh`、`chrun.sh`（Chromium）是一次跑完的指令。
+  - 看結果：`onoff.mjs`（關、開各亂掉幾秒，和 YOLO 對到幾下）、`restcmp.mjs`（休息時多數幾下）、`tri.mjs`（幾個資料夾各數到幾下）、`trig.mjs`（現成的骨架會觸發幾次）、`tl.mjs`（一段影片每一秒看得清不清楚）。
+  - **`ov.mjs <A> <B> <畫面資料夾> <輸出.jpg> <秒…>`：把兩副骨架畫回影片。猜原因之前先看這個**（這次看數字猜錯，畫出來才知道是上下顛倒）。圖有真人，不要放進 repo。
+  - 改計次：`jeval.mjs <專案> <骨架資料夾> <名字裡有> <專案…>`（幾個版本各和 YOLO 對到幾下，只列有差的）、`fdbg.mjs <專案> <檔案> <從> <到>`（面對手機的計次每 0.25 秒在想什麼）、`reps.mjs`（每一下在第幾秒）、`rcpar.sh <專案> <輸出>`（五份公開資料重算，四份同時跑，約 1 分鐘）。
+  - 每天的正式網站檢查：`dry.mjs`、`wk.mjs`、`wk2.mjs`、`pages.mjs`：不連外面，用本機的檔案試一次。

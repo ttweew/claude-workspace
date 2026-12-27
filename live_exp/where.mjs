@@ -1,0 +1,3 @@
+// 每 0.8 秒：跟的人在哪（屁股的 x,y %）、身長幾像素、膝蓋看不看得到。node where.mjs <檔案…>
+import { readFileSync } from 'node:fs'; import { shape } from './look_core.mjs';
+for (const f of process.argv.slice(2)) { const r = JSON.parse(readFileSync(f, 'utf8')), w = r.meta.videoWidth, h = r.meta.videoHeight, k = w > 500 ? 480 / w : 1; let s = ''; for (let i = 0; i < r.frames.length; i += 12) { const l = r.frames[i].landmarks; if (!l) { s += ' ·'; continue; } const o = shape(l.map(([x, y, z, visibility]) => ({ x, y, z, visibility })), w, h); s += ' ' + Math.round(o.hip.x / w * 100) + ',' + Math.round(o.hip.y / h * 100) + '/' + Math.round(o.torso * k) + (o.legs ? '' : '!'); } console.log(f.split('/').slice(-2).join('/').replace('subject_', 's').replace('_A.json', ''), s); }

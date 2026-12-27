@@ -1,0 +1,7 @@
+// 把骨架畫在畫面上看（只在本機看）：node ov.mjs <A> <B> <畫面資料夾> <輸出.jpg> <秒…>；紅＝MediaPipe，藍＝YOLO
+import { readFileSync, readdirSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; import { join } from 'node:path';
+const [a, b, fr, out, ...secs] = process.argv.slice(2), A = JSON.parse(readFileSync(a, 'utf8')), B = JSON.parse(readFileSync(b, 'utf8')), files = readdirSync(fr).sort(), E = [[11, 12], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [11, 13], [13, 15], [12, 14], [14, 16], [0, 11], [0, 12]], H = 700, parts = [];
+secs.forEach((s, k) => { const i = Math.min(files.length - 1, Math.round(s * 15)), w = Math.round(H * A.meta.videoWidth / A.meta.videoHeight), arg = [join(fr, files[i]), '-resize', `${w}x${H}!`, '-strokewidth', '4', '-fill', 'none'];
+  for (const [J, c] of [[B, '#3ca0ff'], [A, '#ff3c28']]) { const l = J.frames[Math.min(i, J.frames.length - 1)].landmarks; if (!l) continue; for (const [p, q] of E) { if (J === B && (l[p][3] < 0.3 || l[q][3] < 0.3)) continue; arg.push('-stroke', c, '-draw', `line ${(l[p][0] * w).toFixed(0)},${(l[p][1] * H).toFixed(0)} ${(l[q][0] * w).toFixed(0)},${(l[q][1] * H).toFixed(0)}`); } }
+  const f = out.replace('.jpg', `_${k}.png`); execFileSync('convert', [...arg, '-stroke', 'none', '-fill', 'yellow', '-pointsize', '28', '-annotate', '+8+30', s + 's', f]); parts.push(f); });
+execFileSync('convert', [...parts, '+append', '-quality', '82', out]); execFileSync('rm', parts); console.log(out);
