@@ -3,6 +3,7 @@
 // 10/22 從 main.js 搬出來；鏡頭畫面上每一組的按鈕在 js/ui/test-bar.js
 import { saveTestMode, cleanSubject } from '../data/test-mode.js';
 import { EXAMS, examHint } from '../data/exams.js';
+import { isPrivate } from '../platform/private.js';
 
 // mode：目前的設定 { on, subject, autoDownload, exam（這次考什麼，12/24） }；onChange(mode)：改了設定（main.js 用新的設定重畫鏡頭畫面上的實測列）
 export function setupTestCard(mode, onChange) {
@@ -12,6 +13,7 @@ export function setupTestCard(mode, onChange) {
     const box = document.getElementById('testBox');
     const more = document.getElementById('testMore');
     const note = document.getElementById('testOnNote');
+    let asked = false, lost = false;    // 是不是私密瀏覽（12/28）：分頁一關，錄製檔就不見。實測模式打開才問，只問一次
     const exam = document.getElementById('testExam');
     const examNote = document.getElementById('testExamHint');
     exam.replaceChildren(...Object.entries(EXAMS).map(([id, name]) => new Option(name, id)));
@@ -28,7 +30,13 @@ export function setupTestCard(mode, onChange) {
         if (mode.on) {
             const small = document.createElement('small');
             small.textContent = '選動作後每一組自動錄製。實測做完記得到「設定」關掉「實測模式」';
-            note.replaceChildren('實測模式開著 · 受測者 ' + mode.subject + (mode.exam === 'basic' ? '' : ' · ' + EXAMS[mode.exam]), small);
+            const warn = document.createElement('b');
+            warn.textContent = lost ? '現在是私密瀏覽：分頁一關，錄好的就全部不見。換成一般的分頁再錄' : '';
+            note.replaceChildren('實測模式開著 · 受測者 ' + mode.subject + (mode.exam === 'basic' ? '' : ' · ' + EXAMS[mode.exam]), ...(lost ? [warn] : []), small);
+            if (!asked) {
+                asked = true;
+                isPrivate().then(yes => { lost = yes; if (yes) show(); });
+            }
         }
     }
     function change() {
