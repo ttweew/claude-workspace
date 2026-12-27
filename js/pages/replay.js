@@ -15,7 +15,7 @@ import { WORKOUTS, isWorkout, formatSeconds } from '../analysis/workouts.js';
 import { summarize, describe, lowestText, autoList, AUTO_LIST_MAX } from '../analysis/session.js';
 import { repSeries } from '../analysis/rep-series.js';
 import { renderRepChart } from '../ui/rep-chart.js';
-import { fatigueOf } from '../analysis/fatigue.js';
+import { fatigueOf, fatigueSeries } from '../analysis/fatigue.js';
 import { renderFatigue } from '../ui/fatigue-view.js';
 import { fluencyOf, fluencyLine } from '../analysis/fluency.js';
 import { stabilityOf, stabilityLine } from '../analysis/stability.js';
@@ -73,9 +73,9 @@ function recordedText(seconds) {
     return (Number.isFinite(at) ? whenText(at) + '，' : '') + '錄了 ' + (seconds < 60 ? '' : Math.floor(seconds / 60) + ' 分 ') + Math.floor(seconds % 60) + ' 秒';
 }
 
-// 疲勞分析、流暢度、穩定度：series 是 repSeries() 的結果（null：收起來）；寫法和首頁 main.js 的 showSummary 一樣
-function showAnalysis(series, workoutId) {
-    const fatigue = fatigueOf(series);
+// 疲勞分析、流暢度、穩定度：series 是 repSeries() 的結果（null：收起來）、items 是每一下；寫法和首頁 main.js 的 showSummary 一樣
+function showAnalysis(series, workoutId, items) {
+    const fatigue = fatigueOf(fatigueSeries(workoutId, items));
     renderFatigue(fatigueBox, fatigue);
     setRow($('rowFatigue'), shortFatigue(fatigue));
     const fluency = fluencyOf(series);
@@ -98,7 +98,7 @@ function showScore(id, reps, judged, series, s, message) {
         return;
     }
     const unit = WORKOUTS[id].kind === 'hold' ? '次' : '下';
-    const facts = coachFacts(s, series), fix = topFix(facts, reps);
+    const facts = coachFacts(s, series, { fatigue: fatigueOf(fatigueSeries(id, reps)) }), fix = topFix(facts, reps);
     drillRow.show(pickDrill(facts, fix));
     scoreCard.show({ s, marks: marksOf(id, reps), score: scoreAverage(id, reps, judged), fix,
         sway: shortStability(stabilityOf(series, id)), when: recordedText(analysis.times[analysis.times.length - 1] || 0) });
@@ -536,7 +536,7 @@ function showSquats() {
     const series = s ? repSeries(id, reps) : null;
     analysis.series = series;
     renderRepChart(repChart, series, { table: false });
-    showAnalysis(series, id);
+    showAnalysis(series, id, reps);
     const judged = judgeReps(id, reps);
     showAi(id, reps, judged);
     showScore(id, reps, judged, series, s, missing);

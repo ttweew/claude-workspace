@@ -1,9 +1,14 @@
 // 疲勞分析（js/analysis/fatigue.js，10/28）：前段和後段比，門檻剛好、差一點；不夠 6 下、棒式；運動中的提醒只講一次
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fatigueOf, fatigueLine, fatigueNotes, FatigueWatch, FATIGUE } from '../js/analysis/fatigue.js';
+import { fatigueOf, fatigueLine, fatigueNotes, fatigueSeries, FatigueWatch, FATIGUE } from '../js/analysis/fatigue.js';
 import { repSeries } from '../js/analysis/rep-series.js';
 import { summarize } from '../js/analysis/session.js';
+import { shortFatigue } from '../js/analysis/score-card.js';
+import { PosePipeline } from '../js/skeleton/pipeline.js';
+import { WorkoutTracker } from '../js/analysis/tracker.js';
+import { parseRecording } from '../js/data/replay-core.js';
+import { film, FRAME, hump, PHONES, squat } from './person.mjs';
 
 // 一組深蹲：每一下 [最低角度, 秒數, 錯誤, 相似度, 這一下之前停了幾秒]，兩下之間平常隔 1 秒
 function set(list) {
@@ -180,4 +185,93 @@ test('運動中的提醒：休息過後重新算，休息後又越來越淺會�
 test('10/29 保養：中途停住的下數很多時只寫幾下、列前 5 下', () => {
     const f = of(set([...Array.from({ length: 6 }, () => [85, 20]), ...steady(6), ...Array.from({ length: 6 }, () => [85, 30])]));
     assert.deepEqual(fatigueNotes(f), ['12 下中途停住（第 1 下、第 2 下、第 3 下、第 4 下、第 5 下⋯），不算進每下幾秒']);
+});
+
+// ---------- 12/27：隔多久做一下、面對手機、做得更深（docs/fatigue.md） ----------
+// 面對手機數的深蹲：每一下 [往下腿長的幾成, 秒數, 錯誤, 膝蓋打開幾 %, 這一下之前停了幾秒]
+function frontSet(list) {
+    let t = 0;
+    return list.map(([down, sec, errors = [], knees = 130, wait = 0]) => {
+        t += wait;
+        const r = { min: null, depth: null, front: true, minRatio: 1 - down, start: t, end: t + sec, errors, knees, similarity: null };
+        t += sec + 1;
+        return r;
+    });
+}
+const front = (n, down = 0.5, sec = 1.5) => Array.from({ length: n }, () => [down, sec]);
+const fatigue = (workout, items) => fatigueOf(fatigueSeries(workout, items));
+
+test('越隔越久才做下一下：每一下沒有變慢也看得出來；剛好 1.5 倍算；只停久一次不算（可能去擦汗）', () => {
+    // 平常 3 秒做一下（2 秒＋停 1 秒）；後面每一下之前多停 wait 秒
+    const wait = (sec, n = 3) => fatigue('squat', set([...steady(9 - n), ...Array.from({ length: n }, () => [85, 2, [], 90, sec])]));
+    assert.deepEqual(wait(1.5).signs, [{ key: 'every', text: '越隔越久（3 秒做一下 → 4.5 秒）' }]);
+    assert.deepEqual(wait(1.3).signs, []);
+    assert.deepEqual(wait(20, 1).signs, [], '只有最後一下之前停 20 秒');
+    assert.equal(fatigueLine(wait(1.5)), '疲勞分析：後段（第 7～9 下）比前段（第 1～3 下）越隔越久（3 秒做一下 → 4.5 秒），可能累了');
+    assert.equal(shortFatigue(wait(1.5)), '越隔越久');
+    // 有一下不知道什麼時候開始的：不比隔多久，其他的照比
+    const broken = set(steady(9));
+    broken[8].start = null;
+    const f = fatigue('squat', broken);
+    assert.deepEqual([f.front.every, f.back.every, f.signs.length], [null, null, 0]);
+});
+
+test('面對手機：沒有角度，看往下多少；剩八成算、正常做的（最少剩 87%）不算；以前整組都沒有分析', () => {
+    const less = down => fatigue('squat', frontSet([...front(6), [down, 1.5], [down, 1.5], [down, 1.5]]));
+    assert.equal(repSeries('squat', frontSet(front(9))), null, '圖表沒有角度可以畫');
+    assert.deepEqual(less(0.4).signs, [{ key: 'shallower', text: '變淺 20%' }]);
+    assert.deepEqual(less(0.41).signs, []);
+    assert.deepEqual(less(0.5 * 0.87).signs, []);
+    const f = less(0.35);
+    assert.deepEqual([f.front.down, f.back.down, f.front.angle, f.back.angle, f.scale], [50, 35, null, null, '腿長']);
+    assert.equal(fatigueLine(f), '疲勞分析：後段（第 7～9 下）比前段（第 1～3 下）變淺 30%，可能累了');
+    assert.equal(fatigue('pushup', frontSet(front(9))).scale, '手臂長');
+    // 變慢、膝蓋內夾變多：一樣看得出來
+    assert.deepEqual(fatigue('squat', frontSet([...front(6), ...front(3, 0.5, 2.3)])).signs.map(s => s.key), ['slower']);
+    assert.deepEqual(fatigue('squat', frontSet([...front(6), [0.5, 1.5, ['cave']], [0.5, 1.5, ['cave']], [0.5, 1.5, ['cave']]])).signs, [{ key: 'errors', text: '錯誤變多（膝蓋內夾）' }]);
+    // 運動中也會提醒一次
+    const watch = new FatigueWatch(), items = frontSet([...front(6), ...front(3, 0.3)]);
+    assert.deepEqual(items.map((_, i) => watch.check('squat', items.slice(0, i + 1))).filter(Boolean), ['shallower']);
+});
+
+test('做得更深時，變慢、隔比較久都是應該的，不算累；一樣深才算', () => {
+    const later = (min, sec, wait) => fatigue('squat', set([...steady(6, 110, 1), ...Array.from({ length: 3 }, () => [min, sec, [], 90, wait])]));
+    assert.deepEqual(later(110, 1.6, 1).signs.map(s => s.key), ['slower', 'every']);
+    assert.deepEqual(later(95, 1.6, 1).signs, []);
+    assert.deepEqual(later(96, 1.6, 1).signs.map(s => s.key), ['slower', 'every'], '只深 14° 不算比較深');
+    assert.deepEqual(fatigue('squat', frontSet([...front(6, 0.4), ...front(3, 0.5, 2.5)])).signs, []);
+});
+
+test('一半面對手機、一半側面：深度、錯誤不能比（面對手機沒有判斷上身和腳跟），秒數照比', () => {
+    const mixed = (a, b) => { let t = 0; return [...a, ...b].map(r => ({ ...r, end: (t += 3) + (r.end - r.start), start: t })); };
+    const lunges = frontSet(front(5).map(r => [...r, [], null]));      // 弓箭步面對手機時不看膝蓋
+    const f = fatigue('lunge', mixed(lunges, set(Array.from({ length: 5 }, () => [95, 1.5, ['lean']]))));
+    assert.deepEqual([f.front.judged, f.back.judged, f.front.angle, f.back.down], [false, true, null, null]);
+    assert.deepEqual(f.signs, [], '前段沒判斷錯誤，不能說錯誤變多');
+    assert.deepEqual(fatigue('lunge', mixed(lunges, set(Array.from({ length: 5 }, () => [95, 2.4])))).signs.map(s => s.key), ['slower']);
+});
+
+test('要比的每一下：有角度的和圖表同一套；棒式、自由模式、壞掉的資料不會出錯', () => {
+    const items = set(steady(8));
+    assert.deepEqual(fatigueSeries('squat', items).reps, repSeries('squat', items).reps);
+    for (const [w, list] of [['plank', [{ seconds: 30, errors: [], front: true, start: 0, end: 30 }]], ['free', items], ['constructor', items], [null, items], ['squat', null], ['squat', []], ['squat', [null, {}, { front: true }, { front: true, start: 3, end: 1 }]]]) assert.equal(fatigueSeries(w, list), null);
+    const odd = fatigueSeries('squat', [{ front: true, start: 0, end: 1, minRatio: 7, errors: 'x' }]);
+    assert.deepEqual([odd.reps[0].down, odd.reps[0].errors, odd.reps[0].judged], [null, [], false]);
+});
+
+test('模擬的人從頭走一遍：面對手機、側面，正常做 10 下不說累，越蹲越淺、越停越久看得出來', () => {
+    let seed = 900;
+    const run = (yaw, reps) => {
+        const at = knee => ({ pose: squat({ knee }), x: 0, z: 2.6, yaw }), script = [[1.5, () => at(176)], ...reps.flatMap(([knee, sec, wait]) => [[wait, () => at(176)], [sec, u => at(176 - (176 - knee) * hump(u))]]), [1, () => at(176)]];
+        const { frames } = parseRecording(JSON.stringify(film(script, PHONES.桌上, { fps: 15, seed: seed++, workout: 'squat' }))), pipe = new PosePipeline(), tracker = new WorkoutTracker('squat');
+        for (const f of frames) tracker.update(pipe.process(f.raw, f.t, FRAME.w, FRAME.h), f.t);
+        return { n: tracker.items.length, front: tracker.items.filter(r => r.front).length, signs: fatigue('squat', tracker.items).signs.map(s => s.key) };
+    };
+    const same = Array.from({ length: 10 }, () => [80, 2, 0.6]), tired = [...same.slice(0, 6), ...Array.from({ length: 4 }, () => [112, 2, 2.4])];
+    for (const yaw of [90, 0]) {
+        const fine = run(yaw, same), late = run(yaw, tired);
+        assert.deepEqual([fine.n, fine.front, fine.signs], [10, yaw === 90 ? 10 : 0, []], yaw + '°');
+        assert.equal(late.n, 10, yaw + '°');
+        assert.ok(late.signs.includes('shallower') && late.signs.includes('every'), yaw + '°：' + late.signs);
+    }
 });

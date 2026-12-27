@@ -2,9 +2,11 @@
 //   次數、每一下的提示、講的話、狀態列的說明、總結、每一下的表格、AI 判斷那一句、重播分析的表
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, serve, open, script, rep, workout, summary } from './harness.mjs';
+import { launch, serve, open, openRow, script, rep, violations, workout, summary } from './harness.mjs';
 import { FRONT_INFO, FRONT_REP_TEXT, KNEE_INFO, KNEES_OK_TEXT } from '../../js/analysis/front-count.js';
 import { makeDemoRecording } from '../../js/data/synth.js';
+import { TIRED_WORDS } from '../../js/analysis/fatigue.js';
+import { film, hump, PHONES, squat } from '../person.mjs';
 
 // yaw 1：身體轉向鏡頭（tests/helpers.mjs 的 demoLandmarks，網站判成正面）
 const stand = (frames, yaw = 0) => ({ id: 'squat', depth: 0, frames, yaw });
@@ -29,6 +31,10 @@ const WALK = script([
     { id: 'lunge', depth: 0, frames: 45, yaw: 1 }, { id: 'lunge', depth: 0, frames: 60, yaw: 1, edit: (lm, i) => zoom(1 - 0.4 * i / 60)(lm) }, { id: 'lunge', depth: 0, frames: 20, ...far },
     ...rep('lunge', far), ...rep('lunge', far), ...rep('lunge', far), { id: 'lunge', depth: 0, frames: 45, ...far }
 ]);
+
+// 面對手機做到累（12/27）：前 6 下一樣，後 3 下蹲得比較淺、每一下之前多停 2 秒
+const SHALLOW = { id: 'squat', depth: i => 0.62 * wave(i, 48), frames: 48, yaw: 1 };
+const TIRED = script([stand(60, 1), ...Array.from({ length: 6 }, () => rep('squat', { yaw: 1, half: 24, rest: 15 })).flat(), ...Array.from({ length: 3 }, () => [stand(75, 1), SHALLOW]).flat(), stand(45, 1)]);
 
 let browser, site;
 test.before(async () => {
@@ -131,6 +137,32 @@ test('重播分析：正面拍的深蹲（示範資料，拍攝角度 85°）：
         assert.deepEqual(r.slice(-2), ['—', '—'], 'AI 評分、AI 判斷都沒有');
     }
     assert.equal(await page.evaluate(() => document.getElementById('aiBox').hidden), true, '全部是正面數的：沒有 AI 判斷那一句');
+    assert.deepEqual(page.errors, []);
+    await context.close();
+});
+
+// 12/27 以前面對手機做的整組都沒有疲勞分析（沒有角度就不比）
+test('面對手機做到累：運動中提醒一次「越來越淺了」，成績單的疲勞分析寫往下多少、隔幾秒做一下；重播分析一樣有', async () => {
+    const { context, page } = await open(browser, TIRED, { width: 390, height: 844, mobile: true });
+    await workout(page, site.base, 'squat', () => document.getElementById('hudReps').textContent === '9');
+    const said = await page.evaluate(() => window.__said.filter(t => t.includes('越來越淺了')));
+    assert.equal(said.length, 1, TIRED_WORDS.shallower + '：' + JSON.stringify(said));
+    assert.match(await page.$eval('#rowFatigue summary', e => e.textContent), /越隔越久/);
+    await openRow(page, 'rowFatigue');
+    const lines = await page.$$eval('#fatigueBox li', l => l.map(e => e.textContent));
+    assert.match(await page.$eval('#fatigueBox .fatigue-line', e => e.textContent), /^疲勞分析：後段（第 7～9 下）比前段（第 1～3 下）.*越隔越久（[\d.]+ 秒做一下 → [\d.]+ 秒）、變淺 \d+%，可能累了$/);
+    assert.ok(lines.some(t => /^隔幾秒做一下：[\d.]+ 秒 → [\d.]+ 秒（久 \d+%）可能累了$/.test(t)), lines.join('｜'));
+    assert.ok(lines.some(t => /^往下多少（腿長的）：\d+% → \d+%（淺 \d+%）可能累了$/.test(t)), lines.join('｜'));
+    assert.ok(!lines.some(t => /最低的角度/.test(t)), '面對手機沒有角度，不寫');
+    assert.deepEqual(await violations(page, '#summary'), []);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+
+    const at = knee => ({ pose: squat({ knee }), x: 0, z: 2.6, yaw: 90 }), one = (knee, wait) => [[wait, () => at(176)], [2, u => at(176 - (176 - knee) * hump(u))]];
+    const rec = film([[1.5, () => at(176)], ...Array.from({ length: 6 }, () => one(80, 0.6)).flat(), ...Array.from({ length: 3 }, () => one(112, 2.4)).flat(), [1, () => at(176)]], PHONES.桌上, { fps: 15, seed: 41, workout: 'squat' });
+    await page.goto(site.base + 'replay.html');
+    await page.setInputFiles('#fileInput', { name: 'pose_squat.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(rec)) });
+    await page.waitForFunction(() => !document.getElementById('fatigueBox').hidden, null, { timeout: 30000 });
+    assert.match(await page.$eval('#fatigueBox .fatigue-line', e => e.textContent), /越隔越久.*變淺 \d+%，可能累了$/);
     assert.deepEqual(page.errors, []);
     await context.close();
 });

@@ -17,13 +17,14 @@ test('資料夾裡的 zip、json、評分檔一起算；每一張表、簡報那
     const dir = await mkdtemp(join(tmpdir(), 'exam-')), sets = [];
     try {
         for (const [s, coach, a, c] of PLAN) sets.push(examSet(s, 'try1', { wrong: a, minute: 1 }), examSet(s, 'try2', { wrong: 3, coach, minute: 2 }), examSet(s, 'try3', { wrong: c, minute: 3 }));
-        const place = examSet('A', 'side200', { minute: 9 });
+        const place = examSet('A', 'side200', { minute: 9 }), tired = examSet('B', 'tired', { workout: 'pushup', reps: 10, fade: 4, minute: 10 });
         // A 的三組在 zip 裡，B 的在子資料夾，擺法直接放
         const zip = await makeZip(sets.slice(0, 3).map(f => ({ name: f.name, blob: new Blob([f.text]) })));
         await writeFile(join(dir, 'A.zip'), Buffer.from(await zip.arrayBuffer()));
         await mkdir(join(dir, 'B'));
         for (const f of sets.slice(3)) await writeFile(join(dir, 'B', f.name), f.text);
         await writeFile(join(dir, place.name), place.text);
+        await writeFile(join(dir, tired.name), tired.text);
         await writeFile(join(dir, 'broken.json'), '{"meta":');
         await writeFile(join(dir, '說明.txt'), '不是錄製檔');
         // 問卷（12/27）：LINE 匯出的整段聊天，夾著兩份結果；第二個檔案裡同一個人又傳了一次、還有一份不完整的
@@ -42,7 +43,7 @@ test('資料夾裡的 zip、json、評分檔一起算；每一張表、簡報那
         const out = join(dir, '結果.md'), text = await main([dir, '--out', out]);
         assert.equal(await readFile(out, 'utf8'), text);
         const has = line => assert.ok(text.includes(line), '要有「' + line + '」\n' + text);
-        has('# 錄影日的結果（7 組、2 份專家評分、2 份問卷；');
+        has('# 錄影日的結果（8 組、2 份專家評分、2 份問卷；');
         has('| 第 2 組有提示 | 1 | 40% | 90% | +50% | 1／1 人 |');
         has('| 第 2 組也不提示（對照） | 1 | 50% | 50% | 0% | 0／1 人 |');
         has('有提示的人多進步 50 個百分點，但是人還太少');
@@ -54,6 +55,8 @@ test('資料夾裡的 zip、json、評分檔一起算；每一張表、簡報那
         has('| 2 人 | 75 分 | 35.4 | 50～100 | 2／2 | 2／2 | 1／2 支手機 |');
         has('- 好不好用（SUS）：平均 75 分（2 人，最低 50、最高 100，標準差 35.4）');
         has('- 字太小');
+        has('做到做不動的，每一組都說得出累。');
+        has('- 受測者 B 伏地挺身 10 下：變慢 ');
         has('- 沒有讀到：1 份問卷不完整，沒有算');
         assert.ok(!/小明|小華|吃飯/.test(text), '聊天的內容、名字不會印出來');
         has('- 人數：2 位');
@@ -72,7 +75,7 @@ test('空的資料夾照樣印得出來，每一段都說沒有；忘了寫資�
     const dir = await mkdtemp(join(tmpdir(), 'exam-'));
     try {
         const text = await main([dir]);
-        for (const line of ['沒有「提示有沒有用」的錄製檔。', '沒有專家的評分檔。', '沒有「手機怎麼擺」的錄製檔。', '沒有「做對、故意做錯」的錄製檔。', '沒有問卷。', '- 人數：0 位']) assert.ok(text.includes(line), line + '\n' + text);
+        for (const line of ['沒有「提示有沒有用」的錄製檔。', '沒有專家的評分檔。', '沒有「手機怎麼擺」的錄製檔。', '沒有「做對、故意做錯」的錄製檔。', '沒有「做到累」的錄製檔。', '沒有問卷。', '- 人數：0 位']) assert.ok(text.includes(line), line + '\n' + text);
         assert.ok(!/undefined|NaN|null/.test(text), text);
         await assert.rejects(main([]), /用法：node tools\/exam-report\.mjs/);
         await assert.rejects(main([dir, '--out']), /用法/);

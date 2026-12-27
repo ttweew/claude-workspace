@@ -13,6 +13,7 @@ import { markRedos, ruleTables, setResult, summarizeReport, FAMILY_NAME } from '
 import { trialSummary, trialVerdict } from '../js/data/trial-report.js';
 import { expertReport } from '../js/data/expert-report.js';
 import { placeCell, placeLine, placeTables } from '../js/data/place-report.js';
+import { tiredSummary, tiredText } from '../js/data/tired-report.js';
 import { looksLikeRatings, readRatings } from '../js/data/ratings.js';
 import { missingLines } from '../js/data/missing-sets.js';
 import { TRY_REPS, readSurveys, surveyLines, surveySummary } from '../js/data/survey.js';
@@ -117,6 +118,9 @@ export function reportText({ rows, ratings, bad, surveys = [] }) {
                 percentText(l.precision), percentText(l.recall), percentText(l.accuracy), percentText(l.f1), ...['tp', 'fn', 'fp', 'tn'].map(k => String(l.counts[k]))])), '');
         }
     } else out.push('沒有「做對、故意做錯」的錄製檔。');
+
+    const tired = tiredText(tiredSummary(rows));
+    out.push('', '## 做到累，看得出來嗎（報告 5.7 節、素材表 9）', '', ...(tired ? [tired.head + '。', '', ...tired.lines.map(l => '- ' + l)] : ['沒有「做到累」的錄製檔。']));
 
     const poll = surveySummary(surveys);
     out.push('', '## 好不好用（報告表 5-8、素材表 8）', '');

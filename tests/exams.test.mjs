@@ -42,6 +42,27 @@ test('手機怎麼擺：深蹲、伏地挺身各 12 種（三個方向 × 四種
     assert.match(examWorkoutNote('place', 'plank'), /先換動作/);
 });
 
+test('做到累（12/27）：伏地挺身、深蹲各一組，沒有應該幾下；檔案記得是哪一種，不當成 AI 的資料', () => {
+    for (const w of ['pushup', 'squat']) {
+        const [c, ...more] = conditionsFor(w, 'tired');
+        assert.deepEqual([c.id, c.name, c.amount, c.exam, more.length], ['tired', '做到做不動', null, 'tired', 0]);
+        assert.equal(examWorkoutNote('tired', w), '');
+        const meta = { workout: w, startedAt: '2027-01-03T01:00:00.000Z', test: testMeta('a', 'tired', w) }, info = testInfo(meta);
+        assert.deepEqual(meta.test, { subject: 'A', condition: 'tired' });
+        assert.deepEqual([info.exam, info.subject, info.name, info.amount], ['tired', 'A', '做到做不動', null]);
+        assert.match(testFileName(meta), new RegExp('^test_A_' + w + '_tired_'));
+        assert.deepEqual(datasetRows(info, [{ errors: [] }]), []);
+    }
+    for (const w of ['lunge', 'plank']) {
+        assert.deepEqual(conditionsFor(w, 'tired'), []);
+        assert.match(examWorkoutNote('tired', w), /只做伏地挺身、深蹲/);
+        assert.equal(testInfo({ workout: w, test: { subject: 'A', condition: 'tired' } }), null, '沒有這一組的動作：當成一般錄製檔');
+    }
+    assert.match(examHint('tired', 'A'), /做到撐不起來/);
+    const ids = [...conditionsFor('squat'), ...conditionsFor('squat', 'trial'), ...conditionsFor('squat', 'place'), ...conditionsFor('squat', 'tired')].map(c => c.id);
+    assert.equal(new Set(ids).size, ids.length);
+});
+
 test('錄製檔記得是哪一種考法；被改過的、對不上的當成一般錄製檔', () => {
     const meta = (condition, extra = {}, workout = 'squat') => ({ workout, startedAt: '2026-12-24T01:00:00.000Z', test: { subject: 'D', condition, reps: 10, ...extra } });
     assert.deepEqual(testMeta('d', 'try2', 'squat', true), { subject: 'D', condition: 'try2', reps: 10, coach: true });
@@ -62,12 +83,12 @@ test('錄製檔記得是哪一種考法；被改過的、對不上的當成一�
 });
 
 test('小工具：考法比對清單、報表排順序、下一位的代號、不放進 AI 的資料', () => {
-    assert.deepEqual(Object.keys(EXAMS).map(isExam), [true, true, true]);
+    assert.deepEqual(Object.keys(EXAMS).map(isExam), [true, true, true, true]);
     for (const bad of ['constructor', '', null, undefined, 1, {}]) {
         assert.equal(isExam(bad), false);
         assert.deepEqual(examSets(bad, 'squat'), []);
     }
-    const order = [...conditionsFor('squat', 'trial', 'A'), ...conditionsFor('squat', 'place')].map(c => examOrder({ ...c, condition: c.id }));
+    const order = [...conditionsFor('squat', 'trial', 'A'), ...conditionsFor('squat', 'place'), ...conditionsFor('squat', 'tired')].map(c => examOrder({ ...c, condition: c.id }));
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
     assert.equal(examOrder({ condition: 'good' }), 0);
     assert.deepEqual(['A', 'Y', 'Z', 'B2', '7'].map(nextCode), ['B', 'Z', '', '', '']);

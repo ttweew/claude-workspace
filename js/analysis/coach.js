@@ -41,8 +41,9 @@ const isNum = v => typeof v === 'number' && Number.isFinite(v);
 
 // s：這組的總結（session.js 的 summarize）；series：每一下的數字（rep-series.js）
 // best、sets：今天這個動作做得最多的一組、做了幾組（sets.js 的 lastBest）；「下次做幾下」照最多的那一組算，和智慧課表一樣。沒給就照這一組
+// fatigue：疲勞分析的結果；呼叫的人有每一下的資料時自己算好給（fatigue.js 的 fatigueSeries，面對手機做的也比得到，12/27），沒給就照 series
 // 回傳 null（不是計次、計時的動作）或給教練看的數字
-export function coachFacts(s, series, { best = s, sets = 1 } = {}) {
+export function coachFacts(s, series, { best = s, sets = 1, fatigue = fatigueOf(series) } = {}) {
     if (!s || !isWorkout(s.workout) || !WORKOUTS[s.workout].kind) return null;
     const w = WORKOUTS[s.workout], learned = savedLearned(s);     // 後來就改過來的（learned.js）
     const errors = Object.entries(s.errors && typeof s.errors === 'object' ? s.errors : {})
@@ -72,7 +73,6 @@ export function coachFacts(s, series, { best = s, sets = 1 } = {}) {
         if (!isNum(f.lowest)) f.lowest = null;
         if (!isNum(f.average)) f.average = null;
     }
-    const fatigue = fatigueOf(series);
     f.fatigue = fatigue && fatigue.enough && fatigue.signs.length ? fatigue.signs.map(x => x.text) : null;
     const fluency = fluencyOf(series);
     f.rhythm = fluency && fluency.rhythm ? (fluency.rhythm.steady ? 'steady' : 'uneven') : null;

@@ -12,7 +12,7 @@ import { analyzeOne } from '../data/report-core.js';
 import { datasetRows, datasetCsv, datasetFileName, datasetSummary } from '../data/dataset.js';
 import { trialCsv } from '../data/trial-report.js';
 import { missingLines } from '../data/missing-sets.js';
-import { showTrial, showPlace } from '../ui/exam-report.js';
+import { showTrial, showPlace, showTired } from '../ui/exam-report.js';
 import { showExperts } from '../ui/expert-card.js';
 import { metricsTable } from '../ui/metrics-table.js';
 import { looksLikeRatings, readRatings } from '../data/ratings.js';
@@ -235,8 +235,8 @@ function show(failed) {
         return box;
     }));
     reportStats.hidden = !reportStats.childElementCount;
-    // 另外兩種考法（12/24）各有自己的卡片，這裡只寫有幾組
-    for (const exam of ['trial', 'place']) {
+    // 另外的考法（12/24、12/27）各有自己的卡片，這裡只寫有幾組
+    for (const exam of ['trial', 'place', 'tired']) {
         const sets = rows.filter(r => r.exam === exam && !r.redo);
         if (sets.length) lines.push(li('「' + EXAMS[exam] + '」：' + [...new Set(sets.map(r => r.subject))].join('、') + '，' + sets.length + ' 組，結果在下面'));
     }
@@ -248,6 +248,7 @@ function show(failed) {
     csvBtn.hidden = !rows.length;
     showTrial(rows);
     showExperts(ratings, rows);
+    showTired(rows);
     showPlace(rows);
     showMetrics();
     showDataset(li);
@@ -274,8 +275,8 @@ function show(failed) {
         const model = modelText(r.model);
         file.textContent = r.name + (model ? ' · ' + model : '') + (r.redo ? '（重錄，不算）' : '');
         cond.append(file);
-        td(r.expected + ' ' + r.unit);
-        td(countedText(r), r.kind === 'reps' && !r.countOk);
+        td(r.expected === null ? '做到累' : r.expected + ' ' + r.unit);
+        td(countedText(r), r.kind === 'reps' && r.countOk === false);
         const bad = r.blind || r.exam ? false : r.condition === 'good' ? r.falseAlarms > 0 : r.kind === 'hold' ? !r.caught : r.caught < r.expected;
         td(verdictText(r), bad);
         tbody.append(tr);

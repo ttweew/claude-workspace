@@ -89,7 +89,7 @@ test('改之前、改之後：長條照同一個總數畫，數字和總表一�
         const of = small.match(/(\d+) [組下段]/);
         return { small, rows, of: of ? Number(of[1]) : null };
     });
-    assert.equal(cards.length, 18);
+    assert.equal(cards.length, 19);
     for (const c of cards) {
         assert.equal(c.rows.length, 2, c.small);
         // 沒寫總數的（休息時多算幾下）：以比較多的那次當 100%；分數（AI 評分，12/23）滿分就是 100
@@ -204,8 +204,9 @@ test('期末報告素材的每一個數字，研究成果頁都有', () => {
     // 改之前、改之後的表：同一個項目在研究成果頁寫的是同樣的兩個數字
     const pairs = [...text(section('public') + html.slice(html.indexOf('</section>', html.indexOf('<section id="public"')))).replace(/\s+/g, '').matchAll(/以前(\d+)(組|分|下)現在(\d+)(?:組|分|下)/g)].map(m => m[1] + m[2] + '→' + m[3]);
     const rows = [...report.matchAll(/^\| [^|]+ \| [^|]+ \| (\d+) (組|分) \| (\d+) (?:組|分) \|$/gm)].map(m => m[1] + m[2] + '→' + m[3]);
-    assert.equal(rows.length, 6);
+    assert.equal(rows.length, 7);
     assert.deepEqual(rows.filter(r => !pairs.includes(r)), []);
+    assert.match(read('docs/fatigue.md'), /\| 比得出來的 \| 52／191 組 \| 191／191 組 \|/);
 });
 
 // 文獻回顧（12/24）：別人的數字要查得到是誰說的。每個 [編號] 都有出處、每個出處都有用到、都點得開
