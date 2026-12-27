@@ -243,7 +243,9 @@ export function downloadText(filename, text, mimeType) {
     downloadBlob(filename, new Blob([text], { type: mimeType }));
 }
 
-export function downloadBlob(filename, blob) {
+// 檔案的網址 10 分鐘後才收回（12/28；以前 10 秒）：iPhone 會先問「要下載嗎？」，想一下才按，網址可能已經收回，下載不到（WebKit 的錯誤紀錄 211234）
+//   keepMs：一次下載很多個檔案的時候留短一點，不然幾十個檔案同時佔著記憶體
+export function downloadBlob(filename, blob, keepMs = 10 * 60000) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -251,7 +253,7 @@ export function downloadBlob(filename, blob) {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    setTimeout(() => URL.revokeObjectURL(url), keepMs);
 }
 
 // 檔名用錄製開始的時間，例如 pose_20261001_153012

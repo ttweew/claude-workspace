@@ -112,7 +112,7 @@ async function start(prepare) {
     }
 }
 
-// sources：[{ name, blob }]；一個一個算，算完一個就把那一組放進報表
+// sources：[{ name, blob 或 read（輪到它才去讀的函式）}]；一個一個算，算完一個就把那一組放進報表
 async function analyzeAll(sources, bad) {
     rows = [];
     ratings = [];
@@ -120,13 +120,14 @@ async function analyzeAll(sources, bad) {
     for (const [i, s] of sources.entries()) {
         setStatus('分析中 ' + (i + 1) + '／' + sources.length + '：' + s.name);
         try {
-            if (s.blob.size > MAX_BYTES) throw new Error('檔案太大（超過 400 MB）');
+            const blob = s.blob || await s.read();
+            if (blob.size > MAX_BYTES) throw new Error('檔案太大（超過 400 MB）');
             // 專家的評分檔（rate.html）：和實測檔一起選，不用另外找地方放
-            if (s.blob.size <= MAX_RATINGS && looksLikeRatings(await s.blob.slice(0, 1000).text())) {
-                ratings.push(readRatings(await s.blob.text()));
+            if (blob.size <= MAX_RATINGS && looksLikeRatings(await blob.slice(0, 1000).text())) {
+                ratings.push(readRatings(await blob.text()));
                 continue;
             }
-            const r = await analyzeFile(s.blob);
+            const r = await analyzeFile(blob);
             const row = setResult(r.info, r.items, r.kind, r.startedAt, s.name, r.model, r.more);
             // AI 模型的資料：這一組的每一下（重錄的組下載時不放進去，見 dataset()）
             // blind：錄的模型判斷不了這組要做的錯誤（YOLO 沒有腳）：AI 模型猜對幾列、四個指標都不算（下載的 CSV 照樣有，CSV 只寫 DATASET_HEAD 那幾欄）
@@ -188,17 +189,10 @@ async function findPhoneItems() {
     phoneRow.hidden = !phoneItems.length;
     phoneNote.textContent = phoneItems.length ? '共 ' + phoneItems.length + ' 段' : '';
 }
-phoneBtn.addEventListener('click', () => start(async () => {
-    const sources = [], bad = [];
-    for (const item of phoneItems) {
-        try {
-            sources.push({ name: item.name + '.json', blob: await getRecordingFile(item.id) });
-        } catch (err) {
-            bad.push({ name: item.name, why: '讀不到' });
-        }
-    }
-    return { sources, bad };
-}));
+// 輪到哪一段才讀哪一段（12/28）：錄影日有幾十段、三百多 MB，以前先全部讀進來才開始算，手機可能直接把網頁關掉
+phoneBtn.addEventListener('click', () => start(async () => ({
+    sources: phoneItems.map(item => ({ name: item.name + '.json', read: () => getRecordingFile(item.id) })), bad: []
+})));
 
 // ---------- 畫面 ----------
 function setStatus(text, error = false) {

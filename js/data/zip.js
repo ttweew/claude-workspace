@@ -50,8 +50,9 @@ async function deflate(blob) {
     }
 }
 
-// files：[{ name, blob, date }]；compress：要不要壓縮；onProgress(做完幾個, 總共幾個)；回傳 zip 的 Blob
-// 一次只把一個檔案讀進記憶體算 CRC；壓縮後沒有變小的就不壓縮
+// files：[{ name, blob 或 read（要壓縮到它才去拿的函式，回傳 Blob）, date }]；compress：要不要壓縮；onProgress(做完幾個, 總共幾個)；回傳 zip 的 Blob
+// 一次只讀一個檔案，壓縮好就放掉（12/28）：錄影日有幾十段、三百多 MB，以前先全部讀進來才壓縮，手機可能直接把網頁關掉
+//   壓縮後沒有變小的就不壓縮
 export async function makeZip(files, { compress = true, onProgress } = {}) {
     if (files.length > 0xFFFF) throw new Error('檔案太多，請分批下載');
     const enc = new TextEncoder();
@@ -61,11 +62,12 @@ export async function makeZip(files, { compress = true, onProgress } = {}) {
     for (let i = 0; i < files.length; i++) {
         const f = files[i];
         const name = enc.encode(uniqueName(f.name, used));
-        const size = f.blob.size;
-        const crc = crc32(new Uint8Array(await f.blob.arrayBuffer()));
-        const packed = compress ? await deflate(f.blob) : null;
-        const body = packed && packed.size < size ? packed : f.blob;
-        const method = body === f.blob ? 0 : 8;   // 0：不壓縮；8：deflate
+        const blob = f.blob || await f.read();
+        const size = blob.size;
+        const crc = crc32(new Uint8Array(await blob.arrayBuffer()));
+        const packed = compress ? await deflate(blob) : null;
+        const body = packed && packed.size < size ? packed : blob;
+        const method = body === blob ? 0 : 8;   // 0：不壓縮；8：deflate
         const { time, date } = dosTime(f.date);
         const head = new DataView(new ArrayBuffer(30));
         head.setUint32(0, 0x04034B50, true);   // 檔頭的記號

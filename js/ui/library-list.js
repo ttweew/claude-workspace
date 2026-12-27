@@ -115,7 +115,7 @@ export class LibraryList {
         for (const [i, item] of chosen.entries()) {
             this.say('下載中 ' + (i + 1) + '／' + chosen.length + '…');
             try {
-                downloadBlob(item.name + '.json', await getRecordingFile(item.id));
+                downloadBlob(item.name + '.json', await getRecordingFile(item.id), 10000);
                 ok.push(item.id);
             } catch (err) { /* 這一段讀不到：跳過，最後告訴使用者 */ }
             if (i < chosen.length - 1) await wait(GAP_MS);
@@ -133,8 +133,8 @@ export class LibraryList {
         if (!chosen.length || this.busy) return;
         this.setBusy(true);
         try {
-            const files = [];
-            for (const item of chosen) files.push({ name: item.name + '.json', blob: await getRecordingFile(item.id), date: new Date(item.savedAt) });
+            // 一段一段讀，壓縮好就放掉（js/data/zip.js）
+            const files = chosen.map(item => ({ name: item.name + '.json', read: () => getRecordingFile(item.id), date: new Date(item.savedAt) }));
             const zip = await makeZip(files, { onProgress: (n, total) => this.say('壓縮中 ' + n + '／' + total + '…') });
             const d = new Date();
             const pad = n => String(n).padStart(2, '0');
@@ -152,7 +152,7 @@ export class LibraryList {
         const chosen = this.chosen();
         if (!chosen.length || this.busy) return;
         const fresh = chosen.filter(i => !i.downloaded).length;
-        const ask = '刪除 ' + chosen.length + ' 段？' + (fresh ? '其中 ' + fresh + ' 段還沒下載過，刪了就找不回來。' : '');
+        const ask = '刪除 ' + chosen.length + ' 段？' + (fresh ? '其中 ' + fresh + ' 段還沒下載過，刪了就找不回來。' : '先看一下下載的檔案在不在，刪了就找不回來。');   // 有沒有真的下載好，網頁不知道（12/28）
         if (!confirm(ask)) return;
         try {
             await deleteRecordings(chosen.map(i => i.id));
