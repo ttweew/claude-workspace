@@ -1,7 +1,7 @@
 // 弓箭步左右比一比（12/24，js/analysis/sides.js）：模擬的人（tests/person.mjs）左腳在前、右腳在前故意蹲得不一樣深，走真的 AI 後處理和計次
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SideMeter, sidesOf, savedSides, compareSides, sidesLine, shortSides, leadName } from '../js/analysis/sides.js';
+import { SideMeter, leadBy, sidesOf, savedSides, compareSides, sidesLine, shortSides, leadName } from '../js/analysis/sides.js';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
 import { WorkoutTracker } from '../js/analysis/tracker.js';
 import { repSeries } from '../js/analysis/rep-series.js';
@@ -11,14 +11,14 @@ import { coachPrompt } from '../js/cloud/ai-coach.js';
 import { film, lunge, PHONES, squat } from './person.mjs';
 
 const ease = u => u * u * (3 - 2 * u);
-// 左右輪流各 4 下；left、right：蹲到底時屁股往下幾公尺
-function steps(left, right, where, yaw) {
+// 左右輪流各 4 下；left、right：蹲到底時屁股往下幾公尺；low：要太淺、沒有算的那幾下
+function steps(left, right, where, yaw, low = false) {
     const at = p => ({ pose: lunge(p), x: 0, z: 2.8, yaw });
     const one = (front, drop) => [[0.9, u => at({ u: ease(u), front, drop })], [0.9, u => at({ u: 1 - ease(u), front, drop })], [0.5, () => at({ u: 0, front })]];
     const { frames } = film([[2.5, () => at({ u: 0 })], ...[1, 2, 3, 4].flatMap(() => [...one('LEFT', left), ...one('RIGHT', right)]), [0.8, () => at({ u: 0 })]], PHONES[where], { workout: 'lunge' });
     const pipeline = new PosePipeline(), tracker = new WorkoutTracker('lunge');
     for (const f of frames) tracker.update(pipeline.process(f.landmarks && f.landmarks.map(([x, y, z = 0, visibility = 0.99]) => ({ x, y, z, visibility })), f.t, 480, 640), f.t);
-    return tracker.items;
+    return low ? tracker.counter.misses : tracker.items;
 }
 
 test('左右真的不一樣深：手機四種高度、側面到面對手機，都量得出差多少、哪一邊淺', () => {
@@ -34,6 +34,36 @@ test('左右真的不一樣深：手機四種高度、側面到面對手機，�
     }
 });
 
+// 12/27：以前只看腳踝，背對手機、手機放地上或椅子上時左右整個講反；真人有一半的組看不出哪隻腳在前
+test('哪隻腳在前：從八個方向拍、手機四種高度都對；膝蓋、腳踝有一個看不出來時看另一個', () => {
+    for (const where of Object.keys(PHONES)) for (const yaw of [0, 45, 90, 135, 180, 225, 270, 315]) {
+        assert.deepEqual(steps(0.33, 0.33, where, yaw).map(r => r.lead), Array(4).fill(['LEFT', 'RIGHT']).flat(), where + '、轉 ' + yaw);
+    }
+    // 只放要看的六個點。view：從哪邊拍；facing：側面時臉朝畫面右邊是 1
+    const pose = ({ knees = [0.7, 0.7], feet = [0.9, 0.9], x = [0.5, 0.5], view = 'front', facing = null, turned = 1 }) => {
+        const landmarks = [];
+        Object.assign(landmarks, { 11: { x: 0.5 + 0.1 * turned, y: 0.3 }, 12: { x: 0.5 - 0.1 * turned, y: 0.3 }, 25: { x: 0.5, y: knees[0] }, 26: { x: 0.5, y: knees[1] }, 27: { x: x[0], y: feet[0] }, 28: { x: x[1], y: feet[1] } });
+        return { landmarks, view: { view, facing }, width: 480, height: 640 };
+    };
+    const lead = p => { const v = leadBy(pose(p), 0.4); return v > 0.05 ? '左' : v < -0.05 ? '右' : '看不出來'; };
+    assert.equal(lead({}), '看不出來');
+    assert.deepEqual([lead({ knees: [0.7, 0.85] }), lead({ knees: [0.85, 0.7] })], ['左', '右'], '手機放地上，兩隻腳一樣高：看哪邊的膝蓋比較高');
+    assert.deepEqual([lead({ feet: [0.95, 0.85] }), lead({ feet: [0.95, 0.85], turned: -1 })], ['左', '右'], '面對手機，前腳比較低；背對的時候反過來');
+    assert.deepEqual([lead({ x: [0.7, 0.4], view: 'side', facing: 1 }), lead({ x: [0.7, 0.4], view: 'side', facing: -1 })], ['左', '右'], '側面：面向的那一邊是前面');
+    assert.equal(leadBy({ ...pose({}), landmarks: [] }, 0.4), null, '看不到腿');
+    assert.equal(leadBy(pose({}), 0), null, '不知道腿多長');
+});
+
+// 動作體檢用（12/27）：有一隻腳特別弱的人，弱的那幾下常常太淺、沒有算
+test('太淺、沒有算的那幾下，也量得出哪隻腳、多深', () => {
+    // 蹲幾公尺：沒算、又看得出有做的範圍，側面 0.065～0.075、面對手機 0.075～0.09，各取中間
+    for (const where of ['椅子上', '桌上']) for (const [yaw, drop] of [[0, 0.07], [90, 0.083]]) {
+        const at = where + '、轉 ' + yaw, low = steps(drop, drop, where, yaw, true);
+        assert.deepEqual([steps(drop, drop, where, yaw).length, low.map(r => r.lead)], [0, Array(4).fill(['LEFT', 'RIGHT']).flat()], at);
+        assert.ok(low.every(r => r.drop >= 9 && r.drop <= 15), at + '：' + low.map(r => r.drop).join('、'));
+    }
+});
+
 test('只有弓箭步記；看不出哪隻腳在前、不到 3 下的不比', () => {
     const { frames } = film([[2.5, () => ({ pose: squat(), x: 0, z: 2.6, yaw: 0 })], [1, u => ({ pose: squat({ knee: 174 - 100 * ease(u) }), x: 0, z: 2.6, yaw: 0 })], [1, u => ({ pose: squat({ knee: 74 + 100 * ease(u) }), x: 0, z: 2.6, yaw: 0 })], [0.6, () => ({ pose: squat(), x: 0, z: 2.6, yaw: 0 })]], PHONES.桌上, { workout: 'squat' });
     const pipeline = new PosePipeline(), tracker = new WorkoutTracker('squat');
@@ -42,6 +72,7 @@ test('只有弓箭步記；看不出哪隻腳在前、不到 3 下的不比', ()
     const r = (lead, drop) => ({ lead, drop });
     assert.equal(sidesOf([r('LEFT', 50), r('LEFT', 50), r('LEFT', 50), r('RIGHT', 50), r('RIGHT', 50)]), null, '右腳在前只有 2 下');
     assert.equal(sidesOf([r(null, 50), r('LEFT', NaN), r('RIGHT', 0)]), null);
+    assert.deepEqual(sidesOf([r('LEFT', 50), r('LEFT', 52), r('RIGHT', 40), r('RIGHT', 44)], 2), { left: { n: 2, drop: 51 }, right: { n: 2, drop: 42 } }, '動作體檢只要各 2 下');
     assert.equal(new SideMeter('lunge').take({ start: 1, end: 2 }, 0.4), null, '沒有曲線');
     assert.deepEqual([leadName({ lead: 'LEFT' }), leadName({ lead: 'constructor' }), leadName({}), leadName(null)], ['左腳', null, null, null]);
 });

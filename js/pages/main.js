@@ -90,7 +90,7 @@ import { PlanRun, stepSpeech, restSpeech, soonSpeech } from '../analysis/plan.js
 import { WarmUp } from '../analysis/warmup.js';
 import { setupWarmCard } from '../ui/warm-card.js';
 import { setupPlanCard } from '../ui/plan-card.js';
-import { CheckRun, checkFocus, clearChecks, loadChecks, missing, saveCheck } from '../analysis/checkup.js';
+import { canPlan, CheckRun, checkFocus, clearChecks, loadChecks, saveCheck } from '../analysis/checkup.js';
 import { setupCheckResult, setupCheckRow } from '../ui/check-card.js';
 import { shareText } from '../analysis/share-text.js';
 import { shareOrCopy } from '../ui/share.js';
@@ -1238,7 +1238,7 @@ function showResult(result, now) {
         const resting = !!plan && plan.resting(now);
         const tracked = tracker.update(plan && !plan.counting(processed, now) ? null : processed, now);
         if (plan && tracked.done && !plan.counts(tracked.done)) {
-            const wrong = checking() ? plan.wrongView(tracked.done) : '';
+            const wrong = checking() && plan.wrongView(tracked.done) ? plan.refuse() : '';
             tracker.undo(tracked);
             if (wrong) planSay(wrong);      // 體檢：側面、面對手機站錯邊（12/24）
         }
@@ -1281,7 +1281,7 @@ function showResult(result, now) {
         // 面對手機數的時候，計次一直有一句說明：只顯示面對手機看得到的錯（12/24，膝蓋內夾）
         showForm(hint.kind !== 'ok' || workout !== counting ? null : prompt ? facingErrors(tracked.form) : tracked.form);
         inFrame = hint.kind === 'ok';
-        planTick(hint.kind === 'ok');
+        planTick(hint.kind === 'ok', true);
         strictTick(hint.kind === 'ok' && isPosed(processed) && processed.view.view !== 'front');
     } else {
         // 偵測不到人的頭一小段時間（AI 偶爾漏掉一兩格、某個關節跳一下被擋鬼點擋掉）：保留上一格的骨架，畫面不會閃一下
@@ -1609,8 +1609,8 @@ function skipRest() {
 }
 const restSkip = document.getElementById('restSkip');
 restSkip.addEventListener('click', skipRest);
-// 每一格：ok 是站位沒問題（全身入鏡）
-function planTick(ok) {
+// 每一格：ok 是站位沒問題（全身入鏡）；seen 是看得到人
+function planTick(ok, seen = false) {
     if (!plan || plan.finished) return;
     const now = performance.now();
     if (plan.warming) {
@@ -1644,6 +1644,12 @@ function planTick(ok) {
             planSay(plan.speech(plan.step, true));
         }
     }
+    // 體檢：停在同一項太久，再講一次要做什麼；還是沒有動靜就換下一項（12/27）
+    if (!checking()) return;
+    const hold = workout.kind === 'hold', busy = !!lastCount && (hold ? lastCount.lying === true : lastCount.state === 'down' || lastCount.state === 'squat');
+    const stuck = plan.idle(now, seen, busy, hold ? tracker.items.length : plan.tries(tracker.items.length));
+    if (stuck && stuck.next) planReached();
+    else if (stuck) planSay(stuck.say);
 }
 // 首頁按「開始課表」：選好第一項、開鏡頭（和按四個大按鈕一樣，開鏡頭前的準備都在 #startBtn）
 // warm：先暖身（12/24）
@@ -1810,9 +1816,12 @@ function showCount(tracked) {
             // 正面數的那一下（12/14）沒有深度：提示、語音都只說第幾下
             finishRep(result.rep, result.rep.front ? 'front' : result.rep.depth);
             if (plan && plan.reached(workout.id, result.reps, tracker.items) && planReached()) return null;
+            if (checking()) checkMore(result.reps);
+        } else if (result.missed && checking()) {
+            if (checkMiss(result)) return null;
         } else if (result.missed && !(strict && !strict.covers(result.missed))) missRep();
-        // 測驗只寫合格的幾下
-        text = String(strict ? strict.valid : testSet && recorder.recording ? setReps(testSet) : result.reps);
+        // 測驗只寫合格的幾下；體檢連太淺的也算
+        text = String(strict ? strict.valid : testSet && recorder.recording ? setReps(testSet) : repsDone(result));
     }
     gauge.number(text);
     const done = showGoal(result);
@@ -1902,6 +1911,30 @@ function missRep() {
     else if (strict) sound.play('wrong');
 }
 
+// 動作體檢：太淺、平常不算的那一下，一樣算進這一項、一樣報第幾下（12/27，js/analysis/checkup.js）；站錯邊的不算、說怎麼站。回傳換到下一項了沒有
+function checkMiss(result) {
+    const wrong = plan.miss(result.missed);
+    if (wrong) {
+        planSay(wrong);
+        return false;
+    }
+    const n = repsDone(result);
+    gauge.bank('shallow');
+    showRepToast(['第 ' + n + ' 下 · 太淺', '', ''], 'shallow');
+    speech.started();
+    if (canSpeak('count')) speech.offer('count', n + ' 下', performance.now());
+    if (plan.reached(workout.id, result.reps, tracker.items) && planReached()) return true;
+    checkMore(result.reps);
+    return false;
+}
+// 這一項做了幾下：體檢連太淺、平常不算的也算
+const repsDone = result => (checking() ? plan.tries(result.reps) : result.reps);
+// 弓箭步做滿 6 下還看不出左右：請他再各做 1 下
+function checkMore(reps) {
+    const more = plan.more(reps);
+    if (more) planSay(more);
+}
+
 // 測驗的每一下（12/24）：合格報第幾下，不算的說為什麼。只講錯誤時合格的「叮」一聲；不講話時合格「叮」、不算「逼逼」
 function sayJudge({ ok, n, why }) {
     speech.started();
@@ -1917,7 +1950,7 @@ function sayJudge({ ok, n, why }) {
 // record：這一下破紀錄（12/24）；fixed：剛才提醒的改好了
 function sayRep(rep, depth, { tired = null, score = null, cues = [], record = false, fixed = false } = {}) {
     speech.started();
-    if (checking() && workout.kind === 'reps' && canSpeak('count')) speech.offer('count', rep.n + ' 下', performance.now());
+    if (checking() && workout.kind === 'reps' && canSpeak('count')) speech.offer('count', numbered(rep).n + ' 下', performance.now());
     if (hushed()) return;
     let line;
     if (workout.kind === 'hold') {
@@ -1956,7 +1989,7 @@ function showGoal(result) {
     const goal = currentGoal();
     const label = strict && strict.phase !== 'wait' ? formatSeconds(strict.left(performance.now())) : goal === null ? workout.name : goalLabel(workout.id, goal);
     if (hudRepsName.textContent !== label) hudRepsName.textContent = label;
-    const done = goal !== null && !!result && (workout.kind === 'hold' ? holdCaller.done : result.reps >= goal);
+    const done = goal !== null && !!result && (workout.kind === 'hold' ? holdCaller.done : repsDone(result) >= goal);
     if (hudRepsBox.classList.contains('goal-done') !== done) hudRepsBox.classList.toggle('goal-done', done);
     return done;
 }
@@ -3440,7 +3473,7 @@ function startRecording() {
 
 // 實測的一組正在錄：次數框、提示、講的話都從這一組的第 1 下算起（12/24）。以前從開鏡頭算起，第 2 組第一下就說「11 下」，
 //   和控制列上「網站數到 1 下」對不起來
-const numbered = rep => (testSet && recorder.recording ? { ...rep, n: setReps(testSet) } : rep);
+const numbered = rep => (testSet && recorder.recording ? { ...rep, n: setReps(testSet) } : checking() ? { ...rep, n: plan.tries(rep.n) } : rep);
 // 實測的這一組網站數了幾下：開始錄以前做的、暫停時做的不算
 function setReps(set) {
     return Math.max(0, (recorder.paused ? set.pauseReps : tracker.items.length) - set.startReps - set.skipReps);
@@ -3800,7 +3833,7 @@ checkScreen = setupResultScreen({
     setInert: coverPage,
     backStack: backStack(),
     onClose: refocus => { if (refocus) byId('checkStart').focus({ preventScroll: true }); },
-    // 四項都量到了：接著做今天的課表；有的沒量到：再測一次
+    // 四項都量到了（或沒量到的是因為蹲得太淺，要先練）：接著做今天的課表；有的沒量到：再測一次
     onAgain: () => (checkFull ? byId('planStart').click() : startCheck())
 });
 const checkResult = setupCheckResult({ when: byId('ckWhen'), rows: byId('ckRows'), fix: byId('ckFix'), fixTitle: byId('ckFixTitle'), fixWhy: byId('ckFixWhy'), more: byId('ckMore'), again: byId('ckAgain') },
@@ -3814,7 +3847,7 @@ function showCheck(check, fresh) {
         checkRow.refresh();
         planCard.refresh();
     }
-    checkFull = !missing(check.rows);
+    checkFull = canPlan(check.rows);
     checkResult.show(check, before);
     checkScreen.open();
 }
