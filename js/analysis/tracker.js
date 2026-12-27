@@ -149,6 +149,8 @@ export class WorkoutTracker {
         const count = this.counter.update(pose, timeMs);
         if (this.phases) this.phases.add(count.value, timeMs);
         this.sides.add(pose, timeMs, this.standingLeg);
+        // 太淺、沒有算的那一下弓箭步也量（12/27）：有一隻腳特別弱的人，弱的那幾下常常就是這樣，動作體檢要比左右
+        if (count.missed && this.sides.on) Object.assign(count.missed, this.sides.take(count.missed, this.standingLeg));
         // 做這一下的期間：彎下去到站起來；棒式是這一次（趴好開始到起身結束）
         const hold = this.workout.kind === 'hold';
         const during = hold ? !!this.counter.current : count.state === 'down' || count.state === 'squat';
@@ -159,7 +161,7 @@ export class WorkoutTracker {
         const form = this.form.update(pose, timeMs, hold ? (this.counter.lastGood === timeMs ? 0 : HOLD_WAIT_MS) : count.state === 'squat' ? 0 : Infinity, facing);
         // 畫面上出現過的才記
         const seen = form.bad.filter(e => form.errors.includes(e));
-        if (low) this.faced.samples.push({ t: timeMs, v: facing && form.m && form.m.cave !== null ? form.m.cave * 100 : null });
+        if (low) this.faced.samples.push({ t: timeMs, v: facing && form.m && form.m.cave !== null ? form.m.cave * 100 : null, askew: !facing });
         if (facing) this.collect(form, seen.filter(e => e.front), this.faced.errors, this.faced.peaks);
         if (during && hold) this.collectHold(form, timeMs);
         // 畫面上出現過的才記（seen）：YOLO 在一下的頭尾（手肘還沒彎下去）常常把髖部估高，總結說「屁股太高」、當下卻沒有紅字
@@ -256,6 +258,8 @@ export class WorkoutTracker {
         if (faced && faced.samples.length) {
             const held = heldMax(faced.samples), seen = faced.samples.filter(s => s.v !== null).length;
             if (held !== null && (item.errors.length || seen * 2 >= faced.samples.length)) item.knees = Math.round(100 - held);
+            // 夠低的時候大多是斜著站的（12/27）：動作體檢靠這個分「沒有正對手機」和「蹲得太淺，看不到膝蓋」（checkup.js）
+            else if (faced.samples.filter(s => s.askew).length * 2 > faced.samples.length) item.askew = true;
         }
         // 最嚴重的數字取整數（畫面、總結、錄製檔都一樣）；只留這一下有出現的錯誤
         item.peaks = {};

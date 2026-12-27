@@ -1,6 +1,6 @@
 // 2 分鐘動作體檢的畫面（12/24，js/analysis/checkup.js）：首頁「智慧課表」卡片裡的那一列、做完的結果
 //   先量再排課表：量到的弱點，課表開始那一項時會提醒（plan.js 的 focus）
-import { CHECK, LEVELS, firstFix, homeLine, loadChecks, missing, rowNews, verdict } from '../analysis/checkup.js';
+import { CHECK, LEVELS, canPlan, firstFix, homeLine, loadChecks, missing, rowNews, verdict } from '../analysis/checkup.js';
 
 // 顏色和成績單的圓環一樣：綠 做得好、黃 差一點、紅 做錯了或差很多
 const COLOR = { good: 'good', watch: 'close', work: 'wrong', none: 'none' };
@@ -54,7 +54,7 @@ export function setupCheckResult(els, { drillRow }) {
             els.fixWhy.textContent = fix ? fix.name + '：' + fix.value + '。' + (fix.drill ? fix.drill.why : fix.note) : '照平常練就好，兩週後再測一次。';
             drillRow.show(fix ? fix.drill : null);
             els.more.hidden = !fix || !fix.drill;
-            els.again.textContent = full ? '開始課表' : '再測一次';
+            els.again.textContent = canPlan(check.rows) ? '開始課表' : '再測一次';
         }
     };
 }

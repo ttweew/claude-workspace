@@ -2,11 +2,13 @@
 //   前輩怎麼做：Hinge Health、Amazon Halo 都是先帶人做幾個動作、量完再排練習，過幾週重測。我們有課表、成績單，少了第一步
 //   四項：側面深蹲（蹲多低、上身、腳跟）→ 面對手機深蹲（膝蓋有沒有往內夾）→ 弓箭步（左右差多少）→ 棒式（撐多久、腰有沒有塌）
 //   量的時候只報次數、不糾正：要看的是平常怎麼做，不是提醒了以後怎麼做
+//   蹲得太淺、平常不算一下的，這裡一樣當作做了一下（12/27）：太淺也是量到的結果。以前不算、也不說話，膝蓋只彎到 100° 左右的人
+//     面對手機做滿 5 下，還是停在第 2 項，不知道發生什麼事；最需要體檢的正是這種人
 //   不給一個總分，也不說會不會受傷：研究說這種檢查猜不準誰會受傷（docs/final-report.md 的 [17]）
 // 捷徑：深蹲 5 下、棒式最多 30 秒是為了兩分鐘做得完，不是標準；30 秒對常練的人太容易，看不出差別
 import { WORKOUTS } from './workouts.js';
 import { canSee, errorRule, errorShort } from './form.js';
-import { hasKnees } from './front-count.js';
+import { HIP_RULES, hasKnees } from './front-count.js';
 import { SQUAT } from './squat.js';
 import { compareSides, sidesOf } from './sides.js';
 import { drillFor } from './drills.js';
@@ -19,9 +21,26 @@ export const CHECK = [
     { id: 'sides', name: '左右平衡', workout: 'lunge', view: '', goal: 6, short: '弓箭步，左右腳各 3 下', say: '轉回側面，弓箭步，左右腳各 3 下' },
     { id: 'core', name: '核心力量', workout: 'plank', view: '', goal: 30, short: '棒式 30 秒，撐不住就停', say: '側面趴好，棒式撐 30 秒，撐不住就停' }
 ];
-const LUNGE_MAX = 10;       // 弓箭步一直用同一隻腳的人：做到這麼多下就換下一項（左右就看不出來）
+// 弓箭步：左右腳各看到 2 下就比得出來（請人各做 3 下，留 1 下看不出是哪隻腳）；做完 6 下還不夠，請他再各做 1 下，8 下就換下一項
+//   以前要各 3 下：真人 62 組裡只有 24 組做完 6 下就夠，其他人停在這裡，不知道還要做。現在 6 下夠的 55 組、8 下 58 組（YOLO 56 組；12/27，docs/mmfit.md）
+const LUNGE_MAX = 8, EACH_LEG = 2;
+// 左右各蹲多深：先看平常會算的那幾下；有一邊不夠，才把太淺的也算進來（弱的那隻腳常常整邊都太淺）
+//   一開始就都算的話，偶爾一下試蹲會把一邊拉低：真人 62 組會多冤枉一組
+const legsOf = (items, low) => sidesOf(items, EACH_LEG) || sidesOf([...items, ...low], EACH_LEG);
 const HOLD_MIN = 3;         // 棒式撐不到 3 秒的不算一次（趴好的時候身體先直了一下）
 const NEED = 3;             // 至少看到 3 下才說得出好不好
+// 沒有動靜（看得到人，沒有做完一下、也沒有在撐）多久（毫秒）：看到的已經夠了就換下一項；還不夠就再講一次要做什麼，講兩次還是沒有就先跳過
+//   人站在 2～3 公尺外，一直停在同一項的話，只能走回來按手機
+const IDLE = { next: 10000, again: 20000, skip: 60000, gap: 2000 };
+
+const WRONG_VIEW = { side: '側面做才算', front: '面對手機做才算' };
+const REFUSED = 5;          // 站錯邊講了這麼多次還是不對：可能是場地、衣服的關係看不出來，換下一項
+// 面對手機的這一下是不是站錯邊：側面做的，或夠低的時候大多斜著站（tracker.js 的 askew）。看不到膝蓋不一定是站錯邊，也可能是蹲得太淺
+//   12/27 早上起面對手機蹲得淺一點也算一下（#222），這裡卻把看不到膝蓋的都當成站錯邊：膝蓋彎到 100～126° 的人明明正對手機，每一下都被說「面對手機做才算」
+const askew = rep => rep.front !== true || rep.askew === true;
+// 太淺，看不到膝蓋：往下不到腿長的這麼多。比開始看膝蓋的深度（front-count.js 的 deep）多一點：剛好到那裡就起來的，看的時間太短
+const HIGH = HIP_RULES.squat.deep + 0.03;
+const tooHigh = rep => rep.front === true && !hasKnees(rep) && Number.isFinite(rep.minRatio) && 1 - rep.minRatio < HIGH;
 
 const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
 const isCount = (v, max = 1000) => Number.isInteger(v) && v >= 0 && v <= max;
@@ -38,17 +57,21 @@ function worst(errors, least = 2) {
 }
 
 // 做完的一項 → 要記下來的數字；一下都沒有是 null。只存數字，好不好看的時候才判斷（標準改了，以前的也跟著新標準）
-export function measure(id, items) {
-    if (!items.length) return null;
+//   low：太淺、平常不算的那幾下（reps.js 的 misses）。深度、左右那兩項一起平均；膝蓋看不出來，左右有時候也看不出來，記幾下（shy），結果才說得出為什麼
+//   refused：站錯邊、沒有算的有幾下；都是這樣的話記 0 下，寫「看不清楚」，不是「這次沒做」
+export function measure(id, items, low = [], refused = 0) {
+    if (!items.length && !low.length && !refused) return null;
+    const high = low.length + (id === 'knees' ? items.filter(tooHigh).length : 0), shy = high ? { shy: high } : {};
     if (id === 'depth') {
-        const seen = items.filter(r => !r.front && Number.isFinite(r.level));
-        return seen.length ? { n: seen.length, good: seen.filter(r => r.depth === 'good').length, level: Math.round(mean(seen.map(r => r.level))), errors: errorsOf('squat', seen) } : null;
+        const seen = [...items, ...low].filter(r => !r.front && Number.isFinite(r.level));
+        return seen.length || refused ? { n: seen.length, good: seen.filter(r => r.depth === 'good').length, level: seen.length ? Math.round(mean(seen.map(r => r.level))) : 0, errors: errorsOf('squat', seen) } : null;
     }
     if (id === 'knees') {
         const seen = items.filter(hasKnees);
-        return seen.length ? { n: seen.length, cave: seen.filter(r => (r.errors || []).includes('cave')).length } : null;
+        return seen.length || high || refused ? { n: seen.length, cave: seen.filter(r => (r.errors || []).includes('cave')).length, ...shy } : null;
     }
-    if (id === 'sides') return { n: items.length, ...(sidesOf(items) || {}), errors: errorsOf('lunge', items) };
+    if (id === 'sides') return { n: items.length + low.length, ...(legsOf(items, low) || {}), errors: errorsOf('lunge', items), ...shy };
+    if (!items.length) return null;
     const best = items.reduce((a, b) => (b.seconds > a.seconds ? b : a));
     return { sec: Math.floor(best.seconds), ...(best.front ? { front: true } : {}), errors: errorsOf('plank', [best]) };
 }
@@ -60,12 +83,67 @@ export class CheckRun extends PlanRun {
         this.check = true;
         this.title = '動作體檢';
         this.rows = {};
+        this.low = [];         // 這一項裡太淺、平常不算的那幾下
+        this.refused = 0;      // 這一項裡站錯邊、沒有算的有幾下
+        this.still = null;     // 沒有動靜：{ since（從什麼時候開始）, last（上一格的時間）, count（那時候做了幾下）, said（再講過幾次） }
     }
 
-    // 這一項做到了沒。弓箭步要左右腳都有 3 下；一直用同一隻腳的，做到 10 下就算了
+    // 這一項做了幾下：平常會算的，加上太淺的
+    tries(reps) {
+        return reps + this.low.length;
+    }
+
+    // 太淺、平常不算的那一下（reps.js 的 missed）：算進這一項；站錯邊的不算，回傳要講的，對的是 ''
+    miss(rep) {
+        const view = this.step && this.step.view;
+        if (view && (view === 'front') !== (rep.front === true)) return this.refuse(view);
+        this.low.push(rep);
+        return '';
+    }
+
+    // 站錯邊、不算的那一下：記一次，回傳要講的
+    refuse(view = this.step.view) {
+        this.refused++;
+        return WRONG_VIEW[view] || '';
+    }
+
+    // 這一項做到了沒。弓箭步要左右腳都看得出來；看不出來的做到 8 下就算了
     reached(workoutId, value, items = []) {
-        if (!super.reached(workoutId, value)) return false;
-        return this.step.id !== 'sides' || value >= LUNGE_MAX || !!sidesOf(items);
+        const tries = this.tries(value);
+        if (!super.reached(workoutId, tries)) return false;
+        return this.step.id !== 'sides' || tries >= LUNGE_MAX || !!legsOf(items, this.low);
+    }
+
+    // 弓箭步剛做滿 6 下，還看不出左右：要講的；不用是 ''
+    more(value) {
+        return !this.waiting && this.step && this.step.id === 'sides' && this.tries(value) === this.step.goal ? '左右腳再各 1 下' : '';
+    }
+
+    // 每一格：這一項是不是停住了。seen：看得到人；busy：正在做（膝蓋彎著、正在撐）；count：這一項做了幾下（棒式是撐了幾次）
+    //   回傳 { say }（再講一次要做什麼）、{ next: true }（不等了，換下一項）；沒事是 null。看不到人、還沒講要做什麼的時候不算
+    idle(now, seen, busy, count) {
+        if (this.finished || this.waiting) return null;
+        if (this.refused >= REFUSED) return { next: true };
+        const s = this.still, hold = this.step.workout === 'plank';
+        // 中間斷了一段（切到別的 App、螢幕關掉）也重新算：回來的第一格不能說他停了很久
+        if (!s || !seen || !this.introduced || count !== s.count || (hold && busy) || now - s.last > IDLE.gap) {
+            this.still = { since: now, last: now, count, said: s && count === s.count ? s.said : 0 };
+            return null;
+        }
+        s.last = now;
+        const wait = now - s.since, enough = count >= (hold ? 1 : this.step.id === 'sides' ? this.step.goal : NEED);
+        if (busy && wait < IDLE.skip) return null;      // 做到一半不打斷；膝蓋一直微彎的人也不會等到永遠
+        if (wait >= (enough ? IDLE.next : IDLE.skip)) return { next: true };
+        if (enough || wait < IDLE.again * (s.said + 1)) return null;
+        s.said++;
+        return { say: count ? '再 ' + (this.step.goal - count) + ' 下' : this.step.short };
+    }
+
+    advance(now) {
+        this.low = [];
+        this.refused = 0;
+        this.still = null;
+        return super.advance(now);
     }
 
     // 棒式撐到一半下來了：這一項就結束，不用撐滿
@@ -76,8 +154,8 @@ export class CheckRun extends PlanRun {
     // 方向不對的那一下不算：回傳要講的，對的是 ''
     wrongView(rep) {
         const view = this.step && this.step.view;
-        if (view === 'side' && rep.front) return '側面做才算';
-        return view === 'front' && !hasKnees(rep) ? '面對手機做才算' : '';
+        if (view === 'side' && rep.front) return WRONG_VIEW.side;
+        return view === 'front' && askew(rep) ? WRONG_VIEW.front : '';
     }
 
     counts(rep) {
@@ -86,7 +164,7 @@ export class CheckRun extends PlanRun {
 
     // 換動作時：把這一項量到的記下來
     record(items) {
-        const row = this.step && this.index !== this.dropped && measure(this.step.id, items);
+        const row = this.step && this.index !== this.dropped && measure(this.step.id, items, this.low, this.refused);
         if (row) this.rows[this.step.id] = row;
     }
 
@@ -136,12 +214,12 @@ export function verdict(id, row) {
         return { level: row.level <= 15 ? 'watch' : 'work', value, note, fix: { workout: 'squat', id: 'depth' } };
     }
     if (id === 'knees') {
-        if (row.n < NEED) return none('看不清楚', '要正對手機，兩隻腳都拍到');
+        if (row.n < NEED) return row.shy ? none('蹲得太淺，看不出來', '再低一點，才看得到膝蓋有沒有往內夾') : none('看不清楚', '要正對手機，兩隻腳都拍到');
         if (!row.cave) return { level: 'good', value: row.n + ' 下都沒有往內夾', note: '', fix: null };
         return { level: row.cave > 1 ? 'work' : 'watch', value: row.n + ' 下裡 ' + row.cave + ' 下往內夾', note: '膝蓋要對著腳尖的方向', fix: { workout: 'squat', id: 'cave' } };
     }
     if (id === 'sides') {
-        if (!row.left || !row.right) return none('看不出來', '左右腳各要做 3 下');
+        if (!row.left || !row.right) return row.shy ? none('蹲得太淺，看不出來', '再低一點，才比得出左右') : none('看不出來', '左右腳各要做 3 下');
         const { ratio, shallow } = compareSides(row);
         if (shallow) return { level: 'work', value: LEFT_RIGHT[shallow] + '在前比較淺', note: '只有另一邊的 ' + ratio + '%', fix: { workout: 'lunge', id: 'side' } };
         const note = '比較淺的一邊是另一邊的 ' + ratio + '%';
@@ -165,7 +243,10 @@ export function firstFix(rows) {
 }
 
 // 還有幾項沒量到（沒做、看不清楚）；0 才能說「四項都做得好」
-export const missing = rows => CHECK.filter(c => verdict(c.id, rows[c.id]).level === 'none').length;
+const unseen = rows => CHECK.filter(c => verdict(c.id, rows[c.id]).level === 'none');
+export const missing = rows => unseen(rows).length;
+// 接著開始課表，還是再測一次：四項都量到了；或沒量到的都是因為蹲得太淺，馬上再測還是一樣，先去練
+export const canPlan = rows => unseen(rows).every(c => rows[c.id] && rows[c.id].shy) && (!missing(rows) || !!firstFix(rows));
 
 // ---------- 和上次比 ----------
 // 同一個人馬上再量一次，本來就會差這麼多，比這個大才說變了（12/24 量的）：
@@ -196,11 +277,12 @@ export function rowNews(id, now, then) {
 const KEY = 'checkups', MAX = 30;
 const cleanErrors = (workoutId, e) => Object.fromEntries(Object.entries(e && typeof e === 'object' && !Array.isArray(e) ? e : {}).filter(([id, n]) => errorRule(workoutId, id) && isCount(n) && n));
 const side = p => !!p && typeof p === 'object' && isCount(p.n) && p.n > 0 && isCount(p.drop, 200) && p.drop > 0;
+const shyOf = r => (isCount(r.shy) && r.shy ? { shy: r.shy } : {});
 // 紀錄可能被改過：一項一項檢查，不對的那一項不用
 const CLEAN = {
     depth: r => (isCount(r.n) && isCount(r.good) && r.good <= r.n && Number.isInteger(r.level) && Math.abs(r.level) <= 90 ? { n: r.n, good: r.good, level: r.level, errors: cleanErrors('squat', r.errors) } : null),
-    knees: r => (isCount(r.n) && isCount(r.cave) && r.cave <= r.n ? { n: r.n, cave: r.cave } : null),
-    sides: r => (isCount(r.n) ? { n: r.n, ...(side(r.left) && side(r.right) ? { left: { n: r.left.n, drop: r.left.drop }, right: { n: r.right.n, drop: r.right.drop } } : {}), errors: cleanErrors('lunge', r.errors) } : null),
+    knees: r => (isCount(r.n) && isCount(r.cave) && r.cave <= r.n ? { n: r.n, cave: r.cave, ...shyOf(r) } : null),
+    sides: r => (isCount(r.n) ? { n: r.n, ...(side(r.left) && side(r.right) ? { left: { n: r.left.n, drop: r.left.drop }, right: { n: r.right.n, drop: r.right.drop } } : {}), errors: cleanErrors('lunge', r.errors), ...shyOf(r) } : null),
     core: r => (isCount(r.sec, 3600) ? { sec: r.sec, ...(r.front === true ? { front: true } : {}), errors: cleanErrors('plank', r.errors) } : null)
 };
 export function cleanCheck(c) {

@@ -113,7 +113,7 @@ export class RepCounter {
 
     reset() {
         this.reps = [];           // 每一下：{ n, start, bottom, end（秒）, min, minAux, depth, oblique }
-        this.misses = [];         // 太淺、沒有算的每一下 { start, end（秒） }（見 tried）
+        this.misses = [];         // 太淺、沒有算的每一下 { start, end（秒）, front（面對手機的）, level（深蹲側面的：大腿最低時離水平幾度） }（見 tried）；弓箭步多 lead、drop（tracker.js）
         this.state = 'wait';      // wait：等伸直；stand：伸直；down：彎下去中（還沒到 down）；squat：已經彎夠
         this.side = 'LEFT';
         this.tilt = 0;            // 手機歪了幾度（tracker.js 校正好時填上，看大腿時用）
@@ -175,7 +175,7 @@ export class RepCounter {
             out.reps = this.reps.length;
             out.state = this.state;
         }
-        if (dip && dip.rep && !out.rep && this.dipped(dip.rep)) this.miss(out, dip.rep.start, dip.rep.end);
+        if (dip && dip.rep && !out.rep && this.dipped(dip.rep)) this.miss(out, dip.rep.start, dip.rep.end, { front: true });
         return out;
     }
 
@@ -331,7 +331,7 @@ export class RepCounter {
             if (this.current && this.current.reachedDown && this.counts(this.current, timeMs)) {
                 this.current.samples.push({ t: timeMs, v: value });
                 out.rep = this.finish(timeMs);
-            } else if (this.current && this.tried(this.current, timeMs)) this.miss(out, this.current.start, timeMs);
+            } else if (this.current && this.tried(this.current, timeMs)) this.miss(out, this.current.start, timeMs, c.level && Number.isFinite(this.current.level) ? { level: this.current.level } : {});
             this.current = null;
             this.state = 'stand';
             this.lastTop = { t: timeMs, v: value };
@@ -410,9 +410,9 @@ export class RepCounter {
     }
 
     // 記下太淺、沒有算的這一下（毫秒）；剛數過、剛說過的是同一下，不再說
-    miss(out, start, end) {
+    miss(out, start, end, more = {}) {
         if ([this.reps, this.misses].some(list => list.length && list[list.length - 1].end * 1000 > start)) return;
-        out.missed = { start: start / 1000, end: end / 1000 };
+        out.missed = { start: start / 1000, end: end / 1000, ...more };
         this.misses.push(out.missed);
     }
 

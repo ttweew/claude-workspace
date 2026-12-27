@@ -1,6 +1,7 @@
 // 2 分鐘動作體檢（12/24，瀏覽器端到端，js/analysis/checkup.js、js/ui/check-card.js）
 //   首頁按「開始體檢」→ 一項接一項、只報次數不糾正 → 忘了轉身的那一下不算 → 棒式撐不住就停 → 自動看四項結果和先練哪一個
 //   → 不存成一次運動 → 首頁那一列、課表跟著換 → 再打開看結果
+//   蹲得很淺的人（12/27）：平常不算的也報數、照樣換下一項，結果寫太淺
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -14,6 +15,13 @@ const frames = options => film(checkScript(options), PHONES.椅子上).frames.ma
 // 膝蓋 3 下都往內夾、右腳在前比較淺、棒式撐 7 秒；側面多做 1 下（忘了轉身）
 const PERSON = frames({ n: 3, cave: [0.08, 0.08, 0.08], weak: 0.12, hold: 7, wrong: 1 });
 
+// 測試不用做 5 下：每一項深蹲改成 3 下（規則說至少看到 3 下）
+async function threeEach(context) {
+    const body = readFileSync(ROOT + '/js/analysis/checkup.js', 'utf8');
+    assert.equal(body.split('goal: 5').length, 3);
+    await context.route('**/js/analysis/checkup.js*', r => r.fulfill({ body: body.replaceAll('goal: 5', 'goal: 3'), contentType: 'text/javascript' }));
+}
+
 let browser, site;
 test.before(async () => {
     site = await serve();
@@ -26,10 +34,7 @@ test.after(async () => {
 
 test('動作體檢：四項量完自動看結果；不糾正、不存成一次運動；首頁和課表跟著換', async () => {
     const { context, page } = await open(browser, PERSON, { width: 390, height: 844, mobile: true });
-    // 測試不用做 5 下：每一項深蹲改成 3 下（規則說至少看到 3 下）
-    const body = readFileSync(ROOT + '/js/analysis/checkup.js', 'utf8');
-    assert.equal(body.split('goal: 5').length, 3);
-    await context.route('**/js/analysis/checkup.js*', r => r.fulfill({ body: body.replaceAll('goal: 5', 'goal: 3'), contentType: 'text/javascript' }));
+    await threeEach(context);
     await page.goto(site.base + 'index.html');
     await page.waitForFunction(() => /已就緒|失敗/.test(document.getElementById('poseStatus').textContent), null, { timeout: 60000 });
     assert.deepEqual(await page.$$eval('#checkTitle, #checkText, #checkStart', l => l.map(e => e.textContent)), ['先做 2 分鐘動作體檢', '看蹲多低、膝蓋、左右、核心，找出先練哪一個', '開始體檢']);
@@ -97,6 +102,37 @@ test('會痛的那一項可以跳過；做到一半按「結束」：量到的�
     await page.keyboard.press('Escape');
     assert.equal(await page.isVisible('#checkScreen'), false);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'checkStart');
+    assert.deepEqual(page.errors, []);
+    await context.close();
+});
+
+// 12/27：以前次數不動、不說話，或一直說「面對手機做才算」，停在第 1、2 項
+test('蹲得很淺的人：每一下都報數、換得到下一項；結果寫太淺、先練蹲得夠低，接著開始課表', async () => {
+    const { context, page } = await open(browser, frames({ n: 3, deep: 134, cave: [0, 0, 0], hold: 5 }), { width: 390, height: 844, mobile: true });
+    await threeEach(context);
+    await page.goto(site.base + 'index.html');
+    await page.waitForFunction(() => /已就緒|失敗/.test(document.getElementById('poseStatus').textContent), null, { timeout: 60000 });
+    // 每一項次數框寫過的數字
+    await page.evaluate(() => {
+        window.__counts = {};
+        const box = document.getElementById('hudReps'), card = document.getElementById('activityText');
+        new MutationObserver(() => {
+            const step = /第 (\d)／4 項/.exec(card.textContent);
+            if (step) (window.__counts[step[1]] ??= new Set()).add(box.textContent.trim());
+        }).observe(box, { childList: true, characterData: true, subtree: true });
+    });
+    await page.click('#checkStart');
+    await page.waitForFunction(() => !document.getElementById('checkScreen').hidden, null, { timeout: 120000 });
+    const said = await page.evaluate(() => window.__said);
+    for (const n of [1, 2]) assert.ok(said.filter(t => t === n + ' 下').length >= 2, '側面、面對手機都報「' + n + ' 下」：' + said.join('｜'));
+    assert.ok(!said.some(t => /面對手機做才算|側面做才算|沒有算|再蹲低|再 \d 下/.test(t)), said.join('｜'));
+    const counts = await page.evaluate(() => Object.fromEntries(Object.entries(window.__counts).map(([k, v]) => [k, [...v]])));
+    for (const step of ['1', '2']) assert.ok(counts[step].includes('1') && counts[step].includes('2'), '第 ' + step + ' 項的次數框：' + JSON.stringify(counts));
+    const rows = await page.$$eval('#ckRows li', l => l.map(li => [li.querySelector('.ck-tag').textContent, li.querySelector('.ck-value').textContent, li.querySelector('.ck-note')?.textContent ?? '']));
+    assert.deepEqual([rows[0].slice(0, 2), rows[1], rows[2].slice(0, 2)], [['先練這個', '3 下裡 0 下到位'], ['沒看到', '蹲得太淺，看不出來', '再低一點，才看得到膝蓋有沒有往內夾'], ['做得好', '左右差不多']]);
+    assert.match(rows[0][2], /^大腿平均差 [3-6]\d° 才和地面平行$/);
+    assert.deepEqual([await page.textContent('#ckFixTitle'), await page.textContent('#ckAgain')], ['椅子深蹲', '開始課表'], '馬上再測還是一樣，先去練');
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('checkups'))[0].rows.knees), { n: 0, cave: 0, shy: 3 });
     assert.deepEqual(page.errors, []);
     await context.close();
 });
