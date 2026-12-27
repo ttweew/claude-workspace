@@ -1,0 +1,57 @@
+# 正式網站的檢查（12/27）：每天早上、每次發布完，在 GitHub 的電腦打開真的網站看一次（tests/live/site.mjs 寫了看哪些）
+# 沒過的時候 GitHub 會寄信給專案的主人；結果在 Actions 頁面的「Live site」，點進去最下面有一張清單
+# 只看、不改任何東西，也不會登入、不會在雲端留下資料
+name: Live site
+
+on:
+  schedule:
+    - cron: '41 23 * * *'   # 台灣時間早上 7:41（GitHub 用的是格林威治時間）；不排整點：整點大家都在排，常常晚很久
+  workflow_run:
+    workflows: ['Deploy to GitHub Pages']   # deploy.yml 的名字，改了要一起改（tests/live-site.test.mjs 會核對）
+    types: [completed]
+  workflow_dispatch:        # 錄影、報告當天早上，也可以在 Actions 頁面手動按「Run workflow」
+  pull_request:             # 改到這個檢查自己的時候，合併前先跑一次
+    paths: ['tests/live/site.mjs', 'tests/live/sources.mjs', '.github/workflows/live.yml']
+
+permissions:
+  contents: read
+
+# 只用這一天以前發布的套件（和 test.yml 一樣，換新版時一起往後移）
+env:
+  npm_config_before: '2026-12-20'
+
+jobs:
+  chrome:
+    # 發布失敗的那一次不用看：deploy.yml 自己已經是紅的
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      # EXPECT：網站應該是哪一個版本。PR 還沒合併，網站上當然不是它，不比
+      - run: npm run test:site
+        env:
+          EXPECT: ${{ github.event_name != 'pull_request' && (github.event.workflow_run.head_sha || github.sha) || '' }}
+
+  # iPhone 用的瀏覽器核心（Safari，WebKit）也看一次：每一頁打得開、真的 AI 認得出人
+  # 在微軟做好的映像檔裡跑，和 test.yml 的 safari-part 用同一個（那裡寫了為什麼、後面那一串是什麼）
+  iphone:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1.66.0
+      - run: npm run test:site
+        env:
+          BROWSER: webkit
+          EXPECT: ${{ github.event_name != 'pull_request' && (github.event.workflow_run.head_sha || github.sha) || '' }}
