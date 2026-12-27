@@ -42,9 +42,9 @@ export function conditionsFor(workoutId, exam = 'basic', subject = 'A') {
         .concat(FORM_RULES[workoutId].map(r => ({ id: r.id, name: '故意' + (ACT.get(r.id) || r.short), amount: plan.error, unit: plan.unit, ...(r.front ? { facing: true } : {}) })));
 }
 
-// 用代號找是哪一組（三種考法都找，代號不會重複）；coach：錄的時候第 2 組有沒有提示（檔案裡記的）
+// 用代號找是哪一組（每一種考法都找，代號不會重複）；coach：錄的時候第 2 組有沒有提示（檔案裡記的）
 export function conditionOf(workoutId, id, coach = false) {
-    return [...conditionsFor(workoutId), ...examSets('trial', workoutId, coach), ...examSets('place', workoutId)].find(c => c.id === id) || null;
+    return [...conditionsFor(workoutId), ...examSets('trial', workoutId, coach), ...examSets('place', workoutId), ...examSets('tired', workoutId)].find(c => c.id === id) || null;
 }
 
 // 開關、代號、每組做完要不要馬上下載（10/20：預設先存在「錄製檔」，最後再一起下載）存在這台裝置上；
@@ -72,9 +72,10 @@ export function testInfo(meta) {
     const c = conditionOf(meta.workout, t.condition, t.coach);
     if (!subject || subject !== t.subject || !c) return null;
     const info = { subject, workout: meta.workout, condition: c.id, name: c.name, amount: c.amount, unit: c.unit };
-    // 另外兩種考法（12/24）：第幾組、有沒有提示；哪個方向、多遠
+    // 另外的考法（12/24）：第幾組、有沒有提示；哪個方向、多遠；做到累（12/27）
     if (c.exam === 'trial') Object.assign(info, { exam: 'trial', trial: c.trial, coach: c.coach });
     if (c.exam === 'place') Object.assign(info, { exam: 'place', angle: c.angle, cm: c.cm });
+    if (c.exam === 'tired') info.exam = 'tired';
     return info;
 }
 
@@ -82,7 +83,7 @@ export function testInfo(meta) {
 export function testMeta(subject, condition, workoutId, coach = false) {
     const c = conditionOf(workoutId, condition, coach);
     if (!c) return null;
-    return { subject: cleanSubject(subject), condition: c.id, [c.unit === '秒' ? 'seconds' : 'reps']: c.amount, ...(c.coach ? { coach: true } : {}) };
+    return { subject: cleanSubject(subject), condition: c.id, ...(c.amount ? { [c.unit === '秒' ? 'seconds' : 'reps']: c.amount } : {}), ...(c.coach ? { coach: true } : {}) };
 }
 
 // 檔名：test_A_squat_heel_20261021_153012（只有英文、數字和底線，每支手機都存得下來；時間和一般錄製檔 pose_… 一樣）

@@ -15,7 +15,7 @@ import { examOrder } from './exams.js';
 // startedAt：開始錄的時間（毫秒，同一組重錄時用最後一次）；name：檔名
 // model：錄的時候用哪個 AI 模型（js/ai/models.js 的代號，例如 'lite'、'yolo-n'；檔案的 meta.model 經過 keyOfFile）；
 //   不認得的（很舊的錄製檔沒寫、被改過）當作 MediaPipe（重播分析也這樣算，11/21 以前只有 MediaPipe）
-// more：另外兩種考法（12/24，exams.js）才有的 { marks（每一下做對沒有）, score（AI 評分的平均） }
+// more：有的組才有的 { marks（每一下做對沒有）, score（AI 評分的平均） }：提示有沒有用（12/24）；{ fatigue（tired-report.js 的 tiredOf） }：做到累、做對（12/27）
 export function setResult(info, items, kind, startedAt = 0, name = '', model = '', more = {}) {
     const errorsOf = item => (Array.isArray(item.errors) ? item.errors : []);
     const counts = {};
@@ -30,15 +30,16 @@ export function setResult(info, items, kind, startedAt = 0, name = '', model = '
         // 這個模型判斷不了這組要做的錯誤（YOLO 沒有腳跟、腳尖：故意腳跟離地、前膝超過腳尖）：四個指標不算這組（沒有判斷，不是漏掉）
         blind: !!(rule && rule.feet) && !hasFeet(key)
     };
-    // 「提示有沒有用」「手機怎麼擺」：不是做對、故意做錯的題目，抓到、誤報都不算；各有自己的報表（trial-report.js、place-report.js）
+    // 「提示有沒有用」「手機怎麼擺」「做到累」：不是做對、故意做錯的題目，抓到、誤報都不算；各有自己的報表（trial-report.js、place-report.js、tired-report.js）
     if (info.exam) {
         const { exam, trial, coach, angle, cm } = info;
         return Object.assign(row, exam === 'trial' ? {
             exam, trial, coach, marks: more.marks || '', score: more.score ?? null,
             // 每一下做完的時間、對還是錯：和專家看影片按的對起來（expert-report.js）
             reps: items.map((it, i) => ({ end: it.end, mark: (more.marks || '')[i] || 'f' }))
-        } : { exam, angle, cm },
-            { front: items.filter(i => i && i.front === true).length, unseen: 0, counted: items.length, countOk: items.length === info.amount, caught: null, falseAlarms: null, otherErrors: null });
+        } : exam === 'tired' ? { exam, fatigue: more.fatigue || null } : { exam, angle, cm },
+            // countOk：做到累的沒有應該幾下，是 null
+            { front: items.filter(i => i && i.front === true).length, unseen: 0, counted: items.length, countOk: info.amount ? items.length === info.amount : null, caught: null, falseAlarms: null, otherErrors: null });
     }
     if (kind === 'hold') {
         // 棒式：撐了幾秒（一組裡起身又趴下就是好幾次，加起來）；故意做錯的那種錯誤有沒有出現過；做對的有沒有出現任何錯誤
@@ -55,6 +56,7 @@ export function setResult(info, items, kind, startedAt = 0, name = '', model = '
     row.unseen = items.filter(i => !canSee(info.workout, info.condition, i)).length;
     row.counted = items.length;
     row.countOk = items.length === info.amount;
+    if (good) row.fatigue = more.fatigue || null;      // 還不累的時候會不會亂說累（tired-report.js）
     row.caught = good ? null : Math.min(info.amount, counts[info.condition] || 0);
     row.falseAlarms = good ? items.filter(i => errorsOf(i).length).length : null;
     // 故意做錯的組：除了這組要做的，還報了別的錯誤幾下（例如腳跟離地的組被報上身前傾）
@@ -229,6 +231,7 @@ export function countedText(r) {
 export function verdictText(r) {
     const errs = errorText(r.errorCounts);
     if (r.exam === 'place') return r.countOk ? '次數剛好' : r.counted > r.expected ? '多 ' + (r.counted - r.expected) + ' 下' : '少 ' + (r.expected - r.counted) + ' 下';
+    if (r.exam === 'tired') return !r.fatigue ? '不到 6 下，比不出來' : r.fatigue.signs.length ? '說得出累：' + r.fatigue.signs.join('、') : '看不出來';
     // 提示有沒有用：做對幾下、太淺幾下…（成績單圓環的說法），後面括號是犯了哪些錯
     if (r.exam === 'trial') {
         const say = Object.entries(MARKS).map(([m, { name }]) => [name, [...r.marks].filter(x => x === m).length]).filter(([, n]) => n).map(([name, n]) => name + ' ' + n).join('、');
@@ -258,7 +261,7 @@ export function reportCsv(rows) {
     const head = ['受測者', '動作', '這組', '應做', '單位', '網站算', '只數次數的', '次數對', '抓到', '誤報', '另外的錯誤', '錯誤明細', '重錄（不算）', '模型', '檔名', '開始錄'];
     const body = rows.map(r => [
         r.subject, isWorkout(r.workout) ? WORKOUTS[r.workout].name : r.workout, r.conditionName, r.expected, r.unit,
-        r.kind === 'hold' ? Math.floor(r.seconds) : r.counted, r.kind === 'hold' ? '' : frontOf(r), r.kind === 'hold' ? '' : (r.countOk ? '對' : '不對'),
+        r.kind === 'hold' ? Math.floor(r.seconds) : r.counted, r.kind === 'hold' ? '' : frontOf(r), r.kind === 'hold' ? '' : (r.countOk === null ? '' : r.countOk ? '對' : '不對'),
         r.blind ? '判斷不了' : r.caught, r.falseAlarms, r.otherErrors ?? '', errorText(r.errorCounts), r.redo ? '是' : '', modelText(r.model), r.name,
         r.startedAt ? new Date(r.startedAt).toLocaleString('zh-TW', { hour12: false }) : ''
     ].map(cell).join(','));

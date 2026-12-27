@@ -207,4 +207,5 @@ function placeGrid(conditions, buttons) {
 }
 
 // 要面對手機做的那一組寫出來（12/24，故意膝蓋內夾）：其他組都是側面，主持人才會記得請受測者轉過來
-const label = c => c.name + ' ' + c.amount + ' ' + c.unit + (c.facing ? '（面對手機）' : '');
+//   「做到做不動」沒有幾下（12/27）
+const label = c => c.name + (c.amount ? ' ' + c.amount + ' ' + c.unit : '') + (c.facing ? '（面對手機）' : '');

@@ -1,7 +1,8 @@
-// 實測報表的兩張卡片（12/24，report.html）：「提示有沒有用」的結論、圖、每個人的表；「手機怎麼擺」和論文並排的表
-// 怎麼算在 js/data/trial-report.js、place-report.js；這裡只管畫面。文字都用 textContent（檔案是外部來的）
+// 實測報表的三張卡片（12/24，report.html）：「提示有沒有用」的結論、圖、每個人的表；「手機怎麼擺」和論文並排的表；「做到累」看不看得出來（12/27）
+// 怎麼算在 js/data/trial-report.js、place-report.js、tired-report.js；這裡只管畫面。文字都用 textContent（檔案是外部來的）
 import { trialSummary, trialVerdict, LUNA } from '../data/trial-report.js';
 import { placeTables, placeCell, placeLine } from '../data/place-report.js';
+import { tiredSummary, tiredText } from '../data/tired-report.js';
 import { metres, PLACE_CM } from '../data/exams.js';
 import { percentText } from '../data/metrics.js';
 import { WORKOUTS } from '../analysis/workouts.js';
@@ -110,6 +111,15 @@ export function showTrial(rows) {
         tr.append(cell('th', p.subject, 'row'), cell('td', p.coach === null ? '—' : p.coach ? '有提示' : '對照'), ...p.sets.map(x => cell('td', share(x))), cell('td', p.change === null ? '—' : signed(p.change)));
         return tr;
     }))));
+}
+
+// ---------- 做到累 ----------
+export function showTired(rows) {
+    const t = tiredText(tiredSummary(rows));
+    $('tiredCard').hidden = !t;
+    if (!t) return;
+    $('tiredVerdict').textContent = t.head;
+    $('tiredLines').replaceChildren(...t.lines.map(x => html('li', '', x)));
 }
 
 // ---------- 手機怎麼擺 ----------

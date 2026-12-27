@@ -32,8 +32,16 @@ export function renderFatigue(box, f) {
         const pct = front.seconds > 0 ? Math.round((back.seconds / front.seconds - 1) * 100) : 0;
         rows.push(['slower', '每下幾秒', front.seconds + ' 秒', back.seconds + ' 秒', change(pct, '慢', '快', '%')]);
     }
-    rows.push(['shallower', '最低的角度', front.angle + '°', back.angle + '°', change(back.angle - front.angle, '淺', '深', '°')]);
-    rows.push(['errors', '有錯誤的', front.errorReps + '／' + front.count + ' 下', back.errorReps + '／' + back.count + ' 下',
+    // 隔多久做一下（12/27）：連兩下之間停的時間；累了的人常常不是每一下變慢，是停比較久才做下一下
+    if (front.every !== null && back.every !== null) {
+        rows.push(['every', '隔幾秒做一下', front.every + ' 秒', back.every + ' 秒', change(Math.round((back.every / front.every - 1) * 100), '久', '短', '%')]);
+    }
+    if (front.angle !== null && back.angle !== null) rows.push(['shallower', '最低的角度', front.angle + '°', back.angle + '°', change(back.angle - front.angle, '淺', '深', '°')]);
+    // 面對手機做的沒有角度（12/27）：看往下多少
+    if (front.down !== null && back.down !== null) {
+        rows.push(['shallower', '往下多少（' + f.scale + '的）', front.down + '%', back.down + '%', change(front.down ? Math.round((back.down / front.down - 1) * 100) : 0, '深', '淺', '%')]);
+    }
+    if (front.judged && back.judged) rows.push(['errors', '有錯誤的', front.errorReps + '／' + front.count + ' 下', back.errorReps + '／' + back.count + ' 下',
         change(back.errorReps - front.errorReps, '多', '少', ' 下')]);
     if (front.similarity !== null && back.similarity !== null) {
         rows.push(['similarity', '相似度', front.similarity + '%', back.similarity + '%', change(back.similarity - front.similarity, '多', '掉', ' 分')]);

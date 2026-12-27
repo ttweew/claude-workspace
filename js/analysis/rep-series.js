@@ -44,7 +44,7 @@ const isNum = v => typeof v === 'number' && Number.isFinite(v);
 const within = (v, lo, hi) => (isNum(v) && v >= lo && v <= hi ? v : null);
 
 // 錯誤：只留這個動作認得的（重播分析讀的是檔案，可能被改過；constructor 這種名字不能拿去查）
-function errorNames(workoutId, list) {
+export function errorNames(workoutId, list) {
     return Array.isArray(list) ? list.filter(id => typeof id === 'string' && errorRule(workoutId, id)).map(errorName) : [];
 }
 

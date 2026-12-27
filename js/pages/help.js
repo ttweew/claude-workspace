@@ -26,6 +26,7 @@ setupTaskCard({ root: $('tryCard'), progress: $('tryProgress'), reset: $('tryRes
 setupTaskCard({ root: $('dayCard'), progress: $('dayProgress'), reset: $('dayReset'), key: 'dayTasks', finished: '全部做完了，辛苦了！' });
 setupTaskCard({ root: $('taskCard'), progress: $('taskProgress'), reset: $('taskReset') });
 setupTaskCard({ root: $('trialTasksCard'), progress: $('trialProgress'), reset: $('trialReset'), key: 'trialTasks' });
+setupTaskCard({ root: $('tiredTasksCard'), progress: $('tiredProgress'), reset: $('tiredReset'), key: 'tiredTasks' });
 setupTaskCard({ root: $('placeTasksCard'), progress: $('placeProgress'), reset: $('placeReset'), key: 'placeTasks' });
 const MARK = { true: '✓', false: '✕' };
 let report = '';

@@ -1,6 +1,7 @@
 // 實測模式的另外兩種考法（12/24，瀏覽器端到端，假的 AI）：
 //   提示有沒有用：設定選考法 → 第 1 組不提示（次數、角度、骨架蓋起來、不講話）→ 休息倒數 → 第 2 組有提示（從第 1 下算、會糾正）→ 換下一位
 //   手機怎麼擺：12 顆按鈕排成一張表；其他動作寫要換哪個；實測報表的兩張卡片和 node 算的一樣
+//   做到累（12/27）：一顆按鈕、不寫幾下；報表的「做到累，看得出來嗎」
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, serve, open, closeCard, script, rep, settings, leaning, violations } from './harness.mjs';
@@ -9,6 +10,7 @@ import { analyzeOne } from '../../js/data/report-core.js';
 import { setResult, markRedos } from '../../js/data/test-report.js';
 import { trialSummary, trialVerdict } from '../../js/data/trial-report.js';
 import { placeTables, placeLine } from '../../js/data/place-report.js';
+import { tiredSummary, tiredText } from '../../js/data/tired-report.js';
 import { percentText } from '../../js/data/metrics.js';
 
 // 站 3 秒，然後一直做上身太前傾的深蹲（每一下都該提醒）
@@ -210,4 +212,40 @@ test('實測報表：「提示有沒有用」「手機怎麼擺」兩張卡片�
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
     assert.deepEqual(page.errors, []);
     await context.close();
+});
+
+test('做到累：只有一顆按鈕、不寫幾下，錄的時候不報數不糾正；弓箭步寫要先換動作；報表寫說不說得出累', async () => {
+    const { context, page } = await start('tired', 'A');
+    assert.match(await text(page, 'testExamHint'), /做到撐不起來/);
+    await camera(page);
+    assert.equal(await text(page, 'testTitle'), '實測 · 受測者 A · 深蹲 · 做到累');
+    assert.deepEqual(await page.$$eval('#testPicks button', l => l.map(b => b.textContent)), ['做到做不動']);
+    await begin(page, 'tired');
+    await count(page, 2);
+    await finish(page);
+    assert.equal(await text(page, 'testState'), '✓ 已存好：做到做不動（網站算 2 下）');
+    const heard = await page.evaluate(() => window.__said.filter(t => / 下|胸口|越來越淺/.test(t)));
+    assert.deepEqual(heard, [], '報數、提醒都會影響他的節奏：' + JSON.stringify(heard));
+    assert.deepEqual(await page.$$eval('#testPicks button', l => l.map(b => b.textContent)), ['做到做不動 ✓']);
+    assert.deepEqual(await violations(page, '#testBar'), []);
+    assert.deepEqual(page.errors, []);
+    await context.close();
+
+    const sets = [examSet('A', 'tired', { workout: 'pushup', reps: 10, fade: 4, minute: 1 }), examSet('A', 'good', { workout: 'pushup', minute: 2 }), examSet('B', 'tired', { reps: 8, minute: 3 })];
+    const rows = markRedos(await Promise.all(sets.map(async s => { const r = await analyzeOne(s.text); return setResult(r.info, r.items, r.kind, r.startedAt, s.name, r.model, r.more); })));
+    const report = await open(browser, FRAMES, { width: 390, height: 844, mobile: true });
+    await report.page.goto(site.base + 'report.html');
+    await report.page.setInputFiles('#fileInput', sets.map(s => ({ name: s.name, mimeType: 'application/json', buffer: Buffer.from(s.text) })));
+    await report.page.waitForFunction(() => /^已分析 3 組/.test(document.getElementById('loadStatus').textContent), null, { timeout: 60000 });
+    const want = tiredText(tiredSummary(rows));
+    assert.equal(want.head, '做到做不動的 2 組，說得出累的 1 組');
+    assert.equal(await text(report.page, 'tiredVerdict'), want.head);
+    assert.deepEqual(await report.page.$$eval('#tiredLines li', l => l.map(e => e.textContent)), want.lines);
+    assert.equal(await report.page.isHidden('#trialCard'), true);
+    const cells = await report.page.$$eval('#reportTable tbody tr', l => l.map(tr => [...tr.children].slice(3).map(c => c.textContent + (c.className ? '!' : ''))));
+    assert.deepEqual(cells.filter(c => c[0] === '做到累').map(c => c[1]), ['10 下', '8 下'], '沒有應該幾下：不標成數錯');
+    assert.deepEqual(await violations(report.page), []);
+    assert.equal(await report.page.evaluate(() => document.documentElement.scrollWidth), 390);
+    assert.deepEqual(report.page.errors, []);
+    await report.context.close();
 });

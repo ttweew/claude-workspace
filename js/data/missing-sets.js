@@ -1,5 +1,5 @@
 // 還有哪幾組沒錄到（12/24）：錄影那天最後 15 分鐘看實測報表，人還在就能馬上補錄（使用說明「錄影那天怎麼排」）
-//   只看這個人做過的考法：錄過「提示有沒有用」的才算他缺第幾組；「手機怎麼擺」只算他做的那個動作（一個人選一種就好）
+//   只看這個人做過的考法：錄過「提示有沒有用」的才算他缺第幾組；「手機怎麼擺」「做到累」只算他做的那個動作（一個人選一種就好）
 //   錄到了、但是網站一下都沒數到的也列出來：多半是人不在畫面裡、按錯按鈕。「手機怎麼擺」不列，太近本來就可能數不到
 import { WORKOUTS } from '../analysis/workouts.js';
 import { conditionsFor } from './test-mode.js';
@@ -22,7 +22,7 @@ export function missingSets(rows) {
         const missing = [];
         for (const workout of WORKOUT_ORDER) {
             const mine = took.filter(r => r.workout === workout);
-            if (exam === 'place' && !mine.length) continue;
+            if ((exam === 'place' || exam === 'tired') && !mine.length) continue;
             const sets = conditionsFor(workout, exam, subject), names = sets.filter(c => !mine.some(r => r.condition === c.id)).map(c => c.name);
             if (names.length) missing.push({ workout, names, all: names.length === sets.length });
         }

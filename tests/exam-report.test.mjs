@@ -7,6 +7,7 @@ import { analyzeOne } from '../js/data/report-core.js';
 import { setResult, markRedos, sortReport, summarizeReport, ruleTables, reportCsv, verdictText } from '../js/data/test-report.js';
 import { leastChance, luckChance, trialCsv, trialPeople, trialSummary, trialVerdict } from '../js/data/trial-report.js';
 import { PAPER, placeCell, placeLine, placeTables } from '../js/data/place-report.js';
+import { tiredOf, tiredSummary, tiredText } from '../js/data/tired-report.js';
 import { percentText } from '../js/data/metrics.js';
 import { PLACE_ANGLES, PLACE_CM } from '../js/data/exams.js';
 
@@ -123,4 +124,32 @@ test('模擬的人：手機橫放地上、站 2 公尺和 3.6 公尺，三個方
     for (const angle of Object.keys(PLACE_ANGLES)) for (const cm of [200, 360]) sets.push(examSet('A', angle + cm, { minute: sets.length }));
     const rows = await read(sets);
     assert.deepEqual(rows.map(r => r.condition + ' ' + r.counted), ['side200 5', 'side360 5', 'diag200 5', 'diag360 5', 'front200 5', 'front360 5']);
+});
+
+test('做到累（12/27）：做到做不動的說得出累；還不累的 10 下不亂說；重錄的只算最後一次；不到 6 下說比不出來', async () => {
+    const rows = await read([examSet('A', 'tired', { workout: 'pushup', reps: 12, fade: 5, minute: 1 }), examSet('A', 'good', { workout: 'pushup', minute: 2 }), examSet('B', 'tired', { reps: 12, minute: 3 }),
+        examSet('B', 'good', { minute: 4 }), examSet('C', 'tired', { workout: 'pushup', reps: 9, minute: 5 }), examSet('C', 'tired', { workout: 'pushup', reps: 4, minute: 6 })]);
+    const s = tiredSummary(rows), t = tiredText(s);
+    assert.deepEqual([s.sets, s.judged, s.caught, s.fresh, s.wrong].map(l => l.map(r => r.subject).join('')), ['ABC', 'AB', 'A', 'AB', '']);
+    assert.equal(t.head, '做到做不動的 2 組，說得出累的 1 組');
+    assert.equal(t.lines[0], '做到做不動，說得出累：1／2 組（50%）');
+    assert.equal(t.lines[1], '還不累（「做對」的 10 下），卻說累：0／2 組（0%）');
+    assert.match(t.lines[2], /^受測者 A 伏地挺身 12 下：變慢 \d+%、越隔越久（/);
+    assert.match(t.lines[3], /^受測者 B 深蹲 12 下：看不出來（每下 [\d.]+ → [\d.]+ 秒）$/);
+    assert.equal(t.lines[4], '受測者 C 伏地挺身 4 下：不到 6 下，比不出來');
+    // 報表的一列：沒有應該幾下，不寫次數對不對；抓到、誤報、四個指標都不算
+    const tired = rows.filter(r => r.exam === 'tired');
+    assert.deepEqual(tired.map(r => [r.subject, r.expected, r.countOk, r.caught, r.redo]), [['A', null, null, null, false], ['B', null, null, null, false], ['C', null, null, null, true], ['C', null, null, null, false]]);
+    assert.match(verdictText(tired[0]), /^說得出累：變慢/);
+    assert.equal(verdictText(tired[3]), '不到 6 下，比不出來');
+    assert.equal(summarizeReport(rows).sets, 2, '只有「做對」那兩組');
+    const line = reportCsv(rows).split('\r\n').find(l => l.includes('做到做不動')).split(',');
+    assert.deepEqual([line[3], line[7], line[8]], ['', '', ''], '應做、次數對、抓到都空著');
+    // 沒有這種考法、還沒有不累的可以比、做到累的都抓到
+    assert.equal(tiredText(tiredSummary(rows.filter(r => !r.exam))), null);
+    const only = tiredText(tiredSummary(rows.filter(r => r.subject === 'A' && r.exam)));
+    assert.equal(only.head, '做到做不動的，每一組都說得出累');
+    assert.match(only.lines[1], /^還沒有「做對」的組可以比/);
+    assert.equal(tiredText(tiredSummary([tired[3]])).head, '還看不出來：每一組都不到 6 下');
+    assert.equal(tiredOf('plank', [{ seconds: 30, errors: [] }]), null);
 });

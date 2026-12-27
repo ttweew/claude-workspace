@@ -56,7 +56,7 @@ import { summarize, compare, describe, lowestText, autoList, AUTO_LIST_MAX, save
 import { historyCsv, historyFileName } from '../data/history-csv.js';
 import { repSeries } from '../analysis/rep-series.js';
 import { renderRepChart } from '../ui/rep-chart.js';
-import { fatigueOf, FatigueWatch, TIRED_WORDS } from '../analysis/fatigue.js';
+import { fatigueOf, fatigueSeries, FatigueWatch, TIRED_WORDS } from '../analysis/fatigue.js';
 import { dropped, FAST } from '../analysis/phases.js';
 import { renderFatigue } from '../ui/fatigue-view.js';
 import { fluencyOf, fluencyLine } from '../analysis/fluency.js';
@@ -1839,8 +1839,8 @@ function finishRep(rep, depth) {
     const similar = rep.similarity === null || rep.similarity === undefined ? '' : ' · 相似 ' + rep.similarity + '%';
     // 疲勞提醒（10/28，js/analysis/fatigue.js）：做到第 6 下以後越來越淺就提醒一次（畫面和講話）；
     // 這一下有錯誤時先講錯誤（比較要緊），等沒有錯誤的那一下再提醒
-    // 正面數的那一下不提醒（沒有角度，看不出是不是越來越淺）
-    const tired = workout.kind === 'reps' && !shorts.length && !rep.front ? fatigueWatch.check(workout.id, tracker.items) : null;
+    // 正面數的也提醒（12/27）：沒有角度，看往下多少；真人面對手機的 120 組，沒有一組正常做的會被提醒
+    const tired = workout.kind === 'reps' && !shorts.length ? fatigueWatch.check(workout.id, tracker.items) : null;
     // 動作流暢度（10/29，js/analysis/fluency.js）：這一下中途卡住，提示寫出來（不講話：說話規則只講要緊的）
     const stall = rep.stalls > 0 ? ' · 卡了一下' : '';
     // 下去太快、像掉下去（12/24，js/analysis/phases.js）：寫在做錯了什麼那一行，但是不算錯誤（顏色、分數都不變）；連續兩下才講
@@ -2149,7 +2149,7 @@ const nextSetRow = setupNextSet({
 }, {
     onAnswer(effort) {
         saveEffort(runSessions, effort);
-        const { s, series, card } = shownSummary, facts = factsOf(s, series, card.earlier);
+        const { s, series, card } = shownSummary, facts = factsOf(s, series, card.earlier, card.items);
         const fix = topFix(facts, card.items);
         scoreCard.fix(fix);
         drillRow.show(pickDrill(facts, fix));      // 說「快做到底了」、又做不多：換成簡單的版本
@@ -2165,7 +2165,7 @@ const nextSetRow = setupNextSet({
     }
 });
 // 這一組要給教練看的數字；「下次做幾下」照今天做得最多的那一組算（js/analysis/sets.js 的 lastBest），和智慧課表一樣
-const factsOf = (s, series, earlier) => coachFacts(s, series, lastBest(s.workout, [...earlier, s]) || undefined);
+const factsOf = (s, series, earlier, items = []) => coachFacts(s, series, { ...(lastBest(s.workout, [...earlier, s]) || {}), fatigue: fatigueOf(fatigueSeries(s.workout, items)) });
 let resultReady = false;     // 這次開鏡頭有沒有做出成績：按「結束」要不要打開成績單
 // 首頁「上次的成績」：剛做完的那一次有每一下的姿勢，直接打開；重新整理過就用存著的數字
 function openLast() {
@@ -2222,7 +2222,7 @@ function showSummary(s, previous, { fromDemo = false, series = null, goal = null
     shownSummary = { s, previous, model: old ? null : currentModel(), series, goal, card };
     askAdvice(null);   // 剛做完的由 closeCamera 再放上來
     writeSummary();
-    const items = card ? card.items : [], facts = factsOf(s, series, card && !fromDemo ? card.earlier : []), fix = topFix(facts, items);
+    const items = card ? card.items : [], facts = factsOf(s, series, card && !fromDemo ? card.earlier : [], items), fix = topFix(facts, items);
     nextSetRow.hide();   // 剛做完的由 closeCamera 再放上來
     scoreCard.show({ s, marks: savedMarks(s), score: savedScore(s), earlier: card ? card.earlier : [], fix, demo: fromDemo, sway: shortStability(stabilityOf(series, s.workout)), week: old || fromDemo ? '' : weekNews(loadHistory(), weekGoal, runSessions.length) });
     drillRow.show(pickDrill(facts, fix));
@@ -2243,7 +2243,7 @@ function showSummary(s, previous, { fromDemo = false, series = null, goal = null
     summaryBox.hidden = false;
     drawCharts();
     // 疲勞分析（10/28）：前段和後段比（棒式沒有，收起來）
-    const fatigue = fatigueOf(series);
+    const fatigue = fatigueOf(fatigueSeries(s.workout, items));
     renderFatigue(fatigueBox, fatigue);
     // 動作流暢度（10/29）：每一下順不順、整組的節奏（棒式沒有，收起來）
     const fluency = fluencyOf(series);

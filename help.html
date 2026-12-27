@@ -100,7 +100,7 @@
                 <!-- 錄影那天怎麼排（12/24）：順序不能反。做過完整的實測就知道怎樣才算對，「提示有沒有用」的第 1 組就不是平常的樣子了 -->
                 <div class="task-card" id="dayCard">
                     <h3>錄影那天怎麼排（一個下午，約 3 小時）</h3>
-                    <p class="task-sub">三件事<strong>照這個順序做</strong>：提示有沒有用 → 完整的實測 → 手機怎麼擺。先做完整的實測的話，大家就知道怎樣才算對，「提示有沒有用」的第 1 組就不是平常的樣子了。時間不夠，做到哪裡算到哪裡。</p>
+                    <p class="task-sub">四件事<strong>照這個順序做</strong>：提示有沒有用 → 完整的實測 → 做到累 → 手機怎麼擺。先做完整的實測的話，大家就知道怎樣才算對，「提示有沒有用」的第 1 組就不是平常的樣子了。時間不夠，做到哪裡算到哪裡。</p>
                     <h4>前一天</h4>
                     <ul class="task-list">
                         <li><label><input type="checkbox" data-task="day-people"> <span>找人：最好 8 個，盡量找<strong>沒用過這個網站的朋友</strong>（組員知道標準，蹲起來本來就比較好）。請他們穿看得到膝蓋、腳踝的衣服，<strong>帶自己的手機</strong><small>先說清楚：會錄影片，只給評分的人看，報告結束就刪掉；膝蓋、腰會痛的人不要做。先問老師要不要簽同意書</small></span></label></li>
@@ -115,7 +115,8 @@
                         <!-- 試用問卷（12/27，survey.html）：一定要排在三組做完以後，先用過網站就知道標準了；和下一位的三組同時做，不多花時間 -->
                         <li><label><input type="checkbox" data-task="day-survey"> <span>做完三組的人先不要走，到旁邊用<strong>他自己的手機</strong>用一次網站，再填問卷，約 6 分鐘：打開「<a href="survey.html">試用問卷</a>」，最下面有 QR code 給他掃<small>不要教他怎麼用：想知道的是網站夠不夠清楚。填完他會傳一段文字給你，全部收齊後貼在同一頁最下面，馬上看得到平均幾分。這是唯一問得到「好不好用」的機會，人走了就補不回來</small></span></label></li>
                         <li><label><input type="checkbox" data-task="day-main"> <span><strong>第二件，約 80 分鐘</strong>：挑 3～4 個人做完整的實測（<a href="#taskCard">主持人卡</a>、<a href="#subjectCard">受測者卡</a>），每人約 20 分鐘<small>同一個人用同一個代號；沒做過第一件的人，代號接著往下給</small></span></label></li>
-                        <li><label><input type="checkbox" data-task="day-place"> <span><strong>第三件，約 15 分鐘</strong>：一個人做「<a href="#placeTasksCard">手機怎麼擺</a>」。旁邊還有空地、有第三支手機的話，可以和第二件同時做</span></label></li>
+                        <li><label><input type="checkbox" data-task="day-tired"> <span><strong>第三件，約 10 分鐘</strong>：做完第二件的 3～4 個人，輪流再做一組「<a href="#tiredTasksCard">做到累</a>」<small>一定要放最後：這一組最累，做完其他的都會變差。網站看不看得出人累了，只有這一組考得到</small></span></label></li>
+                        <li><label><input type="checkbox" data-task="day-place"> <span><strong>第四件，約 15 分鐘</strong>：一個人做「<a href="#placeTasksCard">手機怎麼擺</a>」。旁邊還有空地、有第三支手機的話，可以和第二件同時做</span></label></li>
                         <li><label><input type="checkbox" data-task="day-end"> <span><strong>最後 15 分鐘，人先不要走</strong>：「重播分析」→「<a href="report.html">實測報表</a>」→「讀這支手機裡的實測檔」，看「還沒錄到的」，有寫就馬上補錄；問卷的結果每個人都傳了沒。每支手機的錄製檔和影片，<strong>當天</strong>就放到 Google Drive 共用資料夾<small>iPhone 的 Safari 7 天沒打開這個網站，會自己清掉存在裡面的錄製檔。影片看得到臉：資料夾只分享給組員和評分的人，不要選「知道連結的任何人」</small></span></label></li>
                     </ul>
                     <p class="task-progress" id="dayProgress" role="status"></p>
@@ -214,6 +215,20 @@
                     </ul>
                     <p class="task-progress" id="trialProgress" role="status"></p>
                     <button type="button" id="trialReset" class="task-reset">全部取消勾選</button>
+                </div>
+                <!-- 做到累（12/27，js/data/exams.js、js/data/tired-report.js） -->
+                <div class="task-card" id="tiredTasksCard">
+                    <h3>做到累（3～4 個人，每人約 2 分鐘）</h3>
+                    <p class="task-sub">網站會比一組的前面和後面，看人累了沒有。正常做的不會亂說，已經用 191 組公開影片檢查過；真的做到做不動的，還沒有考過。</p>
+                    <ul class="task-list">
+                        <li><label><input type="checkbox" data-task="tired-set"> <span>「設定」的「實測模式」，「這次考什麼」選<strong>做到累</strong>，代號和前面一樣。動作選<strong>伏地挺身</strong>，手機放地上、從<strong>側面</strong>拍</span></label></li>
+                        <li><label><input type="checkbox" data-task="tired-say"> <span>跟他說：「照你平常的速度一直做，做到撐不起來為止。頭暈、哪裡痛就馬上停。」<small>跪著做也可以。不方便做伏地挺身的人，動作改選深蹲，做到蹲不下去。至少要做 6 下才比得出來，做不到 6 下就改跪著</small></span></label></li>
+                        <li><label><input type="checkbox" data-task="tired-do"> <span>按「做到做不動」，聽到「開始」就做。<strong>不要幫他數、不要喊加油</strong>：節奏要是他自己的。停下來了就按「這組做完」</span></label></li>
+                        <li><label><input type="checkbox" data-task="tired-next"> <span>改代號，換下一位。全部做完，把「這次考什麼」改回「做對、故意做錯」</span></label></li>
+                        <li><label><input type="checkbox" data-task="tired-done"> <span>「實測報表」有一張「做到累，看得出來嗎」，寫每一組網站說了什麼。看不出來也照實記，那也是結果</span></label></li>
+                    </ul>
+                    <p class="task-progress" id="tiredProgress" role="status"></p>
+                    <button type="button" id="tiredReset" class="task-reset">全部取消勾選</button>
                 </div>
                 <div class="task-card" id="placeTasksCard">
                     <h3>手機怎麼擺（一個人，約 15 分鐘）</h3>
@@ -462,7 +477,7 @@
                             <li><strong>教練建議</strong>：兩三句，見下面「AI 教練」那一題。</li>
                             <li><strong>每一下的圖表</strong>：每一下最低的時候有多低（深蹲是大腿離平行幾度，其他動作是手肘、膝蓋的角度；綠色到位、黃色再低一點、紅色太淺，線是到位的門檻）和每一下花幾秒：從開始往下算到回到最高，一條分成下去（藍）、停（灰）、上來（淺藍），線是平均。快慢不算做錯，快到像掉下去才會提醒；棒式是每一次撐幾秒（有設目標時線是目標）。按「每一下的數字」（棒式是「每一次的數字」）打開表格，「下-停-上」寫 0.8-0.1-0.7 就是下去 0.8 秒、停 0.1 秒、上來 0.7 秒；用螢幕閱讀器時，每張圖會念出標題和重點，全部的數字在表格裡，表格比畫面寬時可以用 Tab 選到再按方向鍵左右捲動。</li>
                             <li><strong>節奏</strong>（動作流暢度）：每一下下去、起來的途中有沒有卡一下（速度掉到快停住超過 0.2 秒；深蹲、伏地挺身才看，弓箭步跨步時膝蓋角度本來就會停）；整組的節奏穩不穩（5 下以上：每一下和平均差不到 2 成的有 8 成以上算穩，不然寫「忽快忽慢」）。和「進階設定」的「畫面流暢度」（每秒幾格）不一樣。</li>
-                            <li><strong>後半段</strong>（疲勞分析，做了 6 下以上才有）：前三分之一和後三分之一比，後段每下慢到 1.5 倍、最低的角度淺了 15° 以上、有錯誤的多了一半、或和示範動作的相似度掉 12 分以上，就寫「可能累了」（這些門檻是第一次實測時，正常做的組前後自然差別的 1.5 倍）。中途休息 30 秒以上時，休息前後分開算，只比連續做最長的那一段；一下裡面停超過 10 秒（例如蹲著不動、去拿東西）的那一下不算進每下幾秒。運動中做到第 6 下以後如果越蹲越淺，會提醒一次「越來越淺了」，該休息就休息。</li>
+                            <li><strong>後半段</strong>（疲勞分析，做了 6 下以上才有）：前三分之一和後三分之一比。每下慢到 1.5 倍、隔 1.5 倍的時間才做下一下、最低的角度淺了 15° 以上（面對手機做的看往下多少，少了兩成以上）、有錯誤的多了一半、或和示範動作的相似度掉 12 分以上，就寫「可能累了」。做得更深時，變慢不算。這些門檻是正常做的組前後自然差別的 1.5 倍，用 191 組真人的錄影對過。中途休息 30 秒以上時，休息前後分開算，只比連續做最長的那一段；一下裡面停超過 10 秒（例如蹲著不動、去拿東西）的那一下不算進每下幾秒。運動中做到第 6 下以後如果越蹲越淺，會提醒一次「越來越淺了」，該休息就休息。</li>
                             <li><strong>身體晃動</strong>（動作穩定度）：深蹲、弓箭步每一下重心前後晃動多少（小腿長當 100%；示範動畫的標準動作是深蹲 1.9%、弓箭步 2.7%，蹲下去時重心本來就會移一點）；棒式撐著的時候髖部上下晃動幾度，撐 12 秒以上時也寫有沒有越撐越往下塌。目前只寫數字、不判斷穩不穩：門檻要等實測的資料（伏地挺身還沒有）。</li>
                             <li><strong>左右比一比</strong>（弓箭步，左腳、右腳在前都 3 下以上才有）：左腳在前、右腳在前時屁股各往下多少（腿長當 100%）。淺的那一邊不到深的 80% 才說比較淺；一般人左右本來就會差一點。</li>
                             <li><strong>影子跟練</strong>：跟著影子做的那一組，和影子同步平均幾分、最好和最差的一下、大多慢（快）幾秒。</li>
