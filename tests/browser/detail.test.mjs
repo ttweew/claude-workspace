@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, serve, open, settings, violations } from './harness.mjs';
 
-const PAGES = ['index', 'replay', 'help', 'results', 'report', 'compare', 'protractor', 'battle', 'rate'];
+const PAGES = ['index', 'replay', 'help', 'results', 'report', 'compare', 'protractor', 'battle', 'rate', 'survey'];
 const SIZES = [{ width: 360, height: 780, mobile: true }, { width: 390, height: 844, mobile: true }, { width: 768, height: 1024 }, { width: 1440, height: 900 }];
 
 let browser, site;

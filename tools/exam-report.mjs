@@ -2,6 +2,7 @@
 // 為什麼：數字都在「實測報表」（report.html）上，但是一格一格抄到報告、素材、簡報三個地方，很容易抄錯格。這裡用同一套函式算，直接印出整列
 // 用法（在專案資料夾）：node tools/exam-report.mjs 資料夾 [--out 結果.md]
 //   資料夾裡放網站下載的 zip 或 json、專家的 ratings_*.json（可以有子資料夾）
+//   問卷（12/27，survey.html）：LINE 收到的結果整段貼成一個 .txt 放進來，只讀問卷那幾行，聊天的內容不會印出來
 //   真人的錄製檔不放進 repo（repo 是公開的）；結果只有代號和數字，可以放
 // 12/26 彩排過一次：電腦做的 8 個人、144 組、3 份評分檔，和網頁上的數字一樣（docs/devlog.md）
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -14,12 +15,13 @@ import { expertReport } from '../js/data/expert-report.js';
 import { placeCell, placeLine, placeTables } from '../js/data/place-report.js';
 import { looksLikeRatings, readRatings } from '../js/data/ratings.js';
 import { missingLines } from '../js/data/missing-sets.js';
+import { TRY_REPS, readSurveys, surveyLines, surveySummary } from '../js/data/survey.js';
 import { percentText } from '../js/data/metrics.js';
 import { metres } from '../js/data/exams.js';
 import { readZip } from '../js/data/unzip.js';
 import { WORKOUTS } from '../js/analysis/workouts.js';
 
-const wanted = name => /\.json$/i.test(name) && !/(^|\/)(\.|__MACOSX)/.test(name);
+const wanted = name => /\.(json|txt)$/i.test(name) && !/(^|\/)(\.|__MACOSX)/.test(name);
 
 // 資料夾 → [{ name, text }]：zip 打開來、一個一個檔案；讀不到的寫原因
 export async function readFolder(dir) {
@@ -42,17 +44,21 @@ export async function readFolder(dir) {
     return { files, bad };
 }
 
-// 檔案 → 每一組的結果、評分檔（和 js/pages/report.js 同一套）
+// 檔案 → 每一組的結果、評分檔（和 js/pages/report.js 同一套）、問卷
 export async function analyzeFiles(files) {
-    const rows = [], ratings = [], bad = [];
+    const rows = [], ratings = [], bad = [], notes = [];
     for (const f of files) {
+        if (/\.txt$/i.test(f.name)) { notes.push(f.text); continue; }
         try {
             if (looksLikeRatings(f.text)) { ratings.push(readRatings(f.text)); continue; }
             const r = await analyzeOne(f.text);
             rows.push(setResult(r.info, r.items, r.kind, r.startedAt, f.name, r.model, r.more));
         } catch (err) { bad.push(f.name + '：' + (err instanceof SyntaxError ? '檔案壞了，讀不出來' : err.message)); }
     }
-    return { rows: markRedos(rows), ratings, bad };
+    // 全部的 .txt 接在一起讀：同一個人的結果出現在兩個檔案裡，也只算一次
+    const surveys = readSurveys(notes.join('\n'));
+    if (surveys.bad) bad.push(surveys.bad + ' 份問卷不完整，沒有算');
+    return { rows: markRedos(rows), ratings, bad, surveys: surveys.people };
 }
 
 const kappaText = k => (typeof k === 'number' && Number.isFinite(k) ? (Math.round(k * 100) / 100).toFixed(2) : '—');
@@ -76,8 +82,8 @@ function trialLines(s) {
 }
 
 // 全部的結果 → Markdown（一行一行）
-export function reportText({ rows, ratings, bad }) {
-    const out = ['# 錄影日的結果（' + rows.length + ' 組、' + ratings.length + ' 份專家評分；`node tools/exam-report.mjs` 印的）', ''];
+export function reportText({ rows, ratings, bad, surveys = [] }) {
+    const out = ['# 錄影日的結果（' + rows.length + ' 組、' + ratings.length + ' 份專家評分、' + surveys.length + ' 份問卷；`node tools/exam-report.mjs` 印的）', ''];
     const basic = summarizeReport(rows), trial = trialSummary(rows), experts = expertReport(ratings, rows), places = placeTables(rows);
 
     out.push('## 提示有沒有用（報告表 5-5、素材表 5）', '');
@@ -111,6 +117,15 @@ export function reportText({ rows, ratings, bad }) {
                 percentText(l.precision), percentText(l.recall), percentText(l.accuracy), percentText(l.f1), ...['tp', 'fn', 'fp', 'tn'].map(k => String(l.counts[k]))])), '');
         }
     } else out.push('沒有「做對、故意做錯」的錄製檔。');
+
+    const poll = surveySummary(surveys);
+    out.push('', '## 好不好用（報告表 5-8、素材表 8）', '');
+    if (poll) {
+        const one = v => (v === null ? '—' : String(Math.round(v * 10) / 10));
+        out.push(...table(['填問卷的人', 'SUS 平均', '標準差', '最低～最高', '不用人幫忙就做完', '知道先改哪裡', '做 ' + TRY_REPS + ' 下剛好數到 ' + TRY_REPS], [[poll.n + ' 人', one(poll.mean) + ' 分', one(poll.sd),
+            one(poll.low) + '～' + one(poll.high), poll.self + '／' + poll.n, poll.knows + '／' + poll.n, poll.squats ? poll.exact + '／' + poll.squats + ' 支手機' : '—']]), '', ...surveyLines(poll).map(l => '- ' + l),
+            ...(poll.notes.length ? ['', '大家寫的意見（挑幾個寫進報告，不要寫名字）：', '', ...poll.notes.map(n => '- ' + n)] : []));
+    } else out.push('沒有問卷。把 LINE 收到的結果貼成一個 .txt 檔放進同一個資料夾。');
 
     out.push('', '## 簡報「用了之後，人會不會變好？」那一頁', '');
     const [coached, control] = trial.groups, squat = places.find(t => t.workout === 'squat');
