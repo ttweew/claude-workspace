@@ -1,0 +1,30 @@
+const [root, out] = process.argv.slice(2);
+const H = await import(root + '/tests/browser/harness.mjs');
+const site = await H.serve(), browser = await H.launch();
+const frames = H.script([{ id: 'squat', depth: 0, frames: 60 }, ...Array.from({ length: 30 }, () => H.rep('squat', { half: 24, rest: 20 })).flat()]);
+for (const [name, w, h] of [['390', 390, 844], ['320', 320, 568], ['land', 844, 390], ['1280', 1280, 900]]) {
+    const { context, page } = await H.open(browser, frames, { width: w, height: h, mobile: w < 900 });
+    await page.goto(site.base + 'index.html?workout=squat');
+    await page.waitForFunction(() => /已就緒/.test(document.getElementById('poseStatus')?.textContent), null, { timeout: 60000 });
+    await page.click('#startBtn'); await page.waitForFunction(() => !document.getElementById('stage').hidden);
+    await H.tool(page, '#dataBtn'); await page.waitForTimeout(400);
+    await page.screenshot({ path: `${out}/panel_${name}_0.png` });
+    await page.click('#recordBtn'); await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${out}/panel_${name}_1.png` });
+    await page.click('#recordBtn'); await page.waitForTimeout(1200);
+    await page.screenshot({ path: `${out}/panel_${name}_2.png` });
+    await context.close();
+    const t = await H.open(browser, frames, { width: w, height: h, mobile: w < 900 });
+    await t.page.goto(site.base + 'index.html?workout=squat');
+    await t.page.waitForFunction(() => /已就緒/.test(document.getElementById('poseStatus')?.textContent), null, { timeout: 60000 });
+    await H.settings(t.page, async () => { await t.page.click('#testToggle'); await t.page.fill('#testSubject', 'd'); await t.page.selectOption('#testExam', 'trial'); });
+    await t.page.click('#startBtn'); await t.page.waitForTimeout(3500);
+    await t.page.screenshot({ path: `${out}/exam_${name}_0.png` });
+    await t.page.click('#testPicks button[data-condition="try1"]');
+    await t.page.waitForFunction(() => /網站數到 [1-9]/.test(document.getElementById('testClock').textContent), null, { timeout: 25000 });
+    await t.page.screenshot({ path: `${out}/exam_${name}_1.png` });
+    await t.page.click('#testAction'); await t.page.waitForTimeout(1200);
+    await t.page.screenshot({ path: `${out}/exam_${name}_2.png` });
+    await t.context.close();
+}
+await browser.close(); await site.close();

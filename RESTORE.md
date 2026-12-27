@@ -452,3 +452,5 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - 真人的誤差：`real_front.mjs`＋`noise.mjs`（MM-Fit 沒有提示連做三組，正面換算）、`side_noise.mjs`（Mendeley 側面）、`side_r24.mjs`（REHAB24-6 側面，只拿來考試）。
   - 手機高度：`height.mjs`、`yaw.mjs`（整套流程）、`heights4.mjs`（四個動作，只算幾何）、`lean.mjs`（往後仰）、`r26_height.mjs`（和 REHAB26 真人比）、`camheight.mjs`（從兩腳的高低估公開影片的手機放多高）。
   - 看畫面：`make_demo.mjs <資料夾>` 做 12 個模擬的人，`shot_report.mjs <專案> <資料夾> <輸出>` 拍報表卡片；`shot_home.mjs <專案> <輸出>` 拍首頁「手機怎麼擺」。
+- 12/27 網頁少一個檔案（#238）、按鈕自己跳開（#239）：`load_exp/` 放回 `$S/load_exp`。`probe.mjs <專案> <檔案> <503|cut> [頁面]`：第一次少一個檔案，看使用者看到什麼；`count.mjs`：每一頁要幾個檔案；`jump.mjs <專案> <寬> <高>`：每按一個按鈕，3 秒內有沒有別的按鈕自己移動；`infobar.mjs`：狀態列什麼時候多了什麼；`reach.mjs`：很矮的畫面，數據面板按不按得到；`dl.mjs`：一直錄、一直下載，抓按空的那一次；`save_time.mjs`：錄多久要存多久；`shot.mjs`、`panel_shot.mjs`：截圖。
+- **12/31 最後檢查、錄影日彩排**：`node plan_exp2/rehearse.mjs <專案> <輸出資料夾> A B C D`（要 `PLAYWRIGHT_CHROMIUM`）：模擬的人在真的網頁上照流程走一遍（設定 → 選組 → 倒數 → 錄 → 這組做完 → 匯出 zip），每人約 6 分鐘，一起跑；再 `node tools/exam-report.mjs <輸出資料夾>`。第 1 組真的差 28.6°（`truth.mjs` 算的），報表要在 1° 以內。
