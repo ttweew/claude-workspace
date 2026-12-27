@@ -33,6 +33,9 @@ test('各種說法', () => {
         unknown: ['教練今天天氣好嗎', '教練蘋果']
     };
     for (const [want, list] of Object.entries(cases)) for (const text of list) assert.equal(type(text), want, text);
+    // 講到休息的只跳過休息；只說跳過的，正在做就是跳過這一項（12/27）
+    for (const text of ['教練跳過休息', '教練不休息了', '教練我不用休息', '教練開始下一輪']) assert.deepEqual(parseIntent(text), { type: 'skip', rest: true }, text);
+    for (const text of ['教練跳過', '教練跳過這一項', '教練，這個我做不到，跳過']) assert.deepEqual(parseIntent(text), { type: 'skip', rest: false }, text);
 });
 
 test('錄影、影子、換動作：順序對（「結束錄影」是停錄影，「關掉影子」是關掉）', () => {

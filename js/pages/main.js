@@ -320,12 +320,12 @@ function answerVoice(intent, text) {
         case 'report': reply = reportReply(workout, tracker.items, errorShort); break;
         case 'help': reply = HELP_TEXT; break;
         case 'skip':
-            // 跳過了就會自己講下一項做什麼（skipRest），不用再回答一次
-            if (skipRest()) {
+            // 跳過了就會自己講下一項做什麼（skipStep），不用再回答一次
+            if (skipStep(intent.rest)) {
                 flashGesture('🎤 ' + text + ' → 好');
                 return;
             }
-            reply = '現在沒有在休息';
+            reply = intent.rest ? '現在沒有在休息' : '現在沒有可以跳過的';
             break;
         case 'repeat': reply = lastVoiceReply || '我還沒說過話'; break;
         case 'record': reply = voiceRecord(intent.on); break;
@@ -1385,7 +1385,7 @@ function showActivity(processed, now, inFrame) {
     // 智慧課表（11/14）：同一張卡片寫現在第幾項、做到了自動換哪一個
     if (plan) {
         setActivityCard(plan.title, plan.cardText(workoutLocked), '', null);
-        const skip = plan.skipText();
+        const skip = performance.now() < skipQuiet ? '' : plan.skipText();
         if (restSkip.textContent !== skip && skip) restSkip.textContent = skip;
         restSkip.hidden = !skip;
         return;
@@ -1564,7 +1564,7 @@ function showRest(left) {
     return null;
 }
 // 課表先暖身（12/24，js/analysis/warmup.js）：時間到自動換下一個動作，次數框倒數；不提醒站位、不數
-const warmCard = setupWarmCard(document.getElementById('warmCard'), { onSkip: () => skipRest() });
+const warmCard = setupWarmCard(document.getElementById('warmCard'), { onSkip: () => skipStep() });
 function showWarm() {
     const left = plan.warm.left(performance.now());
     gauge.number(formatSeconds(left));
@@ -1588,27 +1588,35 @@ function warmDone(head) {
     showGoal(null);
     planSay(head + stepSpeech(plan.step, !head));
 }
-// 「跳過休息」「跳過暖身」「跳過這一項」（動作體檢）：按畫面上的按鈕，或叫「教練，跳過」
-function skipRest() {
-    if (checking() && !plan.finished) {
-        plan.drop();
-        planAdvance();
-        return true;
-    }
-    if (plan && plan.warming) {
+// 「跳過休息」「跳過暖身」「跳過這一項」：按畫面上的按鈕，或叫「教練，跳過」。restOnly：只跳過休息（說「不用休息」時，不能把正在做的那一項跳過）
+// 回傳有沒有東西可以跳過
+// 按過以後按鈕先收起來一下：同一個位置馬上變成「跳過這一項」，手快多點一下會把下一項也跳掉
+const SKIP_QUIET_MS = 1500;
+let skipQuiet = 0;
+function skipStep(restOnly = false) {
+    if (!plan) return false;
+    skipQuiet = performance.now() + SKIP_QUIET_MS;
+    restSkip.hidden = true;      // 馬上收起來，不等下一格
+    if (plan.warming) {
         plan.warm.skip();
         warmDone('');
         return true;
     }
-    if (!plan || !plan.skipRest()) return false;
-    sessionStart = Date.now();
-    restSkip.hidden = true;      // 馬上收起來，不等下一格
-    setActivityCard('智慧課表', plan.cardText(workoutLocked), '', null);
-    planSay(stepSpeech(plan.step, false));
+    if (plan.skipRest()) {
+        sessionStart = Date.now();
+        setActivityCard('智慧課表', plan.cardText(workoutLocked), '', null);
+        planSay(stepSpeech(plan.step, false));
+        return true;
+    }
+    if (restOnly || plan.finished) return false;
+    // 這一項做不下去、不想做（12/27；動作體檢 12/24 起就有）：做了幾下還是存成一次運動，換下一項；體檢的不留
+    if (checking()) plan.drop();
+    plan.introduced = true;                         // 第一項就跳過的：馬上會講下一個，不用再講「課表開始」
+    if (!planReached()) plan.waiting = 'skip';      // 錄製中：先記著，停止錄製就換
     return true;
 }
 const restSkip = document.getElementById('restSkip');
-restSkip.addEventListener('click', skipRest);
+restSkip.addEventListener('click', () => skipStep());
 // 每一格：ok 是站位沒問題（全身入鏡）；seen 是看得到人
 function planTick(ok, seen = false) {
     if (!plan || plan.finished) return;

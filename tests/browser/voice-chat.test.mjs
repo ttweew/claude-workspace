@@ -4,52 +4,10 @@
 //   關著不聽；開鏡頭中途打開就開始聽；沒允許麥克風就停、寫出原因；瀏覽器不支援時開關不能勾；axe-core
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, serve, open, script, rep, violations, settings } from './harness.mjs';
+import { FAKE_RECOGNITION, launch, serve, open, script, rep, violations, settings } from './harness.mjs';
 import { HELP_TEXT } from '../../js/analysis/voice-intent.js';
 
 const SQUAT = script([{ id: 'squat', depth: 0, frames: 60 }, ...[1, 2, 3].flatMap(() => rep('squat', { rest: 30 })), { id: 'squat', depth: 0, frames: 2400 }]);
-
-// 假的語音辨識：瀏覽器的 SpeechRecognition、webkitSpeechRecognition 換成這個；start 之後才聽得到
-const FAKE_RECOGNITION = () => {
-    const recs = window.__recs = [];
-    window.__listening = 0;
-    class FakeRecognition {
-        constructor() {
-            this.started = false;
-            this.onresult = this.onerror = this.onend = null;
-            recs.push(this);
-        }
-        start() {
-            if (this.started) throw new Error('InvalidStateError');
-            this.started = true;
-            window.__listening++;
-        }
-        stop() { this.end(); }
-        abort() { this.end(); }
-        end() {
-            this.started = false;
-            setTimeout(() => { if (this.onend) this.onend(); }, 0);
-        }
-    }
-    // 新版 Chrome 也有不加 webkit 的 SpeechRecognition（網站先用它）：兩個名字都換成假的
-    window.SpeechRecognition = window.webkitSpeechRecognition = FakeRecognition;
-    const live = () => [...recs].reverse().find(r => r.started);
-    window.__hear = (...texts) => {
-        const r = live();
-        if (!r || !r.onresult) return false;
-        const result = texts.map(transcript => ({ transcript, confidence: 0.9 }));
-        result.isFinal = true;
-        r.onresult({ resultIndex: 0, results: [result] });
-        return true;
-    };
-    // 出錯：和真的一樣，出錯之後這一次聽就結束了（onerror 之後 onend）
-    window.__recError = code => {
-        const r = live();
-        if (!r) return;
-        if (r.onerror) r.onerror({ error: code });
-        r.end();
-    };
-};
 
 let browser, site;
 test.before(async () => {

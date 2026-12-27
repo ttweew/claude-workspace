@@ -185,7 +185,7 @@ export class PlanRun {
         this.start = null;       // 換到這一項之後人到位了沒（plan-start.js）；第一項不用看（和平常選好動作開鏡頭一樣）
         this.arrived = true;     // 到位了：卡片不用再寫「趴好就開始」
         this.finished = !this.steps.length;
-        this.waiting = false;    // 這一項做到了，但現在不能換動作（錄製中），等可以換的時候再換
+        this.waiting = false;    // 這一項做到了（或按了跳過，'skip'），但現在不能換動作（錄製中），等可以換的時候再換
         this.introduced = false; // 第一項講過「課表開始：…」了沒
     }
 
@@ -258,9 +258,10 @@ export class PlanRun {
         return true;
     }
 
-    // 「跳過…」那顆按鈕的字；現在不能跳過是 ''（不出現）
+    // 「跳過…」那顆按鈕的字；現在不能跳過是 ''（不出現；暖身有自己的按鈕）
+    //   做不下去的那一項也可以跳過（12/27）：以前只能跳過休息，新手卡在伏地挺身就只能按結束，後面的都不用做了
     skipText() {
-        return this.restEnd ? '跳過休息' : '';
+        return this.restEnd ? '跳過休息' : this.finished || this.warming ? '' : '跳過這一項';
     }
 
     // 休息時要講的（每一格問一次，各講一次）：'soon' 剩 10 秒、'go' 休息完了；沒有是 null
@@ -299,7 +300,7 @@ export class PlanRun {
         // 休息：剩幾秒寫在次數框（每秒在變，寫在這裡螢幕閱讀器會一直唸）
         if (this.restEnd) return '休息 ' + restText(s.rest) + '，接著第 ' + s.round + ' 輪：' + stepText(s);
         const head = (this.rounds > 1 ? '第 ' + s.round + ' 輪' : '') + '第 ' + (this.index % this.each + 1) + '／' + this.each + ' 項：';
-        if (this.waiting) return head + stepText(s) + '做到了；' + (locked ? '錄製中不能換下一項（先停止錄製）' : '馬上換下一項');
+        if (this.waiting) return head + stepText(s) + (this.waiting === 'skip' ? '，要跳過；' : '做到了；') + (locked ? '錄製中不能換下一項（先停止錄製）' : '馬上換下一項');
         if (!this.arrived) return head + stepText(s) + '，' + START[s.workout];
         const focus = focusText(s);
         return head + stepText(s) + (focus ? '；' + focus : '') + (this.next ? '；做到了自動換' + WORKOUTS[this.next.workout].name : '；最後一項');

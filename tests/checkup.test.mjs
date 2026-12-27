@@ -140,7 +140,6 @@ test('每一項都可以跳過（哪裡會痛就不做）；做完就沒有這�
     run.record([{ depth: 'good', level: 0, errors: [] }]);
     for (let i = 0; i < 4; i++) run.advance(i);
     assert.deepEqual([run.finished, run.skipText(), run.result(1)], [true, '', null]);
-    assert.equal(new PlanRun([{ workout: 'squat', goal: 5 }]).skipText(), '');
 });
 
 test('一項一項的說法：到位、差一點、先練這個、沒看到', () => {

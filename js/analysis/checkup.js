@@ -176,10 +176,7 @@ export class CheckRun extends PlanRun {
         return '體檢做完了';
     }
 
-    // 哪裡會痛、這一項不想做：每一項都可以跳過，那一項寫「這次沒做」
-    skipText() {
-        return this.finished ? '' : '跳過這一項';
-    }
+    // 哪裡會痛、這一項不想做：跳過（plan.js 的 skipText）的那一項寫「這次沒做」，做了一半的不留
     drop() {
         this.dropped = this.index;
     }

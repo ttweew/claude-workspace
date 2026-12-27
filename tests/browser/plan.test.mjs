@@ -4,7 +4,7 @@
 //   分享：手機用系統的分享選單，不能用時複製；內容和畫面上的一樣
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, serve, open, script, rep, workout, summary, violations, tool, settings } from './harness.mjs';
+import { FAKE_RECOGNITION, launch, serve, open, script, rep, workout, summary, violations, tool, settings } from './harness.mjs';
 import { between, crouch, ease, film, FRAME, hump, lunge, lyingAt, PHONES, plank, squat } from '../person.mjs';
 
 const hold = (id, frames) => ({ id, depth: 0, frames });
@@ -141,6 +141,45 @@ test('智慧課表：首頁卡片 → 開始課表 → 深蹲做到了自動換�
     assert.deepEqual(history.map(h => [h.workout, h.count, h.goal]), [['squat', 3, 3], ['pushup', 3, 3]]);
     // 關了鏡頭課表就結束：卡片照新的紀錄重排（目標還是使用者設的 3 下）
     assert.equal(await page.textContent('#planLine'), '深蹲 3 下 → 伏地挺身 3 下');
+    assert.deepEqual(page.errors, []);
+    await context.close();
+});
+
+// 12/27：以前新手卡在伏地挺身，只能按「結束」，後面的都不用做了
+test('智慧課表：做不下去的那一項按「跳過這一項」，做了幾下照樣存、換下一項；連點兩下不會多跳；叫教練也可以，說「不用休息」不會跳掉正在做的', async () => {
+    // 深蹲 3 下 → 伏地挺身 1 下就撐不住，一直趴著
+    const STUCK = script([hold('squat', 90), ...squats(3), hold('squat', 90), hold('pushup', 45), ...pushups(1), hold('pushup', 1200)]);
+    const { context, page } = await open(browser, STUCK, { width: 320, height: 640, mobile: true });
+    await context.addInitScript(setup("localStorage.setItem('workoutGoals', JSON.stringify({ squat: 3, pushup: 3, plank: 20, lunge: 3 })); localStorage.setItem('planPicks', JSON.stringify(['squat', 'pushup', 'plank', 'lunge'])); localStorage.setItem('voiceChat', '1');"));
+    await context.addInitScript(FAKE_RECOGNITION);
+    await page.goto(site.base + 'index.html');
+    await ready(page);
+    await page.click('#planStart');
+    await page.waitForFunction(() => /^第 2／4 項：伏地挺身/.test(document.getElementById('activityText').textContent) && document.getElementById('hudReps').textContent === '1', null, { timeout: 60000 });
+    assert.equal(await page.textContent('#restSkip'), '跳過這一項');
+    const box = await page.locator('#restSkip').boundingBox();
+    assert.ok(box.height >= 44 && box.width >= 44 && box.x >= 0 && box.x + box.width <= 320, JSON.stringify(box));
+    assert.deepEqual(await violations(page, '#activity'), []);
+    // 手快連點兩下：只跳過一項
+    await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForFunction(() => localStorage.getItem('workout') === 'plank', null, { timeout: 5000 });
+    await page.waitForTimeout(600);
+    assert.match(await cardText(page), /^第 3／4 項：棒式 20 秒/);
+    await page.waitForFunction(() => window.__said.some(t => /^下一個：棒式 20 秒，撐好就開始/.test(t)), null, { timeout: 5000 });
+    const history = () => page.evaluate(() => JSON.parse(localStorage.getItem('workoutHistory') || '[]').map(h => [h.workout, h.count]));
+    assert.deepEqual(await history(), [['squat', 3], ['pushup', 1]], '做了 1 下照樣存');
+    // 叫教練：不在休息時說「不用休息」不能跳掉正在做的
+    await page.evaluate(() => window.__hear('教練我不用休息'));
+    await page.waitForFunction(() => window.__said.includes('現在沒有在休息'), null, { timeout: 8000 });
+    assert.match(await cardText(page), /^第 3／4 項：棒式/);
+    await page.evaluate(() => window.__hear('教練跳過這一項'));
+    await page.waitForFunction(() => localStorage.getItem('workout') === 'lunge', null, { timeout: 5000 });
+    // 最後一項也可以跳過：課表完成，按鈕不見了
+    await page.waitForFunction(() => !document.getElementById('restSkip').hidden, null, { timeout: 5000 });
+    await page.click('#restSkip');
+    await page.waitForFunction(() => /^課表完成/.test(document.getElementById('activityText').textContent), null, { timeout: 5000 });
+    await page.waitForTimeout(1700);
+    assert.equal(await page.isHidden('#restSkip'), true);
     assert.deepEqual(page.errors, []);
     await context.close();
 });
