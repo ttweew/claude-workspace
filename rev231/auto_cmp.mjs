@@ -1,0 +1,5 @@
+import { readFileSync } from 'node:fs';
+const load = v => [0, 1, 2, 3].flatMap(p => JSON.parse(readFileSync('auto_do_' + v + '_' + p + '.json', 'utf8')));
+const A = load('day'), B = load('miss'), at = new Map(A.map(x => [x.src + x.name, x])), by = {};
+for (const b of B) { const a = at.get(b.src + b.name), k = b.src + ' ' + b.ex, r = by[k] ||= { n: 0, a: 0, b: 0, same: 0, diff: [], shy: 0, wa: 0, wb: 0 }; r.n++; r.a += !!a.started; r.b += !!b.started; r.same += JSON.stringify(a.started) === JSON.stringify(b.started); if (JSON.stringify(a.started) !== JSON.stringify(b.started)) r.diff.push(b.name + ' ' + JSON.stringify(a.started) + '→' + JSON.stringify(b.started) + ' 數到' + b.reps + ' 太淺' + b.misses); r.wa = Math.max(r.wa, a.pending); r.wb = Math.max(r.wb, b.pending); if (b.reps === 0 && b.misses >= 2) r.shy++; }
+for (const [k, r] of Object.entries(by)) console.log(k, '共', r.n, '自己開始', r.a, '→', r.b, '｜一直寫「做完這一下就開始數」最久', r.wa, '→', r.wb, '秒｜一下都沒算、太淺 2 下以上的', r.shy, r.diff.length ? '\n   ' + r.diff.slice(0, 40).join('\n   ') : '');

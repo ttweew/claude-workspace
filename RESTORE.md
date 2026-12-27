@@ -437,6 +437,7 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - `base_exp/slide.cjs <簡報的 project 資料夾> <輸出> <投影片名稱…>`：把投影片畫成圖，順便看有沒有超出版面。
   - `qr/survey.cjs`：做問卷頁的 QR code 再讀回來確認；`qr/shot.cjs <專案> <頁面> <輸出.png> <寬> <高> [full]`：網頁截圖。
 - 12/27 iPhone 的瀏覽器核心算出來一樣嗎、骨架亂掉時重新找人（#230，`docs/angle-accuracy.md`）、每天自動檢查正式網站的試跑（#229）：`live_exp/` 放回 `$S/live_exp`（只有程式和清單；真人的影片、畫面、骨架不放）。
+- 12/27 錄影日的數字、「太淺，沒有算」（#231、#232）：`rev231/` 放回 `$S/rev231`。`missed*.mjs` 拿真人的錄製檔看會不會亂說、`auto_shy.mjs` 看 AI 全自動、`panel_sim.mjs` 模擬三位專家、`shots*.mjs` 拍手機大小的畫面。只有程式，真人的資料不放。
   - 先把影片切成照片：`ffmpeg -i <影片> -vf fps=15,scale=480:-2 -q:v 3 frames/<名字>/%05d.jpg`（Mendeley）；原始大小放 `frames_big/`、MM-Fit 休息的片段放 `frames_rest/`。MediaPipe 放 `$S/mp`。
   - `eng.mjs`：同一批照片給 Chromium、WebKit 各算一次（`eng_run.sh`）；`engcmp.mjs <專案> <A> <B>`：每一格差幾度、每一下判斷一不一樣。
   - `refind.mjs <清單> <輸出> <第幾份> <共幾份> [off]`：跑網站真正的規則（把專案的 `js/ai/refind.js` 複製成 `live_exp/refind_core.mjs`），`off` 是不重找。`wkrun.sh`（WebKit）、`chbig.sh`、`chrun.sh`（Chromium）是一次跑完的指令。
