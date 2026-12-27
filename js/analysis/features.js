@@ -48,28 +48,43 @@ export class FeatureMeter {
 
     clear() {
         this.samples = this.rules.map(() => []);
-        this.counted = [];
     }
 
     // m：form.js 的 measure 結果（FormChecker.update 回傳的 m；沒有人時是 null）
-    // counted：棒式這一格是不是一直線、正在計時（計次的動作每一格都是 true）
-    add(m, timeMs, counted = true) {
-        this.counted.push(!!counted);
+    add(m, timeMs) {
         this.rules.forEach((rule, i) => {
             const v = m && rule.why && rule.active(m) ? rule.why.value(m) : null;
             this.samples[i].push({ t: timeMs, v: typeof v === 'number' && Number.isFinite(v) ? v : null });
         });
     }
 
+    // 一條規則在這幾段裡「持續 holdMs 的最大值」（還沒四捨五入）；量不到是 null
+    // parts：棒式只看撐著的那幾段（hold-parts.js：趴下準備、做完起身不算）；計次的動作整下都看，持續 0.4 秒
+    held(i, parts) {
+        return parts.reduce((best, p) => {
+            const v = heldMax(this.samples[i].slice(p.from, p.to + 1), p.holdMs);
+            return v === null || (best !== null && best >= v) ? best : v;
+        }, null);
+    }
+
+    // 棒式：這幾段裡做錯的規則，和最嚴重的數字：[{ rule, peak }]（和 take 的數字同一個量法，超過門檻就是做錯）
+    wrong(parts) {
+        const out = [];
+        this.rules.forEach((rule, i) => {
+            const v = this.held(i, parts);
+            if (v === null || !(v > rule.why.limit)) return;
+            let peak = v;
+            for (const p of parts) for (const s of this.samples[i].slice(p.from, p.to + 1)) if (s.v !== null && s.v > peak) peak = s.v;
+            out.push({ rule, peak });
+        });
+        return out;
+    }
+
     // 這一下的特徵：{ features: { 規則代號: 持續 0.4 秒的最大值（四捨五入到小數第 1 位）或 null } }
-    // 棒式只看第一次到最後一次一直線之間，整次都沒一直線就全部看：和規則記錯誤的方式一樣（tracker.js 的 collectHold：
-    // 趴下準備、做完起身那幾秒屁股翹起來不算；10/20 實測受測者 B 故意屁股太高、一直沒一直線的那組才全部算）
-    take() {
-        let from = this.counted.indexOf(true), to = this.counted.lastIndexOf(true);
-        if (from < 0) [from, to] = [0, this.counted.length - 1];
+    take(parts = [{ from: 0, to: Infinity, holdMs: FORM_HOLD.showMs }]) {
         const features = {};
         this.rules.forEach((rule, i) => {
-            const v = heldMax(this.samples[i].slice(from, to + 1));
+            const v = this.held(i, parts);
             features[rule.id] = v === null ? null : round1(v);
         });
         this.clear();

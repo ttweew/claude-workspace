@@ -8,6 +8,7 @@ import { demoLandmarks, squatPose } from './helpers.mjs';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
 import { WORKOUTS, PLANK, formatSeconds } from '../js/analysis/workouts.js';
 import { FRONT_INFO, KNEE_INFO } from '../js/analysis/front-count.js';
+import { SAG, PIKE, bendDegrees } from '../js/analysis/form.js';
 import { WorkoutTracker } from '../js/analysis/tracker.js';
 
 const W = 640, H = 480;
@@ -297,6 +298,41 @@ test('棒式：趴好就算開始這一次、一直線才計時；整次都沒�
     assert.equal(holds.length, 1);
     assert.ok(Math.abs(holds[0].seconds - 10) < 0.6, '撐 ' + holds[0].seconds);
     assert.deepEqual(holds[0].errors, []);
+});
+
+// 12/28 用 7 個模擬的人排練錄影日的「故意做錯」：從地上撐起來一定會「經過」一直線，之後一直翹著、塌著，
+//   以前只看第一次到最後一次一直線之間，就只看了那 0.1 秒，後面 10 秒全部沒看：錯得越誇張越抓不到
+test('棒式：一直線只是經過，之後（或之前）一直翹著、塌著的，那一段才是這一次的樣子；準備、起身照樣不算', () => {
+    const flat = demoLandmarks('plank', 0);
+    const shift = dy => flat.map((p, i) => (i === P.LEFT_HIP || i === P.RIGHT_HIP ? { ...p, y: p.y + dy } : p));
+    const piked = shift(-0.12), sagged = shift(0.12);
+    const up = flat.map(p => ({ ...p, x: 0.5 + (p.y - 0.5) * 0.75, y: 0.5 - (p.x - 0.5) * 1.333 }));
+    // stop：最後不起身，直接按停止（tracker.interrupt）
+    const session = (steps, stop = false) => {
+        const pipeline = new PosePipeline(), tracker = new WorkoutTracker('plank');
+        let t = 0;
+        for (const [lm, sec] of steps) for (let i = 0; i < sec * 30; i++) tracker.update(pipeline.process(lm, t += 33, W, H), t);
+        if (stop) tracker.interrupt();
+        assert.equal(tracker.items.length, 1, JSON.stringify(steps.map(s => s[1])));
+        const [item] = tracker.items;
+        // 規則說有這種錯，AI 看的數字也要超過門檻；沒有這種錯就不能超過（同一段、同一把尺）
+        assert.equal(item.errors.includes('pike'), item.features.pike > bendDegrees(PIKE), '屁股太高：' + JSON.stringify([item.errors, item.features]));
+        assert.equal(item.errors.includes('sag'), item.features.sag > bendDegrees(SAG), '塌腰：' + JSON.stringify([item.errors, item.features]));
+        for (const id of item.errors) assert.ok(item.peaks[id] > 0, id + JSON.stringify(item.peaks));
+        return item.errors;
+    };
+    for (const stop of [true, false]) {
+        const end = stop ? [] : [[up, 4]];
+        assert.deepEqual(session([[up, 1], [flat, 0.2], [piked, 10], ...end], stop), ['pike'], '撐起來經過一直線，之後屁股翹著 10 秒');
+        assert.deepEqual(session([[up, 1], [piked, 0.5], [flat, 0.2], [sagged, 10], ...end], stop), ['sag'], '撐起來時屁股先翹、經過一直線，之後塌腰 10 秒：只有塌腰');
+        assert.deepEqual(session([[flat, 3], [piked, 8], ...end], stop), ['pike'], '一直線 3 秒，之後翹了 8 秒');
+    }
+    assert.deepEqual(session([[piked, 10], [flat, 0.2], [up, 4]]), ['pike'], '翹著 10 秒，放下來時經過一直線');
+    assert.deepEqual(session([[piked, 1], [flat, 0.2], [sagged, 10], [flat, 0.2], [piked, 1.5], [up, 4]]), ['sag'], '前後都經過一直線：起身的翹高不算');
+    // 做對的：準備、起身照樣不算
+    assert.deepEqual(session([[piked, 2.4], [flat, 3.2], [piked, 2.4], [up, 4]]), [], '只撐 3 秒、準備和起身各 2.4 秒');
+    assert.deepEqual(session([[piked, 6], [flat, 10], [piked, 2], [up, 4]]), [], '準備了 6 秒才撐好');
+    assert.deepEqual(session([[flat, 10], [piked, 5], [up, 4]]), [], '撐完 10 秒，趴著休息時屁股翹著 5 秒');
 });
 
 test('棒式面對手機：人還站著時說怎麼開始，趴著才說「請側身」；看不出來時，這次已經撐過了就當作站起來了', () => {

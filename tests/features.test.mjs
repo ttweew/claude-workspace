@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { heldMax, FeatureMeter, featureColumns } from '../js/analysis/features.js';
+import { holdParts } from '../js/analysis/hold-parts.js';
 import { sideRules, FORM_HOLD, bendDegrees } from '../js/analysis/form.js';
 import { analyzeOne } from '../js/data/report-core.js';
 import { syntheticSubject } from './synthetic-sets.mjs';
@@ -31,7 +32,7 @@ test('持續 0.4 秒的最大值：要連續 0.4 秒以上都這麼大才算（�
     assert.equal(heldMax(series([-3, -2, -1, -2, -3])), -3);
 });
 
-test('每一下量的數字：沒有規則的動作、看不到人時是 null；棒式只看第一次到最後一次一直線之間', () => {
+test('每一下量的數字：沒有規則的動作、看不到人時是 null；棒式只看撐著的那幾段（和規則一樣）', () => {
     assert.deepEqual(new FeatureMeter('free').take(), { features: {} });
     assert.deepEqual(new FeatureMeter('constructor').take(), { features: {} });
     const squat = new FeatureMeter('squat');
@@ -44,14 +45,20 @@ test('每一下量的數字：沒有規則的動作、看不到人時是 null；
     // 棒式（m 只放規則用到的）：趴下準備 0.5 秒屁股翹、一直線 1 秒、起身 0.5 秒屁股翹（10/20 實測做對的組就是這樣）
     const plank = new FeatureMeter('plank');
     const m = sag => ({ lying: true, sag });
-    for (let t = 0; t < 500; t += 50) plank.add(m(-0.2), t, false);
-    for (let t = 500; t <= 1500; t += 50) plank.add(m(0.01), t, true);
-    for (let t = 1550; t < 2100; t += 50) plank.add(m(-0.2), t, false);
+    const feed = (steps, frames = []) => {
+        for (const [sag, ms] of steps) for (let i = 0; i * 50 < ms; i++) {
+            const t = frames.length * 50;
+            plank.add(m(sag), t);
+            frames.push({ t, up: true, straight: Math.abs(sag) < 0.05 });
+        }
+        return holdParts(frames);
+    };
     const round1 = v => Math.round(v * 10) / 10;
-    assert.deepEqual(plank.take(), { features: { sag: round1(bendDegrees(0.01)), pike: round1(bendDegrees(-0.01)) } });
+    assert.deepEqual(plank.take(feed([[-0.2, 500], [0.01, 1050], [-0.2, 550]])), { features: { sag: round1(bendDegrees(0.01)), pike: round1(bendDegrees(-0.01)) } });
     // 整次都沒一直線（10/20 受測者 B 故意屁股太高）：全部都看
-    for (let t = 0; t <= 1000; t += 50) plank.add(m(-0.2), t, false);
-    assert.equal(plank.take().features.pike, round1(bendDegrees(0.2)));
+    assert.equal(plank.take(feed([[-0.2, 3050]])).features.pike, round1(bendDegrees(0.2)));
+    // 撐起來經過一直線 0.1 秒，之後屁股一直翹著（12/28）：看的是翹著的那一段，不是經過的那 0.1 秒
+    assert.equal(plank.take(feed([[0.01, 100], [-0.2, 5000]])).features.pike, round1(bendDegrees(0.2)));
     // 算完就清掉，下一次重新量
     assert.deepEqual(plank.take(), { features: { sag: null, pike: null } });
 });
