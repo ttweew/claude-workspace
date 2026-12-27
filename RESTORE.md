@@ -437,7 +437,6 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - `base_exp/slide.cjs <簡報的 project 資料夾> <輸出> <投影片名稱…>`：把投影片畫成圖，順便看有沒有超出版面。
   - `qr/survey.cjs`：做問卷頁的 QR code 再讀回來確認；`qr/shot.cjs <專案> <頁面> <輸出.png> <寬> <高> [full]`：網頁截圖。
 - 12/27 iPhone 的瀏覽器核心算出來一樣嗎、骨架亂掉時重新找人（#230，`docs/angle-accuracy.md`）、每天自動檢查正式網站的試跑（#229）：`live_exp/` 放回 `$S/live_exp`（只有程式和清單；真人的影片、畫面、骨架不放）。
-- 12/27 錄影日的數字、「太淺，沒有算」（#231、#232）：`rev231/` 放回 `$S/rev231`。`missed*.mjs` 拿真人的錄製檔看會不會亂說、`auto_shy.mjs` 看 AI 全自動、`panel_sim.mjs` 模擬三位專家、`shots*.mjs` 拍手機大小的畫面。只有程式，真人的資料不放。
   - 先把影片切成照片：`ffmpeg -i <影片> -vf fps=15,scale=480:-2 -q:v 3 frames/<名字>/%05d.jpg`（Mendeley）；原始大小放 `frames_big/`、MM-Fit 休息的片段放 `frames_rest/`。MediaPipe 放 `$S/mp`。
   - `eng.mjs`：同一批照片給 Chromium、WebKit 各算一次（`eng_run.sh`）；`engcmp.mjs <專案> <A> <B>`：每一格差幾度、每一下判斷一不一樣。
   - `refind.mjs <清單> <輸出> <第幾份> <共幾份> [off]`：跑網站真正的規則（把專案的 `js/ai/refind.js` 複製成 `live_exp/refind_core.mjs`），`off` 是不重找。`wkrun.sh`（WebKit）、`chbig.sh`、`chrun.sh`（Chromium）是一次跑完的指令。
@@ -446,3 +445,5 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - 改計次：`jeval.mjs <專案> <骨架資料夾> <名字裡有> <專案…>`（幾個版本各和 YOLO 對到幾下，只列有差的）、`fdbg.mjs <專案> <檔案> <從> <到>`（面對手機的計次每 0.25 秒在想什麼）、`reps.mjs`（每一下在第幾秒）、`rcpar.sh <專案> <輸出>`（五份公開資料重算，四份同時跑，約 1 分鐘）。
   - 每天的正式網站檢查：`dry.mjs`、`wk.mjs`、`wk2.mjs`、`pages.mjs`：不連外面，用本機的檔案試一次。
   - 臉打馬賽克會不會比較容易亂掉（`PREREG_face.md`，跑之前寫好；答案是不會）：`facebox.py` 算每一格臉在哪裡、`mosaic.mjs` 打上馬賽克再給 AI 看、`facecmp.mjs` 比兩次、`facerun.sh` 一次跑完（約 5 分鐘）。`trig24.mjs`：REHAB24-6 會觸發幾次。
+- 12/27 錄影日的數字、「太淺，沒有算」（#231、#232）：`rev231/` 放回 `$S/rev231`。`missed*.mjs` 拿真人的錄製檔看會不會亂說、`auto_shy.mjs` 看 AI 全自動、`panel_sim.mjs` 模擬三位專家、`shots*.mjs` 拍手機大小的畫面。只有程式，真人的資料不放。
+- 12/27 側面深蹲沒有完全站直就再蹲（#233，`docs/mendeley.md`）：`top_exp/` 放回 `$S/top_exp`（只有程式）。`cmp.mjs <舊專案> <新專案> <骨架資料夾> <名字裡有> <動作>`：兩個版本各數到幾下，只列有差的；`curve.mjs <專案> <檔案>`：膝蓋、屁股的曲線和每一下畫成文字；`gapdist.mjs`、`valley.mjs`：起來多久又往下（分得出骨架跳一下和真的又蹲）；`variants.sh`：三種寫法各跑一次五份資料。
