@@ -8,9 +8,7 @@ while [ $# -ge 3 ]; do
   echo "== $n 開始 $(TZ=Asia/Taipei date +%H:%M)"
   if [ $how = full ]; then bash $S/results_run/fulltest.sh $c $n
   else git -C /home/user/claude-workspace checkout -q --detach $c && cd $S && bash reg3.sh > reg_$n.txt 2>&1; echo "回歸跑完（$?）"; fi
-  P='ALL PASS|ALLOK|ALL OK|SOME|^FAIL|通過 \|'
-  diff <(grep -a -E "$P" $S/reg_r22.txt) <(grep -a -E "$P" $S/reg_$n.txt) >/dev/null && echo "$n 摘要行相同" || echo "$n 摘要行不同"
-  diff <(grep -a "^===" $S/reg_r22.txt) <(grep -a "^===" $S/reg_$n.txt) >/dev/null && echo "$n 段落相同" || echo "$n 段落不同"
-  echo "$n PASS $(grep -a -c '^PASS' $S/reg_$n.txt) FAIL $(grep -a -c '^FAIL' $S/reg_$n.txt) md5 $(awk '/^5,6c5,6/,/擋鬼點評估差異如上/' $S/reg_$n.txt | md5sum | cut -c1-32) $(TZ=Asia/Taipei date +%H:%M)"
+  # 12/28 起改用 reg_cmp.py：每一段的行數、錯誤訊息也比。以前只比摘要行、段落、PASS 數、md5，labels_test 每次都逾時，跑到第 48 次才看到
+  echo "$n $(python3 -I $S/reg_cmp.py $S/reg_r22.txt $S/reg_$n.txt) $(TZ=Asia/Taipei date +%H:%M)"
 done
 echo "全部跑完"

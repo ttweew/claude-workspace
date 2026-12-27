@@ -55,6 +55,11 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
 
 ## 主要的測試
 
+- **12/28 起**：跑 `bash reg3.sh > reg_<名字>.txt`，再用 `python3 -I reg_cmp.py reg_r22.txt reg_<名字>.txt` 比，印「和基準一樣」才算過（`proof_exp/chain.sh` 會自己跑、自己比）。它比下面三項，再加上每一段的行數、有沒有錯誤訊息：`labels_test` 從 12/22 起每次都逾時，只比下面三項看不出來，跑到第 48 次才看到。
+  - `labels_test.py`：手機那一次的人放大到站在 2～3 公尺的樣子（以前太小，網站會說「離太遠了」），等不到就印 FAIL。`r3/core_same.mjs`：和 10 月的舊版比角度、平滑、拍攝方向；計次那一欄 11 月起故意加了欄位，不比。
+  - `mut_labels.sh`：把網站故意改壞四種，看 `tests/browser/labels.test.mjs` 抓不抓得到。
+- `cross/check3.py`、`cross/abstract.py`（12/28）：報告、問答、簡報的每一個數字在專案文件裡找不找得到；英文摘要和中文摘要的數字是不是同一批。
+- `hold_exp/acts.mjs`（12/28）：20 種「故意做錯」的演法，深蹲、弓箭步、伏地挺身抓不抓得到。
 - `reg2.sh`：完整回歸測試，約 50 分鐘。結果和 `reg_r22.txt` 比對：
   - 摘要行要一樣：用 `grep -a -E "ALL PASS|ALLOK|ALL OK|SOME|^FAIL|通過 \|"` 取出比較。
   - 要有 39 個 PASS。

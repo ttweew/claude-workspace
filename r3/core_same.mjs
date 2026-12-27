@@ -16,7 +16,8 @@ let all = true;
 for (const [name, text] of Object.entries(files)) {
   const a = await O.analyzeRecording(O.parseRecording(text), 640, 480, { lab: true });
   const b = await N.analyzeRecording(N.parseRecording(text), 640, 480, { lab: true });
-  let same = JSON.stringify(a.reps) === JSON.stringify(b.reps);
+  // 計次（reps）不比：11 月起故意加了相似度、分數、大腿角度等欄位，標準也照論文改過，和 10 月的一定不同（專案的 npm test 在看）
+  let same = true;
   for (const k of ['t', 'present', 'angles', 'signed', 'rawAngles', 'view', 'ratio', 'facing', 'smooth', 'smoothVis', 'rawPresent', 'raw', 'rawVis']) {
     const x = a[k], y = b[k];
     for (let i = 0; i < x.length; i++) if (!(x[i] === y[i] || (Number.isNaN(x[i]) && Number.isNaN(y[i])))) { same = false; console.log(name, k, i, x[i], y[i]); break; }
