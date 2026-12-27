@@ -74,6 +74,7 @@
                 <li><a href="#public">公開資料的真人</a></li>
                 <li><a href="#exam">沒看過的考題</a></li>
                 <li><a href="#fixed">改了什麼</a></li>
+                <li><a href="#compare">和別人的做法比</a></li>
                 <li><a href="#standards">動作標準</a></li>
                 <li><a href="#depth">深蹲蹲多深</a></li>
                 <li><a href="#count">組員實測</a></li>
@@ -308,7 +309,7 @@
                     <li class="ba">
                         <h3>休息時踢腿，不再多算<small>MM-Fit 休息 29 分鐘，多算的</small></h3>
                         <p class="ba-row was"><span class="ba-when">以前</span><span class="bar" aria-hidden="true"><span style="--v:100"></span></span><span class="ratio">14 下</span></p>
-                        <p class="ba-row"><span class="ba-when">現在</span><span class="bar" aria-hidden="true"><span style="--v:35.7"></span></span><span class="ratio">5 下</span></p>
+                        <p class="ba-row"><span class="ba-when">現在</span><span class="bar" aria-hidden="true"><span style="--v:28.6"></span></span><span class="ratio">4 下</span></p>
                         <p class="ba-why">踢腿時屁股不會往下，就不算。剩下的是蹲下去撿東西、坐著往前彎。</p>
                     </li>
                     <li class="ba">
@@ -360,7 +361,7 @@
                     <table class="result-table ai-table">
                         <thead><tr><th scope="col">猜對的比例</th><th scope="col">只看過火柴人</th><th scope="col">加上真人</th><th scope="col">規則</th></tr></thead>
                         <tbody>
-                            <tr><th scope="row">深蹲</th><td>69%</td><td><strong>76%</strong></td><td>76%</td></tr>
+                            <tr><th scope="row">深蹲</th><td>69%</td><td><strong>75%</strong></td><td>76%</td></tr>
                             <tr><th scope="row">伏地挺身</th><td>92%</td><td><strong>96%</strong></td><td>92%</td></tr>
                             <tr><th scope="row">弓箭步</th><td>92%</td><td><strong>96%</strong></td><td>89%</td></tr>
                         </tbody>
@@ -371,6 +372,58 @@
                     <li>做錯的例子是拿真人做對的動作改出來的（例如把上半身多轉 35°），不是真的有人做錯。真的做錯的例子，還要組員錄。</li>
                     <li><strong>多找幾個人，比同一個人多做幾下有用：</strong>用 EC3D 試，訓練時看過 1 位猜對 82%、2 位 84%、3 位 87%；同一群人每種做超過 4 下，就不再變準。</li>
                 </ul>
+            </section>
+
+            <!-- 和別人的做法比（12/27）：tools/baseline.mjs、ablation.mjs、totals.mjs 算的，docs/baseline.md 有全部的數字；tests/results.test.mjs 核對 -->
+            <section id="compare" aria-labelledby="compareTitle">
+                <h2 id="compareTitle">和別人的做法比（12/27）</h2>
+                <p class="prose">數得準，是我們的規則有用，還是 AI 找關節點本來就準？同一批影片、同一批骨架，只換掉計次的規則，就看得出來。</p>
+                <p class="prose">別人的規則取自 Pūioio（2023，也是用手機、同一種骨架）：膝蓋或手肘彎到 130° 以下、再伸直到 150° 以上，算一下。左邊、右邊、兩邊平均都試，挑對它最有利的。再讓一步，把兩個門檻也用考題的答案調到最好。</p>
+                <div class="table-wrap">
+                    <table class="result-table compare-table">
+                        <thead><tr><th scope="col">考什麼</th><th scope="col">別人的規則</th><th scope="col">門檻調到最好</th><th scope="col">我們</th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row">伏地挺身<small>MM-Fit 65 組，整組全對</small></th><td>30</td><td>47</td><td><strong>64</strong></td></tr>
+                            <tr><th scope="row">深蹲<small>MM-Fit 64 組，整組全對</small></th><td>55</td><td>59</td><td><strong>64</strong></td></tr>
+                            <tr><th scope="row">深蹲，側面<small>REHAB24-6 的 98 下，剛好數到</small></th><td>97</td><td>95</td><td><strong>98</strong></td></tr>
+                            <tr><th scope="row">深蹲，斜 45°<small>REHAB24-6 的 194 下，剛好數到</small></th><td>179</td><td><strong>194</strong></td><td>189</td></tr>
+                            <tr><th scope="row">深蹲，面對手機<small>REHAB24-6 的 98 下，剛好數到</small></th><td>47</td><td>70</td><td><strong>98</strong></td></tr>
+                            <tr><th scope="row">選深蹲，人在休息<small>MM-Fit 99 段，亂數幾下（越少越好）</small></th><td>32</td><td>42</td><td><strong>4</strong></td></tr>
+                            <tr><th scope="row">選伏地挺身，人在休息<small>MM-Fit 110 段，亂數幾下（越少越好）</small></th><td>220</td><td>155</td><td><strong>6</strong></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <ul class="prose-list">
+                    <li><strong>側面拍，用誰的規則都行。</strong>差別在面對手機和伏地挺身：膝蓋朝著鏡頭彎，畫面上幾乎看不出來，門檻怎麼調都沒用。我們改看屁股、肩膀往下多少。</li>
+                    <li><strong>休息的時候差最多。</strong>走動、喝水、撿啞鈴，手腳也會彎。我們多檢查手有沒有撐在地上、屁股有沒有跟著往下。</li>
+                    <li><strong>斜 45° 我們輸給它調到最好的：</strong>漏掉 5 下。</li>
+                </ul>
+                <h3>拿掉一步，會差多少</h3>
+                <p class="prose">把網站的一個步驟關掉，同一批真人重算一次：</p>
+                <ul class="prose-list">
+                    <li><strong>面對手機不換方法：</strong>連續做約 10 下，整組全對的從 188 組剩 35 組（共 191 組）。這一步最值得。</li>
+                    <li><strong>做錯不用持續 0.4 秒，一格就算：</strong>做錯的多抓到 17 下（122 → 139 下），可是做對的多冤枉 110 下（86 → 196 下）。我們寧可少說。</li>
+                    <li><strong>固定看左邊，不挑看得清楚的那一側：</strong>做錯的從抓到 122 下剩 84 下。</li>
+                    <li><strong>看不出差別的也有：</strong>骨架平滑、擋鬼點，拿掉以後次數和對錯幾乎一樣，它們是讓畫面不要亂跳。照每個人站直的樣子校正，手機放歪時才有用：手機歪 8°，做對的深蹲被說錯的從 77 下變 58 下（約 240 下）。</li>
+                </ul>
+                <h3>換一批人，會差多少</h3>
+                <p class="prose">同一個人的好幾下很像，所以照「人」重抽 2,000 次，看比例大多落在哪裡（95% 範圍）：</p>
+                <div class="table-wrap">
+                    <table class="result-table compare-table">
+                        <thead><tr><th scope="col">量什麼</th><th scope="col">現在</th><th scope="col">95% 範圍</th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row">側面，剛好數到一下</th><td>99.7%</td><td>99.1～100%</td></tr>
+                            <tr><th scope="row">連續做約 10 下，整組全對</th><td>98.4%</td><td>96.8～100%</td></tr>
+                            <tr><th scope="row">做對的，沒被說做錯</th><td>90.2%</td><td>86.9～93.2%</td></tr>
+                            <tr><th scope="row">做錯的，網站抓得到</th><td>73.1%</td><td>65.7～80.1%</td></tr>
+                            <tr><th scope="row">AI 猜對，深蹲</th><td>75%</td><td>66～83.2%</td></tr>
+                            <tr><th scope="row">AI 猜對，伏地挺身</th><td>96%</td><td>93～99.2%</td></tr>
+                            <tr><th scope="row">AI 猜對，弓箭步</th><td>96%</td><td>91.2～98.6%</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="prose">範圍最寬的是深蹲的 AI 和「做錯的抓得到」，因為人太少：真的標了做錯的只有 18 個人。1 月多錄幾個人，最能縮小。</p>
+                <p class="note"><strong>出處：</strong>Pūioio：Sinclair 等人，2023（<a href="https://arxiv.org/abs/2308.02420" target="_blank" rel="noopener">論文</a>）。它看不清楚時會改看影片的光流，我們只有骨架，沒辦法照做。怎麼比、全部的數字見 GitHub 的 <a href="https://github.com/ttweew/claude-workspace/blob/main/docs/baseline.md" target="_blank" rel="noopener">docs/baseline.md</a>。</p>
             </section>
 
             <section id="standards" aria-labelledby="standardsTitle">

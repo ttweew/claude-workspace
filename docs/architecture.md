@@ -65,6 +65,8 @@ claude-workspace/
 │                       rehab26.mjs 三支 iPhone 同時拍的深蹲：從哪個方向拍，數得到、抓得到錯、角度差幾度（REHAB26-ViewAngles，12/27）、
 │                       npy.mjs 讀 Python 存的 .npy 數字檔（不裝套件，rehab26.mjs 用）、
 │                       fatigue.mjs 疲勞分析準不準：真人連做三組，還不累的會不會亂說、撐不住的說不說得出來（MM-Fit，12/27，見 fatigue.md）、
+│                       totals.mjs 四個大數字、休息時亂數幾下一次算完，加 95% 範圍（span.mjs）、baseline.mjs 換成別人論文的計次規則、
+│                       ablation.mjs 關掉一個步驟會差多少（12/27，見 baseline.md）、
 │                       exam-report.mjs 錄影日的結果 → 書面報告 5.8 節和簡報要填的字（12/26）、
 │                       spoken.mjs 一整組看，網站會不會開口：同一種錯連續兩下才算（12/26，alexgym.mjs、mendeley.mjs 共用）、
 │                       curve.mjs 學習曲線：多找幾個人、同一群人多做幾下，AI 模型各準多少（12/5）、
@@ -413,6 +415,7 @@ npm test
 | `tests/score-card.test.mjs` | 成績單（12/22）：每一下的記號、圓環的格子、目標、三格數字、和以前比、第幾組、時間怎麼寫；被改過的紀錄當作沒有 |
 | `tests/depth-gauge.test.mjs` | 深度計（12/22）：圈和字跟著角度走、到位才變綠、棒式照目標、正面看屁股的高度；計次的結果和沒有深度計時一樣 |
 | `tests/placing.test.mjs` | 教人擺手機（12/22）：本來就站好的不出現、一步一步的順序、6 秒照他的、趴著的動作、手機斜了；手機的角度直拿橫拿都對；感測器要不要先問 |
+| `tests/baseline.test.mjs` | 和別人的做法比（12/27）：別人的規則照論文寫的算、挑對它最有利的寫法、95% 範圍照人重抽、關掉步驟要換的那一行網站的程式裡剛好有一次（改寫了要一起改）、手機歪 8° 的骨架只有轉、沒有變形 |
 | `tests/results.test.mjs` | 研究成果頁（12/22）：長條、百分比和旁邊的幾分之幾一樣、最上面的合計是下面每一列加起來的、每個數字在 `docs/public-data.md` 都找得到、深度的圖沒有超出刻度、「動作標準」寫的門檻和程式一樣而且每個都有出處（[standards.md](standards.md)）、目錄沒有漏、外面的連結和授權；公開資料的報告照網站現在的模型寫 AI 用什麼訓練；慢的手機那一列、期末報告素材的數字和出處一樣（12/23）；沒看過的考題寫的是第一次考的成績，不是改了以後的（12/27） |
 | `tests/squat-depth.test.mjs` | 深蹲蹲多深的試算（12/22，`tools/squat-depth.mjs`）：四分之一、中位數、四分之三和 ALEX-GYM-1 的報告同一種算法，門檻「以下」含剛好等於，讀不到資料不當掉 |
 | `tests/empty-set.test.mjs` | 一下都沒數到（12/22）：照順序找第一個卡住的地方、寫的門檻和計次的一樣、太短不說、切到別的 App 的時間不算；AI 全自動一直沒有認出來也說；一直站太遠的不能叫他往後退（12/27） |
@@ -546,7 +549,7 @@ BROWSER=webkit npm run test:browser
 | 換 YOLO 的模型檔（例如自己訓練的） | `tools/export-yolo.py` 轉檔，放進 `models/yolo/`；`js/config.js` 的 `YOLO_FILES`（檔名、大小）、`sw.js` 的 `AI_SHA256`、`models/yolo/README.md` 的表 |
 | 自己訓練有腳跟、腳尖的 YOLO | 照 [yolo-training.md](yolo-training.md)：`tools/yolo-dataset.py`（影片＋MediaPipe 的錄製檔 → 訓練資料）、`tools/yolo-train.py`（訓練、轉檔）；放進網站時 `js/ai/models.js` 那一筆寫 `feet: true`、`kpts: 21`，首頁選單是 `js/ai/model-choice.js` 的 `MODEL_CHOICES`、`js/pages/main.js` 的 `MODEL_TEXT`、`MODEL_GROUPS` |
 | 換成另一個模型時門檻要改多少 | 模型對照頁下載兩份錄製檔，`node tools/calibrate-models.mjs A.json B.json`（[yolo-training.md](yolo-training.md) 第 5 步）；門檻在 `js/analysis/` 的設定 |
-| 五份公開資料全部重算（改了計次、判斷錯誤的規則以後） | 照 [public-data.md](public-data.md)「怎麼重算」，約 1 分半；REHAB 兩份也重算（[rehab24.md](rehab24.md)，不能再當沒看過的考題，只看有沒有變差）；總表和研究成果頁一起改，`tests/results.test.mjs` 會核對兩邊一樣 |
+| 五份公開資料全部重算（改了計次、判斷錯誤的規則以後） | 照 [public-data.md](public-data.md)「怎麼重算」，約 1 分半；先跑 `tools/totals.mjs` 看哪個合計變了；REHAB 兩份也重算（[rehab24.md](rehab24.md)，不能再當沒看過的考題，只看有沒有變差）；總表和研究成果頁一起改，`tests/results.test.mjs` 會核對兩邊一樣 |
 | 用公開資料集（EC3D）算網站在真人身上準不準 | 照 [ec3d.md](ec3d.md)：`tools/ec3d-export.py`（作者的 pickle → JSON）、`node tools/ec3d.mjs datasets/ec3d/ec3d.json`（報告）；標籤怎麼對到網站的說法在 `tools/ec3d-convert.mjs` 的 `LABELS` |
 | 改膝蓋內夾的門檻，或重考一次 | `js/analysis/form.js` 的 `CAVE`、`js/analysis/front-count.js` 的 `FACING`；`node tools/knees.mjs datasets`（四份資料約 25 秒，[knees.md](knees.md)），總表和研究成果頁一起改 |
 | 1/1～1/8 錄完，把結果填進書面報告、簡報 | 大家的 zip、評分檔，和 LINE 收到的問卷結果（整段貼成一個 .txt）放同一個資料夾（不要放進 repo），`node tools/exam-report.mjs <資料夾> --out 結果.md`：印出報告 5.8 節每一張表、素材的表 5～7、簡報那一頁要填的字，照著貼就好 |

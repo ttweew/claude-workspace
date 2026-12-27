@@ -68,6 +68,37 @@ test('README 的四個大數字和研究成果頁一樣', () => {
     assert.deepEqual([...rows].sort(), [...stats].sort());
 });
 
+// 和別人的做法比（12/27）：工具印的數字貼在 docs/baseline.md，頁面上的表、文字都要和那裡一樣
+test('和別人的做法比：兩張表、文字裡的數字和 docs/baseline.md 一樣', () => {
+    const base = read('docs/baseline.md'), part = section('compare');
+    const cells = start => { const line = base.split('\n').find(l => l.startsWith('| ' + start)); assert.ok(line, start); return line.split('|').slice(2, -1).map(c => c.replace(/\*/g, '').trim()); };
+    const [races, spans] = [...part.matchAll(/<tbody>([\s\S]*?)<\/tbody>/g)].map(m => [...m[1].matchAll(/<tr><th scope="row">([^<]+)(?:<small>([^<]+)<\/small>)?<\/th>([\s\S]*?)<\/tr>/g)]
+        .map(r => ({ name: r[1], small: r[2], cells: [...r[3].matchAll(/<td>(?:<strong>)?([^<]+)/g)].map(c => c[1]), best: [...r[3].matchAll(/<td>(<strong>)?/g)].map(c => !!c[1]) })));
+    const LINES = { 伏地挺身: '伏地挺身，MM-Fit，', 深蹲: '深蹲，MM-Fit，', '深蹲，側面': '深蹲，REHAB24-6，側面，', '深蹲，斜 45°': '深蹲，REHAB24-6，斜 45°，', '深蹲，面對手機': '深蹲，REHAB24-6，正面，',
+        '選深蹲，人在休息': '選深蹲，在休息（99 段）', '選伏地挺身，人在休息': '選伏地挺身，在休息（110 段）' };
+    assert.deepEqual(races.map(r => r.name).sort(), Object.keys(LINES).sort());
+    for (const r of races) {
+        const want = cells(LINES[r.name]).slice(0, 3);
+        assert.deepEqual(r.cells, want.map(c => c.split('／')[0]), r.name);
+        if (want[0].includes('／')) assert.ok(r.small.includes(' ' + want[0].match(/／(\d+)/)[1] + ' '), r.name + '：幾組、幾下');
+        // 粗體是這一列最好的：輸的那一列不能把自己標成粗體
+        const n = r.cells.map(Number), top = r.small.includes('越少越好') ? Math.min(...n) : Math.max(...n);
+        assert.deepEqual(r.best, n.map(v => v === top), r.name + '：粗體標在最好的那一格');
+    }
+    const SPANS = { '側面，剛好數到一下': '側面，一段一下', '連續做約 10 下，整組全對': '連續做約 10 下，整組全對 | 188', '做對的，沒被說做錯': '做對的，沒被說做錯', '做錯的，網站抓得到': '做錯的，抓得到',
+        'AI 猜對，深蹲': 'AI 猜對，深蹲', 'AI 猜對，伏地挺身': 'AI 猜對，伏地挺身', 'AI 猜對，弓箭步': 'AI 猜對，弓箭步' };
+    assert.deepEqual(spans.map(r => r.name), Object.keys(SPANS));
+    for (const r of spans) { const c = cells(SPANS[r.name]); assert.deepEqual(r.cells, [c[1], c[2].replace('%～', '～')], r.name); }
+    // 文字：拿掉一步
+    const off = name => cells(name), n = c => c.match(/(\d+)／(\d+)/).slice(1).map(Number), now = off('**網站現在的**').slice(0, 3).map(n), said = text(part);
+    assert.ok(said.includes('整組全對的從 ' + now[0][0] + ' 組剩 ' + n(off('面對手機不換方法')[0])[0] + ' 組（共 ' + now[0][1] + ' 組）'));
+    const hold = off('做錯不用持續 0.4 秒'), good = n(hold[1]), bad = n(hold[2]), was = now[1][1] - now[1][0], more = good[1] - good[0];
+    assert.ok(said.includes('做錯的多抓到 ' + (bad[0] - now[2][0]) + ' 下（' + now[2][0] + ' → ' + bad[0] + ' 下），可是做對的多冤枉 ' + (more - was) + ' 下（' + was + ' → ' + more + ' 下）'), said);
+    assert.ok(said.includes('做錯的從抓到 ' + now[2][0] + ' 下剩 ' + n(off('固定看左邊')[2])[0] + ' 下'));
+    const [own, none] = off('手機歪 8°，人看起來更往前倒').map(n);
+    assert.ok(said.includes('做對的深蹲被說錯的從 ' + (none[1] - none[0]) + ' 下變 ' + (own[1] - own[0]) + ' 下（約 ' + own[1] + ' 下）'));
+});
+
 // 沒看過的考題（12/27）：第一次考的成績照登，不能換成改了以後的
 test('沒看過的考題：長條和幾分之幾一樣；每個數字在 docs/rehab24.md 都找得到，表上是第一次考的成績', () => {
     const part = section('exam'), rows = barRows(part), exam = read('docs/rehab24.md'), first = exam.slice(exam.indexOf('## 考試成績'), exam.indexOf('## 考完以後改了什麼'));
