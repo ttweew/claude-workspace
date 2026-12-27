@@ -8,7 +8,7 @@ import { launch, serve, open, closeCard, script, rep, settings, leaning, violati
 import { examSet } from '../exam-sets.mjs';
 import { analyzeOne } from '../../js/data/report-core.js';
 import { setResult, markRedos } from '../../js/data/test-report.js';
-import { trialSummary, trialVerdict } from '../../js/data/trial-report.js';
+import { degrees, trialSummary, trialVerdict } from '../../js/data/trial-report.js';
 import { placeTables, placeLine } from '../../js/data/place-report.js';
 import { tiredSummary, tiredText } from '../../js/data/tired-report.js';
 import { percentText } from '../../js/data/metrics.js';
@@ -73,6 +73,11 @@ test('提示有沒有用：不提示的組什麼都看不到、聽不到；有�
     assert.deepEqual(quiet, [], '不提示的組不報數、不糾正：' + JSON.stringify(quiet));
     assert.equal(await shown(page, 'hudReps'), false, '休息時也不提示');
     assert.deepEqual(await violations(page, '#testBar'), []);
+    // 休息夠了：出聲叫第 2 組，提醒站的方向（不真的等 1 分鐘：只有控制列看到的時鐘往後撥，算次數的不能跳；12/27）
+    await page.evaluate(() => { const real = performance.now.bind(performance); performance.now = () => real() + (new Error().stack.includes('test-bar.js') ? 61000 : 0); });
+    await page.waitForFunction(() => document.getElementById('testClock').textContent === '休息好了，做第 2 組', null, { timeout: 3000 });
+    await page.evaluate(() => { delete performance.now; });
+    await page.waitForFunction(() => window.__said.includes('休息好了，準備第 2 組，站的方向和剛才一樣'), null, { timeout: 5000 });
 
     await begin(page, 'try2');
     await count(page, 3);
@@ -185,9 +190,9 @@ test('手機怎麼擺：12 顆按鈕排成一張表、念得出是哪一種；�
 });
 
 test('實測報表：「提示有沒有用」「手機怎麼擺」兩張卡片和 node 算的一樣，不混進抓到、誤報、四個指標', async () => {
-    // B 的第 1 組有 2 下太淺，網站沒數到（12/27）：是 8／10，不是 8／8
-    const sets = [['A', true, 5, 1, 1, 0], ['B', false, 4, 4, 4, 2]].flatMap(([s, coach, a, b, c, low]) => [
-        examSet(s, 'try1', { wrong: low ? 0 : a, low, minute: 1 }), examSet(s, 'try2', { wrong: b, coach, minute: 2 }), examSet(s, 'try3', { wrong: c, minute: 3 })
+    // B 的第 1 組有 2 下太淺，網站沒數到（12/27）：是 8／10，不是 8／8。A 第 1 組每一下都還差 20° 左右（膝蓋 84°），第 3 組到平行
+    const sets = [['A', true, [5, 1, 1], 0, [84, 58, 58]], ['B', false, [4, 4, 4], 2, [58, 58, 58]]].flatMap(([s, coach, wrong, low, knee]) => [
+        examSet(s, 'try1', { wrong: low ? 0 : wrong[0], low, knee: knee[0], minute: 1 }), examSet(s, 'try2', { wrong: wrong[1], knee: knee[1], coach, minute: 2 }), examSet(s, 'try3', { wrong: wrong[2], knee: knee[2], minute: 3 })
     ]).concat(examSet('A', 'side200', { minute: 4 }), examSet('A', 'side90', { minute: 5 }));
     const rows = markRedos(await Promise.all(sets.map(async s => { const r = await analyzeOne(s.text); return setResult(r.info, r.items, r.kind, r.startedAt, s.name, r.model, r.more); })));
     const { context, page } = await open(browser, FRAMES, { width: 390, height: 844, mobile: true });
@@ -198,7 +203,17 @@ test('實測報表：「提示有沒有用」「手機怎麼擺」兩張卡片�
     assert.equal(await text(page, 'trialVerdict'), verdict.head);
     assert.equal(await text(page, 'trialWhy'), verdict.why);
     assert.deepEqual(await page.$$eval('#trialCharts figcaption', l => l.map(f => f.textContent)), ['第 2 組有提示：1 人', '第 2 組也不提示（對照）：1 人']);
-    assert.deepEqual(await page.$$eval('#trialTable tbody tr', l => l.map(tr => [...tr.children].map(c => c.textContent).join(' '))), ['A 有提示 5／10 9／10 9／10 +40%', 'B 對照 8／10 6／10 6／10 −20%']);
+    assert.match(verdict.head, /^有提示的人多蹲低 [67](\.\d)?°，但是人還太少$/);
+    // 每個人的表：大字是還差幾度，小字是做對幾下；圖上的字、表上的字是同一個數字
+    const [a, b] = s.people, cells = await page.$$eval('#trialTable tbody tr', l => l.map(tr => [...tr.children].map(c => [c.firstChild.textContent, c.querySelector('small')?.textContent || ''])));
+    assert.deepEqual(cells, [
+        [['A', '有提示'], ...a.sets.map((x, i) => ['差 ' + degrees(x.short), ['0／10', '9／10', '9／10'][i]]), ['低 ' + degrees(a.lower), '+90%']],
+        [['B', '對照'], ...b.sets.map((x, i) => ['差 ' + degrees(x.short), ['8／10', '6／10', '6／10'][i]]), ['低 ' + degrees(b.lower), '−20%']]
+    ]);
+    assert.deepEqual(await page.$$eval('#trialCharts svg', l => l.map(g => [...g.querySelectorAll('.trial-value')].map(t => t.textContent))), [a, b].map(p => p.sets.map(x => degrees(x.short))));
+    assert.deepEqual(await page.$$eval('#trialCharts svg', l => l.map(g => [...g.querySelectorAll('.trial-tick')].slice(0, 3).map(t => t.textContent))), [['平行', '10°', '20°'], ['平行', '10°', '20°']], '兩張圖的縱軸一樣');
+    assert.ok(await page.$eval('#trialTable .table-wrap', e => e.scrollWidth <= e.clientWidth), '手機上不用左右滑就看得到「變化」');
+    assert.match(await text(page, 'trialFacts'), /做對的比例（那篇研究用這個，我們當第二把尺）：有提示的人多進步 110 個百分點/);
     assert.match(await text(page, 'trialFacts'), /網站沒數到的當作沒做對（蹲得太淺，或沒站直就再蹲）：受測者 B 第 1 組 2 下/);
     assert.equal(await page.$eval('#placeTables .place-line', e => e.textContent), placeLine(placeTables(rows)[0], percentText));
     assert.deepEqual(await page.$$eval('#placeTables tbody tr:first-child td', l => l.map(c => c.firstChild.textContent)), ['0 下', '—', '5 下', '—']);
@@ -207,7 +222,7 @@ test('實測報表：「提示有沒有用」「手機怎麼擺」兩張卡片�
     assert.equal(await page.isHidden('#aiDataCard'), true);
     assert.equal(await page.isHidden('#reportStats'), true);
     // 每一組的表也看得到這幾組
-    assert.match(await text(page, 'reportTable'), /第 1 組（不提示）.*10 下.*做對 5、再改一點 5（上身前傾 5）/);
+    assert.match(await text(page, 'reportTable'), /第 1 組（不提示）.*10 下.*再改一點 10（上身前傾 5）/);
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('#trialCsvBtn')]);
     assert.match(download.suggestedFilename(), /^test_trial_\d{8}_\d{4}\.csv$/);
     assert.deepEqual(await violations(page), []);

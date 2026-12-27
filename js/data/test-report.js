@@ -15,7 +15,7 @@ import { examOrder } from './exams.js';
 // startedAt：開始錄的時間（毫秒，同一組重錄時用最後一次）；name：檔名
 // model：錄的時候用哪個 AI 模型（js/ai/models.js 的代號，例如 'lite'、'yolo-n'；檔案的 meta.model 經過 keyOfFile）；
 //   不認得的（很舊的錄製檔沒寫、被改過）當作 MediaPipe（重播分析也這樣算，11/21 以前只有 MediaPipe）
-// more：有的組才有的 { marks（每一下做對沒有）, score（AI 評分的平均）, seen（幾成的時間看得到腿）, shy（太淺、沒有算的，在第幾秒；reps.js 的 tried） }：提示有沒有用（12/24）；{ fatigue（tired-report.js 的 tiredOf） }：做到累、做對（12/27）
+// more：有的組才有的 { marks（每一下做對沒有）, score（AI 評分的平均）, seen（幾成的時間看得到腿）, shy（太淺、沒有算的，在第幾秒；reps.js 的 tried）, short（大腿平均還差幾度才平行，trial-report.js 的 shortOf）, facing（面向畫面哪一邊） }：提示有沒有用（12/24）；{ fatigue（tired-report.js 的 tiredOf） }：做到累、做對（12/27）
 export function setResult(info, items, kind, startedAt = 0, name = '', model = '', more = {}) {
     const errorsOf = item => (Array.isArray(item.errors) ? item.errors : []);
     const counts = {};
@@ -34,7 +34,7 @@ export function setResult(info, items, kind, startedAt = 0, name = '', model = '
     if (info.exam) {
         const { exam, trial, coach, angle, cm } = info;
         return Object.assign(row, exam === 'trial' ? {
-            exam, trial, coach, marks: more.marks || '', score: more.score ?? null, seen: more.seen ?? null,
+            exam, trial, coach, marks: more.marks || '', score: more.score ?? null, seen: more.seen ?? null, short: more.short ?? null, facing: more.facing || 0,
             // 每一下做完的時間、對還是錯：和專家看影片按的對起來（expert-report.js）
             //   沒算的（太淺）也在裡面，mark 是 null（12/27）：專家每一下都會按，少了這幾個，後面的會對錯
             reps: [...items.map((it, i) => ({ end: it.end, mark: (more.marks || '')[i] || 'f' })), ...(more.shy || []).map(end => ({ end, mark: null }))].sort((a, b) => a.end - b.end)

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { analyzeOne } from '../js/data/report-core.js';
 import { markRedos, ruleTables, setResult, summarizeReport, FAMILY_NAME } from '../js/data/test-report.js';
-import { missedText, trialSummary, trialVerdict } from '../js/data/trial-report.js';
+import { degrees, missedText, shareText, trialSummary, trialVerdict, turnedText, TRIAL } from '../js/data/trial-report.js';
 import { expertReport } from '../js/data/expert-report.js';
 import { placeCell, placeLine, placeTables } from '../js/data/place-report.js';
 import { tiredSummary, tiredText } from '../js/data/tired-report.js';
@@ -74,16 +74,23 @@ const table = (head, lines) => [row(head), row(head.map(() => '---')), ...lines.
 
 const scoreSpan = people => { const s = spanOf(people.map(p => ({ source: '', person: p.code, ok: p.score, all: 100 }))); return [s.lo, s.hi].map(x => Math.round(x * 100)).join('～'); };
 
+// 報告表 5-5 的格式：主要看大腿平均還差幾度，後面兩欄是做對的比例。專家的評分檔沒有度數，那兩格是「—」
+const TRIAL_HEAD = ['', '人數', '大腿平均還差幾度（第 1 組 → 第 3 組）', '低了', '做對的比例（第 1 組 → 第 3 組）', '多了'];
+const plus = x => (x === null ? '—' : (x > 0 ? '+' : '') + percentText(x));
 function trialRows(s) {
-    return s.groups.map(g => [g.coach ? '第 2 組有提示' : '第 2 組也不提示（對照）', String(g.people.length), percentText(g.shares[0]), percentText(g.shares[2]),
-        g.change === null ? '—' : (g.change > 0 ? '+' : '') + percentText(g.change), g.people.length ? g.better + '／' + g.people.length + ' 人' : '—']);
+    return s.groups.map(g => [g.coach ? '第 2 組有提示' : '第 2 組也不提示（對照）', String(g.people.length), g.lower === null ? '—' : degrees(g.shorts[0]) + ' → ' + degrees(g.shorts[2]), g.lower === null ? '—' : degrees(g.lower),
+        g.people.length ? percentText(g.shares[0]) + ' → ' + percentText(g.shares[2]) : '—', plus(g.change)]);
 }
-const TRIAL_HEAD = ['', '人數', '第 1 組', '第 3 組', '多了', '變好的人'];
+// 有提示的人比沒提示的人多多少：靠運氣的機會、換一批人的 95% 範圍（照人重抽）
 function trialLines(s) {
-    const v = trialVerdict(s, percentText), wide = gapSpan(...s.groups.map(g => g.people.map(p => p.change)));
-    return [...table(TRIAL_HEAD, trialRows(s)), '', '- 靠運氣的機會：' + percentText(s.chance) + '（5% 以下才說提示有用）', '- 結論：' + v.head + '。' + v.why,
-        ...(wide ? ['- 有提示的人多進步幾個百分點，95% 範圍：' + wide.map(x => Math.round(x * 100)).join('～') + '（照人重抽；人少，只是大概）'] : []), ...(missedText(s) ? ['- 網站沒數到、當作沒做對的：' + missedText(s)] : []),
-        ...s.left.map(p => '- 沒有算進來：受測者 ' + p.subject + '，' + p.why)];
+    const v = trialVerdict(s, percentText), wide = key => gapSpan(...s.groups.map(g => g.people.map(p => p[key]).filter(x => x !== null))), deg = wide('lower'), share = wide('change');
+    const note = '（照人重抽；人少，只是大概）', main = s.low || s.share;
+    return [...table(TRIAL_HEAD, trialRows(s)), '', '- 結論：' + v.head + '。' + v.why, '- 靠運氣的機會：' + percentText(main ? main.chance : null) + '（5% 以下才說提示有用）',
+        ...(deg ? ['- 有提示的人多蹲低幾度，95% 範圍：' + deg.map(degrees).join('～') + note] : []),
+        ...(s.low ? ['- 大腿低了 ' + TRIAL.clear + '° 以上的：有提示的 ' + s.groups[0].deeper + '／' + s.groups[0].measured + ' 人、沒提示的 ' + s.groups[1].deeper + '／' + s.groups[1].measured + ' 人'] : []),
+        ...(shareText(s, percentText) ? ['- ' + shareText(s, percentText)] : []),
+        ...(share ? ['- 做對的比例，有提示的人多進步幾個百分點，95% 範圍：' + share.map(x => Math.round(x * 100)).join('～') + note] : []), ...(missedText(s) ? ['- 網站沒數到、當作沒做對的：' + missedText(s)] : []),
+        ...(turnedText(s) ? ['- ' + turnedText(s)] : []), ...s.left.map(p => '- 沒有算進來：受測者 ' + p.subject + '，' + p.why)];
 }
 
 // 做錯的抓到、做對的沒被說錯，合計和 95% 範圍（一個人一份，照人重抽；棒式的單位是一組，不加進來）
@@ -152,7 +159,8 @@ export function reportText({ rows, ratings, bad, surveys = [] }) {
 
     out.push('', '## 簡報「用了之後，人會不會變好？」那一頁', '');
     const [coached, control] = trial.groups, squat = places.find(t => t.workout === 'squat');
-    out.push('- 人數：' + trial.used.length + ' 位', '- 第 3 組比第 1 組，做對的多了：' + percentText(coached.change) + '；對照的人：' + percentText(control.change),
+    out.push('- 人數：' + trial.used.length + ' 位', '- 第 3 組的大腿比第 1 組低了：' + (coached.lower === null ? '—' : degrees(coached.lower)) + '；對照的人：' + (control.lower === null ? '—' : degrees(control.lower)),
+        '- 做對的比例多了：' + percentText(coached.change) + '；對照的人：' + percentText(control.change),
         '- 12 種擺法裡，數對的有：' + (squat ? squat.lines.flatMap(l => l.cells).filter(c => c.sets && c.ok === c.sets).length + ' 種（深蹲' + (squat.kinds < 12 ? '，只錄了 ' + squat.kinds + ' 種' : '') + '）' : '—'),
         '- 網站和專家：' + (experts && experts.site.n ? percentText(experts.site.same) : '—') + '；專家彼此：' + (experts ? span(experts.between.filter(b => b.n).map(b => b.same), percentText) : '—'));
 

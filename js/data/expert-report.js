@@ -115,7 +115,8 @@ export function expertReport(ratings, rows) {
             reps.push({ subject: row.subject, trial: row.trial, n, site: mark === null ? null : mark === 'g', clear: mark !== null && 'gcs'.includes(mark), says: x.says, panel: x.panel });
         });
         // 專家看的「提示有沒有用」：做對 g、做錯 c、一半一半 f（不算）；下數照專家看到的，網站沒數到的太淺也在裡面
-        return { ...row, marks: mine.map(x => (x.panel === null ? 'f' : x.panel ? 'g' : 'c')).join(''), counted: mine.length, expected: mine.length, seen: null, score: null };
+        //   差幾度是網站量的，不是專家說的：拿掉，只看做對的比例（和那篇研究一樣）
+        return { ...row, marks: mine.map(x => (x.panel === null ? 'f' : x.panel ? 'g' : 'c')).join(''), counted: mine.length, expected: mine.length, seen: null, score: null, short: null };
     });
     for (const r of list) for (const v of r.videos) {
         if (v.marks.length && !seen.has(v)) missing.push(r.rater + ' 評的「' + v.name + '」：' + (v.who ? '沒有受測者 ' + v.who.subject + ' 第 ' + v.who.trial + ' 組的錄製檔' : '檔名看不出是誰的第幾組'));

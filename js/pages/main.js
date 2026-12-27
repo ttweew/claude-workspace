@@ -3002,7 +3002,8 @@ const testBar = new TestBar(document.getElementById('testBar'), {
     },
     onPause: () => togglePause(),
     // 兩組中間休息夠了（提示有沒有用）：講一聲，不講話時嗶一聲；鏡頭關了就不講
-    onRested: n => { if (currentStream) cueRecording('休息好了，準備第 ' + n + ' 組', false); },
+    //   站的方向要和前面一樣（12/27）：手機左右歪 1°，轉過來站，量到的大腿就差 2°
+    onRested: n => { if (currentStream) cueRecording('休息好了，準備第 ' + n + ' 組，站的方向和剛才一樣', false); },
     onNext: code => testCard.setSubject(code)
 });
 
