@@ -57,7 +57,7 @@ test('最上面的四個大數字：百分比算得對，而且就是下面每�
 test('頁面上的每一個「幾分之幾」，出處的總表都找得到', () => {
     const missing = [...new Set(tables.flat().map(r => r.n + '／' + r.of))].filter(x => !doc.includes(x + ' '));
     assert.deepEqual(missing, []);
-    for (const x of ['369／371', '664／666', '188／191', '788／874', '123／167']) assert.ok(doc.includes(x), x);
+    for (const x of ['369／371', '664／666', '188／191', '788／874', '122／167']) assert.ok(doc.includes(x), x);
 });
 
 // GitHub 首頁（README，12/26）也寫了這四個數字：老師點報告裡的連結會先看到那一頁

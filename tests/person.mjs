@@ -7,13 +7,13 @@
 import { LANDMARKS } from '../js/skeleton/landmarks.js';
 
 const KEYS = LANDMARKS.map(([key]) => key), SIDES = [['LEFT', 1], ['RIGHT', -1]];
-const BONE = { thigh: 0.43, shank: 0.42, ankle: 0.08, torso: 0.5, upper: 0.3, fore: 0.26, shoulder: 0.18, hip: 0.1 };
+export const BONE = { thigh: 0.43, shank: 0.42, ankle: 0.08, torso: 0.5, upper: 0.3, fore: 0.26, shoulder: 0.18, hip: 0.1 };
 const rad = d => d * Math.PI / 180, lerp = (a, b, u) => a + (b - a) * u;
 export const ease = u => (1 - Math.cos(Math.PI * u)) / 2;        // 0 → 1，頭尾慢
 export const hump = u => (1 - Math.cos(2 * Math.PI * u)) / 2;    // 0 → 1 → 0
 
 // 兩段骨頭（長 a、b）從 p 連到 q，中間的關節往 dir 那邊彎；太遠就拉直
-function joint(p, q, a, b, dir) {
+export function joint(p, q, a, b, dir) {
     const v = q.map((x, i) => x - p[i]), d = Math.max(1e-6, Math.hypot(...v)), n = v.map(x => x / d);
     if (d >= a + b) return p.map((x, i) => x + n[i] * d * a / (a + b));
     const along = (a * a - b * b + d * d) / (2 * d), out = Math.sqrt(Math.max(0, a * a - along * along));
@@ -22,7 +22,7 @@ function joint(p, q, a, b, dir) {
 }
 
 // 屁股、上身前傾幾度、左右腳踝 → 33 個點。wrists 沒給就是手垂著；knees 沒給就用腳踝和屁股算
-function body({ hip, lean, ankles, wrists, knees, feet, elbow = [-1, -0.3, 0] }) {
+export function body({ hip, lean, ankles, wrists, knees, feet, elbow = [-1, -0.3, 0] }) {
     const up = [Math.sin(rad(lean)), Math.cos(rad(lean)), 0], fwd = [up[1], -up[0], 0], out = {};
     const at = (p, f, u, l) => [p[0] + fwd[0] * f + up[0] * u, p[1] + fwd[1] * f + up[1] * u, p[2] + l];
     const neck = hip.map((x, i) => x + up[i] * BONE.torso), head = neck.map((x, i) => x + up[i] * 0.2);
@@ -42,7 +42,7 @@ function body({ hip, lean, ankles, wrists, knees, feet, elbow = [-1, -0.3, 0] })
     }
     return out;
 }
-const both = f => Object.fromEntries(SIDES.map(([k, s]) => [k, f(s, k)]));
+export const both = f => Object.fromEntries(SIDES.map(([k, s]) => [k, f(s, k)]));
 
 // ---------- 姿勢 ----------
 // 深蹲：knee 膝蓋真正的角度；lean 上身前傾；heel 腳跟離地幾公尺；cave 兩個膝蓋各往內幾公尺（12/24，站著時兩膝比兩腳寬 4 公分）。
