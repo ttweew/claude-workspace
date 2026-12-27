@@ -1,0 +1,12 @@
+// 「還在看你在做什麼」一直不變要等幾秒才說：node stuck.mjs <專案> <模型.json（折的前面檔名）>；用 accum_exp 存好的每 0.5 秒特徵
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url'; import { readFileSync } from 'node:fs';
+const S = '/tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad', [, , W, M] = process.argv, imp = p => import(pathToFileURL(join(W, p)).href);
+const { predictModel } = await imp('js/analysis/forest.js'), { ACTIVITY_FEATURES } = await imp('js/analysis/activity.js'), models = [0, 1, 2, 3, 'all'].map(k => JSON.parse(readFileSync(`${S}/act_exp/${M}_${k}.json`, 'utf8')));
+const clips = [0, 1, 2, 3, 26].flatMap(i => JSON.parse(readFileSync(`${S}/accum_exp/steps_${i}.json`, 'utf8')));
+const g = {}; for (const c of clips) { const m = c.src.startsWith('rehab') ? models[4] : models[c.fold], C = m.classes; let shown = null, pend = null, cnt = 0, cand = null, since = 0, from = null, longest = 0, before = 0, started = null;
+  for (const [t, x] of c.steps) { if (!x) { shown = null; pend = null; cnt = 0; cand = null; from = null; continue; } const f = {}; ACTIVITY_FEATURES.forEach((k, i) => f[k] = x[i]); const p = predictModel(m, f).probs; let b = 0; for (let i = 1; i < p.length; i++) if (p[i] > p[b]) b = i; const lab = p[b] >= .6 ? C[b] : null;
+    if (shown !== null && shown.l === lab) { pend = null; cnt = 0; } else { cnt = pend === String(lab) ? cnt + 1 : 1; pend = String(lab); if (shown === null || cnt >= 2) { shown = { l: lab }; pend = null; cnt = 0; } }
+    if (shown.l === null) { from ??= t; if (started === null) longest = Math.max(longest, t - from); } else from = null;
+    const l = shown.l; if (!l || l === 'stand') { cand = null; continue; } if (cand !== l) { cand = l; since = t; } if (started === null && t - since >= 1.49) started = t; }
+  const k = c.src === 'rest' ? '休息／準備' : c.src === 'rehab24' ? 'R24 ' + ({ arm: '抬手', leg: '抬腿', lunge: '分腿蹲', pushup: '桌邊', squat: '深蹲' }[c.label]) + (started === null ? '（沒開始）' : '') : c.src === 'rehab26' ? 'R26 ' + (c.label === 'squat' ? '深蹲' : '抬手') : c.src + ' ' + c.label + (started === null ? '（沒開始）' : ''); (g[k] ??= []).push(longest); }
+for (const [k, v] of Object.entries(g).sort()) { v.sort((a, b) => a - b); console.log(k.padEnd(26), String(v.length).padStart(4), '組  最長一直認不出來：中位', v[v.length >> 1].toFixed(1), '九成', v[Math.floor(v.length * .9)].toFixed(1), '最長', v.at(-1).toFixed(1), '  ≥6秒', v.filter(x => x >= 6).length, '≥8', v.filter(x => x >= 8).length, '≥10', v.filter(x => x >= 10).length, '≥12', v.filter(x => x >= 12).length); }

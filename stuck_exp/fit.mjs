@@ -1,0 +1,9 @@
+// 瀏覽器測試用的假鏡頭（640×480，左右照比例縮）：站多近時入鏡提示是 ok、多久會說認不出來
+import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
+const W = process.argv[2], imp = p => import(pathToFileURL(join(W, p)).href), { film, between, ease, hump, pushup, squat, FRAME, PHONES } = await imp('tests/person.mjs'), { PosePipeline } = await imp('js/skeleton/pipeline.js'), { ActivityMeter, ActivityDisplay } = await imp('js/analysis/activity.js'), { AutoSwitch, StuckMeter } = await imp('js/analysis/auto-mode.js'), { framingAdvice } = await imp('js/analysis/framing.js');
+const squeeze = FRAME.w / FRAME.h * 480 / 640, UP = squat({ knee: 176, hands: '垂著' });
+for (const desk of [0.45, 0.72]) for (const cam of ['地上', '椅子上', '桌上']) for (const z of [1.7, 1.9, 2.1, 2.3]) { const at = { x: 0, z, yaw: 270 };
+    const frames = film([[1.5, () => UP], [1.2, u => between(UP, pushup({ desk }), ease(u))], ...Array.from({ length: 10 }, () => [2.6, u => pushup({ desk, bend: hump(u) })])].map(([s, p]) => [s, u => ({ pose: p(u), ...at })]), PHONES[cam]).frames;
+    const pipe = new PosePipeline(), m = new ActivityMeter(), d = new ActivityDisplay(), a = new AutoSwitch(), st = new StuckMeter(), hints = {}; let told = null, sw = null;
+    for (const f of frames) { const raw = f.landmarks.map(([x, y, z, visibility]) => ({ x: 0.5 + (x - 0.5) * squeeze, y, z, visibility })), p = pipe.process(raw, f.t, 640, 480), h = p ? framingAdvice(p.landmarks, 640 / 480) : { text: '沒有人', kind: 'warn' }; hints[h.text] = (hints[h.text] || 0) + 1; const s = d.update(m.update(p, f.t)), c = a.update(p, f.t, s, 'free', true); if (c) { sw = c.workout + (f.t / 1000).toFixed(0); break; } if (told === null && st.update(s, f.t, h.kind === 'ok', !!p && p.view.view === 'side')) told = (f.t / 1000).toFixed(1); }
+    console.log(desk, cam, z, '說', told, '換', sw, JSON.stringify(hints)); }

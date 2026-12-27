@@ -427,3 +427,4 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - 比較兩個模型：`bash accum_exp/quickseed.sh <專案> <資料表> <代號> <種子>`（40 秒，用 `accum_exp/steps.mjs` 存好的特徵）、`bash act_exp/evalseed.sh …`（完整流程，2 分半），各跑 5 個種子，再用 `accum_exp/qsum.py`、`split_exp/seedsum.py` 看平均。**改過示範動畫，要先刪掉 `act_exp/fire_22.json`**（火柴人的題目存在那裡，12/27 就是被舊的騙了）。
   - `split_exp/auto24.mjs`、`exam_new.sh`：REHAB24-6 打開 AI 全自動從頭放；`accum_exp/daily.mjs`：繫鞋帶、撿東西、坐下站起來會不會自己開始數；`accum_exp/getup_sim.mjs`：做完伏地挺身單膝跪著站起來。
   - `incline_exp/match.mjs`：手撐桌子剛好數對幾下；`final_same.sh`：趴在地上的、休息的、別的動作下數有沒有變。
+- 12/27 AI 全自動「像、也真的數得到才開始」（#224，`docs/activity.md`「兩種證據一起看」、`docs/mmfit.md`「選深蹲，人卻去做伏地挺身」）：`conf_exp/`、`stuck_exp/` 放回 `$S/` 底下，`conf_exp/PLAN.md` 寫了試過哪些規則、怎麼重跑。要用到 `act_exp/fin3_s1_0～3.json`（沒看過的人用的四個模型，照 `act_exp/evalseed.sh` 重練）。
