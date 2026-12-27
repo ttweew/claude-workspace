@@ -16,6 +16,14 @@ export function rulePrediction(row) {
     return ruleJudge(row.workout, row.ruleErrors, row.features);
 }
 
+// 故意做錯的那一下，照我們的標準（規則的門檻，docs/standards.md）標（12/28）：量出來超過才是做錯；沒超過、別的錯也沒有的是做對；
+//   只有別的錯的不用（null）：做的是前傾，量到的卻是腳跟，不知道該標哪一個。做對的照原本的標記
+//   為什麼：「故意做錯、但是差一點點」標成做錯的話，AI 會學成比標準嚴很多（docs/score.md「AI 和規則用同一把尺」）
+export function standardLabel(row) {
+    if (row.condition === 'good' || row.ruleErrors.includes(row.condition)) return row;
+    return row.ruleErrors.length ? null : { ...row, condition: 'good', conditionName: row.conditionName && '做對' };
+}
+
 // DTW 的門檻：訓練資料裡，「相似度 ≥ 門檻算做對」猜對最多的門檻（一樣多時取比較低的）；沒有相似度的回傳 null
 export function fitSimilarity(rows) {
     const used = rows.filter(r => typeof r.features.similarity === 'number');

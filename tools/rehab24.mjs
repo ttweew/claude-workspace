@@ -16,6 +16,7 @@ import { SQUAT_CONFIG } from '../js/analysis/squat.js';
 import { LUNGE_CONFIG } from '../js/analysis/workouts.js';
 import { depthOf, depthScale } from '../js/analysis/reps.js';
 import { errorShort } from '../js/analysis/form.js';
+import { judgeRep } from '../js/analysis/ai-judge.js';
 import { percentText } from '../js/data/metrics.js';
 
 export const FPS = 30;
@@ -101,7 +102,7 @@ export async function scoreSet(set, recording, truth) {
         if (at < 0) extra.push(Math.round(set.from + rep.bottom * FPS));
         else counts[at]++;
         const label = set.reps[at], row = { set: set.name, video: set.video, person: set.person, exercise: set.exercise, camera: set.camera, view: set.view, label, front: !!rep.front,
-            errors: rep.errors || [], depth: rep.depth, min: rep.min, level: rep.level ?? null };
+            errors: rep.errors || [], ai: judgeRep(workout, rep)?.ai.label ?? null, depth: rep.depth, min: rep.min, level: rep.level ?? null };
         if (label && !label.badMocap && !rep.front && truth) {
             // 動捕同一段時間、同一條腿、同一條公式的最小值。深蹲：網站在最低點用的那一側；弓箭步：兩腳取比較直的（workouts.js 的 lungeKnee）
             const i = result.t.findIndex(t => Math.abs(t - rep.bottom) < 1e-6), side = Math.abs(kneeAt(result, i, 'LEFT') - rep.min) < 1e-3 ? 'LEFT' : 'RIGHT';
@@ -232,12 +233,15 @@ export function reportLines(scored, truths, others = []) {
         if (n) out.push(line([VIEW_TEXT[v], ...['side', 'oblique', 'front', 'none'].map(k => percentText(sum[k] / n))]));
     }
     out.push('', '## 對和錯（側面；資料只標對錯，沒寫錯在哪裡）', '', ...head(['動作', '怎麼算「說有錯」', '做錯的抓到', '做對的誤報', '報了什麼']));
-    for (const e of [6, 5]) {
-        const list = side.filter(s => s.set.exercise === e).flatMap(s => s.reps).filter(r => r.label && !r.front), what = {};
-        for (const r of list) for (const id of r.errors) what[id] = (what[id] || 0) + 1;
-        for (const [label, said] of [['姿勢錯誤或深度沒到位', r => r.errors.length > 0 || r.depth !== 'good'], ['只看姿勢錯誤（事後）', r => r.errors.length > 0]]) {
+    // 12/28 多看兩樣（事後）：網站的 AI 怎麼說；手撐桌子的伏地挺身（趴著的方向不一樣，側面是 17 號拍的）
+    const count = ids => Object.entries(ids.reduce((n, id) => ({ ...n, [id]: (n[id] || 0) + 1 }), {})).map(([id, n]) => (errorShort(id) || id) + ' ' + n).join('、') || '沒有';
+    for (const e of [6, 5, 3]) {
+        const list = (e === 3 ? of(3, 'side') : side.filter(s => s.set.exercise === e)).flatMap(s => s.reps).filter(r => r.label && !r.front), rules = count(list.flatMap(r => r.errors));
+        if (!list.length) continue;
+        for (const [label, said, what] of [['姿勢錯誤或深度沒到位', r => r.errors.length > 0 || r.depth !== 'good', rules], ['只看姿勢錯誤（事後）', r => r.errors.length > 0, rules],
+            ['AI 說有錯（事後）', r => r.ai !== null && r.ai !== 'good', count(list.map(r => r.ai).filter(id => id && id !== 'good'))]]) {
             const c = judgeSummary(list, said);
-            out.push(line([name(e), label, c.tp + '／' + (c.tp + c.fn), c.fp + '／' + (c.fp + c.tn), Object.entries(what).map(([id, n]) => (errorShort(id) || id) + ' ' + n).join('、') || '沒有']));
+            out.push(line([name(e), label, c.tp + '／' + (c.tp + c.fn), c.fp + '／' + (c.fp + c.tn), what]));
         }
     }
     const guess = (list, label) => {

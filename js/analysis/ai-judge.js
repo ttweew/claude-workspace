@@ -83,11 +83,14 @@ function measured(features, id) {
 // 沒量到的錯不能說（12/22）：量不到（null）在樹裡也是一種數字，MM-Fit 有兩下伏地挺身完全沒拍到屁股，AI 照樣說「塌腰」
 //   那一種的票拿掉，從剩下的裡面選；把握照剩下的票算
 export function aiJudgeFeatures(workoutId, features, family) {
-    if (!hasAiModel(workoutId)) return null;
-    const model = modelFor(workoutId, family), { probs } = predictModel(model, features);
+    return hasAiModel(workoutId) ? { ...voteOf(modelFor(workoutId, family), features), blind: blindErrors(workoutId, features) } : null;
+}
+// 一個模型的投票；考沒看過的人（tools/ai-exam.mjs，一次留一個人重新訓練）也用這個，算法才和網站一樣
+export function voteOf(model, features) {
+    const { probs } = predictModel(model, features);
     const votes = probs.map((p, i) => (i === 0 || measured(features, model.classes[i]) ? p : 0)), all = votes.reduce((a, b) => a + b, 0) || 1;
     const top = votes.indexOf(Math.max(...votes));
-    return { label: model.classes[top], confidence: votes[top] / all, good: votes[0] / all, blind: blindErrors(workoutId, features) };
+    return { label: model.classes[top], confidence: votes[top] / all, good: votes[0] / all };
 }
 
 // 一下（tracker 的 item：重播分析、實測報表算的）→ AI 判斷

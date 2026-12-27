@@ -13,6 +13,8 @@
 /* 列標題（裝置名稱「Windows 筆電（Chrome）」）可以換行：320 寬的手機上三欄的表格才放得下，不用左右捲動
    （只有這張表：其他兩欄的表格列標題很短，不換行比較好讀） */
 .results .device-table tbody th { white-space: normal; }
+/* 會換行的標題分得平均一點：「別人的規則」是「別人的／規則」，不是最後一行只剩「則」（12/28，Safari） */
+.results .result-table th { text-wrap-style: balance; }
 
 /* ---------- 比例的長條（12/22）：數字寫在旁邊，長條只是讓人一眼比得出高低 ----------
    顏色照全站的標準：綠色只留給做對、紅色只留給做錯，所以比例用粉筆白、「以前」用灰色 */
@@ -229,8 +231,13 @@
     .deg-axis { grid-template: "track" "name" / minmax(0, 1fr); }
     .deg-head .deg-name, .deg-head .deg-value, .deg-axis .deg-value { display: none; }
 }
-/* 「猜對的比例」四欄：手機上也放得下，數字置右好比較；電腦上不拉滿，數字才不會離太遠 */
+/* AI 考真人的表：數字置右好比較；電腦上不拉滿，數字才不會離太遠 */
 .ai-table { max-width: 640px; }
+/* 第一欄換行、左右靠近一點：最窄的手機五欄也不用左右滑（12/28） */
+.ai-table tbody th { white-space: normal; }
+.ai-table thead th { white-space: nowrap; }   /* 「火柴人」只有三個字，斷成兩行最後一行會只剩「人」（Safari） */
+.ai-table th, .ai-table td { padding-left: 3px; padding-right: 3px; }
+@media (max-width: 360px) { .ai-table { font-size: 14px; } .ai-table td { padding-left: 1px; } }
 .ai-table td, .ai-table thead th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ---------- 列印、存成 PDF（12/22）：書面報告直接附這一頁 ----------

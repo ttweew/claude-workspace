@@ -74,7 +74,7 @@ test('命令列 --cv：交叉驗證，--out 存的是全部受測者訓練的模
     try {
         const out = join(dir, 'models.json');
         const { stdout } = await run(process.execPath, [tool, '--synthetic', 'A,B', '--cv', '--out', out], { maxBuffer: 1 << 24 });
-        assert.match(stdout, /^其中 126 列是合成的.*\n交叉驗證：每次留一位受測者當測試、其他人訓練，共 2 次\n/);
+        assert.match(stdout, /^其中 156 列是合成的.*\n交叉驗證：每次留一位受測者當測試、其他人訓練，共 2 次\n/);
         assert.match(stdout, /模型（全部受測者訓練）存到 /);
         const file = JSON.parse(await readFile(out, 'utf8'));
         assert.deepEqual(file.subjects, ['A', 'B']);
