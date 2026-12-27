@@ -458,7 +458,8 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - 手機高度：`height.mjs`、`yaw.mjs`（整套流程）、`heights4.mjs`（四個動作，只算幾何）、`lean.mjs`（往後仰）、`r26_height.mjs`（和 REHAB26 真人比）、`camheight.mjs`（從兩腳的高低估公開影片的手機放多高）。
   - 看畫面：`make_demo.mjs <資料夾>` 做 12 個模擬的人，`shot_report.mjs <專案> <資料夾> <輸出>` 拍報表卡片；`shot_home.mjs <專案> <輸出>` 拍首頁「手機怎麼擺」。
 - 12/27 網頁少一個檔案（#238）、按鈕自己跳開（#239）：`load_exp/` 放回 `$S/load_exp`。`probe.mjs <專案> <檔案> <503|cut> [頁面]`：第一次少一個檔案，看使用者看到什麼；`count.mjs`：每一頁要幾個檔案；`jump.mjs <專案> <寬> <高>`：每按一個按鈕，3 秒內有沒有別的按鈕自己移動；`infobar.mjs`：狀態列什麼時候多了什麼；`reach.mjs`：很矮的畫面，數據面板按不按得到；`dl.mjs`：一直錄、一直下載，抓按空的那一次；`save_time.mjs`：錄多久要存多久；`shot.mjs`、`panel_shot.mjs`：截圖。
-- **12/31 最後檢查、錄影日彩排**：`node plan_exp2/rehearse.mjs <專案> <輸出資料夾> A B C D`（要 `PLAYWRIGHT_CHROMIUM`）：模擬的人在真的網頁上照流程走一遍（設定 → 選組 → 倒數 → 錄 → 這組做完 → 匯出 zip），每人約 6 分鐘，一起跑；再 `node tools/exam-report.mjs <輸出資料夾>`。第 1 組真的差 28.6°（`truth.mjs` 算的），報表要在 1° 以內。
+- **錄影、報告前的最後檢查是一個指令（12/28）**：`bash final_check/run.sh [commit]`，約 50 分鐘，放背景跑，最後一行寫「可以錄了」或哪幾項沒過；每一項的輸出在 `final_check/out_<日期>/`。要 `plan_exp2/`、`jan_exp/`、`proof_exp/chain.sh`、`reg_cmp.py` 都放回 `$S`。`verdict.mjs`：報表的數字和模擬的人真的做的比（大腿差 1° 以內、棒式差 1.5 公分以內、次數和對錯全部要對）。12/28 對 #245 的 main 跑過：報表 28.7°、真的 28.6°；做錯的 60 下全抓到、做對的 40 下都沒被說錯。
+- **12/31 最後檢查、錄影日彩排（上面那個指令會叫這兩支）**：`node plan_exp2/rehearse.mjs <專案> <輸出資料夾> A B C D`（要 `PLAYWRIGHT_CHROMIUM`）：模擬的人在真的網頁上照流程走一遍（設定 → 選組 → 倒數 → 錄 → 這組做完 → 匯出 zip），每人約 6 分鐘，一起跑；再 `node tools/exam-report.mjs <輸出資料夾>`。第 1 組真的差 28.6°（`truth.mjs` 算的），報表要在 1° 以內。
 - 12/28 匯出不把手機塞爆（#240）、私密瀏覽（#241）：`zip_exp/mem.mjs`：幾十段一起壓縮，瀏覽器多用多少記憶體；`load_exp/priv.mjs`：私密、一般的分頁各問一次；`round_exp/`：小數點怎麼捨去。
 - 12/28 AI 和規則用同一把尺（#242，`docs/score.md`）：`ruler_exp/`、`retrain_exp/` 放回 `$S/` 底下（只有程式）。`ruler_exp/pub.sh <專案> <輸出>`：五份公開資料的報告全部重算（約 1 分半）；`cartoon_only.mjs`、`cartoon_r24.mjs`：以前只看火柴人的 AI 考同一批真人；`retrain_exp/`：1 月的人加進去重新教有沒有用（沒有用，草稿留著）。
 - 12/28 棒式哪幾段算、棒式的 AI 抄捷徑（#243，`docs/ec3d.md`、`docs/score.md`）：`hold_exp/` 放回 `$S/hold_exp`（只有程式）。
