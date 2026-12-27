@@ -3,13 +3,16 @@
 // 換過去時原本的動作拿掉新的動作會重算的那幾下，把最近幾秒的骨架交給新的動作重算
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AutoSwitch, AUTO_HOLD_MS, SWITCH_HOLD_MS, BACKFILL_MS, dropRecounted } from '../js/analysis/auto-mode.js';
+import { AutoSwitch, AUTO_HOLD_MS, SWITCH_HOLD_MS, BACKFILL_MS, dropRecounted, StuckMeter, STUCK_MS, stuckHint } from '../js/analysis/auto-mode.js';
 import { ActivityMeter, ActivityDisplay } from '../js/analysis/activity.js';
 import { WorkoutTracker } from '../js/analysis/tracker.js';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
 import { parseRecording } from '../js/data/replay-core.js';
 import { syntheticSet } from './synthetic-sets.mjs';
 import { demoLandmarks } from './helpers.mjs';
+import * as person from './person.mjs';
+
+const { film, ease, hump, FRAME, PHONES } = person;
 
 // 幾組接在一起（時間接著上一組）
 function framesOf(sets) {
@@ -155,48 +158,127 @@ test('錄製中不換：可以換之後才換過去，之前做的照樣重算�
     assert.deepEqual(locked.counts, free.counts);
 });
 
-// 直接餵「畫面上 AI 猜的」：每 0.5 秒一次
-function feed(auto, list, current = 'free') {
-    let out = null;
-    for (const [t, label, extra = {}] of list) {
-        const shown = label === undefined ? null : { label, confidence: 0.9 };
-        const r = auto.update({ t }, t, shown, extra.current || current, extra.canSwitch !== false);
-        if (r) out = { ...r, at: t };
-    }
-    return out;
+// 模擬的人（tests/person.mjs）側面做一段動作，每秒 30 格，過一次 pipeline：[{ t, p }]；script：[幾秒, u => 姿勢]
+function moves(script, at = { x: 0, z: 2.6, yaw: 180 }) {
+    const rec = parseRecording(JSON.stringify(film(script.map(([sec, pose]) => [sec, u => ({ pose: pose(u), ...at })]), PHONES.椅子上, { workout: 'free' })));
+    const pipeline = new PosePipeline();
+    return rec.frames.map(f => ({ t: f.t, p: pipeline.process(f.raw, f.t, FRAME.w, FRAME.h) }));
 }
-const every = (from, to, label, extra) => Array.from({ length: Math.floor((to - from) / 500) + 1 }, (_, i) => [from + i * 500, label, extra]);
+const still = (pose, sec) => [sec, () => pose], STAND = person.squat({ knee: 176, hands: '垂著' });
+const squats = (n, sec = 2) => Array.from({ length: n }, () => [sec, u => person.squat({ knee: 176 - 116 * hump(u) })]);
+const LOW = person.lunge({ u: 0.8, step: 1 });
+// 直接給「畫面上 AI 猜的」：guess(t) 回傳 '動作'（有把握）、['動作']（沒把握，最像它）、null（不確定、不像任何一個）、undefined（資料不夠）
+// 回傳第一次換 { at, workout, from, frames }，沒換是 null
+function watch(auto, frames, guess, { current = 'free', canSwitch = () => true } = {}) {
+    for (const { t, p } of frames) {
+        const g = guess(t), shown = g === undefined ? null : Array.isArray(g) ? { label: null, confidence: 0.5, like: g[0] } : { label: g, confidence: 0.9, like: g ?? 'stand' };
+        const r = auto.update(p, t, shown, current, canSwitch(t));
+        if (r) return { ...r, at: t };
+    }
+    return null;
+}
+const near = (r, ms, what) => assert.ok(r && Math.abs(r.at - ms) <= 40, `${what}：${r ? r.at : '沒換'}，應該在 ${ms} 左右`);
+// 照這個動作從頭數，每一下在什麼時候做完（毫秒）
+const ends = (frames, id) => {
+    const t = new WorkoutTracker(id);
+    for (const f of frames) t.update(f.p, f.t);
+    return t.items.map(r => r.end * 1000);
+};
+const SQUATS = moves([still(STAND, 1), ...squats(9)]);      // 站 1 秒，深蹲 9 下，每下 2 秒
 
-test('什麼時候換：站著、還不確定、同一個動作都不換；自由模式穩定 1.5 秒、在數別的動作要 3 秒；從哪一格開始重算', () => {
-    assert.equal(feed(new AutoSwitch(), every(0, 20000, 'stand')), null);
-    assert.equal(feed(new AutoSwitch(), every(0, 20000, null)), null);
-    assert.equal(feed(new AutoSwitch(), every(0, 20000, undefined)), null);
-    assert.equal(feed(new AutoSwitch(), every(0, 20000, 'squat'), 'squat'), null);
-    for (const bad of ['free', 'constructor', '__proto__']) assert.equal(feed(new AutoSwitch(), every(0, 20000, bad)), null, bad);
-    // 自由模式：3 秒開始猜深蹲，1.5 秒後換；從 4 秒前開始重算（AI 看的是前 3 秒，再多留 1 秒，12/23）
-    const a = new AutoSwitch();
-    const r = feed(a, [...every(0, 2500, 'stand'), ...every(3000, 4500, 'squat')]);
-    assert.equal(r.at, 3000 + AUTO_HOLD_MS);
+test('什麼時候換：站著、不確定、同一個動作都不換；AI 有把握 1.5 秒（在數別的動作 3 秒），而且真的做完一下；從哪一格開始重算', () => {
+    for (const g of ['stand', null, undefined, 'free', 'constructor', '__proto__', ['stand'], ['constructor']]) assert.equal(watch(new AutoSwitch(), SQUATS, () => g), null, String(g));
+    assert.equal(watch(new AutoSwitch(), SQUATS, () => 'squat', { current: 'squat' }), null);
+    const done = ends(SQUATS, 'squat');
+    assert.equal(done.length, 9);
+    // 3 秒開始有把握：那時第 1 下做完了，1.5 秒後換；從 4 秒前開始重算（AI 看的是前 3 秒，再多留 1 秒，12/23）
+    const a = new AutoSwitch(), r = watch(a, SQUATS, t => (t < 3000 ? 'stand' : 'squat'));
+    near(r, 3000 + AUTO_HOLD_MS, '自由模式');
     assert.equal(r.workout, 'squat');
-    assert.equal(r.from, 3000 - 4000);
-    assert.deepEqual(r.frames.map(f => f.now), every(0, 4500).map(([t]) => t));
+    assert.ok(Math.abs(r.from - (3000 - 4000)) <= 40, String(r.from));
+    assert.equal(r.frames[0].now, 0);
     assert.equal(a.pending, null);
-    // 等的時候 pending 是哪一個
-    const b = new AutoSwitch();
-    feed(b, every(0, 1000, 'lunge'), 'free');
-    assert.equal(b.pending, 'lunge');
-    // 在數深蹲時猜成弓箭步：3 秒才換；一樣從 4 秒前開始重算（深蹲在這之後才開始的那幾下由 dropRecounted 拿掉）
-    const c = feed(new AutoSwitch(), [...every(0, 9000, 'squat'), ...every(9500, 14000, 'lunge')], 'squat');
-    assert.equal(c.at, 9500 + SWITCH_HOLD_MS);
-    assert.equal(c.from, 9500 - 4000);
-    // 中間猜回原本的動作就重新等
-    const e = feed(new AutoSwitch(), [...every(0, 2000, 'lunge'), [2500, 'squat'], ...every(3000, 6000, 'lunge')], 'squat');
-    assert.equal(e.at, 3000 + SWITCH_HOLD_MS);
+    // 在數弓箭步時猜成深蹲：3 秒才換；中間猜回原本的動作就重新等
+    near(watch(new AutoSwitch(), SQUATS, t => (t < 5000 ? 'lunge' : 'squat'), { current: 'lunge' }), 5000 + SWITCH_HOLD_MS, '在數別的動作');
+    near(watch(new AutoSwitch(), SQUATS, t => (t < 5000 || (t >= 7000 && t < 7500) ? 'lunge' : 'squat'), { current: 'lunge' }), 7500 + SWITCH_HOLD_MS, '中間猜回原本的動作');
     // 錄製中不換，可以換的那一格馬上換
-    const f = feed(new AutoSwitch(), [...every(0, 8000, 'squat', { canSwitch: false }), [8500, 'squat']]);
-    assert.equal(f.at, 8500);
-    // 只留最近 8 秒
+    near(watch(new AutoSwitch(), SQUATS, () => 'squat', { canSwitch: t => t >= 8500 }), 8500, '錄製中');
+});
+
+test('AI 有把握，人卻沒有真的在做（12/27）：弓箭步拉筋停在下面、手撐著桌子休息，都不開始；真的做完一下、真的撐起來才開始', () => {
+    // 拉筋停 12 秒，再真的做：做完第一下才換，卡片一直寫「你在做弓箭步，做完這一下就開始數」
+    const lunge = u => person.lunge({ u: hump(u), step: 1 }), stretch = moves([still(STAND, 1), [1, u => person.between(STAND, LOW, ease(u))], still(LOW, 12)]);
+    const a = new AutoSwitch();
+    assert.equal(watch(a, stretch, t => (t < 2500 ? 'stand' : 'lunge')), null);
+    assert.equal(a.pending, 'lunge');
+    assert.ok(a.frames[0].now >= stretch.at(-1).t - 20000 && a.frames.length <= 602, '等的時候最多留 20 秒');
+    const then = moves([still(STAND, 1), [1, u => person.between(STAND, LOW, ease(u))], still(LOW, 8), [1, u => person.between(LOW, person.lunge({ step: 1 }), ease(u))], ...Array.from({ length: 3 }, () => [2.6, lunge])]);
+    const r = watch(new AutoSwitch(), then, t => (t < 2500 ? 'stand' : 'lunge'));
+    assert.ok(r && r.at > 10000 && r.at < 14500, '真的做了：' + (r && r.at));
+    // 棒式：手撐在桌子上休息不是；趴下去撐好就是
+    const desk = person.pushup({ desk: 0.72 }), plank = person.plank();
+    assert.equal(watch(new AutoSwitch(), moves([still(STAND, 1), [1, u => person.between(STAND, desk, ease(u))], still(desk, 10)]), t => (t < 2500 ? 'stand' : 'plank')), null);
+    near(watch(new AutoSwitch(), moves([still(plank, 8)], person.lyingAt(2.6, 180)), t => (t < 2500 ? 'stand' : 'plank')), 2500 + AUTO_HOLD_MS, '真的棒式');
+});
+
+test('AI 沒把握（12/27）：照最像的那一個真的數得到 2 下就開始；只數到 1 下、已經在數別的動作、照它數不到，都不開始', () => {
+    const done = ends(SQUATS, 'squat');
+    near(watch(new AutoSwitch(), SQUATS, () => ['squat']), done[1], '第 2 下做完');
+    // 有把握、沒把握輪流出現，還是同一個動作：不用重頭來
+    near(watch(new AutoSwitch(), SQUATS, t => (Math.floor(t / 700) % 2 ? 'squat' : ['squat'])), done[1], '把握忽高忽低');
+    assert.equal(watch(new AutoSwitch(), moves([still(STAND, 1), ...squats(1), still(STAND, 8)]), () => ['squat']), null, '彎一次腰撿東西');
+    assert.equal(watch(new AutoSwitch(), SQUATS, () => ['squat'], { current: 'lunge' }), null, '在數弓箭步：兩個都是彎膝蓋，分不出來');
+    // 最像的一直換：從最近 4 秒數起，照其中一個數得到 2 下才算；數不到的那一個（站著，伏地挺身數不到）不會開始
+    assert.equal(watch(new AutoSwitch(), SQUATS, () => ['pushup']), null, '像伏地挺身，可是數不到');
+    assert.equal(watch(new AutoSwitch(), moves([still(person.plank(), 10)], person.lyingAt(2.6, 180)), () => ['plank']), null, '棒式沒有次數可以對：要 AI 有把握');
+    const a = new AutoSwitch();
+    watch(a, SQUATS.filter(f => f.t < 2000), () => ['squat']);
+    assert.equal(a.pending, null, '沒把握時，卡片還是寫「還在看你在做什麼」');
+    // 平常只留最近 8 秒
     const g = new AutoSwitch();
-    feed(g, every(0, 20000, 'stand'));
-    assert.ok(g.frames.length <= BACKFILL_MS / 500 + 1 && g.frames[0].now >= 20000 - BACKFILL_MS);
+    watch(g, SQUATS, () => 'stand');
+    assert.ok(g.frames[0].now >= SQUATS.at(-1).t - BACKFILL_MS);
+});
+
+test('一直認不出來（12/27）：看得到全身、連續 8 秒都不確定才說；說得出名字或看不到人就重算；側過身再等 8 秒，只重算一次', () => {
+    const unsure = { label: null, confidence: 0.4 };
+    // 每 33 毫秒一格；see(t) 給 [畫面上的, 全身入鏡, 側面]；回傳第一次說的時間（毫秒），沒說是 null
+    const first = (meter, to, see) => {
+        for (let t = 0; t <= to; t += 33) if (meter.update(...(([shown, inFrame = true, side = false]) => [shown, t, inFrame, side])(see(t)))) return t;
+        return null;
+    };
+    const about = (at, ms) => assert.ok(at !== null && at >= ms && at < ms + 100, `${at}，應該在 ${ms} 左右`);
+    about(first(new StuckMeter(), 20000, () => [unsure]), STUCK_MS);
+    assert.equal(first(new StuckMeter(), STUCK_MS - 33, () => [unsure]), null, '7.5 秒就認得出來的真人不會聽到');
+    // 站著、在做動作、看不到人：都不是認不出來，而且重新算
+    for (const other of [{ label: 'stand', confidence: 0.9 }, { label: 'squat', confidence: 0.9 }, null]) {
+        assert.equal(first(new StuckMeter(), 30000, () => [other]), null);
+        about(first(new StuckMeter(), 30000, t => [t > 5000 && t < 5100 ? other : unsure]), 5100 + STUCK_MS);
+    }
+    // 沒拍到全身的時間不算，也不用從頭算：站位提示閃一下，不會永遠不說
+    assert.equal(first(new StuckMeter(), 30000, () => [unsure, false]), null);
+    about(first(new StuckMeter(), 30000, t => [unsure, !(t > 3000 && t <= 5000)]), STUCK_MS + 2000);
+    // 照著提示側身：再給 AI 8 秒；方向一直跳來跳去也只重算一次
+    about(first(new StuckMeter(), 30000, t => [unsure, true, t > 6000]), 6000 + STUCK_MS);
+    about(first(new StuckMeter(), 30000, t => [unsure, true, t > 6000 && Math.floor(t / 500) % 2 === 0]), 6000 + STUCK_MS);
+    // 切到別的 App 20 秒再回來：中間的時間不算
+    const away = new StuckMeter();
+    for (let t = 0; t < 3000; t += 33) away.update(unsure, t, true);
+    assert.equal(away.update(unsure, 23000, true), false);
+    // 說了以後就一直寫著，認出來才收掉
+    const m = new StuckMeter();
+    first(m, 30000, () => [unsure]);
+    assert.equal(m.update(unsure, 8100, true), true);
+    assert.equal(m.update(unsure, 8133, false), true);
+    assert.equal(m.update({ label: 'lunge', confidence: 0.8 }, 8166, true), false);
+    assert.equal(m.update(unsure, 8200, true), false);
+});
+
+test('認不出來時說的話：先請他側身，已經側身的請他自己選動作；講的比寫的短、都說得出下一步', () => {
+    const front = stuckHint(false), side = stuckHint(true);
+    assert.match(front.text, /側身.*選擇動作/);
+    assert.match(front.say, /側身/);
+    assert.doesNotMatch(side.text + side.say, /側身/, '已經側身了，不能再叫他側身');
+    assert.match(side.text, /右上角「選擇動作」/);
+    for (const h of [front, side]) assert.ok(h.say.length <= 24, h.say);
 });

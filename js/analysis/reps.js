@@ -12,6 +12,7 @@
 
 import { P, isVisible, clearerSide, poseSide } from '../skeleton/landmarks.js';
 import { FrontCounter, VIEW_KEEP_MS } from './front-count.js';
+import { onFloor, pressPoints } from './press-count.js';
 
 export const REP_DEFAULTS = {
     minRepMs: 500,    // 一下至少要這麼久（伏地挺身：10/20 實測受測者 B 故意屁股太高時一下只要 0.67 秒）
@@ -109,7 +110,7 @@ export class RepCounter {
         this.frontSince = null;   // 從什麼時候開始判斷成正面拍
         this.offSince = null;     // 從什麼時候開始姿勢不對
         this.lastTop = null;      // 最近一格伸直的角度 { t, v }：每一下的曲線從這裡開始（算動作相似度用）
-        this.views = [];          // 正面也數：最近幾秒每一格是不是正面拍 { t, front }（看出拍攝角度的格子才記）
+        this.views = [];          // 正面也數：最近幾秒每一格是不是正面拍、手是不是撐在地上 { t, front, floor }（看出拍攝角度的格子才記）
         this.due = null;          // 身體已經回到上面、等關節伸直的那一下 { rep（front-count.js、press-count.js 的）, until }
         if (this.front) this.front.reset();
     }
@@ -141,7 +142,7 @@ export class RepCounter {
         const any = this.config.anyView, down = !!this.current && this.current.reachedDown;
         let rep = null;
         if (out.rep || !down) this.due = null;
-        if (fr && fr.rep && !out.rep) {
+        if (fr && fr.rep && !out.rep && !this.grounded(fr.rep.start, fr.rep.end)) {
             if (down) this.due = any ? { rep: fr.rep, until: timeMs + WAIT_MS } : null;
             else if (any || this.frontFrames(fr.rep) > 0) {
                 rep = this.finishFront(fr.rep);
@@ -164,7 +165,7 @@ export class RepCounter {
     // 正面也數：記下這一格是不是正面拍（看不出拍攝角度的格子不記），只留最近 VIEW_KEEP_MS
     noteView(pose, timeMs) {
         const view = pose && pose.view ? pose.view.view : null;
-        if (view) this.views.push({ t: timeMs, front: view === 'front' });
+        if (view) this.views.push({ t: timeMs, front: view === 'front', floor: !this.config.position && this.handsDown(pose) });
         while (this.views.length && timeMs - this.views[0].t > VIEW_KEEP_MS) this.views.shift();
     }
 
@@ -173,6 +174,20 @@ export class RepCounter {
         let n = 0;
         for (const v of this.views) if (v.front && v.t >= rep.start && v.t <= rep.end) n++;
         return n;
+    }
+
+    // 這一格手撐在地上（或桌子、椅子上）嗎，和伏地挺身用同一個判斷（press-count.js）
+    handsDown(pose) {
+        const p = pressPoints(pose.landmarks, pose.width / pose.height);
+        return !!p && p.height > 0 && onFloor([p], p.height);
+    }
+
+    // 這段時間（毫秒）手大多撐在地上：在做伏地挺身，不是蹲。選了深蹲、弓箭步，接著去做伏地挺身的人（12/27）
+    //   趴著往下時屁股也會往下，看起來像蹲：MM-Fit 的伏地挺身 130 段，以前選深蹲有 72 段、選弓箭步有 122 段會亂數，共 1,316 下，現在 17 下
+    //   真的蹲的 6,886 下（MM-Fit、Mendeley、REHAB24-6）只少 21 下，都是 Mendeley：臉被模糊掉，骨架上下顛倒的
+    grounded(from, to) {
+        const list = this.views.filter(v => v.t >= from && v.t <= to);
+        return list.filter(v => v.floor).length * 2 > list.length;
     }
 
     // 身體已經回到上面、關節沒有伸到門檻（by：屁股或肩膀那邊數到的這一下）：最低（by.bottom）之後，關節第一次伸到最直
@@ -340,7 +355,7 @@ export class RepCounter {
     // 有設 shallowMs 的動作（深蹲、弓箭步），太淺又不到 shallowMs 的也不算（換姿勢，見 SHALLOW_QUICK_MS）
     counts(cur, timeMs) {
         const c = this.config, ms = timeMs - cur.start;
-        if (ms < c.minRepMs || this.lifted(cur, timeMs)) return false;
+        if (ms < c.minRepMs || this.lifted(cur, timeMs) || this.grounded(cur.start, timeMs)) return false;
         return !(c.shallowMs && ms < c.shallowMs && cur.min > (c.quick ?? c.close));
     }
 

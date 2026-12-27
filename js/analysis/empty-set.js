@@ -2,6 +2,7 @@
 //   以前按「結束」直接回首頁，什麼都沒說：不知道是沒拍到、蹲不夠低，還是網站壞了
 //   運動中每一格記下看到什麼（SetWatch），結束時照「先看不看得到人 → 有沒有全身 → 方向 → 動作」的順序找第一個卡住的地方（whyEmpty）
 //   只在這台裝置的畫面上寫，不存、不上傳
+import { TOO_FAR } from './framing.js';
 import { WORKOUTS } from './workouts.js';
 
 const MIN_MS = 8000;      // 開鏡頭不到這麼久就結束：按錯、改變主意，不多說
@@ -50,18 +51,28 @@ export class SetWatch {
 const DOWN = { squat: '蹲', lunge: '蹲', pushup: '彎手肘' };
 
 // watch：SetWatch；config：這個動作計次的門檻（{ up, down }，棒式沒有）；hintText(提示)：短一點的寫法（語音用的那一句）
-// 回傳 { id, title, text, steps }；太短、自由模式回傳 null
-export function whyEmpty(watch, workoutId, config = {}, hintText = t => t) {
+// auto：AI 全自動，一直沒有認出來（還在自由模式，12/27）
+// 回傳 { id, title, text, steps }；太短、自由模式（沒開 AI 全自動）回傳 null
+export function whyEmpty(watch, workoutId, config = {}, hintText = t => t, auto = false) {
     const w = WORKOUTS[workoutId], { total, seen, body, posed, angled } = watch.ms;
-    if (!w || !w.kind || total < MIN_MS) return null;
+    if (!w || (!w.kind && !auto) || total < MIN_MS) return null;
     const lying = workoutId === 'pushup' || workoutId === 'plank', hold = w.kind === 'hold';
     if (seen < total * LITTLE) return {
         id: 'nobody', title: '沒有看到人', text: '大部分時間畫面裡找不到人。',
         steps: ['整個人站進畫面，離手機 2～3 公尺', '房間亮一點，不要背對窗戶']
     };
+    // 全身都看得到、只是太小（12/27）：以前也寫「沒有拍到全身，往後退」，方向剛好相反
+    if (body < seen * LITTLE && watch.topHint === TOO_FAR.text) return {
+        id: 'far', title: '站得太遠了', text: '人在畫面裡太小，AI 看不清楚。',
+        steps: ['往前走，站在手機前面 2～3 公尺', '手機立直，放在腰的高度']
+    };
     if (body < seen * LITTLE) return {
         id: 'cut', title: '沒有拍到全身', text: watch.topHint ? '最常出現的提示是「' + hintText(watch.topHint) + '」。' : '頭到腳都要在畫面裡才數得到。',
         steps: ['往後退，到頭和腳都在畫面裡', '手機立直，放在腰的高度']
+    };
+    if (!w.kind) return {
+        id: 'unknown', title: '沒有認出你在做什麼', text: 'AI 全自動認得深蹲、伏地挺身、棒式、弓箭步，這次看不出是哪一個。',
+        steps: [angled < body * LITTLE ? '側面對著鏡頭做，比較好認' : '動作做大一點：下去、回來，一下約 2～3 秒', '或在首頁直接選動作，一開始就會數']
     };
     if (lying && posed < body * LITTLE) return {
         // 手撐在桌子、椅子上（12/27，incline.js）面對手機時看起來像站著

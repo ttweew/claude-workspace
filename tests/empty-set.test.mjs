@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SetWatch, whyEmpty } from '../js/analysis/empty-set.js';
+import { TOO_FAR } from '../js/analysis/framing.js';
 import { SQUAT_CONFIG } from '../js/analysis/squat.js';
 import { PUSHUP_CONFIG } from '../js/analysis/workouts.js';
 
@@ -40,6 +41,18 @@ test('動作做不到位：寫最低（最直）到幾度、門檻是幾度，�
     assert.equal(id(watch([10000, side(168)]), 'squat', SQUAT_CONFIG), 'none', '一直站著：不是蹲不夠低');
 });
 
+test('一直站太遠（12/27）：請他往前，不能叫他往後退', () => {
+    const far = watch([10000, { person: true, hint: TOO_FAR }]);
+    for (const [workout, config, auto] of [['squat', SQUAT_CONFIG, false], ['free', {}, true]]) {
+        const w = whyEmpty(far, workout, config, undefined, auto);
+        assert.equal(w.id, 'far');
+        assert.match(w.steps[0], /往前/);
+        assert.doesNotMatch(w.title + w.text + w.steps.join(''), /往後/);
+    }
+    // 大部分時間是看不到腳：照舊請他往後退
+    assert.match(whyEmpty(watch([3000, { person: true, hint: TOO_FAR }], [7000, { person: true, hint: FAR }]), 'squat', SQUAT_CONFIG).steps[0], /往後退/);
+});
+
 test('最常出現的站位提示寫出來，用語音的短句', () => {
     const w = watch([3000, { person: true, hint: NEAR }], [7000, { person: true, hint: FAR }]);
     assert.equal(whyEmpty(w, 'squat', SQUAT_CONFIG, t => t.slice(0, 4)).text, '最常出現的提示是「看不到腳」。');
@@ -55,4 +68,18 @@ test('太短、自由模式不說；切到別的 App 的時間不算；重新開
     const again = watch([12000, { person: false }]);
     again.reset();
     assert.deepEqual([again.ms.total, again.low, again.topHint], [0, null, '']);
+});
+
+test('AI 全自動一直沒有認出來（12/27）：還在自由模式也說為什麼；先看有沒有人、有沒有全身，再說怎麼選動作', () => {
+    const why = (...parts) => whyEmpty(watch(...parts), 'free', {}, undefined, true);
+    const free = view => ({ person: true, hint: OK, view, value: null });
+    assert.equal(why([12000, { person: false }]).id, 'nobody');
+    assert.equal(why([12000, { person: true, hint: FAR }]).id, 'cut');
+    const front = why([12000, free('front')]), side = why([12000, free('side')]);
+    assert.deepEqual([front.id, side.id], ['unknown', 'unknown']);
+    assert.match(front.steps[0], /側面/);
+    assert.doesNotMatch(side.steps[0], /側面/, '已經側面了，不能再叫他側面');
+    for (const w of [front, side]) assert.match(w.steps[1], /首頁直接選動作/);
+    assert.equal(why([5000, free('side')]), null, '開一下就關掉的不說');
+    assert.equal(id(watch([12000, free('side')]), 'free'), null, '沒開 AI 全自動的自由模式：本來就不數');
 });

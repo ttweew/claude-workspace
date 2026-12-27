@@ -65,7 +65,7 @@ import { savedSides, sidesLine, shortSides } from '../analysis/sides.js';
 import { judgeRep, judgeReps, judgeCell, aiLine, repScore, scoreLine, scoreAverage, explainLine, worstIndex } from '../analysis/ai-judge.js';
 import { userFigure, renderCompare } from '../ui/pose-compare.js';
 import { ActivityMeter, ActivityDisplay, ACTIVITY_NAMES, hasActivityModel } from '../analysis/activity.js';
-import { AutoSwitch, dropRecounted } from '../analysis/auto-mode.js';
+import { AutoSwitch, dropRecounted, StuckMeter, stuckHint } from '../analysis/auto-mode.js';
 import { RaiseHand, HOLD_MS, SHOW_AFTER_MS } from '../analysis/gesture.js';
 import { Voice, loadVoiceMode } from '../ui/voice.js';
 import { SpeechPlan, ErrorStreak, DepthStreak, LastingError, speaks, spokenHint, framingWords, repLine } from '../ui/speech-plan.js';
@@ -1176,6 +1176,7 @@ function detectFailed(err) {
 // 畫出一格的偵測結果，更新角度、儀表板、提示、錄製與數據面板
 // result：{ landmarks（33 點原始比例座標，沒有人時為 null）, world（3D 座標） }；now：這一格送去偵測的時間
 function showResult(result, now) {
+    let inFrame = false;       // 這一格全身入鏡（AI 全自動一直認不出來時才說怎麼辦）
     // 手機轉向（直拿改橫拿）時鏡頭畫面的寬高會對調，點的座標意義跟著變
     const size = video.videoWidth + 'x' + video.videoHeight;
     if (size !== videoSize) {
@@ -1261,6 +1262,7 @@ function showResult(result, now) {
         // 智慧課表這一格剛換下一項（workout 換了）：這一格的錯誤是上一項的，不顯示
         // 面對手機數的時候，計次一直有一句說明：只顯示面對手機看得到的錯（12/24，膝蓋內夾）
         showForm(hint.kind !== 'ok' || workout !== counting ? null : prompt ? facingErrors(tracked.form) : tracked.form);
+        inFrame = hint.kind === 'ok';
         planTick(hint.kind === 'ok');
         strictTick(hint.kind === 'ok' && isPosed(processed) && processed.view.view !== 'front');
     } else {
@@ -1294,7 +1296,7 @@ function showResult(result, now) {
         showRecNotice('錄製剩 ' + WARN_BEFORE_END + ' 秒', false);
     }
     // AI 自動辨識動作（11/8）：自由模式才猜（選了動作就不用猜）
-    showActivity(processed, now);
+    showActivity(processed, now, inFrame);
     // 手勢控制（11/8）：舉起一隻手過頭 2 秒，開始（結束）錄影
     showGesture(processed, now);
     if (now - lastPanelUpdate > 200) {
@@ -1331,6 +1333,9 @@ const aiAutoToggle = document.getElementById('aiAutoToggle');
 const activityMeter = new ActivityMeter();
 const activityDisplay = new ActivityDisplay();
 const aiAutoSwitch = new AutoSwitch();
+const aiAutoStuck = new StuckMeter();   // 一直認不出來（12/27）
+let aiAutoHint = null;                  // 正在寫的那一句（{ text, say }）
+const aiAutoTold = new Set();           // 這次開鏡頭講過哪幾句：每一句只講一次，字留在卡片上
 // 首頁「AI 全自動」開關：預設關（12/23 起用公開資料的真人訓練，還沒在真的手機上試過；棒式有時認不出來），會記住；實測模式不用（每一組由主持人選）
 const AI_AUTO_KEY = 'aiAuto';
 let aiAutoOn = false;
@@ -1357,7 +1362,8 @@ let aiAutoSwitching = false;
 
 // 每一格（showResult）：自由模式（或 AI 全自動開著）才猜；選了動作、看不到人、剛開始資料不到 3 秒時收起來
 // （AI 全自動時一直顯示，寫現在數什麼）；只在字變了的時候改畫面（每一格都寫會一直重新排版）
-function showActivity(processed, now) {
+// inFrame：這一格全身入鏡（一直認不出來時才說怎麼辦；沒拍到全身的先處理站位）
+function showActivity(processed, now, inFrame) {
     // 智慧課表（11/14）：同一張卡片寫現在第幾項、做到了自動換哪一個
     if (plan) {
         setActivityCard(plan.title, plan.cardText(workoutLocked), '', null);
@@ -1380,7 +1386,18 @@ function showActivity(processed, now) {
     if (auto) {
         const change = aiAutoSwitch.update(processed, now, shown, workout.id, !workoutLocked);
         if (change) aiAutoStart(change, now);
-        setActivityCard('AI 全自動', aiAutoText(shown, now), '', null);
+        // 一直認不出來：卡片寫怎麼辦，認出來才收掉；同一句用講的只講一次。錄製中不寫（那時寫的是「先停止錄製」）
+        const side = !!processed && processed.view.view === 'side';
+        if (workoutLocked || !aiAutoStuck.update(shown, now, inFrame && workout.id === 'free', side)) aiAutoHint = null;
+        else if (!aiAutoHint) {
+            aiAutoHint = stuckHint(side);
+            if (!aiAutoTold.has(aiAutoHint.say)) {
+                aiAutoTold.add(aiAutoHint.say);
+                if (canSpeak('setup')) speech.offer('setup', aiAutoHint.say, performance.now());
+                else sound.play('wrong');
+            }
+        }
+        setActivityCard('AI 全自動', aiAutoHint ? aiAutoHint.text : aiAutoText(shown, now), '', null);
         return;
     }
     if (!shown) {
@@ -1409,13 +1426,13 @@ function setActivityCard(title, text, sure, switchTo) {
 }
 // 開始數（棒式是開始計時）
 const startWord = w => (w.kind === 'hold' ? '開始計時' : '開始數') + w.name;
-// AI 全自動時卡片上的字：剛換過去寫換成什麼（3 秒）；錄製中寫不換；還在等確定寫「你在做深蹲，馬上開始數」；已經在數寫現在數什麼
+// AI 全自動時卡片上的字：剛換過去寫換成什麼（3 秒）；錄製中寫不換；認出來了、在等他真的做完寫「你在做深蹲，做完這一下就開始數」；已經在數寫現在數什麼
 function aiAutoText(shown, now) {
     if (aiAutoNote && now < aiAutoNote.until) return aiAutoNote.text;
     const doing = (workout.kind === 'hold' ? '現在計時' : '現在數') + workout.name;
     if (workoutLocked) return workout.id === 'free' ? '錄製中不自動開始數（先停止錄製）' : doing + '（錄製中不自動換動作）';
     const pending = aiAutoSwitch.pending;
-    if (pending) return '你在做' + ACTIVITY_NAMES[pending] + '，馬上' + (workout.id === 'free' ? startWord(WORKOUTS[pending]) : '換過去');
+    if (pending) return '你在做' + ACTIVITY_NAMES[pending] + (WORKOUTS[pending].kind === 'hold' ? '，撐好就' : '，做完這一下就') + (workout.id !== 'free' ? '換過去' : WORKOUTS[pending].kind === 'hold' ? '開始計時' : '開始數');
     if (workout.id !== 'free') return doing + '；換別的動作，AI 會跟著換';
     if (!shown || shown.label === null) return '還在看你在做什麼…';
     return '現在沒在做動作；開始做，AI 認出來就自動開始數';
@@ -1455,6 +1472,8 @@ function resetActivity() {
     activityMeter.reset();
     activityDisplay.reset();
     aiAutoSwitch.reset();
+    aiAutoStuck.reset();
+    aiAutoHint = null;
     aiAutoNote = null;
     activityBox.hidden = true;
 }
@@ -2764,8 +2783,9 @@ let openedAt = 0;
 function closeCamera({ quiet = false } = {}) {
     const advice = laterAdvice;   // 下面停掉鏡頭時會清掉
     const asking = !demo && !testMode.on;
-    const silent = quiet || demo || testMode.on || plan || aiAutoDone.length || !currentStream || !tracker.counter;
-    const why = silent ? null : pose ? whyEmpty(setWatch, workout.id, tracker.counter.config, spokenHint)
+    const guessing = workout.id === 'free' && aiAutoAllowed();      // AI 全自動，一直沒有認出來（12/27）
+    const silent = quiet || demo || testMode.on || plan || aiAutoDone.length || !currentStream || (!tracker.counter && !guessing);
+    const why = silent ? null : pose ? whyEmpty(setWatch, workout.id, tracker.counter ? tracker.counter.config : {}, spokenHint, guessing)
         : performance.now() - openedAt > 8000 ? AI_MISSING : null;
     if (speedCard) speedCard.close('關掉鏡頭了');
     cameraRequest++;
@@ -3477,6 +3497,7 @@ startBtn.addEventListener('click', () => {
     voice.unlock();
     coach.prepare();   // AI 教練打開時先拿 App Check 的通行證（11/17），運動完問 Gemini 不用等
     aiAutoDone = [];
+    aiAutoTold.clear();
     runSessions = [];
     // 不是按「開始課表」開的鏡頭（四個大按鈕、自由模式、示範影片）：就算之前有沒走完的課表也不算
     if (!planStarting) endPlan();

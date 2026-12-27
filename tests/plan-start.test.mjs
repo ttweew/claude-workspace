@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { StepStart, STAND_MS, isUpright } from '../js/analysis/plan-start.js';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
 import { WorkoutTracker } from '../js/analysis/tracker.js';
-import { squat, lunge, pushup, plank, crouch, between, lyingAt, ease, hump, shoot, PHONES, FRAME } from './person.mjs';
+import { squat, lunge, pushup, plank, crouch, kneel, between, lyingAt, ease, hump, shoot, PHONES, FRAME } from './person.mjs';
 
 const FPS = 30, TOP = { squat, pushup, plank };
 const REP = {
@@ -40,6 +40,9 @@ function play(prev, next, script, { yaw = 0, phone = '椅子上', d = 3, blind =
     return { at, open };
 }
 const up = from => [move(TOP[from](), crouch(), 0.7), move(crouch(), squat(), 0.8)];
+// 另一種爬起來：先跪著、一腳踩到前面，再站起來（12/27）
+const HALF = kneel({ front: 'LEFT', lean: 20 }), STEP = lunge({ step: 0.7, split: 0.6 });
+const upKnee = from => [move(TOP[from](), kneel({}), 0.7), move(kneel({}), HALF, 0.6), move(HALF, STEP, 0.7), move(STEP, squat(), 0.4)];
 
 test('趴著做的：換過去馬上給計次看（人趴好了計次自己會知道），看不到人也一樣', () => {
     for (const next of ['pushup', 'plank']) {
@@ -57,16 +60,26 @@ test('從地上爬起來換弓箭步：爬起來不算一下，站直就開始�
         // 爬起來到 1.9 秒，還沒站直以前不看（平滑會晚一點點）；第一下 2.4 秒開始
         assert.ok(open > 1.2 && open < 2.7, prev + ' ' + yaw + '°：' + open);
     }
-    // 不擋的話：爬起來那一下會被算進去（這個檔案要防的事）
-    const tracker = new WorkoutTracker('lunge'), pipe = new PosePipeline(), script = [stay(plank(), 1.4), ...up('plank'), stay(squat(), 1)];
-    let begin = 0, k = 0;
-    for (let i = 0; i < 3.9 * FPS; i++) {
-        const t = i / FPS;
-        while (k < script.length - 1 && t >= begin + script[k][0]) begin += script[k++][0];
-        const seen = shoot(script[k][1]((t - begin) / script[k][0]), lyingAt(3), PHONES.椅子上).map(([x, y, z, visibility]) => ({ x, y, z, visibility }));
-        tracker.update(pipe.process(seen, t * 1000, FRAME.w, FRAME.h), t * 1000);
+    // 跪著、一腳踩到前面再站起來，也不會算
+    for (const yaw of [0, 30, 90]) {
+        const { at } = play('pushup', 'lunge', [stay(pushup(), 0.4), ...upKnee('pushup'), stay(squat(), 0.5), ...reps('lunge', 3)], { yaw });
+        assert.equal(at.length, 3, '單膝跪著起來 ' + yaw + '°：' + at);
     }
-    assert.equal(tracker.items.length, 1);
+    // 不擋的話：單膝跪著爬起來那一下會被算進去（這個檔案要防的事）
+    //   蹲著爬起來的 12/27 起計次自己就不算（手撐在地上，reps.js 的 grounded）
+    const alone = way => {
+        const tracker = new WorkoutTracker('lunge'), pipe = new PosePipeline(), script = [stay(plank(), 1.4), ...way('plank'), stay(squat(), 1)];
+        const total = script.reduce((s, [sec]) => s + sec, 0);
+        let begin = 0, k = 0;
+        for (let i = 0; i < total * FPS; i++) {
+            const t = i / FPS;
+            while (k < script.length - 1 && t >= begin + script[k][0]) begin += script[k++][0];
+            const seen = shoot(script[k][1]((t - begin) / script[k][0]), lyingAt(3), PHONES.椅子上).map(([x, y, z, visibility]) => ({ x, y, z, visibility }));
+            tracker.update(pipe.process(seen, t * 1000, FRAME.w, FRAME.h), t * 1000);
+        }
+        return tracker.items.length;
+    };
+    assert.deepEqual([alone(upKnee), alone(up)], [1, 0]);
 });
 
 test('在地上休息很久才站起來：一樣不會多數', () => {
