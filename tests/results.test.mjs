@@ -68,6 +68,19 @@ test('README 的四個大數字和研究成果頁一樣', () => {
     assert.deepEqual([...rows].sort(), [...stats].sort());
 });
 
+// AI 判得準不準（12/28）：tools/ai-exam.mjs 印的數字，頁面、報告素材的表 2、docs/score.md 三個地方一樣
+test('AI 的表：每一格和報告素材的表 2 一樣，現在的 AI 和規則也和 docs/score.md 一樣', () => {
+    const page = [...section('fixed').match(/<table class="result-table ai-table">[\s\S]*?<\/table>/)[0].matchAll(/<tr><th scope="row">([^<]+)<small>(\d+) 下[^<]+<\/small><\/th>([\s\S]*?)<\/tr>/g)]
+        .map(m => ({ name: m[1], n: m[2], cells: [...m[3].matchAll(/<td>(?:<strong>)?([\d.]+%)/g)].map(c => c[1]) }));
+    const lines = f => read(f).split('\n').filter(l => l.startsWith('| ')).map(l => l.split('|').slice(1, -1).map(c => c.replace(/\*/g, '').trim()));
+    const report = lines('docs/final-report.md'), score = lines('docs/score.md');
+    assert.equal(page.length, 3);
+    for (const { name, n, cells } of page) {
+        assert.ok(report.some(c => c[1] === n && c.slice(2).join() === cells.join()), name + '：報告素材');
+        assert.ok(score.some(c => c[1] === n && c.slice(2).join() === cells.slice(1).join()), name + '：score.md');
+    }
+});
+
 // 和別人的做法比（12/27）：工具印的數字貼在 docs/baseline.md，頁面上的表、文字都要和那裡一樣
 test('和別人的做法比：兩張表、文字裡的數字和 docs/baseline.md 一樣', () => {
     const base = read('docs/baseline.md'), part = section('compare');
@@ -86,7 +99,7 @@ test('和別人的做法比：兩張表、文字裡的數字和 docs/baseline.md
         assert.deepEqual(r.best, n.map(v => v === top), r.name + '：粗體標在最好的那一格');
     }
     const SPANS = { '側面，剛好數到一下': '側面，一段一下', '連續做約 10 下，整組全對': '連續做約 10 下，整組全對 | 188', '做對的，沒被說做錯': '做對的，沒被說做錯', '做錯的，網站抓得到': '做錯的，抓得到',
-        'AI 猜對，深蹲': 'AI 猜對，深蹲', 'AI 猜對，伏地挺身': 'AI 猜對，伏地挺身', 'AI 猜對，弓箭步': 'AI 猜對，弓箭步' };
+        'AI：做對的，沒被說做錯': 'AI：做對的，沒被說做錯', 'AI：做錯的，說得出是哪一種': 'AI：做錯的，說得出是哪一種', 'AI：物理治療師說做對的，沒被說做錯': 'AI：物理治療師說做對的' };
     assert.deepEqual(spans.map(r => r.name), Object.keys(SPANS));
     for (const r of spans) { const c = cells(SPANS[r.name]); assert.deepEqual(r.cells, [c[1], c[2].replace('%～', '～')], r.name); }
     // 文字：拿掉一步
@@ -120,7 +133,7 @@ test('改之前、改之後：長條照同一個總數畫，數字和總表一�
         const of = small.match(/(\d+) [組下段]/);
         return { small, rows, of: of ? Number(of[1]) : null };
     });
-    assert.equal(cards.length, 19);
+    assert.equal(cards.length, 20);
     for (const c of cards) {
         assert.equal(c.rows.length, 2, c.small);
         // 沒寫總數的（休息時多算幾下）：以比較多的那次當 100%；分數（AI 評分，12/23）滿分就是 100

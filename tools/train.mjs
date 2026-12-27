@@ -21,7 +21,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { buildDataset, readSources, labelLines } from './dataset.mjs';
 import { splitBySubject, checkSplit, splitLine } from './split.mjs';
-import { rulePrediction, fitSimilarity, similarityPrediction, score, addScores, ratio, learnedLimit, SOURCES } from './evaluate.mjs';
+import { rulePrediction, fitSimilarity, similarityPrediction, score, addScores, ratio, learnedLimit, SOURCES, standardLabel } from './evaluate.mjs';
 import { curveLines } from './curve.mjs';
 import { spanOf, spanText, sum } from './span.mjs';
 import { trainModel, predictModel, featureUse } from '../js/analysis/forest.js';
@@ -171,6 +171,14 @@ export function withoutFeet(rows) {
         .map(r => ({ ...r, features: { ...r.features, ...Object.fromEntries(feet(r.workout).map(id => [id, null])) } }));
 }
 
+// 火柴人的資料表：照我們的標準標（12/28，evaluate.mjs 的 standardLabel）
+//   棒式撐一次才一下、又沒有真人的資料，每一位多做 5 次：故意做錯的大小夠多，AI 學到的界線才會落在標準上（只做 1 次時 9.5°、10°，標準 16°、20°）
+export async function cartoonRows(codes) {
+    const { syntheticSubject } = await import('../tests/synthetic-sets.mjs');
+    const sets = [codes.flatMap(c => syntheticSubject(c)), ...[2, 3, 4, 5, 6].map(seed => codes.flatMap(c => syntheticSubject(c, ['plank'], seed)))];
+    return (await Promise.all(sets.map(s => buildDataset(s)))).flatMap(d => d.rows).map(standardLabel).filter(Boolean);
+}
+
 // 網站用的模型檔（JS 模組）：開頭寫怎麼產生的、交叉驗證的成績，內容是一行 JSON
 export function moduleText(file, command, cvSummary) {
     const real = Object.entries(file.real || {}), yolo = Object.entries((file.yolo && file.yolo.real) || {});
@@ -206,12 +214,8 @@ async function main(args) {
     }
     // 用到才載入：real-mix.mjs 會載入 ec3d.mjs，ec3d.mjs 又載入這個檔案，寫在最上面的話跑 real-mix.mjs 時會互相等
     const { readRowsTable } = realFile || yoloFile ? await import('./real-mix.mjs') : {};
-    const sources = await readSources(paths);
-    if (synthetic) {
-        const { syntheticSubject } = await import('../tests/synthetic-sets.mjs');
-        for (const code of codes(synthetic)) sources.push(...syntheticSubject(code));
-    }
-    const { rows, failed, labels } = await buildDataset(sources);
+    const { rows, failed, labels } = await buildDataset(await readSources(paths));
+    if (synthetic) rows.push(...await cartoonRows(codes(synthetic)));
     for (const f of failed) console.log('沒有讀到 ' + f.name + '：' + f.why);
     // 公開資料的真人（--real）：深蹲、伏地挺身做對的，和用他們的動作做出來的錯誤；受測者代號是資料集的（s001），和實測的代號分得開
     // 接在後面（森林照列的順序抽樣：順序一樣，訓練出來的模型才一模一樣，tests/ai-judge.test.mjs 核對）

@@ -54,27 +54,31 @@ export async function stillFrames(set, rec, truth, workout) {
 }
 
 // 每一份資料 → 每一段（每一下）對不對；和 docs/public-data.md 的總表同一套算法
+//   rep：做對、做錯的那一下本身（item）、動作、別人標的答案，給 tools/ai-exam.mjs 拿同一批考 AI（12/28）
 const READ = {
     async ec3d([file]) {
         const name = { squat: '深蹲', lunge: '弓箭步', plank: '棒式' }, { results } = await ec3d.analyzeAll(JSON.parse(await readFile(file, 'utf8')).sequences);
         return results.flatMap(r => {
             const it = only(r), rows = [row('one', name[r.workout], 'EC3D', r.subject, r.items.length === 1)];
-            if (it && r.info.truth === 'good') rows.push(row('good', name[r.workout], 'EC3D', r.subject, !errors(it).length));
-            else if (it && r.info.truth) rows.push(row('bad', name[r.workout] + '，' + r.info.name, 'EC3D', r.subject, errors(it).includes(r.info.truth)));
+            const rep = { rep: { item: it, workout: r.workout, truth: r.info.truth } };
+            if (it && r.info.truth === 'good') rows.push(row('good', name[r.workout], 'EC3D', r.subject, !errors(it).length, 1, rep));
+            else if (it && r.info.truth) rows.push(row('bad', name[r.workout] + '，' + r.info.name, 'EC3D', r.subject, errors(it).includes(r.info.truth), 1, rep));
             return rows;
         });
     },
     async zenodo([dir]) {
         const { results } = await zenodo.analyzeFolder(dir);
-        return results.filter(r => r.info.truth === 'good' && only(r)).map(r => row('good', '深蹲', 'Zenodo', r.subject, !errors(only(r)).length));
+        return results.filter(r => r.info.truth === 'good' && only(r)).map(r => row('good', '深蹲', 'Zenodo', r.subject, !errors(only(r)).length, 1, { rep: { item: only(r), workout: 'squat', truth: 'good' } }));
     },
     async alex([dir]) {
         const { results, why } = await alex.analyzeExercise(dir, alex.EXERCISES.find(e => e.id === 'squat'));
         if (why) throw new Error('ALEX-GYM-1：' + why);
         return results.flatMap(r => {
             const rows = [row('one', '深蹲', 'ALEX-GYM-1', r.video, r.items.length === 1)], seen = r.items.some(it => !it.front), said = r.items.some(it => errors(it).includes('heel'));
-            if (seen && r.labels.heel === 'ok') rows.push(row('good', '深蹲，只看腳跟', 'ALEX-GYM-1', r.video, !said));
-            if (seen && r.labels.heel === 'bad') rows.push(row('bad', '深蹲，腳跟離地', 'ALEX-GYM-1', r.video, said));
+            // 教練只評了腳掌有沒有貼地：說別的錯不算冤枉（only）
+            const rep = truth => ({ rep: { item: r.items.find(it => !it.front), workout: 'squat', truth, only: 'heel' } });
+            if (seen && r.labels.heel === 'ok') rows.push(row('good', '深蹲，只看腳跟', 'ALEX-GYM-1', r.video, !said, 1, rep('good')));
+            if (seen && r.labels.heel === 'bad') rows.push(row('bad', '深蹲，腳跟離地', 'ALEX-GYM-1', r.video, said, 1, rep('heel')));
             return rows;
         });
     },
@@ -103,7 +107,7 @@ const READ = {
     },
     async mendeley([dir]) {
         const { videos } = await mendeley.collect(dir, i => i.side === 'A' && i.camera === 'side' && i.quality === 'good');
-        return videos.flatMap(v => v.sides.A.items.filter(it => !it.front).map(it => row('good', mendeley.EXERCISES[v.exercise].name, 'Mendeley', v.subject, !errors(it).length)));
+        return videos.flatMap(v => v.sides.A.items.filter(it => !it.front).map(it => row('good', mendeley.EXERCISES[v.exercise].name, 'Mendeley', v.subject, !errors(it).length, 1, { rep: { item: it, workout: mendeley.EXERCISES[v.exercise].workout, truth: 'good' } })));
     },
     async rehab24([dir]) {
         const rows = [], truths = new Map();
@@ -122,7 +126,12 @@ const READ = {
 export const SOURCES = Object.keys(READ);
 export async function allRows(paths) {
     const rows = [];
-    for (const [key, args] of Object.entries(paths)) rows.push(...await READ[key](args));
+    for (const [key, args] of Object.entries(paths)) {
+        const got = await READ[key](args);
+        // 路徑差一層就一段都讀不到、也不會說（12/28 踩到）：少一份資料，合計就悄悄變了
+        if (!got.length) throw new Error('--' + key + '：' + args.join(' ') + ' 裡沒有讀到任何一段，路徑對嗎');
+        rows.push(...got);
+    }
     return rows;
 }
 
@@ -157,7 +166,7 @@ export function parsePaths(args) {
 export async function main(args) {
     const paths = parsePaths(args), json = args.includes('--json'), at = args.indexOf('--out'), out = at >= 0 ? args[at + 1] : null;
     if (!Object.keys(paths).length || (at >= 0 && !out) || args.length !== (json ? 1 : 0) + (at >= 0 ? 2 : 0)) throw new Error('用法見這個檔案最上面：node tools/totals.mjs ' + SOURCES.map(k => '--' + k + ' …').join(' ') + ' [--out 報告.md | --json]');
-    const rows = await allRows(paths), text = json ? JSON.stringify(rows) : reportText(rows);
+    const rows = await allRows(paths), text = json ? JSON.stringify(rows, (key, value) => (key === 'rep' ? undefined : value)) : reportText(rows);
     if (out) await writeFile(out, text);
     return text;
 }

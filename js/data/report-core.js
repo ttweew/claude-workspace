@@ -61,7 +61,9 @@ export async function analyzeParsed(parsed) {
         items: r.reps.map(it => ({
             errors: Array.isArray(it.errors) ? it.errors : [], seconds: it.seconds, front: it.front === true,
             start: it.start, end: it.end, min: it.min, similarity: it.similarity, stalls: it.stalls, sway: it.sway, features: it.features,
-            ...(it.family ? { family: it.family } : {})
+            ...(it.family ? { family: it.family } : {}),
+            // 深蹲判斷深度的大腿角度：AI 評分沒到位要扣分（ai-judge.js 的 repScore），少了它分數會比重播分析高（12/28）
+            ...(Number.isFinite(it.level) ? { level: it.level } : {})
         }))
     };
 }

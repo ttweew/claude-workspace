@@ -232,7 +232,7 @@ MediaPipe 另外推估一組以**公尺**為單位的 3D 座標，原點是**髖
 
 - 看不到的特徵（null）當成 −1000000，樹可以把「看不到」分開。
 - 現在的模型是合成資料（8 位火柴人受測者）訓練的示範：真人的實測檔來了，換成 `node tools/train.mjs 實測檔資料夾 --cv --module js/analysis/ai-model.js`，畫面上的「示範」字樣會跟著拿掉（看 `synthetic`）。
-- 12/15 起深蹲、伏地挺身另外用了 Mendeley 公開資料的真人，12/23 起伏地挺身、弓箭步再加 MM-Fit 的（`--real 資料表,資料表`，`real` 記每個動作用了哪幾段；[real-mix.md](real-mix.md)）：畫面上那幾個動作寫「模型用火柴人和 24 段真人錄影（公開資料）訓練」（`ai-judge.js` 的 `modelSource`）。
+- 12/15 起深蹲、伏地挺身另外用了 Mendeley 公開資料的真人，12/23 起伏地挺身、弓箭步再加 MM-Fit 的（`--real 資料表,資料表`，`real` 記每個動作用了哪幾段；[real-mix.md](real-mix.md)）：畫面上那幾個動作寫「模型用火柴人和 22 段真人錄影（公開資料）訓練」（深蹲的；`ai-judge.js` 的 `modelSource`）。
 - 每一下（tracker 的 item）是 YOLO 量的時候多一個 `family: 'yolo'`（12/23）：AI 判斷用 `yolo` 那一組模型。
 - 真人的資料表（`tools/data/` 的 `mendeley-rows.json`、`mmfit-rows.json`、`yolo-rows.json`，`tools/real-mix.mjs --rows` 存的）：`{ source（出處、授權）, version: 1, rows: [{ s（資料集的代號：Mendeley 的人 s001、MM-Fit 的錄影 m00）, w（動作）, c（標記）, f（從哪一段來＋做出來的錯）, n（第幾下）, x（特徵）, e（規則報的錯）}] }`；只有每一下量到的數字，沒有骨架、影片。`readRowsTable` 讀的時候每一筆都比對清單、數字的樣子。
 - 訓練時用過的受測者（`subjects`）不算進實測報表的「AI 模型猜對幾列」，重播分析也會寫「訓練時看過，猜對的不能算數」。

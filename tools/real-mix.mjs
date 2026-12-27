@@ -25,7 +25,7 @@ import { trainModel, predictModel } from '../js/analysis/forest.js';
 import { errorShort, errorRule } from '../js/analysis/form.js';
 import { featureColumns } from '../js/analysis/features.js';
 import { headFacing } from '../js/analysis/view.js';
-import { rulePrediction, score, addScores, ratio, SOURCES } from './evaluate.mjs';
+import { rulePrediction, score, addScores, ratio, SOURCES, standardLabel } from './evaluate.mjs';
 import { buildDataset } from './dataset.mjs';
 import { parseName, misfiled, EXERCISES } from './mendeley.mjs';
 
@@ -130,25 +130,25 @@ export function hipsRecording(parsed, frac) {
     });
 }
 
-// 每個動作做哪幾種錯、做多大：
-//   上身前傾 35°：和 12/5 EC3D 做出來的前傾一樣
-//   腳跟離地 30%：ALEX-GYM-1 教練評「腳掌沒貼地」的，網站量到的中位數約 31%（12/14，暫存區的診斷程式）
-//   塌腰、屁股太高各 12%（身體彎約 27°）
-//   弓箭步：上身前傾一樣 35°；前膝超過腳尖 25%（小腿長）：規則 10% 以上算，EC3D 標「膝蓋超過腳尖」的 41 下，網站量到的中位數 19%
-// 捷徑：每一種錯只做一種大小，而且整段都一樣大。真人做錯有大有小（只有一點點的、很誇張的），AI 學到的界線會在「真人的做對」和這個大小之間；
-//   組員的實測（每一種錯故意做 5 下）來了，用真的做錯的例子換掉做出來的
+// 每個動作做哪幾種錯、做多大（12/28 改成從很小到很大；一段的第幾下輪流用一種）
+//   以前每一種錯只做一種、很大的（上身多傾 35°、屁股抬高 12%），標準以內的一點點偏差 AI 沒看過，學到的界線就在「真人的做對」和那麼大的錯中間：
+//   弓箭步前傾 17° 就說錯（標準 30°）、伏地挺身屁股高 10° 就說太高（標準 20°）。物理治療師標「做對」的真人（REHAB24-6，側面），
+//   弓箭步 33 下它只說對 19 下、手撐桌子的伏地挺身 46 下只說對 22 下；規則是 32、40 下（docs/score.md「AI 和規則用同一把尺」）
+//   現在大小跨過標準的兩邊：量出來超過標準才標做錯，沒超過的標做對（standardLabel）
+//   大小照「大約一半超過標準、一半沒有」挑的。加上每個人本來的樣子，量到的（中間九成）：深蹲前傾 21～78°（標準 50°）、腳跟 −9～36%（12%）、
+//   塌腰 2～37°（16°）、屁股太高 0～35°（20°）、弓箭步前傾 10～44°（30°）、前膝超過腳尖 0～32%（10%）
 export const MADE = {
     squat: [
-        { condition: 'lean', make: p => leanRecording(p, 35) },
-        { condition: 'heel', make: p => heelRecording(p, 0.3) }
+        { condition: 'lean', sizes: [4, 8, 14, 22, 35], make: leanRecording },
+        { condition: 'heel', sizes: [0.06, 0.11, 0.16, 0.22, 0.3], make: heelRecording }
     ],
     pushup: [
-        { condition: 'sag', make: p => hipsRecording(p, 0.12) },
-        { condition: 'pike', make: p => hipsRecording(p, -0.12) }
+        { condition: 'sag', sizes: [0.03, 0.05, 0.07, 0.09, 0.12], make: hipsRecording },
+        { condition: 'pike', sizes: [-0.04, -0.065, -0.09, -0.12, -0.15], make: hipsRecording }
     ],
     lunge: [
-        { condition: 'lean', make: p => leanRecording(p, 35, DEPTH.lunge) },
-        { condition: 'knee', make: p => kneeRecording(p, 0.25) }
+        { condition: 'lean', sizes: [10, 17, 24, 31, 38], make: (p, deg) => leanRecording(p, deg, DEPTH.lunge) },
+        { condition: 'knee', sizes: [0, 0.05, 0.12, 0.18, 0.25], make: kneeRecording }
     ]
 };
 export const REAL_WORKOUTS = Object.keys(MADE);
@@ -161,7 +161,7 @@ const MAX_BYTES = 50e6;
 //   yolo（12/23）：模型 B（YOLO26n）的錄製檔，訓練選 YOLO 時用的 AI 模型
 const wanted = (info, yolo) => info && info.quality === 'good' && info.camera === 'side' && info.side === (yolo ? 'B' : 'A');
 
-// 一個錄製檔 → 資料表的列（做對的、做出來的錯），不能用的回傳 { why }；格式對的才讀（外面來的檔案可能被改過）
+// 一個錄製檔 → 資料表的列（做對的、做出來的，照標準標），不能用的回傳 { why }；格式對的才讀（外面來的檔案可能被改過）
 // keep：這一下要不要（MM-Fit 沒標對錯，規則說有錯的不當做對）
 async function recordingRows(path, name, { subject, workout, yolo = false, keep = () => true }) {
     const st = await stat(path);
@@ -173,12 +173,13 @@ async function recordingRows(path, name, { subject, workout, yolo = false, keep 
         return { why: '不是網站的錄製檔' };
     }
     if (parsed.meta.workout !== workout || needsFrameSize(parsed.meta)) return { why: '動作不對或沒有記錄畫面大小' };
-    const W = parsed.meta.videoWidth, H = parsed.meta.videoHeight, rows = [];
-    for (const { condition, make } of [{ condition: 'good', make: p => p }, ...usable(workout, yolo)]) {
-        const r = await analyzeRecording(make(parsed), W, H, { workout });
-        rows.push(...datasetRows({ subject, workout, condition, name: '' }, r.reps, { file: name + (condition === 'good' ? '' : '+' + condition) }).filter(keep));
+    const W = parsed.meta.videoWidth, H = parsed.meta.videoHeight;
+    const reps = async (condition, change) => datasetRows({ subject, workout, condition, name: '' }, (await analyzeRecording(change(parsed), W, H, { workout })).reps, { file: name + (condition === 'good' ? '' : '+' + condition) });
+    const rows = await reps('good', p => p);
+    for (const { condition, sizes, make } of usable(workout, yolo)) {
+        for (const [i, size] of sizes.entries()) rows.push(...(await reps(condition, p => make(p, size))).filter(r => r.n % sizes.length === i).map(standardLabel).filter(Boolean));
     }
-    return { rows };
+    return { rows: rows.filter(keep) };
 }
 
 // Mendeley 的資料夾 → { rows（資料表的列：做對的、做出來的錯）, skipped: [{ file, why }] }
@@ -307,10 +308,13 @@ function external(sets, predict, w) {
     return out;
 }
 
+// 做出來的、沒超過標準的（標成做對，檔名有「+」）另外算一欄：差一點點、還算對的人會不會被說錯（12/28）
+const kindOf = r => (r.condition === 'good' && /\+/.test(r.file) ? 'near' : r.condition);
+
 // 伏地挺身兩份資料都有（受測者代號的第一個字看得出來，evaluate.mjs 的 SOURCES）：做對的分開寫，看得出是不是只對其中一份準
 const goodBySource = (rows, predict) => {
     const out = {};
-    for (const r of rows.filter(r => r.condition === 'good')) {
+    for (const r of rows.filter(r => kindOf(r) === 'good')) {
         const o = out[r.subject[0]] || (out[r.subject[0]] = { hit: 0, n: 0 });
         o.n++;
         if (predict(r) === 'good') o.hit++;
@@ -322,8 +326,9 @@ const addHits = list => {
     for (const one of list) for (const [k, v] of Object.entries(one)) { const o = out[k] || (out[k] = { hit: 0, n: 0 }); o.hit += v.hit; o.n += v.n; }
     return out;
 };
+const scoreKinds = (rows, labels) => ({ ...score(rows, labels), perClass: addHits(rows.map((r, i) => ({ [kindOf(r)]: { hit: labels[i] === r.condition ? 1 : 0, n: 1 } }))) });
 
-// real：realRows 的列；synTrain、synTest：火柴人 A～H、I～K（tools/dataset.mjs 的 buildDataset）；
+// real：realRows 的列；synTrain、synTest：火柴人 A～H、I～K（tools/train.mjs 的 cartoonRows）；
 // externals：{ alex, zenodo, ec3d: 深蹲（condition 'good' 或 'heel'）、弓箭步（'good' 或 'knee'）的列 }
 // → { workout: { subjects, counts, results: [{ variant, real（每次留一位）, perClass, good（做對的，照哪一份資料分）, synthetic（I、J、K）, external }], rules } }
 export function compareReal({ real, synTrain, synTest, externals = {} }) {
@@ -333,8 +338,8 @@ export function compareReal({ real, synTrain, synTest, externals = {} }) {
         if (!all.length) continue;
         const subjects = [...new Set(all.map(r => r.subject))].sort();
         const counts = {};
-        for (const r of all) counts[r.condition] = (counts[r.condition] || 0) + 1;
-        const ruleScores = subjects.map(s => { const te = all.filter(r => r.subject === s); return score(te, te.map(rulePrediction)); });
+        for (const r of all) counts[kindOf(r)] = (counts[kindOf(r)] || 0) + 1;
+        const ruleScores = subjects.map(s => { const te = all.filter(r => r.subject === s); return scoreKinds(te, te.map(rulePrediction)); });
         const results = VARIANTS.map(variant => {
             const goods = [];
             const per = subjects.map(s => {
@@ -343,7 +348,7 @@ export function compareReal({ real, synTrain, synTest, externals = {} }) {
                 if (!tr.length) return null;
                 const model = trainModel(w, tr), predict = r => predictModel(model, r.features).label;
                 goods.push(goodBySource(te, predict));
-                return score(te, te.map(predict));
+                return scoreKinds(te, te.map(predict));
             }).filter(Boolean);
             const full = variant.rows(w, synTrain, all);
             const model = full.length ? trainModel(w, full) : null;
@@ -366,6 +371,7 @@ export function compareReal({ real, synTrain, synTest, externals = {} }) {
 const pct = s => (s && s.n ? ratio(s.hit, s.n) : '—');
 const kind = s => (s && s.n ? ratio(s.kind, s.n) : '—');
 const NAMES = { squat: '深蹲', pushup: '伏地挺身', lunge: '弓箭步' };
+const KINDS = { good: '做對', near: '差一點點、還算對' };
 const EXTERNAL_COLUMNS = {
     squat: [
         ['alex', 'heel', 'ALEX：腳跟離地抓到'], ['alex', 'flatHeel', 'ALEX：腳掌貼地被說腳跟離地'],
@@ -376,15 +382,15 @@ const EXTERNAL_COLUMNS = {
 };
 export function reportLines(compared, { skipped = [] } = {}) {
     const lines = ['# 網站的 AI 加真人資料（Mendeley、MM-Fit）會不會變好', '',
-        '猜對種類（做對，還是哪一種錯）的比例。每次留一位（MM-Fit 是一段錄影）當測試，那一位的資料不拿來訓練；做出來的錯誤是用那一位做對的動作改的。',
+        '猜對種類（做對，還是哪一種錯）的比例。每次留一位（MM-Fit 是一段錄影）當測試，那一位的資料不拿來訓練；做出來的錯誤是用那一位做對的動作改的，從很小到很大，超過我們的標準才算錯。',
         '火柴人是訓練時沒看過的 I、J、K；ALEX-GYM-1、Zenodo、EC3D 只拿來測（用全部的真人訓練）。', ''];
     for (const [w, c] of Object.entries(compared)) {
         const classes = Object.keys(c.counts);
-        lines.push('## ' + NAMES[w], '', c.subjects + ' 位、' + classes.map(k => (k === 'good' ? '做對' : '做出來的' + errorShort(k)) + ' ' + c.counts[k] + ' 下').join('、') + '。', '');
+        lines.push('## ' + NAMES[w], '', c.subjects + ' 位、' + classes.map(k => (KINDS[k] || '做出來的' + errorShort(k)) + ' ' + c.counts[k] + ' 下').join('、') + '。', '');
         const ext = EXTERNAL_COLUMNS[w].filter(([key]) => c.rules.external[key]);
         // 兩份資料都有的（伏地挺身）：做對的再分開寫
         const from = Object.keys(c.rules.good).length > 1 ? Object.keys(c.rules.good) : [];
-        const head = ['訓練法', '沒看過的真人：全部', ...classes.map(k => (k === 'good' ? '做對' : errorShort(k) + '（做出來的）')), ...from.map(k => '做對（' + SOURCES[k] + '）'),
+        const head = ['訓練法', '沒看過的真人：全部', ...classes.map(k => KINDS[k] || errorShort(k) + '（做出來的）'), ...from.map(k => '做對（' + SOURCES[k] + '）'),
             '火柴人 I、J、K', ...ext.map(e => e[2])];
         lines.push('| ' + head.join(' | ') + ' |', '|' + head.map(() => '---').join('|') + '|');
         for (const r of c.results) {
@@ -463,9 +469,9 @@ export async function main(args) {
         zenodo: opts.zenodo ? await zenodoRows(opts.zenodo) : [],
         ec3d: opts.ec3d ? await ec3dRows(opts.ec3d) : []
     };
-    const { syntheticSubject } = await import('../tests/synthetic-sets.mjs');
-    const synTrain = (await buildDataset(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].flatMap(s => syntheticSubject(s)))).rows;
-    const synTest = (await buildDataset(['I', 'J', 'K'].flatMap(s => syntheticSubject(s)))).rows;
+    // 用到才載入（train.mjs 載入 curve.mjs…，和 ec3d.mjs 互相等，見 train.mjs 的 main）
+    const { cartoonRows } = await import('./train.mjs');
+    const synTrain = await cartoonRows([...'ABCDEFGH']), synTest = await cartoonRows([...'IJK']);
     const text = reportLines(compareReal({ real, synTrain, synTest, externals }), { skipped }).join('\n') + '\n';
     if (opts.out) {
         await writeFile(opts.out, text);

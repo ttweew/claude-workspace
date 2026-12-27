@@ -101,8 +101,8 @@ test('命令列：--synthetic 訓練、比較、存模型；訓練和測試混�
     try {
         const out = join(dir, 'models.json');
         const { stdout } = await run(process.execPath, [tool, '--synthetic', 'A,B', '--test', 'B', '--out', out], { maxBuffer: 1 << 24 });
-        assert.match(stdout, /^訓練：A（63 列）；測試：B（63 列）\n其中 126 列是合成的/);
-        assert.match(stdout, /\n全部的動作\n {2}AI 模型：猜對種類 \d+／63/);
+        assert.match(stdout, /^訓練：A（78 列）；測試：B（78 列）\n其中 156 列是合成的/);
+        assert.match(stdout, /\n全部的動作\n {2}AI 模型：猜對種類 \d+／78/);
         const file = JSON.parse(await readFile(out, 'utf8'));
         assert.equal(file.synthetic, true);
         assert.deepEqual(file.subjects, ['A']);

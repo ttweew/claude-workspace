@@ -9,7 +9,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { parseRecording, analyzeRecording } from '../js/data/replay-core.js';
-import { bendDegrees } from '../js/analysis/form.js';
+import { bendDegrees, errorRule } from '../js/analysis/form.js';
 import { syntheticSet } from './synthetic-sets.mjs';
 import { sequence, squat } from './ec3d-fixtures.mjs';
 import {
@@ -17,8 +17,9 @@ import {
 } from '../tools/real-mix.mjs';
 
 const recordingOf = (workout, subject = 'A') => parseRecording(syntheticSet(subject, workout, 'good').text);
-// 工具實際用的做法（MADE：做多大也一起測）
-const made = (workout, condition) => MADE[workout].find(m => m.condition === condition).make;
+// 工具實際用的做法（MADE：做多大也一起測）；at：第幾種大小，沒寫是最大的
+const kind = (workout, condition) => MADE[workout].find(m => m.condition === condition);
+const made = (workout, condition, at = -1) => p => kind(workout, condition).make(p, kind(workout, condition).sizes.at(at));
 const repsOf = async (parsed, workout) => (await analyzeRecording(parsed, parsed.meta.videoWidth, parsed.meta.videoHeight, { workout })).reps;
 const median = list => { const s = [...list].sort((a, b) => a - b); return s[s.length >> 1]; };
 // 每一下的特徵（持續 0.4 秒的最大值，features.js）：做出來的減掉原本的
@@ -48,14 +49,15 @@ test('做出來的腳跟離地：每一下量到的腳跟多 25～35%（小腿�
     assert.ok(gains.every(g => g > 25 && g < 35), gains.join(', '));
 });
 
-test('做出來的塌腰、屁股太高：髖往下、往上 12%，每一下量到身體彎約 27°', async () => {
-    const want = bendDegrees(0.12);
+test('做出來的塌腰、屁股太高：髖往下、往上移幾成，每一下量到身體就彎幾度（每一種大小都對）', async () => {
     const parsed = recordingOf('pushup');
     for (const key of ['sag', 'pike']) {
-        const reps = await repsOf(made('pushup', key)(parsed), 'pushup');
-        assert.ok(reps.length >= 9, key + ' 數到 ' + reps.length + ' 下');
-        const v = median(reps.map(r => r.features[key]));
-        assert.ok(Math.abs(v - want) < 4, key + ' ' + v + '（' + want + '）');
+        for (const [i, size] of kind('pushup', key).sizes.entries()) {
+            const want = bendDegrees(Math.abs(size)), reps = await repsOf(made('pushup', key, i)(parsed), 'pushup');
+            assert.ok(reps.length >= 9, key + ' 數到 ' + reps.length + ' 下');
+            const v = median(reps.map(r => r.features[key]));
+            assert.ok(Math.abs(v - want) < 4, key + ' ' + size + '：' + v + '（' + want + '）');
+        }
     }
 });
 
@@ -69,9 +71,9 @@ test('面向：腳尖在腳跟的右邊是 1，左右翻過來是 -1；YOLO 沒�
     assert.deepEqual([facingOf(likeYolo(parsed)), facingOf(likeYolo(flip))], [facingOf(parsed), facingOf(flip)]);
 });
 
-test('做出來的弓箭步錯誤（12/23）：上身多前傾 30～40°；前膝推到腳尖前面約 25%（小腿長）；本來就超過這麼多的不動', async () => {
+test('做出來的弓箭步錯誤（12/23）：上身多前傾 32～43°；前膝推到腳尖前面約 25%（小腿長）；本來就超過這麼多的不動', async () => {
     const lean = await featureGain('lunge', made('lunge', 'lean'), 'lean');
-    assert.ok(lean.every(g => g > 28 && g < 40), lean.join(', '));
+    assert.ok(lean.every(g => g > 32 && g < 43), lean.join(', '));
     const parsed = recordingOf('lunge');
     const before = await repsOf(parsed, 'lunge'), after = await repsOf(made('lunge', 'knee')(parsed), 'lunge');
     assert.equal(after.length, before.length, '做出來的錯不影響數次數');
@@ -88,6 +90,7 @@ test('做出來的弓箭步錯誤（12/23）：上身多前傾 30～40°；前�
 test('每個動作做哪幾種錯：深蹲上身前傾、腳跟離地；伏地挺身塌腰、屁股太高；弓箭步上身前傾、膝超過腳尖', () => {
     assert.deepEqual(Object.fromEntries(Object.entries(MADE).map(([w, list]) => [w, list.map(m => m.condition)])),
         { squat: ['lean', 'heel'], pushup: ['sag', 'pike'], lunge: ['lean', 'knee'] });
+    for (const list of Object.values(MADE)) for (const m of list) assert.ok(m.sizes.length === 5 && m.sizes.every((v, i) => !i || Math.abs(v) > Math.abs(m.sizes[i - 1])), m.condition + ' 五種大小，從小到大');
 });
 
 test('真人的資料：只讀做對、側面、模型 A 的錄製檔（檔名照資料集的格式），每一段算原本的和做出來的錯；格式不對的寫原因', async () => {
@@ -114,18 +117,23 @@ test('真人的資料：只讀做對、側面、模型 A 的錄製檔（檔名�
         assert.deepEqual(skipped.map(s => s.file), ['subject_003_squat_good_side_A.json', 'subject_004_push_up_good_side_A.json', 'subject_005_squat_good_side_A.json']);
         assert.deepEqual(skipped.slice(0, 2).map(s => s.why), ['不是網站的錄製檔', '動作不對或沒有記錄畫面大小']);
         assert.match(skipped[2].why, /和 s006 .*同一支/);
-        const count = (w, s, c) => rows.filter(r => r.workout === w && r.subject === s && r.condition === c).length;
-        for (const c of ['good', 'lean', 'heel']) {
-            assert.equal(count('squat', 's001', c), 10, 'A 的深蹲 ' + c);
-            assert.equal(count('squat', 's002', c), 10, 'B 的深蹲 ' + c);
-        }
-        for (const c of ['good', 'sag', 'pike']) assert.equal(count('pushup', 's001', c), 10, '伏地挺身 ' + c);
+        const count = (name, c) => rows.filter(r => r.file === name + '_good_side_A.json' + (c ? '+' + c : '')).length;
+        for (const s of ['subject_001_squat', 'subject_002_squat']) assert.deepEqual([count(s), count(s, 'lean'), count(s, 'heel')], [10, 10, 10], s);
+        assert.deepEqual([count('subject_001_push_up'), count('subject_001_push_up', 'sag'), count('subject_001_push_up', 'pike')], [10, 10, 10]);
         assert.equal(rows.length, 90);
-        assert.ok(rows.some(r => r.file === 'subject_001_squat_good_side_A.json+lean'));
+        // 照標準標（12/28）：量出來超過規則的門檻才是做錯，沒超過的是做對；五種大小輪流，大約一半超過
+        for (const c of ['lean', 'heel', 'sag', 'pike']) {
+            const list = rows.filter(r => r.file.endsWith('+' + c)), rule = errorRule(list[0].workout, c).why.limit;
+            assert.ok(list.every(r => r.condition === (r.features[c] > rule ? c : 'good')), c + '：' + list.map(r => r.features[c] + ' ' + r.condition).join('、'));
+            assert.deepEqual([...new Set(list.map(r => r.condition === c))].sort(), [false, true], c + '：超過的、差一點點的都有');
+        }
+        const madeRows = rows.filter(r => /\+/.test(r.file)), over = madeRows.filter(r => r.condition !== 'good').length / madeRows.length;
+        assert.ok(over > 0.35 && over < 0.7, '超過標準的 ' + over);
         // YOLO 量的（12/23）：只讀模型 B 的，要看腳的錯（腳跟離地）不做
         const yolo = await realRows(dir, { yolo: true });
         assert.deepEqual([yolo.skipped, [...new Set(yolo.rows.map(r => r.file))]], [[], ['subject_001_squat_good_side_B.json', 'subject_001_squat_good_side_B.json+lean']]);
         assert.equal(yolo.rows.length, 20);
+        assert.ok(yolo.rows.every(r => r.condition !== 'heel'));
     } finally {
         await rm(dir, { recursive: true, force: true });
     }
@@ -144,14 +152,16 @@ test('MM-Fit 的真人（12/23）：弓箭步、伏地挺身、模型 A；同一
         for (const [d, name, text] of files) await writeFile(join(d, name), text);
         const { rows, skipped } = await mmfitRows([dir, other]);
         assert.deepEqual(skipped, [{ file: 'w05_pushups_7_A.json', why: '動作不對或沒有記錄畫面大小' }]);
-        const count = (f, c) => rows.filter(r => r.file === f + (c === 'good' ? '' : '+' + c) && r.condition === c).length;
-        for (const c of ['good', 'lean', 'knee']) assert.deepEqual([count('w00_lunges_1', c), count('w00_lunges_2', c)], [10, 10], '弓箭步 ' + c);
+        const count = (f, c) => rows.filter(r => r.file === f + (c === 'good' ? '' : '+' + c)).length;
+        // 做出來的有幾下另外有別的錯（本來就比較前傾的人），不知道該標哪一個，不用
+        assert.deepEqual(['good', 'lean', 'knee'].map(c => [count('w00_lunges_1', c), count('w00_lunges_2', c)]), [[10, 10], [10, 10], [10, 8]], '弓箭步');
         for (const c of ['good', 'sag', 'pike']) assert.equal(count('w00_pushups_1', c), 10, '伏地挺身 ' + c);
         assert.deepEqual([...new Set(rows.map(r => r.subject))].sort(), ['m00', 'm03']);
         // 故意上身前傾的那一組：規則說有錯的（8 下）不當做對；做出來的錯照樣有
         assert.equal(count('w03_lunges_1', 'good'), 2);
         assert.ok(rows.filter(r => r.condition === 'good').every(r => !r.ruleErrors.length));
-        assert.ok(count('w03_lunges_1', 'knee') >= 4);
+        assert.ok(count('w03_lunges_1', 'lean') >= 4);
+        assert.ok(rows.every(r => r.condition === 'good' || r.ruleErrors.includes(r.condition)), '做錯的都真的超過標準');
         const yolo = await mmfitRows([dir], { yolo: true });
         assert.deepEqual([...new Set(yolo.rows.map(r => r.file))], ['w00_lunges_1', 'w00_lunges_1+lean']);
         // 存成資料表、讀回來一樣
@@ -245,7 +255,7 @@ test('在命令列真的跑一次（--ec3d）：印出報告、結束代碼 0', 
         const ec3d = join(dir, 'ec3d.txt');   // 不是 .json：不會被當成錄製檔
         await writeFile(ec3d, JSON.stringify({ sequences: [sequence('SQUAT', 1, squat().frames)] }));
         const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('../tools/real-mix.mjs', import.meta.url)), dir, '--ec3d', ec3d], { maxBuffer: 1 << 24, timeout: 60000 });
-        assert.match(stdout, /## 深蹲\n\n2 位、做對 20 下/);
+        assert.match(stdout, /## 深蹲\n\n2 位、做對 20 下、(差一點點、還算對|做出來的上身前傾) \d+ 下/);
         assert.match(stdout, /EC3D：做對的判成做對/);
     } finally {
         await rm(dir, { recursive: true, force: true });
