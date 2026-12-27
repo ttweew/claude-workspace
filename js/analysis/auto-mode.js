@@ -32,6 +32,7 @@ export const SWITCH_HOLD_MS = 3000;    // 已經在數別的動作：穩定 3 �
 export const BACKFILL_MS = 8000;
 export const WAIT_MS = 20000;          // 正在等他真的做完：最多留這麼久
 export const MAYBE_REPS = 2;           // AI 沒把握時，真的數得到這麼多下才算
+export const SHY_REPS = 2;             // 有把握、可是每一下都太淺沒有算（reps.js 的 tried）：蹲了這麼多下也開始數，才會說「太淺，沒有算」
 const LEAD_MS = WINDOW_MS + 2 * STEP_MS;
 
 // 可以自動換過去的：會計次、計時的動作（休息、自由模式不算）
@@ -84,7 +85,8 @@ export class AutoSwitch {
             for (const f of this.frames) if (f.now >= from) this.trial.update(f.processed, f.now);
         }
         const { workout, counter, items } = this.trial;
-        const doing = workout.kind === 'hold' ? steady && (!!counter.current || items.length > 0) : items.length >= (steady ? 1 : MAYBE_REPS);
+        const doing = workout.kind === 'hold' ? steady && (!!counter.current || items.length > 0)
+            : items.length >= (steady ? 1 : MAYBE_REPS) || (steady && counter.misses.length >= SHY_REPS);
         if (!doing || !canSwitch) return null;
         const out = { workout: label, from, frames: this.frames.filter(f => f.now >= from) };
         this.reset();

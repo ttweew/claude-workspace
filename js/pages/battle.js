@@ -25,12 +25,13 @@ const arena = $('arena'), stage = $('arenaStage'), video = $('battleVideo'), ove
 const status = $('arenaStatus'), againBtn = $('againBtn'), againHint = $('againHint'), stopBtn = $('battleStop');
 const topBox = $('arenaTop'), clock = $('arenaClock'), goal = $('arenaGoal');
 const bySide = id => ({ left: $(id + 'Left'), right: $(id + 'Right') });
-const panels = bySide('side'), counts = bySide('count'), bars = bySide('bar'), states = bySide('state'), winsText = bySide('wins');
+const panels = bySide('side'), counts = bySide('count'), bars = bySide('bar'), states = bySide('state'), missText = bySide('miss'), winsText = bySide('wins');
 
 const MODEL = 'yolo-n';     // YOLO26n：兩個人一格算一次就好（看整個畫面），用小的、快的
 const SAY_AFTER_MS = 2500;  // 還差一步持續這麼久才用講的（剛按完按鈕、正在走過去時不要一直唸）
 const SAY_EVERY_MS = 6000;  // 同一句最快多久唸一次
 const HAND_AFTER_MS = 1500; // 比完多久之後才看舉手（贏的人常常會舉手歡呼）
+const MISS_MS = 1500;       // 「太淺，沒有算」寫多久（12/27）；用講的，每一位一場只講一次，不然兩個人比快會一直講
 // 等人的時候畫面下面寫的、螢幕閱讀器念的
 const READY_TEXT = { stand: '左邊、右邊各一位，都側身站好不動就開始', pushup: '左邊、右邊各一位，都側身撐好不動就開始' };
 // 兩位的顏色：左橘、右藍（骨架、次數、進度條都一樣；藍色和首頁的 HIP 曲線同色，和綠色的骨架分得開）
@@ -42,6 +43,7 @@ const voice = new Voice(() => sound.level), voiceMode = loadVoiceMode();
 let stream = null, detector = null, battle = null, lineup = null, hands = null, mirrored = false;
 let state = 'off';          // 'off' 沒開鏡頭、'waiting' 等兩位站好、'countdown' 倒數、'racing' 比賽中、'done' 分出勝負
 let need = { text: '', since: 0 }, needSaid = { text: '', at: -Infinity }, doneAt = null;
+let missAt = {}, missTold = new Set();   // 兩位最近一次太淺、沒有算是什麼時候（下一下有算就清掉）；這一場講過的是哪幾位
 let wins = { left: 0, right: 0 };   // 這次開鏡頭各贏幾場（連續比的時候看得到比數）；關掉鏡頭就歸零
 // 手機的「上一頁」：比賽中按了是回到設定，不是離開這一頁（js/ui/back.js）。一載入就準備好：比賽中重新整理的話，多的那一格瀏覽紀錄現在就退掉
 const layers = backStack();
@@ -102,8 +104,11 @@ function newBattle() {
     need = { text: '', since: 0 };
     needSaid = { text: '', at: -Infinity };
     doneAt = null;
+    missAt = {};
+    missTold.clear();
     for (const side of SIDES) {
         showCount(side, 0);
+        missText[side].hidden = true;
         panels[side].classList.remove('winner', 'loser');
         winsText[side].hidden = !(wins.left + wins.right);
         winsText[side].textContent = '贏 ' + wins[side] + ' 場';
@@ -225,7 +230,11 @@ function step(now, people) {
     // 分左右看的是畫面上看到的位置：前鏡頭的畫面是鏡像的，框先左右翻過來（點不翻：骨架處理、角度用原本的畫面）
     const list = people.map(p => ({ landmarks: p.landmarks, box: mirrored ? [1 - p.box[2], p.box[1], 1 - p.box[0], p.box[3]] : p.box }));
     for (const e of battle.update(now, list, video.videoWidth, video.videoHeight)) {
-        if (e.type === 'rep') {
+        if (e.type === 'miss') {
+            missAt[e.side] = now;
+            if (!missTold.has(e.side) && say(SIDE_NAMES[e.side] + '太淺，沒有算', 'news')) missTold.add(e.side);
+        } else if (e.type === 'rep') {
+            delete missAt[e.side];
             showCount(e.side, e.n);
             sound.play(e.side === 'left' ? 'battleLeft' : 'battleRight');
             if (e.n % 5 === 0 && e.n < battle.target) {
@@ -247,6 +256,7 @@ function step(now, people) {
             againBtn.hidden = againHint.hidden = false;
         }
     }
+    for (const side of SIDES) missText[side].hidden = !(state === 'racing' && now - missAt[side] < MISS_MS);
     advance(now);
     draw();
 }

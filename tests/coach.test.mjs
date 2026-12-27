@@ -1,7 +1,7 @@
 // 教練建議（js/analysis/coach.js）、AI 教練（js/cloud/ai-coach.js），10/31
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { coachFacts, fixedAdvice, COACH } from '../js/analysis/coach.js';
+import { coachFacts, fixedAdvice, topFix, COACH } from '../js/analysis/coach.js';
 import { coachPrompt, checkReply, replyProblem, cleanReply, failureOf, FAILURE_TEXT, AiCoach, AI_COACH } from '../js/cloud/ai-coach.js';
 import { summarize } from '../js/analysis/session.js';
 import { repSeries } from '../js/analysis/rep-series.js';
@@ -221,4 +221,25 @@ test('正面也數：全部是正面數的沒有角度（給 AI 教練的不送�
     // 深蹲送的角度是膝蓋，也講清楚到位看的是大腿，不然 Gemini 會照膝蓋 90° 誇人蹲得夠深
     const squat = coachPrompt(mixed([[85]], 1));
     assert.ok(squat.includes('"膝蓋最低角度":85') && squat.includes('蹲到大腿和地面平行，不是看膝蓋幾度'), squat);
+});
+
+test('太淺、沒有算的（12/27）：不能說「每一下都到位，下次做 3 下」；先說再蹲低一點。舊的紀錄、被改壞的當作沒有', () => {
+    const set = depths => summarize('squat', depths.map((depth, i) => ({ n: i + 1, min: 60, depth, start: i * 4, end: i * 4 + 2, errors: [], similarity: 95 })), 0, 60000);
+    const good = set(['good', 'good', 'good']), f = coachFacts({ ...good, misses: 3 }, null);
+    assert.equal(f.missed, 3);
+    assert.deepEqual([topFix(f).kind, topFix(f).id, topFix(f).title, topFix(f).why], ['fix', 'depth', '再蹲低一點', '有 3 下太淺，沒有算。想像往後坐到椅子上，坐到大腿和地面平行。']);
+    const advice = fixedAdvice(f).join('');
+    assert.ok(advice.startsWith('到位 3／3 下，另外有 3 下太淺，沒有算：') && !advice.includes('每一下都到位'), advice);
+    assert.match(coachPrompt(f), /"太淺、沒有算進次數的": ?3/);
+    // 只有一下沒算、其他都到位：教練建議不用唸，成績單照樣先說這個
+    const one = coachFacts({ ...good, misses: 1 }, null);
+    assert.equal(topFix(one).title, '再蹲低一點');
+    assert.ok(!fixedAdvice(one).join('').includes('每一下都到位'));
+    assert.match(topFix(coachFacts({ ...set(['good', 'good', 'good', 'shallow']), misses: 2 }, null)).why, /^4 下裡有 1 下還沒到位，另外有 2 下太淺，沒有算。/);
+    for (const bad of [undefined, 0, -1, 1.5, '3', null, 1e9, {}]) {
+        const plain = coachFacts({ ...good, misses: bad }, null);
+        assert.equal(plain.missed, undefined, String(bad));
+        assert.equal(topFix(plain).kind, 'next');
+        assert.ok(!coachPrompt(plain).includes('沒有算進'));
+    }
 });

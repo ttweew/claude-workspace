@@ -132,6 +132,20 @@ test('開始前做的不算；中途有一位被擋住一下，計次照常；�
     assert.equal(lost.present('right', LOST_MS + 100), true);
 });
 
+test('蹲太淺沒有算的那一下（12/27）：說是哪一位，不算進次數；開始以前的不說', () => {
+    // 右邊那位第 1、3 下只蹲三成（膝蓋約 136°），左邊每一下都夠低；第 118 格開始：第 1 下是開始以前做的
+    const battle = new Battle('squat', 10), out = [];
+    for (let i = 0; i < 60 + 60 * 5; i++) {
+        if (i === 118) battle.start(i * 1000 / 30);
+        const k = i - 60, n = Math.floor(k / 60);
+        out.push(...battle.update(i * 1000 / 30, [person(k < 0 ? 0 : depthAt(k, 60), 0.05), person(k < 0 ? 0 : depthAt(k, 60) * (n === 0 || n === 2 ? 0.3 : 1), 0.55)], W, H).map(e => ({ ...e, i })));
+    }
+    const misses = out.filter(e => e.type === 'miss');
+    assert.deepEqual(misses.map(e => e.side), ['right']);
+    assert.ok(misses[0].i > 180 && misses[0].i <= 240, '第 3 下站起來的時候：' + misses[0].i);
+    assert.deepEqual([battle.players.left.count, battle.players.right.count], [4, 3]);
+});
+
 test('外面來的值：動作、目標不在清單裡就用預設（深蹲、10 下）；秒數一律無條件捨去', () => {
     assert.equal(new Battle('constructor', 7).workoutId, 'squat');
     assert.equal(new Battle('pushup', 7).target, 10);

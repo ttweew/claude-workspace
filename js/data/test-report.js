@@ -15,7 +15,7 @@ import { examOrder } from './exams.js';
 // startedAt：開始錄的時間（毫秒，同一組重錄時用最後一次）；name：檔名
 // model：錄的時候用哪個 AI 模型（js/ai/models.js 的代號，例如 'lite'、'yolo-n'；檔案的 meta.model 經過 keyOfFile）；
 //   不認得的（很舊的錄製檔沒寫、被改過）當作 MediaPipe（重播分析也這樣算，11/21 以前只有 MediaPipe）
-// more：有的組才有的 { marks（每一下做對沒有）, score（AI 評分的平均）, seen（幾成的時間看得到腿）, shy（有蹲下去但是沒算的，在第幾秒） }：提示有沒有用（12/24）；{ fatigue（tired-report.js 的 tiredOf） }：做到累、做對（12/27）
+// more：有的組才有的 { marks（每一下做對沒有）, score（AI 評分的平均）, seen（幾成的時間看得到腿）, shy（太淺、沒有算的，在第幾秒；reps.js 的 tried） }：提示有沒有用（12/24）；{ fatigue（tired-report.js 的 tiredOf） }：做到累、做對（12/27）
 export function setResult(info, items, kind, startedAt = 0, name = '', model = '', more = {}) {
     const errorsOf = item => (Array.isArray(item.errors) ? item.errors : []);
     const counts = {};

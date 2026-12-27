@@ -41,6 +41,19 @@ test('動作做不到位：寫最低（最直）到幾度、門檻是幾度，�
     assert.equal(id(watch([10000, side(168)]), 'squat', SQUAT_CONFIG), 'none', '一直站著：不是蹲不夠低');
 });
 
+test('每一下都太淺、沒有算（12/27）：寫一共幾下，正面、側面都一樣；沒拍到人、沒拍到全身的先說', () => {
+    const say = (w, n) => whyEmpty(w, 'squat', SQUAT_CONFIG, undefined, false, n);
+    for (const view of ['front', 'side']) {
+        const why = say(watch([10000, { person: true, hint: OK, view, value: view === 'side' ? 128 : null }]), 5);
+        assert.equal(why.id, 'misses', view);
+        assert.match(why.title, /5 下/);
+        assert.doesNotMatch(why.text, /°/, '最低 128° 已經過了門檻（是太快才沒算），不能說還差幾度');
+    }
+    assert.match(say(watch([10000, i => side(155 + 16 * Math.cos(i / 15))]), 5).text, /^最低到 139°，彎到 135° 以下/);
+    assert.equal(say(watch([10000, { person: true, hint: FAR }]), 5).id, 'cut');
+    assert.equal(say(watch([10000, side(170)]), 0).id, 'none');
+});
+
 test('一直站太遠（12/27）：請他往前，不能叫他往後退', () => {
     const far = watch([10000, { person: true, hint: TOO_FAR }]);
     for (const [workout, config, auto] of [['squat', SQUAT_CONFIG, false], ['free', {}, true]]) {

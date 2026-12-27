@@ -119,6 +119,11 @@ export class DepthStreak {
     }
 }
 
+// 太淺、沒有算的那一下（12/27，js/analysis/reps.js 的 tried）：次數不會動，一定要說為什麼。和「3 下，太淺了」一樣是完整語音才說
+//   again：連續第 3、6…下，換一種說法（DepthStreak）
+export const NOT_COUNTED = '太淺，沒有算';
+export const missLine = (mode, again = '') => (mode === 'full' ? { kind: 'count', text: again || NOT_COUNTED } : null);
+
 // 棒式（計時）：錯誤持續 firstMs 才講，一直沒改每 repeatMs 再提醒一次；紅字收起來就重新算
 // 紅字本來就要持續 0.4 秒才出現、恢復 0.6 秒才收起（js/analysis/form.js），偵測跳一下不會重新算
 export class LastingError {

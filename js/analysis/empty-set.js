@@ -52,8 +52,9 @@ const DOWN = { squat: '蹲', lunge: '蹲', pushup: '彎手肘' };
 
 // watch：SetWatch；config：這個動作計次的門檻（{ up, down }，棒式沒有）；hintText(提示)：短一點的寫法（語音用的那一句）
 // auto：AI 全自動，一直沒有認出來（還在自由模式，12/27）
+// misses：太淺、沒有算的幾下（12/27，reps.js 的 tried）：運動中每一下都說過了，這裡寫一共幾下；正面、側面一樣
 // 回傳 { id, title, text, steps }；太短、自由模式（沒開 AI 全自動）回傳 null
-export function whyEmpty(watch, workoutId, config = {}, hintText = t => t, auto = false) {
+export function whyEmpty(watch, workoutId, config = {}, hintText = t => t, auto = false, misses = 0) {
     const w = WORKOUTS[workoutId], { total, seen, body, posed, angled } = watch.ms;
     if (!w || (!w.kind && !auto) || total < MIN_MS) return null;
     const lying = workoutId === 'pushup' || workoutId === 'plank', hold = w.kind === 'hold';
@@ -84,6 +85,12 @@ export function whyEmpty(watch, workoutId, config = {}, hintText = t => t, auto 
         id: 'flat', title: '沒有看到你撐起來', text: '整個人趴在地上不算，身體離開地面才開始計時。',
         steps: ['手肘放在肩膀正下方，把身體撐起來', '撐不久沒關係，膝蓋著地做也會計時']
     };
+    // 側面看到的最低還沒到門檻：寫幾度（正面看不出角度）
+    const lowest = !hold && watch.low !== null && watch.low > config.down && watch.low < config.up ? '最低到 ' + Math.round(watch.low) + '°，彎到 ' + config.down + '° 以下、再伸直才算一下。' : '';
+    if (misses > 0 && !hold) return {
+        id: 'misses', title: '做了 ' + misses + ' 下，都太淺，沒有算', text: lowest || '要蹲得夠低、再站直，才算一下。',
+        steps: [DOWN[workoutId] + '低一點，圈會跟著填滿', '不用快，每一下約 2 秒']
+    };
     // 面對鏡頭也會數（config.front）：深蹲、弓箭步看屁股往下多少，要蹲得明顯；伏地挺身看肩膀離手的高度，兩隻手要拍到
     if (angled < posed * LITTLE) return {
         id: 'front', title: config.front ? '面對鏡頭比較難' + (hold ? '計時' : '數到') : '要側面對著鏡頭',
@@ -95,8 +102,8 @@ export function whyEmpty(watch, workoutId, config = {}, hintText = t => t, auto 
         steps: ['屁股不要翹高，也不要塌下去', '腿伸直，用腳尖撐著']
     };
     // 有往下、但沒到門檻；一直站著沒動（最低還在伸直的範圍）是最下面那一種
-    if (watch.low !== null && watch.low > config.down && watch.low < config.up) return {
-        id: 'shallow', title: '還不夠低，沒有算進去', text: '最低到 ' + Math.round(watch.low) + '°，彎到 ' + config.down + '° 以下、再伸直才算一下。',
+    if (lowest) return {
+        id: 'shallow', title: '還不夠低，沒有算進去', text: lowest,
         steps: [DOWN[workoutId] + '低一點，圈會跟著填滿、變綠', '不用快，每一下約 2 秒']
     };
     if (watch.high !== null && watch.high < config.up) return {
