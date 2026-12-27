@@ -444,3 +444,4 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - **`ov.mjs <A> <B> <畫面資料夾> <輸出.jpg> <秒…>`：把兩副骨架畫回影片。猜原因之前先看這個**（這次看數字猜錯，畫出來才知道是上下顛倒）。圖有真人，不要放進 repo。
   - 改計次：`jeval.mjs <專案> <骨架資料夾> <名字裡有> <專案…>`（幾個版本各和 YOLO 對到幾下，只列有差的）、`fdbg.mjs <專案> <檔案> <從> <到>`（面對手機的計次每 0.25 秒在想什麼）、`reps.mjs`（每一下在第幾秒）、`rcpar.sh <專案> <輸出>`（五份公開資料重算，四份同時跑，約 1 分鐘）。
   - 每天的正式網站檢查：`dry.mjs`、`wk.mjs`、`wk2.mjs`、`pages.mjs`：不連外面，用本機的檔案試一次。
+  - 臉打馬賽克會不會比較容易亂掉（`PREREG_face.md`，跑之前寫好；答案是不會）：`facebox.py` 算每一格臉在哪裡、`mosaic.mjs` 打上馬賽克再給 AI 看、`facecmp.mjs` 比兩次、`facerun.sh` 一次跑完（約 5 分鐘）。`trig24.mjs`：REHAB24-6 會觸發幾次。

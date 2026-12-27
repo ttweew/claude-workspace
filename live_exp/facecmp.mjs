@@ -1,0 +1,11 @@
+// 原樣和打馬賽克：觸發幾段、亂掉幾秒、數到幾下。node facecmp.mjs <專案> <清單> <MM-Fit 標註資料夾> <原樣> <馬賽克>
+import { readFileSync } from 'node:fs'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
+const [W, LIST, LABELS, ...DIRS] = process.argv.slice(2), imp = p => import(pathToFileURL(join(W, p)).href), { parseRecording, analyzeRecording } = await imp('js/data/replay-core.js'), { Refind, clearness, REFIND } = await imp('js/ai/refind.js');
+const look = async f => { const text = readFileSync(f, 'utf8'), j = JSON.parse(text), p = parseRecording(text), r = await analyzeRecording(p, p.meta.videoWidth, p.meta.videoHeight, { workout: 'squat' }); let win = [], bad = 0, none = 0, fire = 0; const g = new Refind();
+  for (const fr of j.frames) { const l = fr.landmarks && fr.landmarks.map(p => ({ visibility: p[3] })); if (g.take(l, fr.t, 'squat')) fire++; if (!l) { none++; win = []; continue; } win.push([fr.t, clearness(l, 'squat')]); while (win[0][0] < fr.t - 1000) win.shift(); if (win.map(x => x[1]).sort((a, b) => a - b)[win.length >> 1] < REFIND.CLEAR) bad++; }
+  const dt = 1 / j.meta.sampleRate; return { fire, bad: bad * dt, none: none * dt, reps: r.reps.length, sec: j.frames.length * dt }; };
+const reps = {}; for (const w of new Set(readFileSync(LIST, 'utf8').trim().split('\n').map(s => s.split('_')[0]))) for (const line of readFileSync(join(LABELS, `${w}_labels.csv`), 'utf8').trim().split('\n')) { const [a, b, n, kind] = line.split(','); if (kind?.trim() === 'squats') reps[`${w}_squats_${a}`] = +n; }
+const tot = DIRS.map(() => ({ 觸發段: 0, 亂掉秒: 0, 沒人秒: 0, 數到: 0, 整組全對: 0, 秒: 0 })); let known = 0;
+for (const n of readFileSync(LIST, 'utf8').trim().split('\n')) { const r = await Promise.all(DIRS.map(d => look(join(d, n + '_A.json')))); known += reps[n] ? 1 : 0; r.forEach((x, i) => { const t = tot[i]; t.觸發段 += x.fire > 0; t.亂掉秒 += x.bad; t.沒人秒 += x.none; t.數到 += x.reps; t.整組全對 += x.reps === reps[n]; t.秒 += x.sec; });
+  if (r.some(x => x.fire || x.bad > 1 || x.none > 1 || x.reps !== reps[n])) console.log(n.padEnd(18), '標註', reps[n], r.map(x => `｜${x.reps} 下，觸發 ${x.fire}，亂掉 ${x.bad.toFixed(1)} 秒，沒人 ${x.none.toFixed(1)} 秒`).join(' ')); }
+console.log('有標次數的', known); DIRS.forEach((d, i) => console.log(d, JSON.stringify(tot[i])));
