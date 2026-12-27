@@ -68,9 +68,10 @@ export const PUSHUP_CONFIG = {
     frontInfo: FRONT_INFO
 };
 
-// 棒式：趴著，而且肩、髖、膝一直線（髖部角度 ≥ 160°）、腳伸直（膝蓋 ≥ 150°）
-// 跪姿（12/23 起也計時）：教練最推薦初學先做跪姿棒式（docs/coach-notes.md），以前一直是 0:00。跪著 1.5 秒確定是跪姿（form.js 的 KneelState）之後，
-//   不看膝蓋，只看肩、髖、膝一直線；提示寫「（跪姿）」
+// 棒式：趴著撐起來，而且肩、髖、膝一直線（髖部角度 ≥ 160°）
+// 膝蓋彎幾度都計時（12/23 跪姿、12/27 腳放低的跪姿）：教練最推薦初學先做跪姿棒式（docs/coach-notes.md）。以前膝蓋要 150° 以上，或跪著 1.5 秒確定小腿翹起來才算，
+//   小腿只離地 15～40° 的兩邊都不是，側面拍從頭到尾 0 秒（docs/drills-check.md）。膝蓋彎著、身體又打直、又撐著的，就是跪著撐（YOLO 照舊，見下面）
+//   小腿翹起來的（form.js 的 KneelState）提示寫「（跪姿）」；腳放低的不寫：斜著拍時，腳伸直的人膝蓋有時也量到一百四十幾度
 // 趴平在地上不算（12/23，prop.js）：身體也是一直線，以前撐完趴下來休息，時間會一直跑
 // 面對手機（12/23）：看不出身體直不直，撐起來了就計時（hold.front，只計時、不判斷姿勢）
 // 用 YOLO 時（pose.near 有值）改看肩、髖、腳踝，和塌腰、屁股太高同一個量法、同樣的門檻：YOLO 常把趴著的人的膝蓋放到地板上（form.js 的 KNEEL），
@@ -79,7 +80,7 @@ export const PUSHUP_CONFIG = {
 // WIDE：肩寬＋髖寬是軀幹的這麼多以內都計時（側面約 45° 以內），不必等到 view.js 說的「斜側面」。
 //   直線從哪個方向拍都是直線；MediaPipe 真人伏地挺身 0.3～0.45 的 16 組，撐在上面被當成一直線的時間也是 100%。
 //   YOLO 斜著拍時屁股的點偏高，不放寬
-export const PLANK = { HIP: 160, KNEE: 150, WIDE: LINE_WIDE };
+export const PLANK = { HIP: 160, WIDE: LINE_WIDE };
 // 面對手機撐著時，手比腳靠近手機，在畫面上會比腳踝低一截（肩膀到手腕的這麼多以上；看不到腳踝就不管）
 //   坐著往前彎、手碰到腳邊時手和腳一樣低：MM-Fit w15 深蹲的組間這樣休息，沒有這一條會算成撐了 11 秒
 //   真的撐著：MM-Fit 的伏地挺身低 17% 以上（press-count.js 的 ANKLE 那一段）
@@ -91,17 +92,16 @@ export const PLANK_CONFIG = {
     createKneel: () => new KneelState(),
     kneeling: kneelingNow,
     front: pose => pose.view.view === 'front' && !(pose.view.ratio <= PLANK.WIDE && !pose.near && lying(pose)),
-    // kneel：現在是跪姿（看肩到膝蓋，不管膝蓋彎幾度）
+    // kneel：現在是跪姿（只有 YOLO 要分：看肩到膝蓋，還是肩到腳踝）
     good: (pose, kneel = false) => {
-        const side = poseSide(pose), other = side === 'LEFT' ? 'RIGHT' : 'LEFT', end = kneel ? 'KNEE' : 'ANKLE';
+        const side = poseSide(pose), other = side === 'LEFT' ? 'RIGHT' : 'LEFT';
         if (pose.near) {
-            const sag = hipSag(pose, side, end);
+            const sag = hipSag(pose, side, kneel ? 'KNEE' : 'ANKLE');
             return sag !== null && sag >= -PIKE && sag <= SAG;
         }
         // 靠近鏡頭的那一側算不出來（跪著斜斜拍，膝蓋常被擋住）就用另一側
-        const at = (pose.angles[side + '_HIP'] ?? null) === null ? other : side;
-        const hip = pose.angles[at + '_HIP'] ?? null, knee = pose.angles[at + '_KNEE'] ?? null;
-        return hip !== null && hip >= PLANK.HIP && (kneel || knee === null || knee >= PLANK.KNEE);
+        const hip = pose.angles[side + '_HIP'] ?? pose.angles[other + '_HIP'] ?? null;
+        return hip !== null && hip >= PLANK.HIP;
     },
     // 面對手機、手撐在地上（和伏地挺身同一個看法，press-count.js）；還站著、坐著、跪直的不算
     faced: pose => {

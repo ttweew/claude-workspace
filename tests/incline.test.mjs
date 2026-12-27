@@ -6,6 +6,7 @@ import { INCLINE, leaning } from '../js/analysis/incline.js';
 import { PressCounter } from '../js/analysis/press-count.js';
 import { PUSHUP_CONFIG } from '../js/analysis/workouts.js';
 import { WorkoutTracker } from '../js/analysis/tracker.js';
+import { judgeRep, repScore } from '../js/analysis/ai-judge.js';
 import { PosePipeline } from '../js/skeleton/pipeline.js';
 import { P } from '../js/skeleton/landmarks.js';
 import { parseRecording } from '../js/data/replay-core.js';
@@ -17,10 +18,10 @@ const spot = yaw => ({ x: -Math.cos(yaw * Math.PI / 180) * 0.5, z: 2.5 + Math.si
 const points = (pose, yaw = 0, phone = PHONES.桌上) => shoot(pose, spot(yaw), phone).map(([x, y, z, visibility]) => ({ x, y, z, visibility }));
 
 // 走到桌子前面站好 → 手撐上去 → n 下 → 站起來
-function scene(desk, { yaw = 0, n = 6, sec = 2 } = {}) {
-    const at = spot(yaw), top = pushup({ desk }), still = pose => () => ({ pose, ...at });
+function scene(desk, { yaw = 0, n = 6, sec = 2, sag = 0 } = {}) {
+    const at = spot(yaw), top = pushup({ desk, sag }), still = pose => () => ({ pose, ...at });
     const move = (a, b) => [0.8, u => ({ pose: between(a, b, ease(u)), ...at })];
-    const reps = Array.from({ length: n }, () => [[sec, u => ({ pose: pushup({ desk, bend: hump(u) }), ...at })], [0.3, still(top)]]).flat();
+    const reps = Array.from({ length: n }, () => [[sec, u => ({ pose: pushup({ desk, sag, bend: hump(u) }), ...at })], [0.3, still(top)]]).flat();
     return [[1, still(squat())], move(squat(), top), [1, still(top)], ...reps, move(top, squat()), [1, still(squat())]];
 }
 function count(script, phone, { change = f => f, workout = 'pushup' } = {}) {
@@ -75,6 +76,19 @@ test('手撐在桌子、椅子上，側面和斜 30°：四種放手機的地方
     }
     // 流理臺（90 公分）：人比較直，側面還數得到
     for (const [where, phone] of Object.entries(PHONES)) assert.equal(count(scene(COUNTER), phone).items.length, 6, '流理臺、手機在' + where);
+});
+
+test('手撐在桌子、椅子上也看姿勢：直的不說錯、有 AI 分數；塌腰、翹屁股抓得到（以前身體斜 45° 以上都不看，還寫「沒有偵測到錯誤」）', () => {
+    const wrong = [];
+    for (const [name, desk] of [['椅子', CHAIR], ['桌子', TABLE]]) for (const [where, phone] of Object.entries(PHONES)) for (const [sag, want] of [[0, ''], [0.24, 'sag'], [-0.24, 'pike']]) {
+        // 屁股翹很高時手肘只彎一點點，手機放高就只數次數、看不到手肘，也就不看姿勢：只考放得低的兩種
+        if (want === 'pike' && phone.h > 0.6) continue;
+        const { items } = count(scene(desk, { sag }), phone), score = q => { const j = judgeRep('pushup', q); return j && repScore('pushup', q, j.ai); };
+        // 第一下常常還在撐上去的路上，不一定看得完整
+        const said = items.slice(1).filter(q => String(q.errors) === want && (want ? score(q) !== null && score(q) < 60 : score(q) >= 60)).length;
+        if (items.length !== 6 || said !== 5) wrong.push(`${name}、手機在${where}、屁股往下 ${sag * 100} 公分：${items.map(q => (q.errors.join('＋') || '沒說') + score(q)).join('、')}`);
+    }
+    assert.deepEqual(wrong, []);
 });
 
 test('撐好了就不再叫人趴下', () => {

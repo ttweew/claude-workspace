@@ -14,6 +14,7 @@
 import { hasKnees } from './front-count.js';
 import { P, isVisible, poseSide } from '../skeleton/landmarks.js';
 import { bodyTilt } from './reps.js';
+import { leaning } from './incline.js';
 
 export const FORM_HOLD = { showMs: 400, hideMs: 600 };
 // 紅字、紅線什麼時候可以開始出現（12/23，tracker.js 決定）：正在做這一下時馬上（showMs），準備、起身時不出現
@@ -67,14 +68,26 @@ export function hipSag(pose, side, end = 'ANKLE') {
 //   maxBend：跪著時身體彎超過 50°（屁股快到膝蓋正上方）是手、膝著地準備或起身，不是在做，先不判斷
 //     MM-Fit w19 跪姿 3 組 × 兩個模型：做的時候（每一下的開始到結束）最多彎 27～45°（截圖看得出屁股抬高），
 //     開始前、做完起身時最多 49～78°。45° 和 50° 算出來的結果一樣，取 50° 讓做的時候多留一點
-export const KNEEL = { below: 120, ms: 1500, share: 0.8, minFrames: 5, maxBend: 50 };
+// 腳放低的跪法（12/27）：膝蓋著地，腳尖踩地或小腿只翹一點（離地 10～45°），膝蓋彎不到 below 那麼多
+//   以前當成腳伸直：伏地挺身每一下都說塌腰、AI 只給 1～37 分，棒式側面拍從頭到尾 0 秒。練習卡教人跪著做，照著做的人卻被說錯
+//   MM-Fit 的跪姿小腿都翹很高，看不出來；照練習卡一種一種模擬才找到（docs/drills-check.md）
+//   low：膝蓋在 below～low 之間，兩條線（肩到腳踝、肩到膝蓋）都歪、歪同一邊才算歪，取比較輕的
+//     模擬的人（8 個方向 × 4 種手機高度 × 小腿 4～45°，256 種）：伏地挺身被冤枉的 768 下裡 323 → 0 下，棒式計不到時間的 179 → 0 種
+//     155°：跪著、身體打直時，膝蓋彎不到 25° 的話，肩到腳踝那條線只歪十幾度，不到塌腰的 16°，照舊看腳踝就好。150° 時斜著拍還有 4 種會閃紅字
+//     真人用腳尖撐的伏地挺身（MM-Fit 621 下、Mendeley 1,405 下）：塌腰、太高的下數一下都沒有變
+//     代價：腳尖撐著、膝蓋跟著腰一起掉到快碰地的，和跪著分不出來，寧可不說。EC3D 的腰塌 30 次裡抓到 16 → 15 次（docs/ec3d.md）
+//   捷徑：只用在 MediaPipe。YOLO 的膝蓋常放到地板上，用了反而少抓做錯的（重練 AI，沒看過的人猜對 2469 → 2441 下），
+//     所以用 YOLO 時，腳放低的跪姿還是會被說塌腰；YOLO 的膝蓋變準了再一起改
+export const KNEEL = { below: 120, low: 155, ms: 1500, share: 0.8, minFrames: 5, maxBend: 50 };
 
-// 這一格看起來是不是跪著：看得到的膝蓋都彎到 KNEEL.below 以下；兩個膝蓋都看不到回傳 null
-export function kneelingNow(pose) {
+// 看得到的膝蓋是不是都彎到 limit 度以下；兩個膝蓋都看不到回傳 null
+function kneesUnder(pose, limit) {
     const knees = [pose.angles.LEFT_KNEE, pose.angles.RIGHT_KNEE].filter(a => typeof a === 'number' && Number.isFinite(a));
-    if (!knees.length) return null;
-    return knees.every(a => a < KNEEL.below);
+    return knees.length ? knees.every(a => a < limit) : null;
 }
+// 這一格看起來是不是跪著：小腿翹起來的；連腳放低的也算（用 YOLO 時不看）
+export const kneelingNow = pose => kneesUnder(pose, KNEEL.below);
+const kneelingLow = pose => (pose.family === 'yolo' ? null : kneesUnder(pose, KNEEL.low));
 
 // 跪姿要持續（見上面的 KNEEL）：回傳 true（跪姿）、false（標準，或沒有趴著）、null（還不確定）
 export class KneelState {
@@ -157,6 +170,9 @@ export class HeelBase {
     }
 }
 
+// 兩條線都歪、歪同一邊才算歪，取比較輕的；一條往上、一條往下是 0；有一條看不到就不知道
+const milder = (a, b) => (!has(a) || !has(b) ? null : a * b <= 0 ? 0 : Math.abs(a) < Math.abs(b) ? a : b);
+
 // 弓箭步的前腳：面向的方向上，腳踝比較前面的那一腳；facing：1 面向畫面右邊、-1 左邊、0 看不出來
 export function frontLeg(pose, facing) {
     if (!facing || !seen(pose, 'LEFT_ANKLE', 'RIGHT_ANKLE')) return null;
@@ -204,7 +220,9 @@ export function measure(pose, phoneTilt = 0) {
     const front = frontLeg(pose, facing);
     const knees = [pose.angles.LEFT_KNEE, pose.angles.RIGHT_KNEE].filter(a => a !== null && a !== undefined);
     const tilt = bodyTilt(pose.landmarks, pose.width, pose.height, side);
-    const lying = tilt !== null && tilt <= 45;
+    // 趴著，或手撐在桌子、椅子上（incline.js）：身體斜 45° 以上，以前塌腰、屁股太高都沒有檢查，成績單卻寫「沒有偵測到錯誤」，AI 也沒有分數（12/27）
+    //   真人手撐桌子（REHAB24-6，10 個人，側面）：做對的沒有多說錯一下，做錯的多抓到 3 下塌腰（27 → 30 下）；門檻都沒有動
+    const lying = (tilt !== null && tilt <= 45) || leaning(pose.landmarks, pose.width / pose.height);
     const line = !(pose.view && pose.view.ratio > LINE_WIDE);
     return {
         side,
@@ -215,6 +233,7 @@ export function measure(pose, phoneTilt = 0) {
         sag: line ? hipSag(pose, side) : null,
         sagKnee: lying && line ? hipSag(pose, side, 'KNEE') : null,
         kneelNow: lying ? kneelingNow(pose) : null,
+        kneelLow: lying ? kneelingLow(pose) : null,
         kneel: false,
         heel: null,
         kneePast: front ? kneePastToe(pose, front, facing) : null,
@@ -385,9 +404,10 @@ export class FormChecker {
         if (this.heel) m.heel = this.heel.update(pose, m.side, timeMs);
         if (this.kneel) {
             m.kneel = this.kneel.update(m.kneelNow, timeMs);
-            // 跪姿看肩到膝蓋；還不確定是不是跪姿、跪著彎太多（準備、起身）時，塌腰、屁股太高先不判斷
+            // 跪姿看肩到膝蓋；還不確定是不是跪姿、跪著彎太多（準備、起身）時，塌腰、屁股太高先不判斷；膝蓋彎一半（腳放低的跪姿）兩條線都看
             if (m.kneel === null) m.sag = null;
             else if (m.kneel) m.sag = has(m.sagKnee) && Math.abs(bendDegrees(m.sagKnee)) <= KNEEL.maxBend ? m.sagKnee : null;
+            else if (m.kneelLow) m.sag = milder(m.sag, m.sagKnee);
         }
         out.m = m;
         for (const rule of this.rules) {
