@@ -322,6 +322,24 @@ test('休息的 60 秒：不數；剩 10 秒講一次、時間到講一次；最
     assert.deepEqual([skip.resting(1000), skip.skipRest(), skip.resting(1000), skip.restLeft(1000), skip.skipRest(), skip.restCall(1000)], [true, true, false, 0, false, null]);
 });
 
+// 12/27：以前只有休息、暖身可以跳過，新手卡在伏地挺身就只能結束整套
+test('「跳過…」那顆按鈕：正在做是跳過這一項，休息是跳過休息；暖身（有自己的按鈕）、做完了沒有', () => {
+    const steps = suggestPlan([], {}, ['squat', 'pushup']), plan = new PlanRun(steps, 2);
+    const seen = [plan.skipText()];
+    for (let i = 0; i < 4; i++) { plan.advance(1000 * i); seen.push(plan.skipText()); }
+    assert.deepEqual(seen, ['跳過這一項', '跳過這一項', '跳過休息', '跳過這一項', '']);
+    const warm = new PlanRun(steps, 1, { done: false });
+    assert.equal(warm.skipText(), '');
+    warm.warm.done = true;
+    assert.equal(warm.skipText(), '跳過這一項');
+    // 錄製中按了：先記著，卡片不能寫「做到了」
+    const locked = new PlanRun(steps);
+    locked.waiting = 'skip';
+    assert.equal(locked.cardText(true), '第 1／2 項：深蹲 10 下，要跳過；錄製中不能換下一項（先停止錄製）');
+    locked.waiting = true;
+    assert.equal(locked.cardText(true), '第 1／2 項：深蹲 10 下做到了；錄製中不能換下一項（先停止錄製）');
+});
+
 test('做幾輪會記住；被改過的當作 1 輪', () => {
     for (const n of PLAN_ROUNDS) assert.deepEqual([savePlanRounds(n), loadPlanRounds()], [n, n]);
     for (const bad of [0, 4, 1.5, '2', null, {}]) assert.equal(savePlanRounds(bad), 1, String(bad));

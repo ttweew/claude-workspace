@@ -17,7 +17,8 @@
 - 進度地圖（每天的工作表）：https://claude.ai/artifact/2QcNyXe2VCMAvk1GhrcPrd 。簡報：https://claude.ai/artifact/DLE3Mgj4qAsx34vkhtTfN1 （82 頁的完整版備份：https://claude.ai/artifact/ALKASDfHHtmo5d3w8HK7cN ）。
   - 書面報告初稿（Claude 文件，12/25 起）：https://claude.ai/artifact/C6cHMEZMQzrF2RQmErSVii 。數字和 [docs/final-report.md](docs/final-report.md) 同一份：改了一邊，另一邊也要改。參考文獻的編號照正文出現的順序，中間插一篇，後面的都要順延。
     - 同一份文件的第二個分頁是「老師可能會問的問題」（12/26 起）：https://claude.ai/artifact/C6cHMEZMQzrF2RQmErSVii#ed0eed46-38e3 。裡面有報告的數字、章節和表的編號，報告改了，這裡也要改。
-  - 這三個頁面只有使用者看得到，分享由使用者處理。
+  - 期末報告簡報（12/26 起，35 頁，講約 15 分鐘）：https://claude.ai/artifact/V2qxSWMxWZWpngNBJbZ8Nc 。數字和報告初稿一樣，報告改了也要改；示範影片在裡面。
+  - 這四個頁面只有使用者看得到，分享由使用者處理。
   - 更新前先讀線上版本再改。
 
 ## 每天的工作
