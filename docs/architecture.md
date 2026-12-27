@@ -255,6 +255,7 @@ claude-workspace/
 | `platform/` | `video-source.js` | 示範模式（10/26）：選一段影片，在看不到的 `<video>` 播、用 `captureStream()` 變成和鏡頭一樣的串流，交給 main.js 原本的鏡頭流程 |
 | | `screen.js` | 運動時讓螢幕保持亮著（Wake Lock） |
 | | `offline.js` | 註冊離線功能（`sw.js`），`?sw=0` 可移除 |
+| | `private.js` | 是不是私密瀏覽（12/28）：分頁一關，錄製檔就全部不見。實測模式打開時才問，是的話首頁的黃色提醒直接說。只有 Safari 看得出來，Chrome 故意不讓網站知道 |
 | | `install.js` | 加到手機主畫面（10/29）：瀏覽器發 `beforeinstallprompt` 時首頁頁尾才出現「加到主畫面」，按了跳出安裝視窗；已經從主畫面打開（standalone）不出現；iPhone 看使用說明 |
 | | `gpu.js` | 查詢 GPU 名稱 |
 | | `support.js` | 這支手機能不能用（WebGL2、相機、系統版本） |
@@ -528,6 +529,8 @@ BROWSER=webkit npm run test:browser
 | `tests/browser/host.test.mjs` | 實測那天的流程（12/23）：設定打開實測模式、填代號 → 錄三組（錄的時候不報數、不糾正，上面寫網站數到幾下；拍得不好當場說要重錄）→ 錄製檔 → 實測報表讀這支手機裡的檔案 |
 | `tests/browser/exam.test.mjs` | 另外兩種考法（12/24）：不提示的組次數、角度、骨架都看不到、不講話，休息時也一樣；有提示的組從第 1 下算、會糾正；三組做完換下一位；12 顆按鈕念得出是哪一種；報表兩張卡片和 node 算的一樣 |
 | `tests/browser/rate.test.mjs` | 專家評分頁（12/24）：看不到檔名、沒有聲音、按鈕和鍵盤、改刪取消、接著評、下載；實測檔和評分檔一起選，報表和 node 算的一樣 |
+| `tests/browser/rehearsal.test.mjs` | 錄影日的整條路（12/28）：模擬的人站到鏡頭前做一組 10 下（3 下很淺），主持人選組、倒數、錄、「這組做完」、匯出 zip、算報表；報表寫的「平均還差幾度」和這個人真的差的不到 1 度 |
+| `tests/browser/private.test.mjs` | 私密瀏覽（12/28）：打開實測模式就說、關掉就收起來；一般的分頁不會亂說，沒開實測模式連問都不問。Safari 核心是真的私密瀏覽；Chromium 看不出來，只考畫面 |
 | `tests/browser/survey.test.mjs` | 試用問卷頁（12/27）：開新分頁真的做 5 下深蹲再回來填、沒答完不能傳、重新整理答案還在、換下一位全部清掉、主持人貼上算平均；最小的手機每一格都按得到 |
 | `tests/browser/refind.test.mjs` | AI 的骨架一開始就亂掉（假的 AI，收到空白的小圖才放掉）：網站叫它重找一次，3 下深蹲都數到；好好的人一次都不叫 |
 | `tests/browser/offline.test.mjs` | 沒有網路也打得開（12/26）：有網路時每一頁打開過，斷網之後每一頁的標題、樣式、按鈕、選單都和有網路時一樣 |

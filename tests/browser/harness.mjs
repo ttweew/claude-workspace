@@ -415,6 +415,12 @@ const STEADY = `
 // 每一下的提示（#repToast，2.5 秒就收起來）：出現時記下第幾下、做錯了什麼、相似度（12/22 起分成三行，接起來）、AI 判斷那一行（11/7）、和規則不一樣（藍色）、提示的左右邊，在 window.__toasts
 const INIT = `(() => {${STEADY}
   try { localStorage.setItem('recordCountdown', '0'); } catch (e) {}${BROWSER === 'webkit' ? VIDEO_AS_CAMERA : ''}
+  // Playwright 的 WebKit 一定是私密瀏覽（12/28，js/platform/private.js）：平常的測試當作一般的分頁，要考私密瀏覽的設 window.__private
+  const openDb = IDBFactory.prototype.open;
+  IDBFactory.prototype.open = function (name, ...more) {
+    if (name === 'private-check' && !window.__private) throw new Error('當作一般的分頁');
+    return openDb.call(this, name, ...more);
+  };
   const seen = window.__fakeSeen = [];
   new BroadcastChannel('fake-seen').onmessage = e => seen.push(e.data);
   // 改在原型上（12/26）：WebKit 沒有人用 navigator.mediaDevices 時會把它收掉、下次再做一個新的，直接改在它身上會不見

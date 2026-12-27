@@ -1132,8 +1132,10 @@ h2 {
     font-weight: 700;
     line-height: 1.5;
 }
-.attn-bar small {
+.attn-bar b, .attn-bar small {
     display: block;
+}
+.attn-bar small {
     color: var(--text);
     font-weight: 400;
 }
