@@ -97,7 +97,7 @@ export function setupLibraryPanel({ recBar, testBar, recordSaved, clock, onAvail
         }
         await refreshLibraries();
         if (id) {
-            recordSaved.textContent = '已存進錄製檔（共 ' + count + ' 段，按「看錄製檔」下載）';
+            recordSaved.textContent = '已存進錄製檔';     // 旁邊就是「看錄製檔（N）」（12/27；以前寫一長串，手機上要三行）
             recBar.say('已存好第 ' + count + ' 段（' + clock(seconds) + '）');
         } else {
             recordSaved.textContent = download ? '這個瀏覽器不能存錄製檔：已直接下載' : '這個瀏覽器不能存錄製檔：請按「下載 JSON」';

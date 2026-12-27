@@ -51,6 +51,7 @@
 - 改了計次、判斷錯誤的規則：五份公開資料要重算（docs/public-data.md「怎麼重算」，約 1 分半），總表和研究成果頁一起改（`tests/results.test.mjs` 會核對）。
 - 改了 `js/analysis/activity.js` 的特徵（AI 自動辨識動作）：資料表和模型要重做（docs/activity.md「怎麼重跑」，約 6 分鐘）；換亂數種子就會差兩三組，比較兩個版本要各練五次看平均。
 - 改了角度、相似度、特徵的算法：AI 的三個資料表和模型也要重做（docs/score.md「怎麼重跑」，約 3 分鐘），再用真人的分數看有沒有變差。只看火柴人的測試看不出來（12/22、12/23 各踩過一次）。
+- 過一下子才出現的字、按鈕，排在原本的按鈕後面，或先留好位置：不能把按鈕擠走，人剛好在按就會按錯（`tests/browser/steady.test.mjs`）。
 - 網站只透過 `js/cloud/` 用雲端。上傳的欄位改了，要同時改 `js/cloud/sync.js` 和 `firestore.rules`。
 - 換 MediaPipe 版本或模型：`js/config.js`，以及 `sw.js` 的版本號、`AI_CACHE` 和 `AI_SHA256` 指紋。
 - 每一頁的 `<meta http-equiv="Content-Security-Policy">`（CSP）十一頁一模一樣；加新的外部網址或改頁面裡的程式要一起改（`tests/csp.test.mjs`）。

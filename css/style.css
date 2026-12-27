@@ -2704,6 +2704,17 @@ code {
 #stage:has(#testBar:not([hidden])) #advice {
     display: none;
 }
+/* 「這組要做的」不能自己移動（12/27）：以前站好 1.5 秒後「已依你的站姿校正」出現在上面，按鈕整排往下 39px，
+   主持人剛好在按就會按到上一排，那一組標錯了還不知道。上面只留偵測狀態一行（長的提示畫面中間有大字），其他標籤排到控制列下面 */
+#stage:has(#testBar:not([hidden])) #infobar > :not(#poseStatus, #testBar) {
+    order: 1;
+}
+#stage:has(#testBar:not([hidden])) #poseStatus {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 .test-card {
     max-width: 420px;
     padding: 10px 12px;
@@ -2721,7 +2732,7 @@ code {
     color: var(--info);
 }
 #testClock {
-    display: inline-block;      /* 放不下時整段換到下一行，不會拆成「休」「息 1:00」 */
+    display: block;     /* 自己一行（12/27）：以前接在後面，「休息 0:01」變成「休息好了，做第 2 組」、數到第 10 下時才換行，下面的按鈕往下跳 */
     font-variant-numeric: tabular-nums;
 }
 /* 這一組拍得不好，要重錄：黃字（主持人站在手機旁邊看得到，不用很大） */
@@ -2811,6 +2822,10 @@ code {
         right: calc(max(14px, env(safe-area-inset-right)) + 8 * clamp(18px, 5.5vmin, 34px) + 12px);
         bottom: max(12px, env(safe-area-inset-bottom));
         margin: 0 auto;
+    }
+    /* 控制列在下面，狀態列就不用讓一整行給它（12/27） */
+    #stage:not(:has(#dataPanel:not([hidden]))) #infobar > #testBar {
+        flex-basis: 0;
     }
 }
 
@@ -3492,6 +3507,7 @@ code {
     max-height: 45%;
     display: flex;
     flex-direction: column;
+    overflow: auto;     /* 很矮的手機：上面那些按鈕就比面板高，以前「收合表格」和整張表都在畫面外面，捲不到（12/27） */
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: var(--radius);
     /* 不透明：底下的編號標籤不會透出來和表格數字疊在一起 */
@@ -3519,6 +3535,7 @@ code {
 }
 .panel-head {
     display: flex;
+    flex: none;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
@@ -3542,6 +3559,24 @@ code {
 }
 #recordInfo {
     font-variant-numeric: tabular-nums;
+}
+/* 已錄多久、存好了沒、「看錄製檔」（12/27）：高度先留好（按鈕的 44px），按鈕出現時整塊面板不會長高、把上面的按鈕往上推 */
+.panel-log {
+    display: flex;
+    flex: 0 0 100%;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+}
+.panel-log p {
+    flex: 1 1 0;        /* 小手機上字自己折成兩行，按鈕不會被擠到下一行 */
+    min-width: 0;
+    margin: 0;
+    line-height: 1.5;
+}
+/* 還沒錄過、也沒有錄製檔：不佔位置 */
+.panel-log:not(:has(button:not([hidden]), span:not(:empty))) {
+    display: none;
 }
 /* 錄製上限旁的檔案大小；手機選 15、20 分鐘時變成黃色提醒，自己一整行、放在這一列最後面（收合表格的按鈕不會被擠到下一行） */
 #limitNote {
@@ -3681,6 +3716,8 @@ code {
     display: none;
 }
 .panel-body {
+    flex: 0 1 auto;
+    min-height: 120px;      /* 按鈕佔滿面板時，表格至少留這麼高（整塊面板捲得到） */
     overflow: auto;
     padding: 4px 8px 8px;
 }

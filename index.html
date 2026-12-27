@@ -810,10 +810,6 @@
                     <option value="20">最多 20 分鐘</option>
                 </select>
                 <span id="limitNote"></span>
-                <span id="recordInfo"></span>
-                <!-- 每一段停止後自動存進錄製檔（10/20，js/data/library.js）：存好了沒有寫在這裡 -->
-                <span id="recordSaved" role="status"></span>
-                <button id="galleryOpen" type="button" hidden>看錄製檔</button>
                 <button id="csvBtn" hidden>下載 CSV</button>
                 <button id="jsonBtn" hidden>下載 JSON</button>
                 <!-- 驗證實驗（js/analysis/validate.js）：擺好姿勢不動時按，記下現在的關節角度，之後到使用說明「驗證實驗」和量角器比對 -->
@@ -826,6 +822,12 @@
                 <button id="speedBtn" type="button" aria-controls="speedTest" title="輪流用四個 AI 模型各算約 10 秒，比較這支手機跑多快">測 AI 速度</button>
                 <!-- 收合表格：只留上面這一列（錄製、下載），畫面上的人不會被擋住 -->
                 <button id="panelToggle" class="panel-toggle" aria-expanded="true" aria-controls="panelBody">收合表格</button>
+                <!-- 一直在變的字、存好才出現的按鈕：自己一行、排在最後（12/27）。以前插在「下載 JSON」前面，存好的那一刻把它擠到別的位置（錄 5 分鐘要存 2 秒左右），剛好在按就按空了 -->
+                <div class="panel-log">
+                    <!-- recordSaved：每一段停止後自動存進錄製檔（10/20，js/data/library.js），存好了沒有寫在這裡 -->
+                    <p><span id="recordInfo"></span> <span id="recordSaved" role="status"></span></p>
+                    <button id="galleryOpen" type="button" hidden>看錄製檔</button>
+                </div>
             </div>
             <div class="panel-body" id="panelBody">
                 <!-- 表格顯示原始資料（AI 直接輸出，驗證實驗用）或平滑後的數字（和畫面上的骨架相同，比較不會跳） -->
