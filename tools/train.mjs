@@ -23,6 +23,7 @@ import { buildDataset, readSources, labelLines } from './dataset.mjs';
 import { splitBySubject, checkSplit, splitLine } from './split.mjs';
 import { rulePrediction, fitSimilarity, similarityPrediction, score, addScores, ratio, learnedLimit, SOURCES } from './evaluate.mjs';
 import { curveLines } from './curve.mjs';
+import { spanOf, spanText, sum } from './span.mjs';
 import { trainModel, predictModel, featureUse } from '../js/analysis/forest.js';
 import { featureColumns } from '../js/analysis/features.js';
 import { sideRules } from '../js/analysis/form.js';
@@ -135,6 +136,22 @@ export function cvLines(folds) {
     return lines;
 }
 
+// 交叉驗證裡只看真人（--real 的），猜對的比例和 95% 範圍（12/27，照人重抽，tools/span.mjs）
+export function realLines(folds) {
+    const real = folds.filter(f => Object.keys(SOURCES).some(k => f.subject.startsWith(k)));
+    if (!real.length) return [];
+    const lines = ['只看真人（' + real.length + ' 段）：猜對的比例，括號是 95% 範圍'];
+    for (const workout of WORKOUT_ORDER) {
+        const cell = key => {
+            const rows = real.flatMap(f => f.results.filter(r => r.workout === workout).map(r => ({ source: f.subject[0], person: f.subject, ok: r[key].kind, all: r[key].n }))), c = sum(rows);
+            return ratio(c.ok, c.all) + '（' + spanText(spanOf(rows)) + '）';
+        };
+        const n = real.filter(f => f.results.some(r => r.workout === workout)).length;
+        if (n) lines.push('  ' + WORKOUTS[workout].name + '（' + n + ' 段）：AI ' + cell('forest') + '、規則 ' + cell('rules'));
+    }
+    return lines;
+}
+
 // 公開資料的真人（--real）：每個動作用了幾段錄影 → { 動作: { dataset: 'Mendeley、MM-Fit', subjects: [代號] } }（模型檔的 real，畫面上寫出來）
 //   Mendeley 一位一段（s001）；MM-Fit 一段是一個人一整次的運動（m00），作者沒寫哪幾段是同一個人，所以說「幾段」不說「幾位」
 export function realSources(realRows) {
@@ -238,8 +255,11 @@ async function main(args) {
         let folds;
         try {
             folds = crossValidate(rows);
-            console.log(cvLines(folds).join('\n'));
-            if (yoloRows) console.log('---------- 選 YOLO 時用的模型 ----------\n' + cvLines(crossValidate(yoloRows)).join('\n'));
+            console.log([...cvLines(folds), ...realLines(folds)].join('\n'));
+            if (yoloRows) {
+                const mine = crossValidate(yoloRows);
+                console.log(['---------- 選 YOLO 時用的模型 ----------', ...cvLines(mine), ...realLines(mine)].join('\n'));
+            }
         } catch (err) {
             console.log('不訓練：' + err.message);
             process.exitCode = 1;

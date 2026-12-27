@@ -268,3 +268,9 @@
         word-break: break-all;
     }
 }
+
+/* 和別人的做法比（12/27）：數字靠右；左邊的名稱可以換行，手機上四欄才放得下 */
+.compare-table { max-width: 760px; }
+.compare-table tbody th { white-space: normal; }
+.compare-table td, .compare-table thead th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.compare-table thead th:last-child { white-space: nowrap; }

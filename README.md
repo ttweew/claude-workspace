@@ -47,6 +47,7 @@
 | 在自己的電腦上跑、測試用的網址、支援哪些手機、離線怎麼做 | [docs/developer-notes.md](docs/developer-notes.md) |
 | 動作標準照哪些論文 | [docs/standards.md](docs/standards.md)、[docs/coach-notes.md](docs/coach-notes.md)（50 部教練影片） |
 | 每一份公開資料怎麼考、結果 | [EC3D](docs/ec3d.md)、[ALEX-GYM-1](docs/alexgym.md)、[Mendeley](docs/mendeley.md)、[MM-Fit](docs/mmfit.md)、[Zenodo](docs/zenodo-squat.md)、[膝蓋內夾](docs/knees.md)、[角度準不準](docs/angle-accuracy.md)、[沒看過的考題](docs/rehab24.md)、[AI 評分](docs/score.md)、[自動認動作](docs/activity.md) |
+| 和別人的做法比、每一步值多少、誤差多大 | [docs/baseline.md](docs/baseline.md) |
 | 用真人資料訓練 AI、自己訓練 YOLO | [docs/real-mix.md](docs/real-mix.md)、[docs/yolo-training.md](docs/yolo-training.md) |
 | 手機放哪裡、站多遠；練習卡教的做法數不數得到 | [docs/phone-placement.md](docs/phone-placement.md)、[docs/drills-check.md](docs/drills-check.md) |
 | 錄製檔的格式、驗證實驗 | [docs/data-format.md](docs/data-format.md) |
