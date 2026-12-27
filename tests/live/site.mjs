@@ -60,9 +60,8 @@ async function checkVersion(expect) {
     check(now === expect, '網站是最新版：' + (now || '讀不到版本號') + (now === expect ? '' : '，應該是 ' + expect));
 }
 
-// 2. 像第一次來的人一樣打開一頁，看有沒有錯誤。下載到一半被換頁取消的（ERR_ABORTED）不算
-//   site、prepare：在本機試的時候，看別的網址、先把下載來源換成別的（第 4 項也是）
-export async function checkPage(browser, file, { site = SITE, prepare = null } = {}) {
+// 2. 像第一次來的人一樣打開一頁，回傳看到的問題。下載到一半被換頁、重新整理取消的（Chrome 寫 ERR_ABORTED，Safari 寫 Load request cancelled）不算
+async function look(browser, url, prepare) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     if (prepare) await prepare(context);
     const page = await context.newPage(), bad = [];
@@ -70,16 +69,34 @@ export async function checkPage(browser, file, { site = SITE, prepare = null } =
     // MediaPipe 平常的訊息（INFO: Created TensorFlow Lite …）也用 console.error 印，不算錯誤
     page.on('console', m => { if (m.type() === 'error' && !/^(INFO|WARNING): /.test(m.text())) bad.push(m.text()); });
     page.on('response', r => { if (r.status() >= 400) bad.push('HTTP ' + r.status() + '：' + r.url()); });
-    page.on('requestfailed', r => { const why = r.failure() ? r.failure().errorText : ''; if (!/ABORTED/.test(why)) bad.push(why + '：' + r.url()); });
+    page.on('requestfailed', r => { const why = r.failure() ? r.failure().errorText : ''; if (!/ABORTED|cancell?ed/i.test(why)) bad.push(why + '：' + r.url()); });
     try {
-        await page.goto(site + file, { waitUntil: 'load', timeout: 60000 });
+        await page.goto(url, { waitUntil: 'load', timeout: 60000 });
         await page.waitForTimeout(2000);
         if (!(await page.title())) bad.push('沒有標題');
     } catch (e) {
         bad.push(e.message.split('\n')[0]);
     }
-    check(!bad.length, file + (bad.length ? '：' + [...new Set(bad)].slice(0, 5).join('；') : ''));
     await context.close();
+    return [...new Set(bad)];
+}
+// GitHub 忙線（5xx）、連線斷掉：隔一下再打開，最多三次，三次都這樣才算壞了。別的問題（找不到檔案、程式錯誤）第一次就算，再開幾次都一樣
+//   12/27 發布完不到一分鐘，十一頁裡有一頁的一個檔案回 503，重跑就好了。偶爾一次的也說「網站壞了」，久了就沒有人看；
+//   只提醒，寫出是哪一個檔案。使用者遇到的話，網頁會自己重新整理（js/ui/load-guard.js）
+const BUSY = /^HTTP 5\d\d：|status of 5\d\d|^net::ERR_(CONNECTION|NETWORK|TIMED_OUT|HTTP2|QUIC|EMPTY)|connection was lost|Connection terminated|Could not connect/i;
+//   site、prepare、wait：在本機試的時候（tests/browser/load-guard.test.mjs），看別的網址、先把下載來源換成別的（第 4 項也是）、隔多久再打開
+export async function checkPage(browser, file, { site = SITE, prepare = null, wait = 10000 } = {}) {
+    const busy = [];
+    let bad;
+    for (let i = 0; i < 3; i++) {
+        if (i) await sleep(wait);
+        bad = await look(browser, site + file, prepare);
+        if (!bad.length || !bad.every(b => BUSY.test(b))) break;
+        busy.push(bad);
+    }
+    if (!bad.length && busy.length) warn(file + '：GitHub 忙線，再打開一次就好了（' + busy.flat().slice(0, 3).join('；') + '）');
+    check(!bad.length, file + (bad.length ? '：' + bad.slice(0, 5).join('；') : ''));
+    return { bad, busy };
 }
 
 // 3. 一個檔案的每個下載來源

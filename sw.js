@@ -4,7 +4,7 @@
 //   1. AI 檔案（MediaPipe 程式、AI 引擎、骨架模型；11/21 起還有 YOLO 的 LiteRT 引擎和模型檔）：版本固定、內容不會變，又很大（約 18 MB）
 //      → 先用存起來的；沒有才下載，下載完整後存起來
 //   2. 網站自己的檔案（網頁、程式、樣式）：可能隨時更新
-//      → 有網路一定抓最新的（和沒有這個檔案時完全一樣）；只有斷網時才用上次存的
+//      → 有網路一定抓最新的（和沒有這個檔案時完全一樣）；只有斷網、GitHub 忙線時才用上次存的
 // 其他所有請求（鏡頭、別的網站）完全不經手
 //
 // 網址加 ?sw=0 打開一次，會移除這個 Service Worker 和存起來的檔案（js/platform/offline.js）
@@ -92,6 +92,10 @@ function siteKey(url) {
     return u.href;
 }
 
+// 存檔時一起記下是哪一版（網址的 ?v=…，發布時加的）：GitHub 忙線時，同一版的才能拿來湊（siteFile）
+const VERSION = 'x-site-version';
+const versionOf = url => new URL(url).searchParams.get('v');
+
 // 檔案的指紋（SHA-256，16 進位）
 async function sha256(body) {
     const digest = await crypto.subtle.digest('SHA-256', body);
@@ -109,8 +113,8 @@ function keep(event, promise) {
 }
 
 // 讀完整個回應再存：下載到一半斷掉的不會存進去
-// sha：要核對的指紋（AI 檔案）；不一樣（或不在清單上）就不存
-async function store(cacheName, key, response, sha = null) {
+// sha：要核對的指紋（AI 檔案）；不一樣（或不在清單上）就不存。version：網站的檔案是哪一版
+async function store(cacheName, key, response, { sha = null, version = null } = {}) {
     try {
         const body = await response.arrayBuffer();
         if (removed) return;
@@ -118,8 +122,9 @@ async function store(cacheName, key, response, sha = null) {
             console.warn('AI 檔案的指紋不對（或不在清單上），不存進手機：', key);
             return;
         }
-        const cache = await caches.open(cacheName);
-        await cache.put(key, new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers }));
+        const cache = await caches.open(cacheName), headers = new Headers(response.headers);
+        if (version) headers.set(VERSION, version);
+        await cache.put(key, new Response(body, { status: response.status, statusText: response.statusText, headers }));
     } catch (err) {
         // 存不了（例如空間不夠、無痕模式）也沒關係，下次再下載
     }
@@ -140,23 +145,36 @@ async function aiFile(event) {
     if (response.ok && response.type !== 'opaque') {
         const name = new URL(key).pathname.split('/').pop();
         const sha = Object.prototype.hasOwnProperty.call(AI_SHA256, name) ? AI_SHA256[name] : null;
-        keep(event, store(AI_CACHE, key, response.clone(), sha));
+        keep(event, store(AI_CACHE, key, response.clone(), { sha }));
     }
     return response;
 }
 
+// GitHub 忙線（回 5xx，12/27 遇到一次）：隔 0.3 秒、再隔 1 秒，各再要一次。首頁有 160 個檔案，少一個整頁就不能動（js/ui/load-guard.js）
+const BUSY_WAITS = [300, 1000];
+
 async function siteFile(event) {
-    const request = event.request;
+    const request = event.request, version = versionOf(request.url);
+    const saved = () => caches.match(siteKey(request.url), { cacheName: SITE_CACHE }).catch(() => null);
+    // 存的和要的是同一版（網頁自己沒有版本號：存的也沒有就算）：不會拿舊版的程式配新版的網頁
+    const same = hit => !!hit && hit.headers.get(VERSION) === version;
+    let response, hit;
     try {
-        const response = await fetch(request);
-        if (response.ok) keep(event, store(SITE_CACHE, siteKey(request.url), response.clone()));
-        return response;
+        response = await fetch(request);
+        for (const wait of BUSY_WAITS) {
+            if (response.status < 500) break;
+            if (version && same(hit = await saved())) return hit;
+            await new Promise(done => setTimeout(done, wait));
+            response = await fetch(request);
+        }
     } catch (err) {
         // 沒有網路：用上次存的
-        const hit = await caches.match(siteKey(request.url), { cacheName: SITE_CACHE }).catch(() => null);
-        if (hit) return hit;
+        if ((hit = await saved())) return hit;
         throw err;
     }
+    if (response.status >= 500 && same(hit = await saved())) return hit;
+    if (response.ok) keep(event, store(SITE_CACHE, siteKey(request.url), response.clone(), { version }));
+    return response;
 }
 
 self.addEventListener('fetch', event => {

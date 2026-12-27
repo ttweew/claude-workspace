@@ -94,9 +94,15 @@ const VIDEO_AS_CAMERA = `
 // 在本機開網站（127.0.0.1、隨便一個沒用的 port）；回傳 { base, close, power }
 // root：網站的資料夾（預設是這個專案；11/4 保養：發布時每個檔案加了版本號的複本）
 // power(false) 把網站關掉、power(true) 再打開（同一個網址；12/26，用在 cutNetwork）
+// site.busy（12/27，load-guard.test.mjs）：GitHub 忙線。path => 'busy' 這個檔案回 503、'cut' 連線斷掉，其他照常；asked：每個檔案被要了幾次
 export function serve(root = ROOT) {
+    const site = { busy: null, asked: new Map() };
     const server = createServer(async (req, res) => {
         const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+        site.asked.set(path, (site.asked.get(path) || 0) + 1);
+        const trouble = site.busy && site.busy(path);
+        if (trouble === 'cut') { req.socket.destroy(); return; }
+        if (trouble) { res.writeHead(503, { 'Content-Type': 'text/html' }).end('Service Unavailable'); return; }
         const camera = CAMERAS.get(path), file = camera || normalize(join(root, path === '/' ? 'index.html' : path));
         if (!file.startsWith(root) && !camera) { res.writeHead(403).end(); return; }
         try {
@@ -110,7 +116,7 @@ export function serve(root = ROOT) {
             res.writeHead(404).end();
         }
     });
-    return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve({
+    return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(Object.assign(site, {
         base: 'http://127.0.0.1:' + server.address().port + '/',
         close: () => new Promise(done => server.close(done)),
         power(on, port = server.address()?.port ?? this.port) {
@@ -119,7 +125,7 @@ export function serve(root = ROOT) {
             server.closeAllConnections();
             return new Promise(done => server.close(done));
         }
-    })));
+    }))));
 }
 
 // 斷網（off = true）、恢復（12/26）。Chromium 用 Playwright 的「離線」；Safari 核心的「離線」管不到離線功能
