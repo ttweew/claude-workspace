@@ -19,8 +19,12 @@ import { missingLines } from '../js/data/missing-sets.js';
 import { TRY_REPS, readSurveys, surveyLines, surveySummary } from '../js/data/survey.js';
 import { percentText } from '../js/data/metrics.js';
 import { metres } from '../js/data/exams.js';
+import { datasetRows } from '../js/data/dataset.js';
 import { readZip } from '../js/data/unzip.js';
 import { WORKOUTS } from '../js/analysis/workouts.js';
+import { aiJudgeFeatures } from '../js/analysis/ai-judge.js';
+import { rulePrediction } from './evaluate.mjs';
+import { plankLines } from './plank-line.mjs';
 import { gapSpan, spanOf, spanText, sum } from './span.mjs';
 
 const wanted = name => /\.(json|txt)$/i.test(name) && !/(^|\/)(\.|__MACOSX)/.test(name);
@@ -54,7 +58,9 @@ export async function analyzeFiles(files) {
         try {
             if (looksLikeRatings(f.text)) { ratings.push(readRatings(f.text)); continue; }
             const r = await analyzeOne(f.text);
-            rows.push(setResult(r.info, r.items, r.kind, r.startedAt, f.name, r.model, r.more));
+            const set = setResult(r.info, r.items, r.kind, r.startedAt, f.name, r.model, r.more);
+            // 做對、故意做錯的每一下量到的數字（12/28）：考 AI、看棒式的門檻；錄的模型判斷不了這一種錯的（YOLO 沒有腳）不算
+            rows.push(Object.assign(set, { measured: set.blind ? [] : datasetRows(r.info, r.items, { file: f.name }).map(d => ({ ...d, family: set.family })) }));
         } catch (err) { bad.push(f.name + '：' + (err instanceof SyntaxError ? '檔案壞了，讀不出來' : err.message)); }
     }
     // 全部的 .txt 接在一起讀：同一個人的結果出現在兩個檔案裡，也只算一次
@@ -104,9 +110,21 @@ function basicSpans(rows, people) {
     });
 }
 
+// AI 第一次考（12/28）：這些人它都沒看過，而且是真的做錯，不是改出來的（docs/score.md）。做對的要說做對、做錯的要說得出是哪一種
+function aiLines(measured) {
+    const reps = measured.map(d => ({ d, ai: aiJudgeFeatures(d.workout, d.features, d.family)?.label, rules: rulePrediction(d) })).filter(x => x.ai);
+    const cell = (list, key) => {
+        const people = [...new Set(list.map(x => x.d.subject))].map(person => { const mine = list.filter(x => x.d.subject === person); return { source: '', person, ok: mine.filter(x => x[key] === x.d.condition).length, all: mine.length }; });
+        const t = sum(people);
+        return t.ok + '／' + t.all + '（' + percentText(t.ok / t.all) + '，95% 範圍 ' + spanText(spanOf(people)) + '）';
+    };
+    return [['全部', reps], ['故意做錯的', reps.filter(x => x.d.condition !== 'good')]].flatMap(([name, list]) => (list.length ? ['- AI 第一次考，' + name + '：' + cell(list, 'ai') + '；規則 ' + cell(list, 'rules')] : []));
+}
+
 // 全部的結果 → Markdown（一行一行）
 export function reportText({ rows, ratings, bad, surveys = [] }) {
     const out = ['# 錄影日的結果（' + rows.length + ' 組、' + ratings.length + ' 份專家評分、' + surveys.length + ' 份問卷；`node tools/exam-report.mjs` 印的）', ''];
+    const measured = rows.filter(r => !r.redo).flatMap(r => r.measured || []);
     const basic = summarizeReport(rows), trial = trialSummary(rows), experts = expertReport(ratings, rows), places = placeTables(rows);
 
     out.push('## 提示有沒有用（報告表 5-5、素材表 5）', '');
@@ -137,11 +155,13 @@ export function reportText({ rows, ratings, bad, surveys = [] }) {
         const f = basic.falseAlarms;
         out.push('- ' + basic.people.length + ' 位、' + basic.sets + ' 組；次數剛好的 ' + basic.count.ok + '／' + basic.count.total + ' 組',
             ...basic.errors.map(e => '- ' + WORKOUTS[e.workout].name + '「' + e.name + '」：抓到 ' + e.caught + '／' + e.total + (e.kind === 'hold' ? ' 組' : ' 下') + '（' + percentText(e.caught / e.total) + '）'),
-            '- 做對的被說錯：' + f.reps + '／' + f.of + ' 下' + (f.holdSets ? '，棒式 ' + f.holds + '／' + f.holdSets + ' 組' : ''), ...basicSpans(rows, basic.people), '');
+            '- 做對的被說錯：' + f.reps + '／' + f.of + ' 下' + (f.holdSets ? '，棒式 ' + f.holds + '／' + f.holdSets + ' 組' : ''), ...basicSpans(rows, basic.people), ...aiLines(measured), '');
         for (const t of ruleTables(rows)) {
             out.push('老師的四個指標（' + FAMILY_NAME[t.family] + ' 錄的）：', '', ...table(['動作', '精確率', '召回率', '準確率', 'F1', '抓到', '漏掉', '誤報', '沒事'], t.lines.map(l => [l.label,
                 percentText(l.precision), percentText(l.recall), percentText(l.accuracy), percentText(l.f1), ...['tp', 'fn', 'fp', 'tn'].map(k => String(l.counts[k]))])), '');
         }
+        const plank = plankLines(measured);
+        if (plank.length) out.push('**棒式的門檻要不要調**（docs/january-plan.md 錄影前寫好的規則）', '', ...plank, '');
     } else out.push('沒有「做對、故意做錯」的錄製檔。');
 
     const tired = tiredText(tiredSummary(rows));

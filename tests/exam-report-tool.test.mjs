@@ -10,6 +10,7 @@ import { makeZip } from '../js/data/zip.js';
 import { ratingText } from '../js/data/ratings.js';
 import { analyzeOne } from '../js/data/report-core.js';
 import { ASKS, surveyText } from '../js/data/survey.js';
+import { syntheticSet } from './synthetic-sets.mjs';
 
 const PLAN = [['A', true, 6, 1], ['B', false, 5, 5]];
 
@@ -76,6 +77,28 @@ test('資料夾裡的 zip、json、評分檔一起算；每一張表、簡報那
         has('- 沒有讀到：broken.json：檔案壞了，讀不出來');
         assert.ok(!text.includes('說明.txt'), '沒有問卷的文字檔不管');
         assert.ok(!/undefined|NaN|null|\n{3,}/.test(text), text);
+    } finally {
+        await rm(dir, { recursive: true, force: true });
+    }
+});
+
+// 每個人撐三次棒式（12/28）：兩支手機的檔案放在同一個資料夾，AI 和規則考同一批；重錄的只算最後一次
+test('AI 第一次考：做對、故意做錯的每一下，和規則並排；棒式每個人偏幾公分、門檻要不要換', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'exam-'));
+    try {
+        const again = (text, minute) => { const r = JSON.parse(text); r.meta.startedAt = '2027-01-02T05:' + minute + ':00.000Z'; return JSON.stringify(r); };
+        for (const code of ['I', 'J', 'K']) for (const c of ['good', 'sag', 'pike']) await writeFile(join(dir, code + c + '.json'), again(syntheticSet(code, 'plank', c).text, '10'));
+        await writeFile(join(dir, 'Igood2.json'), again(syntheticSet('I', 'plank', 'good', 2).text, '30'));
+        for (const c of ['good', 'lean', 'heel']) await writeFile(join(dir, 'Isquat' + c + '.json'), syntheticSet('I', 'squat', c).text);
+        const text = await main([dir]);
+        // 深蹲 10＋5＋5 下、棒式 3 個人各 3 次；故意做錯的 10 下加 6 次
+        assert.match(text, /- AI 第一次考，全部：\d+／29（[\d.]+%，95% 範圍 .+）；規則 \d+／29（[\d.]+%，95% 範圍 .+）/);
+        assert.match(text, /- AI 第一次考，故意做錯的：\d+／16（/);
+        assert.ok(text.includes('**棒式的門檻要不要調**'), text);
+        for (const code of ['I', 'J', 'K']) assert.match(text, new RegExp('\\| ' + code + ' \\| [\\d.]+ 公分／[\\d.]+ 公分 \\| [\\d.]+ 公分 \\| [\\d.]+ 公分 \\|'));
+        assert.ok(text.includes('- 不換：三次都錄到的只有 3 個人，至少要 6 個'), text);
+        assert.ok(text.includes('- 重錄過 1 組，只算最後一次'), text);
+        assert.ok(!/undefined|NaN|null/.test(text), text);
     } finally {
         await rm(dir, { recursive: true, force: true });
     }

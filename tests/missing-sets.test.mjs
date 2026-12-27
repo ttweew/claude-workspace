@@ -23,6 +23,10 @@ test('缺哪幾組：一個人一句，整個動作沒錄的寫在一起，缺�
     // 第 2 組有沒有提示照代號寫，主持人才知道要補哪一種
     assert.deepEqual(missingLines(['A', 'B'].flatMap(s => drop(all(s, 'trial'), 'squat try2'))),
         ['受測者 A「提示有沒有用」：深蹲「第 2 組（有提示）」', '受測者 B「提示有沒有用」：深蹲「第 2 組（不提示）」']);
+    // 每個人都撐三次棒式（12/28）：只撐棒式的人，不用提醒其他三個動作；少撐一次還是要說。兩支手機的檔案放在一起，做過別的動作就照舊
+    assert.deepEqual(missingLines([...all('C', 'basic', ['plank']), ...all('C', 'trial')]), []);
+    assert.deepEqual(missingLines(drop(all('C', 'basic', ['plank']), 'plank pike')), ['受測者 C：棒式「故意屁股太高」']);
+    assert.deepEqual(missingLines(all('C', 'basic', ['plank', 'squat'])), ['受測者 C：弓箭步、伏地挺身整個沒錄']);
     // 手機怎麼擺：只看他做的那個動作
     assert.deepEqual(missingLines(all('A', 'place', ['squat']).slice(0, 7)),
         ['受測者 A「手機怎麼擺」：深蹲「斜 45° 3.6 公尺」「正面 0.9 公尺」「正面 1.8 公尺」「正面 2 公尺」等 5 組']);

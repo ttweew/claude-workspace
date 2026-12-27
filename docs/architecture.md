@@ -68,6 +68,7 @@ claude-workspace/
 │                       totals.mjs 四個大數字、休息時亂數幾下一次算完，加 95% 範圍（span.mjs）、baseline.mjs 換成別人論文的計次規則、
 │                       ablation.mjs 關掉一個步驟會差多少（12/27，見 baseline.md）、
 │                       exam-report.mjs 錄影日的結果 → 書面報告 5.8 節和簡報要填的字（12/26）、
+│                       plank-line.mjs 棒式的門檻能不能收緊到專業的 5 公分：錄影前寫好的規則（12/28，見 january-plan.md）、
 │                       power.mjs 「提示有沒有用」要幾個人才看得出來：照真人的誤差模擬，比兩把尺（12/27，見 january-plan.md）、
 │                       spoken.mjs 一整組看，網站會不會開口：同一種錯連續兩下才算（12/26，alexgym.mjs、mendeley.mjs 共用）、
 │                       curve.mjs 學習曲線：多找幾個人、同一群人多做幾下，AI 模型各準多少（12/5）、
@@ -420,6 +421,7 @@ npm test
 | `tests/auto-segments.test.mjs` | 重播分析的 AI 全自動分段（11/8 追加 3）：合成受測者 K 深蹲 → 伏地挺身 → 弓箭步各 10 下，分出來的每一段、每一段幾下和照 main.js 的做法跑的一樣（都數到 10 下）；重播分析只分自由模式錄的（和沒記動作的舊檔案），選了動作錄的、被改壞的動作名稱不分 |
 | `tests/auto-daily.test.mjs` | AI 全自動碰到真的會遇到的情況（12/27，模擬的人）：做完伏地挺身單膝跪著站起來，不會換成弓箭步；走來走去、原地踏步、拉筋、坐下、繫鞋帶、手撐著桌子休息不會自己開始數；側面拍的分腿蹲、手撐桌子的伏地挺身會自己開始數；背對手機認不出來時，照著提示側身就開始數 |
 | `tests/hands-down.test.mjs` | 選深蹲、弓箭步，人卻在做伏地挺身（12/27，模擬的人）：一開始就趴著、先站好再做 35 秒、手撐桌子和椅子，一下都不算；手垂著蹲到底照樣算 |
+| `tests/plank-line.test.mjs` | 棒式的門檻要不要調（12/28，`tools/plank-line.mjs`）：錄影前寫好的規則一條一條核對，看到真的資料以後不能悄悄改；人不夠、收不緊、少撐一次的都說得出為什麼不換 |
 | `tests/ai-exam.test.mjs` | AI 考真人的工具（12/28，`tools/ai-exam.mjs`），只用火柴人：考訓練時看過的人，那個人不教、重新訓練一次；和網站說的一樣；教練只評腳掌的，說別的錯不算冤枉；故意做錯的照標準標；路徑錯了會說 |
 | `tests/train.test.mjs` | AI 模型和規則、DTW 比（11/3）：規則的判斷（報了好幾種取超過門檻最多的）、DTW 的門檻只看訓練資料、成績的每一種算法、模型學到的門檻；合成的三位受測者訓練＋比較；命令列（存模型、混到不訓練、用法） |
 | `tests/labels.test.mjs` | 標好答案的錄製檔（12/5，`js/data/labels.js`、`tools/dataset.mjs`）：被改過的整份不算（代號是名字、小寫、太長、物件，動作不在清單、自由模式，標記不在這個動作的清單、`constructor`，時間不是數字、倒過來、負的、無限大，太多下）；照時間配對（重疊不到一半不算）；模型對照頁的標記（「—（不算）」不放、A 沒數到用 B 的時間）；合成的錄製檔整個流程（和實測檔放一起、重標的以最後下載的為準、YOLO 判斷不了的、沒配到的、被改壞的說原因）；`tools/train.mjs` 讀資料夾 |
@@ -572,7 +574,7 @@ BROWSER=webkit npm run test:browser
 | 五份公開資料全部重算（改了計次、判斷錯誤的規則以後） | 照 [public-data.md](public-data.md)「怎麼重算」，約 1 分半；先跑 `tools/totals.mjs` 看哪個合計變了；REHAB 兩份也重算（[rehab24.md](rehab24.md)，不能再當沒看過的考題，只看有沒有變差）；總表和研究成果頁一起改，`tests/results.test.mjs` 會核對兩邊一樣 |
 | 用公開資料集（EC3D）算網站在真人身上準不準 | 照 [ec3d.md](ec3d.md)：`tools/ec3d-export.py`（作者的 pickle → JSON）、`node tools/ec3d.mjs datasets/ec3d/ec3d.json`（報告）；標籤怎麼對到網站的說法在 `tools/ec3d-convert.mjs` 的 `LABELS` |
 | 改膝蓋內夾的門檻，或重考一次 | `js/analysis/form.js` 的 `CAVE`、`js/analysis/front-count.js` 的 `FACING`；`node tools/knees.mjs datasets`（四份資料約 25 秒，[knees.md](knees.md)），總表和研究成果頁一起改 |
-| 1/1～1/8 錄完，把結果填進書面報告、簡報 | 大家的 zip、評分檔，和 LINE 收到的問卷結果（整段貼成一個 .txt）放同一個資料夾（不要放進 repo），`node tools/exam-report.mjs <資料夾> --out 結果.md`：印出報告 5.8 節每一張表、素材的表 5～7、簡報那一頁要填的字，照著貼就好 |
+| 1/1～1/8 錄完，把結果填進書面報告、簡報 | 大家的 zip、評分檔，和 LINE 收到的問卷結果（整段貼成一個 .txt）放同一個資料夾（不要放進 repo），`node tools/exam-report.mjs <資料夾> --out 結果.md`：印出報告 5.8 節每一張表、素材的表 5～7、AI 第一次考真人的成績、棒式的門檻要不要調、簡報那一頁要填的字，照著貼就好 |
 | 「提示有沒有用」要找幾個人、換一把尺看不看得出來 | `node tools/power.mjs`（約 20 秒）；真人的誤差在 `NOISE`，後面加 MM-Fit 的錄製檔資料夾會重新量。改了要一起改 [january-plan.md](january-plan.md)（`tests/power.test.mjs` 會核對） |
 | 組員錄了歪的手機，要不要打開「自動扣掉」 | `node tools/tilt.mjs <錄製檔資料夾>`：說「可以打開」再改 `js/analysis/squat.js` 的 `thighLevel`（路線圖 133） |
 | 用 Zenodo 的深蹲資料（MediaPipe 的 CSV）算網站準不準 | 照 [zenodo-squat.md](zenodo-squat.md)：`node tools/zenodo-squat.mjs datasets/zenodo-squat`；資料夾怎麼對到網站的說法在 `tools/zenodo-squat.mjs` 的 `CLASSES`，畫面寬高比 `--aspect` |
