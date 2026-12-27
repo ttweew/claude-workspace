@@ -22,7 +22,7 @@ function run(script, phone, { fps = 30, change = null } = {}) {
         if (p) knees.push([f.t, Math.max(p.angles.LEFT_KNEE ?? 0, p.angles.RIGHT_KNEE ?? 0)]);
         if (t.items.length > n) at.push(f.t);
     }
-    return { reps: t.items, knees, at };
+    return { reps: t.items, misses: t.counter.misses, knees, at };
 }
 const TOP = 0.15;                                 // 起來時停在這裡：兩腳前後分開，膝蓋還彎著，約 143°
 const pose = u => lunge({ u, step: 1 });
@@ -33,11 +33,12 @@ const half = (n, rest = 0.2) => [[1.5, () => ({ pose: squat(), ...SIDE })], [0.8
 
 test('兩下之間膝蓋沒有伸直到 150° 的人：每一下都算，看得到深度，不是只數次數', () => {
     for (const [where, phone] of Object.entries(PHONES)) for (const fps of [30, 15]) for (const rest of [0.05, 0.9]) {
-        const { reps, knees, at } = run(half(6, rest), phone, { fps }), name = `手機在${where}、每秒 ${fps} 格、起來停 ${rest} 秒`;
+        const { reps, misses, knees, at } = run(half(6, rest), phone, { fps }), name = `手機在${where}、每秒 ${fps} 格、起來停 ${rest} 秒`;
         const between = knees.filter(([t]) => t > 4200 && t < 2300 + 6 * (1.8 + rest) * 1000 - 1200).map(([, v]) => v);
         assert.ok(Math.max(...between) < LUNGE_CONFIG.up, `${name}：中間最直 ${Math.max(...between).toFixed(0)}°，這個測試才有意義`);
         assert.equal(reps.length, 6, name);
         assert.deepEqual(reps.map(r => [r.front, r.depth]), reps.map(() => [undefined, 'good']), name);
+        assert.deepEqual(misses, [], name + '：做完站直，不是又蹲了一下太淺的');
         // 一下接一下，時間不重疊；數到的時候人剛起來，不用等下一下蹲到底
         //   第一下例外：是從兩腳併攏開始的，起來時屁股比開始低，要等他又往下才知道這一下做完了
         for (let i = 1; i < reps.length; i++) assert.ok(reps[i].start >= reps[i - 1].end - 1e-9, `${name}：重疊 ${(reps[i - 1].end - reps[i].start).toFixed(2)} 秒`);

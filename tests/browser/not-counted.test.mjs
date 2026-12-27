@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { launch, serve, open, closeCard, script, rep, settings, workout } from './harness.mjs';
 
 const half = 30, stand = frames => ({ id: 'squat', depth: 0, frames });
-const shy = [{ id: 'squat', depth: i => i / half * 0.28, frames: half + 1 }, { id: 'squat', depth: i => (1 - i / half) * 0.28, frames: half + 1 }, stand(20)];
+// 膝蓋最低 138°：在「135° 才算一下」和「140° 以下才說」的正中間。底部停一下，電腦慢的時候平滑過的角度也到得了那裡
+const shy = [{ id: 'squat', depth: i => i / half * 0.28, frames: half + 1 }, { id: 'squat', depth: 0.28, frames: 10 }, { id: 'squat', depth: i => (1 - i / half) * 0.28, frames: half + 1 }, stand(20)];
 let browser, site;
 test.before(async () => {
     site = await serve();

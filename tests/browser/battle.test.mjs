@@ -21,8 +21,8 @@ const handUp = ox => ({ id: 'squat', depth: 0, frames: 90, move: (p, k) => half(
 const player = (ox, n, halfFrames, rest, after = []) => script([stand(420, ox), ...Array.from({ length: n }, () => rep('squat', { half: halfFrames, rest, move: half(ox) })).flat()
     .map(p => ({ ...p, move: half(ox) })), ...after, stand(900, ox)]);
 const FAST = player(0.02, 6, 15, 15, [stand(90, 0.02), handUp(0.02)]);    // 畫面原本的左半邊：每下約 1.5 秒；做完 3 秒後舉手
-// 右半邊：每下約 2.5 秒；第 1 下只蹲三成（膝蓋約 136°），太淺不算（12/27）
-const shy = [i => i / 25, i => 1 - i / 25].map(d => ({ id: 'squat', depth: i => d(i) * 0.3, frames: 26, move: half(0.52) }));
+// 右半邊：每下約 2.5 秒；第 1 下膝蓋只彎到 138°（底部停一下），太淺不算（12/27）
+const shy = [[i => i / 20, 21], [() => 1, 10], [i => 1 - i / 20, 21]].map(([d, frames]) => ({ id: 'squat', depth: i => d(i) * 0.28, frames, move: half(0.52) }));
 const SLOW = [...script([stand(420, 0.52), ...shy, stand(25, 0.52)]), ...player(0.52, 3, 25, 25).slice(420)];
 
 let browser, site;

@@ -45,24 +45,31 @@ test('站直的門檻：站直只有 158° → 門檻降到 148°；站得很直
     assert.deepEqual(personalThresholds(squat, null), { up: 150, down: 135 });
 });
 
-test('手機放得高、站直時膝蓋看起來只有 156°，連續蹲時只回到 148°：校正前一下都算不到，校正後都算到', () => {
+test('手機放得高、站直時膝蓋看起來只有 156°，連續蹲時只回到 148°：校正後一站起來就算；沒校正也數得到，慢一點', () => {
     // 深度 0.11 時膝蓋約 156°：當作這個人「站直」的樣子；0.185 時約 148°：連續蹲、還沒完全站直就蹲下一下
     // （12/22 起沒校正也只要 150°，站直 156° 的人不校正也算得到；校正幫的是站直、又沒完全站直的這種）
+    // 沒校正的 12/27 以前一下都算不到，現在屁股回到上面 0.6 秒也算（tests/squat-count.test.mjs）
     const frames = [...repeat(demoLandmarks('squat', 0.11), 60)];
     for (let k = 0; k < 3; k++) {
         const from = k ? 0.185 : 0.11;
         for (let i = 0; i <= 30; i++) frames.push(demoLandmarks('squat', from + (1 - from) * i / 30));
         for (let i = 30; i >= 0; i--) frames.push(demoLandmarks('squat', 0.185 + 0.815 * i / 30));
-        frames.push(...repeat(demoLandmarks('squat', 0.185), 10));
+        frames.push(...repeat(demoLandmarks('squat', 0.185), 25));
     }
-    const tracker = new WorkoutTracker('squat');
-    feed(tracker, frames);
+    // 每一下算到的時候是第幾格
+    const counted = (tracker, list) => {
+        const at = [];
+        feed({ update: (...a) => { const r = tracker.update(...a); if (r.done) at.push(a[1] / 33); return r; } }, list);
+        return at;
+    };
+    const tracker = new WorkoutTracker('squat'), soon = counted(tracker, frames).map(k => k - 60);
     assert.equal(tracker.items.length, 3, '校正後算到 3 下');
     assert.ok(tracker.baseline && tracker.baseline.knee <= 158, '校正 ' + JSON.stringify(tracker.baseline));
-    // 不讓它校正（一開始就開始蹲，沒有站著不動）：門檻維持 150°，一下都算不到
-    const noCal = new WorkoutTracker('squat');
-    feed(noCal, frames.slice(60));
-    assert.equal(noCal.items.length, 0);
+    // 不讓它校正（一開始就開始蹲，沒有站著不動）：門檻維持 150°
+    const noCal = new WorkoutTracker('squat'), late = counted(noCal, frames.slice(60));
+    assert.equal(noCal.baseline, null);
+    assert.equal(late.length, 3);
+    late.forEach((k, i) => assert.ok(k - soon[i] >= 5, `第 ${i + 1} 下：校正過 ${soon[i]}，沒校正 ${k}`));
 });
 
 test('沿用錄製檔記下的校正結果（重播分析）：門檻和前傾的判斷馬上調整；格式不對不用', () => {

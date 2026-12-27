@@ -81,8 +81,9 @@ test('其他打不開的原因：被別的程式用走、找不到鏡頭、LINE 
 });
 
 test('一下都沒數到：說出為什麼（沒有人、蹲不夠低寫最低幾度）；馬上就關的不說；再試一次', async () => {
-    // 只蹲一點點：最低約 139°，還不算一下
-    const half = Array.from({ length: 12 }, () => [{ id: 'squat', depth: i => i / 20 * 0.27, frames: 21 }, { id: 'squat', depth: i => 0.27 - i / 20 * 0.27, frames: 21 }]).flat();
+    // 膝蓋只彎一點點：最低約 145°，連「太淺，沒有算」都算不上（140° 以下才說，另外考在 not-counted.test.mjs）
+    //   12/27 以前是 139°，剛好在那條線上：電腦快一點慢一點，平滑過的角度差 1°，寫的字就不一樣
+    const half = Array.from({ length: 12 }, () => [{ id: 'squat', depth: i => i / 20 * 0.22, frames: 21 }, { id: 'squat', depth: i => 0.22 - i / 20 * 0.22, frames: 21 }]).flat();
     await Promise.all([[script([]), 9500, '沒有看到人'], [script([stand(30), ...half, stand(900)]), 9500, '還不夠低，沒有算進去'], [script([]), 2500, null]].map(async ([frames, ms, title]) => {
         const { context, page } = await open(browser, frames, PHONE);
         await page.goto(site.base + 'index.html?workout=squat');
@@ -93,7 +94,7 @@ test('一下都沒數到：說出為什麼（沒有人、蹲不夠低寫最低�
         await page.click('#stopBtn');
         const n = await notice(page);
         assert.deepEqual([n.open, n.open ? n.title : null], [title !== null, title]);
-        if (title && title.startsWith('還不夠低')) assert.match(n.text, new RegExp('^最低到 1[34]\\d°，彎到 ' + SQUAT_CONFIG.down + '° 以下、再伸直才算一下。$'));
+        if (title && title.startsWith('還不夠低')) assert.match(n.text, new RegExp('^最低到 14\\d°，彎到 ' + SQUAT_CONFIG.down + '° 以下、再伸直才算一下。$'));
         if (title === '沒有看到人') {
             await page.click('#noticeMain');
             await page.waitForFunction(() => !document.getElementById('stage').hidden, null, { timeout: 10000 });
