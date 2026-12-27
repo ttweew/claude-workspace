@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <!-- 內容安全政策（CSP，11/17 大翻查）：只准從下面這些地方載入程式和連線，萬一哪裡被塞進奇怪的 HTML，裡面的程式也不會執行
+         改了這裡要一起改每一頁（11 頁一模一樣；12/27 多了試用問卷）；要加新的外部網址、改 nomodule 那段文字，見 tests/csp.test.mjs
+         11/17 加 reCAPTCHA（App Check：AI 教練問 Gemini 前先拿通行證）：程式、背景的小框在 www.google.com/recaptcha/，換通行證在 content-firebaseappcheck.googleapis.com -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://www.gstatic.com https://apis.google.com https://www.google.com/recaptcha/ 'sha256-iQEbWtFX42m3EIMX/PbE/O4/U22oWzjxnHeW3ZJKxSw=' 'sha256-hUz9vlIPhn29/M8dszu4kkysvLVNd1zHZc/JBEmGQ8U=' 'sha256-yT2XKdpb+SAGm4vquUYsabTlZ0gk85cZyn+VPZeaVEU='; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com https://www.gstatic.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://firebasevertexai.googleapis.com https://www.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/ http://127.0.0.1:* http://localhost:*; worker-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src https://ai-sport-analysis-bf82e.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="沒用過的人先自己用一次，再回答好不好用">
+    <!-- 分享網址時的預覽（12/22，LINE、Facebook…）：標題、一句話、圖（icons/og.png，用 tools/og-image.html 截的）；圖的網址要寫完整 -->
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="zh_TW">
+    <meta property="og:title" content="試用問卷 · AI 智慧運動分析系統">
+    <meta property="og:description" content="沒用過的人先自己用一次，再回答好不好用">
+    <meta property="og:url" content="https://ttweew.github.io/claude-workspace/survey.html">
+    <meta property="og:image" content="https://ttweew.github.io/claude-workspace/icons/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="側身深蹲蹲到大腿和地面平行的骨架，膝蓋 60 度">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="theme-color" content="#131416">
+    <!-- 加到手機主畫面（10/29）：manifest.webmanifest 寫名稱、圖示、從主畫面打開時沒有網址列；iPhone 的 Safari 看 apple- 開頭的設定 -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="AI 運動分析">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <title>試用問卷 · AI 智慧運動分析系統</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23131416'/%3E%3Cg stroke='%23EDEBE6' stroke-width='2.6' stroke-linecap='round' fill='none'%3E%3Ccircle cx='16' cy='7.5' r='2.6'/%3E%3Cpath d='M16 11v8M9 14l7-2 7 2M16 19l-5 7M16 19l5 7'/%3E%3C/g%3E%3C/svg%3E">
+    <!-- 換頁時新的一頁淡入（12/22）：這一行要直接寫在每一頁裡。放在 css/style.css 時瀏覽器太早判斷「這一頁沒有開」，一次都不會淡入（量過） -->
+    <style>@view-transition { navigation: auto; }</style>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/replay.css">
+    <link rel="stylesheet" href="css/survey.css">
+</head>
+<body>
+    <a class="skip-link" href="#content">跳到主要內容</a>
+    <nav class="site-nav" aria-label="網站導覽">
+        <a class="nav-brand" href="./" aria-label="AI 運動分析（首頁）">
+            <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+                <rect width="32" height="32" rx="9"/>
+                <g><circle cx="16" cy="7.5" r="2.6"/><path d="M16 11v8M9 14l7-2 7 2M16 19l-5 7M16 19l5 7"/></g>
+            </svg>
+            <span class="nav-name">AI 運動分析</span>
+        </a>
+        <div class="nav-links">
+            <a href="./">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg>首頁
+            </a>
+            <a href="replay.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 15l4-5 3 3 5-7"/></svg>重播分析
+            </a>
+            <a href="help.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg>使用說明
+            </a>
+            <a href="./#settings">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>設定
+            </a>
+        </div>
+    </nav>
+
+    <!-- 試用問卷（12/27，js/pages/survey.js）：錄影那天，每個人用自己的手機自己用一次，再回答好不好用。題目、計分在 js/data/survey.js
+         答案不上傳：按「傳送結果」打開手機的分享選單，由填的人自己傳給找他來的人；找人來的人在最下面貼上，馬上看得到平均 -->
+    <main class="page replay survey" id="content" tabindex="-1">
+        <header class="replay-head">
+            <h1>用用看，再填問卷</h1>
+            <p class="intro">謝謝你來幫忙！全部約 6 分鐘，不用寫名字。答案不會上傳，最後由你自己傳給找你來的人。</p>
+            <p id="loadStatus" class="load-status" role="status" aria-live="polite"></p>
+        </header>
+
+        <section class="card" aria-labelledby="tryTitle">
+            <h2 id="tryTitle">1. 先自己用一次</h2>
+            <ol class="survey-steps">
+                <li>連上 Wi-Fi，按下面的「打開網站」</li>
+                <li>選「深蹲」，照畫面說的放好手機，<strong>剛好做 5 下</strong></li>
+                <li>按「結束」，看完成績單，再回到這一頁</li>
+            </ol>
+            <p class="note">全部自己來，旁邊的人先不要教：想知道的是網站夠不夠清楚，不是你會不會。真的卡住了再問。膝蓋、腰會痛就不要做。</p>
+            <a class="survey-go" href="./" target="_blank" rel="noopener">打開網站</a>
+            <p id="didNote" class="load-status" role="status" aria-live="polite">做完回到這一頁，這裡會寫你剛才做了什麼</p>
+        </section>
+
+        <!-- 題目是 js/data/survey.js 寫的，寫好才一次出現（js/pages/survey.js）：先出現空的框再填，下面的東西會往下跳 -->
+        <div id="result" hidden>
+        <form id="form" class="card" aria-labelledby="askTitle" novalidate>
+            <h2 id="askTitle">2. 回答問題</h2>
+            <div id="askFirst"></div>
+            <p class="survey-how">下面 10 題照第一個感覺選就好。<strong>1 是非常不同意，5 是非常同意</strong>。有的題目是反過來問的，看清楚再選。</p>
+            <div id="susList"></div>
+            <div id="askLast"></div>
+            <label class="survey-words" for="noteInput">哪裡看不懂？最想改什麼？（可以不寫）</label>
+            <textarea id="noteInput" rows="3" maxlength="200"></textarea>
+            <button id="sendBtn" type="submit" class="primary-btn">傳送結果</button>
+            <p id="sendStatus" class="load-status" role="status" aria-live="polite"></p>
+            <details class="survey-peek">
+                <summary>看看會傳出去什麼</summary>
+                <pre id="preview" tabindex="0" aria-label="會傳出去的文字"></pre>
+            </details>
+            <button id="nextBtn" type="button" hidden>換下一位填（清掉這一份）</button>
+        </form>
+
+        <!-- 給主持人：QR code（tools 沒有，用 qrcode-generator 產生、讀回來核對過，網址是這一頁）；貼上大家的結果就算好平均 -->
+        <details class="card" id="hostCard">
+            <summary>找人來填的人看這裡</summary>
+            <h2>給別人掃</h2>
+            <svg class="survey-qr" viewBox="0 0 41 41" role="img" aria-label="打開這一頁的 QR code"><path d="M4 4h7v1h-7zM14 4h2v1h-2zM18 4h2v1h-2zM21 4h4v1h-4zM27 4h1v1h-1zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM15 5h1v1h-1zM19 5h1v1h-1zM21 5h2v1h-2zM26 5h3v1h-3zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM13 6h1v1h-1zM18 6h1v1h-1zM21 6h3v1h-3zM26 6h2v1h-2zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM14 7h1v1h-1zM16 7h2v1h-2zM19 7h1v1h-1zM21 7h1v1h-1zM23 7h1v1h-1zM26 7h3v1h-3zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h2v1h-2zM16 8h2v1h-2zM20 8h3v1h-3zM26 8h2v1h-2zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM15 9h1v1h-1zM17 9h1v1h-1zM21 9h3v1h-3zM26 9h1v1h-1zM28 9h1v1h-1zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM21 11h1v1h-1zM24 11h2v1h-2zM27 11h2v1h-2zM4 12h1v1h-1zM7 12h1v1h-1zM9 12h2v1h-2zM12 12h2v1h-2zM15 12h5v1h-5zM23 12h1v1h-1zM25 12h5v1h-5zM31 12h1v1h-1zM6 13h1v1h-1zM8 13h2v1h-2zM13 13h3v1h-3zM20 13h1v1h-1zM24 13h2v1h-2zM28 13h4v1h-4zM35 13h2v1h-2zM7 14h1v1h-1zM9 14h3v1h-3zM14 14h1v1h-1zM20 14h2v1h-2zM23 14h1v1h-1zM25 14h2v1h-2zM29 14h4v1h-4zM34 14h1v1h-1zM36 14h1v1h-1zM6 15h3v1h-3zM13 15h4v1h-4zM18 15h2v1h-2zM21 15h1v1h-1zM23 15h1v1h-1zM25 15h1v1h-1zM28 15h1v1h-1zM30 15h1v1h-1zM32 15h2v1h-2zM9 16h3v1h-3zM13 16h2v1h-2zM16 16h1v1h-1zM24 16h2v1h-2zM29 16h2v1h-2zM33 16h1v1h-1zM35 16h2v1h-2zM6 17h1v1h-1zM13 17h1v1h-1zM15 17h1v1h-1zM19 17h2v1h-2zM23 17h2v1h-2zM26 17h1v1h-1zM28 17h1v1h-1zM30 17h1v1h-1zM32 17h1v1h-1zM34 17h3v1h-3zM5 18h3v1h-3zM9 18h3v1h-3zM14 18h5v1h-5zM21 18h2v1h-2zM25 18h1v1h-1zM27 18h1v1h-1zM29 18h2v1h-2zM32 18h1v1h-1zM35 18h1v1h-1zM4 19h1v1h-1zM12 19h4v1h-4zM17 19h3v1h-3zM21 19h5v1h-5zM30 19h2v1h-2zM35 19h1v1h-1zM7 20h2v1h-2zM10 20h1v1h-1zM13 20h1v1h-1zM15 20h3v1h-3zM21 20h1v1h-1zM23 20h1v1h-1zM25 20h2v1h-2zM28 20h1v1h-1zM30 20h1v1h-1zM32 20h2v1h-2zM35 20h1v1h-1zM9 21h1v1h-1zM11 21h5v1h-5zM18 21h1v1h-1zM20 21h1v1h-1zM25 21h1v1h-1zM27 21h2v1h-2zM31 21h1v1h-1zM33 21h1v1h-1zM4 22h1v1h-1zM6 22h2v1h-2zM9 22h2v1h-2zM12 22h1v1h-1zM14 22h3v1h-3zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM30 22h1v1h-1zM34 22h3v1h-3zM6 23h1v1h-1zM13 23h3v1h-3zM19 23h1v1h-1zM21 23h2v1h-2zM25 23h1v1h-1zM28 23h4v1h-4zM35 23h1v1h-1zM4 24h2v1h-2zM8 24h1v1h-1zM10 24h3v1h-3zM15 24h1v1h-1zM17 24h9v1h-9zM27 24h1v1h-1zM29 24h1v1h-1zM31 24h1v1h-1zM35 24h2v1h-2zM5 25h2v1h-2zM11 25h2v1h-2zM16 25h1v1h-1zM18 25h3v1h-3zM22 25h1v1h-1zM24 25h3v1h-3zM28 25h3v1h-3zM33 25h1v1h-1zM35 25h2v1h-2zM4 26h3v1h-3zM8 26h4v1h-4zM15 26h5v1h-5zM21 26h1v1h-1zM23 26h4v1h-4zM30 26h3v1h-3zM36 26h1v1h-1zM5 27h1v1h-1zM7 27h2v1h-2zM16 27h2v1h-2zM20 27h1v1h-1zM22 27h10v1h-10zM33 27h1v1h-1zM36 27h1v1h-1zM4 28h1v1h-1zM7 28h1v1h-1zM10 28h1v1h-1zM12 28h2v1h-2zM15 28h1v1h-1zM19 28h7v1h-7zM27 28h6v1h-6zM35 28h2v1h-2zM12 29h1v1h-1zM14 29h2v1h-2zM17 29h2v1h-2zM23 29h2v1h-2zM26 29h1v1h-1zM28 29h1v1h-1zM32 29h2v1h-2zM36 29h1v1h-1zM4 30h7v1h-7zM14 30h3v1h-3zM18 30h1v1h-1zM26 30h1v1h-1zM28 30h1v1h-1zM30 30h1v1h-1zM32 30h3v1h-3zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h2v1h-2zM16 31h1v1h-1zM18 31h1v1h-1zM23 31h4v1h-4zM28 31h1v1h-1zM32 31h1v1h-1zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM14 32h1v1h-1zM17 32h2v1h-2zM20 32h1v1h-1zM23 32h3v1h-3zM28 32h6v1h-6zM36 32h1v1h-1zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM12 33h1v1h-1zM16 33h1v1h-1zM18 33h2v1h-2zM21 33h1v1h-1zM30 33h1v1h-1zM32 33h1v1h-1zM34 33h1v1h-1zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM15 34h3v1h-3zM21 34h1v1h-1zM24 34h1v1h-1zM26 34h4v1h-4zM32 34h2v1h-2zM36 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM14 35h12v1h-12zM27 35h3v1h-3zM4 36h7v1h-7zM12 36h1v1h-1zM17 36h1v1h-1zM20 36h1v1h-1zM23 36h3v1h-3zM27 36h3v1h-3zM32 36h1v1h-1zM35 36h1v1h-1z"/></svg>
+            <p class="note">請他用手機的相機對著掃，就會打開這一頁。用 LINE 傳連結也可以：</p>
+            <button id="linkBtn" type="button">複製連結</button>
+            <p id="linkStatus" class="load-status" role="status" aria-live="polite"></p>
+            <h2>算平均</h2>
+            <label class="survey-words" for="pasteBox">把 LINE 收到的結果整段貼上來，好幾個人的可以一起貼</label>
+            <textarea id="pasteBox" rows="5" spellcheck="false"></textarea>
+            <p id="hostStatus" class="load-status" role="status" aria-live="polite"></p>
+            <ul id="hostLines" class="survey-lines"></ul>
+            <button id="copyLines" type="button" hidden>複製結果</button>
+            <p id="copyStatus" class="load-status" role="status" aria-live="polite"></p>
+        </details>
+        </div>
+    </main>
+
+    <script type="module" src="js/pages/survey.js"></script>
+    <script nomodule>
+        document.getElementById('loadStatus').textContent = '此瀏覽器版本太舊，請改用新版 Chrome、Safari 或 Edge';
+    </script>
+    <!-- iPhone 的「按下去」反應（12/22，每一頁都有） -->
+    <script type="module" src="js/ui/touch.js"></script>
+</body>
+</html>

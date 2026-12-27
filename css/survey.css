@@ -1,0 +1,179 @@
+/* 試用問卷（survey.html，12/27）：卡片、按鈕和重播分析共用（css/replay.css）；用手機填，一題一題往下答 */
+.survey {
+    max-width: 680px;
+}
+.survey .load-status:empty {
+    margin: 0;
+}
+.survey-steps {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding-left: 1.4em;
+    font-size: 16px;
+}
+/* 「打開網站」是連結，但是做的是按鈕的事：和主要按鈕同一個樣子 */
+.survey-go {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    margin-top: 12px;
+    border-radius: 12px;
+    background: var(--chalk);
+    color: var(--chalk-ink);
+    font-size: 16px;
+    font-weight: 700;
+    text-decoration: none;
+}
+.survey-go:focus-visible {
+    outline: 2px solid var(--info);
+    outline-offset: 2px;
+}
+.survey-how {
+    margin: 20px 0 4px;
+    color: var(--muted-2);
+}
+.survey fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 16px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+}
+.survey legend {
+    float: left;          /* 不這樣寫，legend 會吃掉上面的留白、窄的手機也不會自己換行 */
+    width: 100%;
+    padding: 0;
+    font-size: 16px;
+    font-weight: 600;
+}
+.survey-row {
+    display: grid;
+    clear: both;
+    gap: 8px;
+    padding-top: 12px;
+}
+.sus .survey-row {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+/* 整格都按得到：真的單選鈕蓋在上面、看不見，鍵盤和報讀軟體照樣用 */
+.survey-row label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 12px;
+    background: var(--surface-2);
+    font-size: 16px;
+    cursor: pointer;
+    transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease, color var(--t-fast) ease;
+}
+.sus .survey-row label {
+    padding: 0;
+    font-variant-numeric: tabular-nums;
+}
+.survey-row input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+.survey-row label:has(input:checked) {
+    border-color: transparent;
+    background: var(--chalk);
+    color: var(--chalk-ink);
+    font-weight: 700;
+}
+.survey-row label:has(input:focus-visible) {
+    outline: 2px solid var(--info);
+    outline-offset: 2px;
+}
+.survey-ends {
+    display: flex;
+    justify-content: space-between;
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+}
+/* 按了傳送還沒答的：題目前面寫「還沒答」，不只靠顏色 */
+.survey fieldset.left legend::before {
+    content: "還沒答　";
+    color: var(--attn);
+}
+.survey-words {
+    display: block;
+    margin: 16px 0 8px;
+    font-size: 16px;
+    font-weight: 600;
+}
+.survey textarea {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 12px;
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;      /* iPhone 的字小於 16px 時，點進去會自己放大整頁 */
+    resize: vertical;
+}
+.survey textarea:focus-visible {
+    outline: 2px solid var(--info);
+    outline-offset: 2px;
+}
+.survey .primary-btn {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 16px;
+    font-size: 16px;
+}
+.survey summary {
+    min-height: 44px;
+    padding: 10px 0;
+    cursor: pointer;
+}
+.survey-peek {
+    margin-top: 8px;
+    color: var(--muted);
+}
+.survey-peek pre {
+    margin: 0;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+#hostCard h2 {
+    margin: 16px 0 8px;
+}
+/* 掃得到的 QR code：一定要黑的在白底上，四邊留白（viewBox 裡已經有 4 格） */
+.survey-qr {
+    display: block;
+    width: min(240px, 100%);
+    border-radius: 12px;
+    background: #FFFFFF;
+}
+.survey-qr path {
+    fill: #000000;
+}
+.survey-lines {
+    display: grid;
+    gap: 6px;
+    margin: 12px 0;
+    padding-left: 1.2em;
+}
+.survey-lines:empty {
+    display: none;
+}
