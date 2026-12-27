@@ -515,6 +515,7 @@ function showSquats() {
         return;
     }
     const s = summarize(id, reps, 0, 0);
+    if (s && analysis.data.misses.length) s.misses = analysis.data.misses.length;      // 太淺、沒有算的（12/27），和首頁的成績單一樣
     // 正面也數的動作（12/14 深蹲、弓箭步，12/22 伏地挺身）：正面拍也數得到次數
     const frontOk = FRONT_WORKOUTS.includes(id);
     const missing = s ? '' : '沒有偵測到完整的' + w.name + '（' + (frontOk ? '側面拍最好，正面拍只數次數' : '要側面拍')

@@ -29,6 +29,7 @@ export function coachPrompt(f) {
         if (f.front) data['只計時的（看不到姿勢）'] = f.front;
     } else {
         Object.assign(data, { 到位: f.good, 再低一點: f.close, 太淺: f.shallow, 平均每下幾秒: f.tempo });
+        if (f.missed) data['太淺、沒有算進次數的'] = f.missed;
         // 下去、停、上來（12/24）：快慢不算做錯，Gemini 不要說成錯誤
         if (f.phases) data['其中下去、停、上來各幾秒'] = [f.phases.down, f.phases.hold, f.phases.up];
         if (f.fast) data['下去太快、像掉下去的是第幾下'] = f.fast;

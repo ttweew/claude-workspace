@@ -9,7 +9,7 @@ import { savedLearned } from './learned.js';
 import { fatigueOf } from './fatigue.js';
 import { fluencyOf, repList, LIST_MAX } from './fluency.js';
 import { stabilityOf } from './stability.js';
-import { frontCount, kneesCount } from './session.js';
+import { frontCount, kneesCount, missesCount } from './session.js';
 import { savedPhases, FAST } from './phases.js';
 import { savedSides, compareSides } from './sides.js';
 import { SET_RANGE, amountOf, nextTime, savedEffort } from './sets.js';
@@ -62,6 +62,7 @@ export function coachFacts(s, series, { best = s, sets = 1, fatigue = fatigueOf(
         Object.assign(f, { good: s.good, close: s.close, shallow: s.shallow, lowest: s.best, average: s.average, tempo: s.tempo, similarity: isNum(s.similarity) ? s.similarity : null });
         // 正面也數（12/14）：正面數的那幾下只數次數，沒有深度、沒判斷錯誤；全部是正面數的沒有最低、平均的角度
         f.front = frontCount(s);
+        if (missesCount(s)) f.missed = missesCount(s);      // 太淺、沒有算的（12/27）：次數裡沒有，不說的話會變成「每一下都到位」
         if (learned.includes('depth')) f.lowNow = true;     // 前面不夠低、後來就夠低了（12/24）
         // 下去、停、上來各幾秒（12/24，phases.js）；下去太快、像掉下去的是第幾下。看不出來、沒有的就不寫
         if (savedPhases(s)) f.phases = s.phases;
@@ -98,8 +99,8 @@ const depthPoint = (f, total) => (f.lowNow ? {
     line: '到位 ' + f.good + '／' + total + ' 下，後面就做到了：下次從第一下就這麼低。'
 } : {
     id: 'depth', title: DEPTH_TITLE[f.workout],
-    why: total + ' 下裡有 ' + (total - f.good) + ' 下還沒到位。' + DEPTH_SHORT[f.workout] + '。',
-    line: '到位 ' + f.good + '／' + total + ' 下：' + DEPTH_CUE[f.workout] + '。'
+    why: [f.good < total ? total + ' 下裡有 ' + (total - f.good) + ' 下還沒到位' : '', f.missed ? '有 ' + f.missed + ' 下太淺，沒有算' : ''].filter(Boolean).join('，另外') + '。' + DEPTH_SHORT[f.workout] + '。',
+    line: '到位 ' + f.good + '／' + total + ' 下' + (f.missed ? '，另外有 ' + f.missed + ' 下太淺，沒有算' : '') + '：' + DEPTH_CUE[f.workout] + '。'
 });
 
 // 要改的地方，最要緊的在前面；每一點 { id, learned（後來就改過來了）, title（成績單的大字）, why（成績單大字下面那一句）, line（教練建議的句子） }
@@ -110,7 +111,8 @@ function points(f, items = []) {
     const often = (e, seen) => e.count >= COACH.ERROR_REPS || (seen && e.count / seen >= COACH.ERROR_SHARE);
     // 有判斷姿勢的下數：正面數的那幾下（12/14）沒有深度、沒判斷錯誤，不算在比例的分母裡
     const total = Math.max(0, (f.count || 0) - (f.front || 0));
-    const low = f.kind === 'reps' && total && f.good / total < COACH.GOOD_SHARE && DEPTH_CUE[f.workout];
+    //   太淺、沒有算的也是沒到位
+    const low = f.kind === 'reps' && total && f.good / (total + (f.missed || 0)) < COACH.GOOD_SHARE && DEPTH_CUE[f.workout];
     // 1. 最常出現的錯誤：用畫面上的紅字（例如「上身太前傾，胸口挺起來」）
     //   比例的分母：膝蓋內夾是面對手機、看了膝蓋的那幾下，其他的錯是側面看得到姿勢的那幾下
     //   後來就改過來的（12/24）放到最後面說：先說還沒改好的
@@ -199,7 +201,7 @@ export function topFix(f, items = []) {
     if (first) return fixOf(first);
     if (f.kind === 'hold') return { kind: 'next', title: nextStep(f), why: nextWhy(f) || '最久撐了 ' + formatSeconds(f.best) + (f.count && f.clean === f.count ? '，每一次都沒有偵測到錯誤。' : '。') };
     const total = Math.max(0, (f.count || 0) - (f.front || 0));
-    if (total && f.good < total && DEPTH_CUE[f.workout]) return fixOf(depthPoint(f, total));
+    if (total && (f.good < total || f.missed) && DEPTH_CUE[f.workout]) return fixOf(depthPoint(f, total));
     const good = goodPoints(f);
     return { kind: 'next', title: nextStep(f), why: nextWhy(f) || (good.length ? '這組' + good.join('、') + '。' : '姿勢穩了再慢慢加。') };
 }
@@ -225,7 +227,7 @@ function goodPoints(f) {
     // 只數次數的那幾下（12/14）沒判斷姿勢：只看有判斷的，說「看得到姿勢的」
     const judged = Math.max(0, (f.count || 0) - (f.front || 0));
     const side = f.front ? '看得到姿勢的' : '';
-    if (judged && f.good === judged) good.push(side + '每一下都到位');
+    if (judged && f.good === judged && !f.missed) good.push(side + '每一下都到位');
     if (judged && f.clean === judged) good.push(side ? side + '都沒有偵測到錯誤' : '沒有偵測到錯誤');
     if (f.rhythm === 'steady') good.push('節奏穩');
     if (isNum(f.similarity) && f.similarity >= 90) good.push('和示範動作很像（相似 ' + f.similarity + '%）');

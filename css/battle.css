@@ -129,6 +129,18 @@
     background: var(--who);
     transition: width var(--t-move) var(--ease);
 }
+/* 這一下太淺、沒有算（12/27）：比快的時候最容易蹲太淺，次數不動，要讓他知道為什麼 */
+.side-miss {
+    font-size: clamp(16px, 5.4vmin, 32px);
+    font-weight: 800;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+/* 比賽中先留好位置：字出現、消失時，中間的時間不會跟著上下跳 */
+.arena[data-state="racing"] .side-miss[hidden] {
+    display: block;
+    visibility: hidden;
+}
 /* 連續比好幾場：各贏幾場 */
 .side-wins {
     font-size: clamp(14px, 4.4vmin, 24px);

@@ -21,7 +21,9 @@ const handUp = ox => ({ id: 'squat', depth: 0, frames: 90, move: (p, k) => half(
 const player = (ox, n, halfFrames, rest, after = []) => script([stand(420, ox), ...Array.from({ length: n }, () => rep('squat', { half: halfFrames, rest, move: half(ox) })).flat()
     .map(p => ({ ...p, move: half(ox) })), ...after, stand(900, ox)]);
 const FAST = player(0.02, 6, 15, 15, [stand(90, 0.02), handUp(0.02)]);    // 畫面原本的左半邊：每下約 1.5 秒；做完 3 秒後舉手
-const SLOW = player(0.52, 4, 25, 25);    // 右半邊：每下約 2.5 秒
+// 右半邊：每下約 2.5 秒；第 1 下只蹲三成（膝蓋約 136°），太淺不算（12/27）
+const shy = [i => i / 25, i => 1 - i / 25].map(d => ({ id: 'squat', depth: i => d(i) * 0.3, frames: 26, move: half(0.52) }));
+const SLOW = [...script([stand(420, 0.52), ...shy, stand(25, 0.52)]), ...player(0.52, 3, 25, 25).slice(420)];
 
 let browser, site;
 test.before(async () => {
@@ -98,7 +100,12 @@ test('兩個人比深蹲 5 下：站好、倒數、快的那位先到 5 下贏�
     // 假鏡頭是鏡像的（像照鏡子）：原本畫面左半邊那位（快的）在畫面上是右邊
     const mirrored = await page.evaluate(() => document.getElementById('arenaStage').classList.contains('flip-video'));
     const [fast, slow] = mirrored ? ['右邊', '左邊'] : ['左邊', '右邊'];
+    // 慢的那位第 1 下太淺：他那邊寫「太淺，沒有算」、講一次；快的那位沒有
+    const [missed, fine] = mirrored ? ['#missLeft', '#missRight'] : ['#missRight', '#missLeft'];
+    await page.waitForSelector(missed, { state: 'visible', timeout: 30000 });
+    assert.deepEqual([await page.isVisible(fine), await page.textContent(mirrored ? '#countLeft' : '#countRight')], [false, '0']);
     await page.waitForFunction(() => !document.getElementById('againBtn').hidden, null, { timeout: 60000 });
+    assert.deepEqual([await page.isVisible(missed), await page.evaluate(() => window.__said.filter(t => t.includes('沒有算')))], [false, [slow + '太淺，沒有算']]);
     const result = await page.textContent('#arenaStatus');
     assert.match(result, new RegExp('^' + fast + '贏！5 下用了 \\d+\\.\\d 秒；' + slow + '做了 [1-4] 下$'), result);
     assert.equal(await page.textContent('#arenaBanner'), fast + '贏！');

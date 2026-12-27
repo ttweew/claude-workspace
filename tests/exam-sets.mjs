@@ -8,7 +8,7 @@ import { conditionOf, testMeta } from '../js/data/test-mode.js';
 const FLOOR = { h: 0.1, pitch: 16 };
 
 // subject、condition：同實測模式（try1、side200…）；coach：第 2 組有提示；wrong：前幾下故意上身前傾、shallow：後幾下蹲太淺；reps：做幾下；minute：第幾分鐘錄的
-//   low：前幾下蹲得太淺，膝蓋只到 142°，網站不算一下（12/27）
+//   low：前幾下蹲得太淺，膝蓋只到 138°，網站不算一下（12/27）
 //   fade：最後幾下累了（12/27）：每下 2.4 → 4 秒，停 0.3 → 2.2 秒才做下一下
 export function examSet(subject, condition, { workout = 'squat', coach = false, wrong = 0, shallow = 0, low = 0, reps = null, minute = 0, fade = 0 } = {}) {
     const c = conditionOf(workout, condition, coach), total = reps ?? c.amount;
@@ -17,7 +17,7 @@ export function examSet(subject, condition, { workout = 'squat', coach = false, 
     const still = sec => [sec, () => ({ pose: workout === 'pushup' ? pushup() : squat(), ...at })];
     const late = i => i >= total - fade, rep = i => [late(i) ? 4 : 2.4, u => {
         const v = hump(u);
-        const pose = workout === 'pushup' ? pushup({ bend: v }) : squat({ knee: 174 - (i < low ? 32 : i >= total - shallow ? 78 : 116) * v, lean: i < wrong ? 72 * v : null });
+        const pose = workout === 'pushup' ? pushup({ bend: v }) : squat({ knee: 174 - (i < low ? 36 : i >= total - shallow ? 78 : 116) * v, lean: i < wrong ? 72 * v : null });
         return { pose, ...at };
     }];
     const script = [still(2.5), ...Array.from({ length: total }, (_, i) => [rep(i), still(late(i) ? 2.2 : 0.3)]).flat(), still(1.5)];

@@ -152,6 +152,7 @@ export async function analyzeRecording(parsed, width, height, { workout = null, 
         raw: new Float32Array(n * POINTS * 2),        // 原始的點 x、y
         rawVis: new Uint8Array(n * POINTS),
         reps: [],
+        misses: [],
         hasWorld: false,
         boneRaw: new Float32Array(n * WORLD_BONES.length).fill(NaN),
         boneStable: new Float32Array(n * WORLD_BONES.length).fill(NaN),
@@ -233,6 +234,7 @@ export async function analyzeRecording(parsed, width, height, { workout = null, 
         // 棒式撐到檔案結束：撐到最後的算一次
         if (tracker.workout.kind === 'hold' && tracker.counter.current) tracker.interrupt();
         out.reps = tracker.items;
+        out.misses = tracker.counter.misses || [];      // 太淺、沒有算的（12/27，reps.js 的 tried）；棒式沒有
         out.workout = tracker.workout.id;
     }
     out.activity = activitySummary(guesses);

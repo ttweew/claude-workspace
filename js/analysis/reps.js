@@ -79,6 +79,12 @@ const sinkFor = knee => 1 - Math.cos((180 - knee) * Math.PI / 360);
 //   真的蹲的 2,300 多下（REHAB 兩份、EC3D、ALEX-GYM-1、MM-Fit）最少是 0.49 倍，只有一下不到 0.65；
 //   REHAB24-6 抬腿 420 下，以前選深蹲會多數 12 下、選弓箭步 11 下，裡面 21 下不到 0.28 倍
 const LIFTED = 0.4;
+// 「太淺，沒有算」的那一下（tried）：至少這麼久（毫秒）、比伸直的門檻多彎這麼多度，才算有要做；換腳、晃一下的不說
+//   少彎一點（5 度）抓到的真人一樣多，沒有好處，取嚴的
+const TRY = { MS: 400, BEND: 10 };
+// 面對手機時看屁股：往下腿長的這麼多、還不到算一下的深度（HIP_RULES 的 drop），就是有蹲、可是太淺（dipped）
+//   另外開一個門檻比較低的 FrontCounter 來看：走動、彎腰、換腳、骨架亂掉，本來就會擋的一樣會擋
+const SHY_DROP = 0.09;
 
 // config：{ up, down, good, close, metric(pose, counter), level?, aux(pose, counter)?, position(pose)?, shallowMs?, quick?, frontPrompt, decorate(rep)? }
 //   up：角度 ≥ 這個算伸直；down：≤ 這個才算有彎下去；good／close：判斷深度
@@ -92,6 +98,7 @@ export class RepCounter {
     constructor(config) {
         this.config = { ...REP_DEFAULTS, ...config };
         this.front = this.createFront();
+        this.shy = this.config.front ? new FrontCounter({ ...this.config.front, drop: SHY_DROP }) : null;      // 面對手機蹲太淺的（見 SHY_DROP）
         this.reset();
     }
 
@@ -102,6 +109,7 @@ export class RepCounter {
 
     reset() {
         this.reps = [];           // 每一下：{ n, start, bottom, end（秒）, min, minAux, depth, oblique }
+        this.misses = [];         // 太淺、沒有算的每一下 { start, end（秒） }（見 tried）
         this.state = 'wait';      // wait：等伸直；stand：伸直；down：彎下去中（還沒到 down）；squat：已經彎夠
         this.side = 'LEFT';
         this.tilt = 0;            // 手機歪了幾度（tracker.js 校正好時填上，看大腿時用）
@@ -112,15 +120,16 @@ export class RepCounter {
         this.lastTop = null;      // 最近一格伸直的角度 { t, v }：每一下的曲線從這裡開始（算動作相似度用）
         this.views = [];          // 正面也數：最近幾秒每一格是不是正面拍、手是不是撐在地上 { t, front, floor }（看出拍攝角度的格子才記）
         this.due = null;          // 身體已經回到上面、等關節伸直的那一下 { rep（front-count.js、press-count.js 的）, until }
-        if (this.front) this.front.reset();
+        for (const c of [this.front, this.shy]) if (c) c.reset();
     }
 
     // pose：pipeline.process 的結果（沒有人時為 null）；timeMs：時間
     // 回傳 { reps（次數）, state, value（現在的角度）, prompt（要提醒的話）, promptKind（'warn' 要使用者調整、'' 只是說明）, rep（這一格剛完成的一下）,
+    //   missed（這一格剛站直，可是剛才那一下太淺，沒有算：{ start, end }，秒；見 tried）,
     //   level（現在做到哪裡，depthScale 那把尺）、low、hip、off：深度計用（depth-gauge.js） }
     update(pose, timeMs) {
         // 正面也數：每一格都看屁股的位置（側面拍時也一路記站直的地方，轉成正面時馬上能數）
-        const fr = this.front ? this.front.update(pose ? pose.landmarks : null, timeMs, pose ? pose.width / pose.height : 1) : null;
+        const [fr, dip] = [this.front, this.shy].map(c => (c ? c.update(pose ? pose.landmarks : null, timeMs, pose ? pose.width / pose.height : 1) : null));
         if (this.front) this.noteView(pose, timeMs);
         const out = this.angleUpdate(pose, timeMs);
         // 深度計（12/22，depth-gauge.js）要的：這一下到目前最低的角度（還沒開始彎是 null）；
@@ -159,6 +168,7 @@ export class RepCounter {
             out.reps = this.reps.length;
             out.state = this.state;
         }
+        if (dip && dip.rep && !out.rep && this.dipped(dip.rep)) this.miss(out, dip.rep.start, dip.rep.end);
         return out;
     }
 
@@ -309,7 +319,7 @@ export class RepCounter {
             if (this.current && this.current.reachedDown && this.counts(this.current, timeMs)) {
                 this.current.samples.push({ t: timeMs, v: value });
                 out.rep = this.finish(timeMs);
-            }
+            } else if (this.current && this.tried(this.current, timeMs)) this.miss(out, this.current.start, timeMs);
             this.current = null;
             this.state = 'stand';
             this.lastTop = { t: timeMs, v: value };
@@ -359,6 +369,33 @@ export class RepCounter {
         return !(c.shallowMs && ms < c.shallowMs && cur.min > (c.quick ?? c.close));
     }
 
+    // 有蹲下去、又起來了，可是太淺（或太淺又太快），沒有算一下（12/27）：畫面和語音要說。以前次數不動、也不說話，新手會以為網站壞了
+    //   真人試過會不會亂說：MM-Fit 深蹲 639 下 0 次、弓箭步 626 下 1 次、休息 48 分鐘 2 次；Mendeley 故意蹲淺的 75 段說了 47 次。YOLO 差不多
+    //   沒拿來調的 REHAB24-6：深蹲 390 下 0 次；弓箭步漏數的 24 下說了 18 次；選了深蹲卻去抬手、抬腿，111 分鐘 6 次
+    // 捷徑：伏地挺身不說：撐在上面時手肘本來就會量到 130 幾度，肩膀下去兩成就已經算一下了，中間那一小段分不出來
+    tried(cur, timeMs) {
+        const c = this.config;
+        if (c.position || timeMs - cur.start < TRY.MS || cur.min > c.up - TRY.BEND || cur.min <= (c.quick ?? c.close)) return false;
+        if (this.lifted(cur, timeMs) || this.grounded(cur.start, timeMs)) return false;
+        // 屁股那邊正在數這一下：有算
+        const hips = c.anyView || this.frontFrames({ start: cur.start, end: timeMs }) > 0;
+        return !(hips && this.front && this.front.low) && !this.due;
+    }
+
+    // 面對手機的（this.shy 數到的一下，毫秒）：比算一下的深度淺，一半以上的時間是正面拍，角度那邊沒有在數
+    dipped(rep) {
+        const own = this.views.filter(v => v.t >= rep.start && v.t <= rep.end);
+        return 1 - rep.minRatio < this.config.front.drop && own.filter(v => v.front).length * 2 > own.length
+            && !(this.current && this.current.reachedDown) && !this.grounded(rep.start, rep.end);
+    }
+
+    // 記下太淺、沒有算的這一下（毫秒）；剛數過、剛說過的是同一下，不再說
+    miss(out, start, end) {
+        if ([this.reps, this.misses].some(list => list.length && list[list.length - 1].end * 1000 > start)) return;
+        out.missed = { start: start / 1000, end: end / 1000 };
+        this.misses.push(out.missed);
+    }
+
     // counted：屁股（肩膀）那邊已經數過這一下、可能正在往下（split），照原來的繼續
     finish(timeMs, counted = false) {
         const cur = this.current;
@@ -380,7 +417,7 @@ export class RepCounter {
         if (this.config.decorate) this.config.decorate(rep);
         this.reps.push(rep);
         // 角度那邊數了這一下：正面也數那邊同一次蹲下去不要再數
-        if (this.front && !counted) this.front.clearLow();
+        if (!counted) for (const c of [this.front, this.shy]) if (c) c.clearLow();
         return rep;
     }
 
@@ -420,7 +457,7 @@ export class RepCounter {
         this.offSince = null;
         this.views = [];
         this.due = null;
-        if (this.front) this.front.reset();
+        for (const c of [this.front, this.shy]) if (c) c.reset();
     }
 }
 

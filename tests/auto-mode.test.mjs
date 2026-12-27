@@ -240,6 +240,16 @@ test('AI 沒把握（12/27）：照最像的那一個真的數得到 2 下就開
     assert.ok(g.frames[0].now >= SQUATS.at(-1).t - BACKFILL_MS);
 });
 
+test('有把握、可是每一下都蹲太淺（12/27）：蹲了 2 下也開始數，才說得出「太淺，沒有算」；以前一直寫「做完這一下就開始數」', () => {
+    const shy = n => moves([still(STAND, 1), ...Array.from({ length: n }, () => [2, u => person.squat({ knee: 176 - 36 * hump(u) })]), still(STAND, 6)]);
+    const sure = t => (t < 2500 ? 'stand' : 'squat'), three = shy(3), t = new WorkoutTracker('squat');
+    for (const f of three) t.update(f.p, f.t);
+    assert.deepEqual([t.items.length, t.counter.misses.length], [0, 3]);
+    near(watch(new AutoSwitch(), three, sure), t.counter.misses[1].end * 1000, '第 2 下站直');
+    assert.equal(watch(new AutoSwitch(), shy(1), sure), null, '只彎一次：不開始');
+    assert.equal(watch(new AutoSwitch(), three, () => ['squat']), null, 'AI 沒把握：不開始');
+});
+
 test('一直認不出來（12/27）：看得到全身、連續 8 秒都不確定才說；說得出名字或看不到人就重算；側過身再等 8 秒，只重算一次', () => {
     const unsure = { label: null, confidence: 0.4 };
     // 每 33 毫秒一格；see(t) 給 [畫面上的, 全身入鏡, 側面]；回傳第一次說的時間（毫秒），沒說是 null

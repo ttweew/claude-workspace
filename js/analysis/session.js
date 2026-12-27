@@ -32,6 +32,8 @@ export const judgedCount = s => s.count - frontCount(s);
 // 面對手機的那幾下裡，看了膝蓋有沒有內夾的（12/24，深蹲正對手機）；舊的紀錄、雲端的紀錄沒有，當作 0
 //   只存在這台裝置，不上傳雲端。不算進「沒有錯誤的比例」：只看了膝蓋，不知道蹲多深、上身有沒有太前傾
 export const kneesCount = s => (s && Number.isInteger(s.knees) && s.knees > 0 && s.knees <= frontCount(s) ? s.knees : 0);
+// 太淺、沒有算的有幾下（12/27，reps.js 的 tried）：不在次數裡，成績單、教練建議要說。只存在這台裝置；舊的紀錄沒有、被改壞的當作 0
+export const missesCount = s => (s && Number.isInteger(s.misses) && s.misses > 0 && s.misses <= 1000 ? s.misses : 0);
 
 // workoutId：哪個動作；items：counter.reps（計次）或 counter.holds（棒式）；startMs、endMs：開始、結束的時間（Date.now()）
 // 沒有做任何一下（或撐不到一次）回傳 null

@@ -53,7 +53,7 @@ import { setupModelPick, choiceLabel } from '../ui/model-pick.js';
 import { setupModelScreen } from '../ui/model-screen.js';
 import { DemoFigure } from '../ui/demo.js';
 import { poseSide } from '../skeleton/landmarks.js';
-import { summarize, compare, describe, lowestText, autoList, AUTO_LIST_MAX, saveSession, previousOf, loadHistory, clearHistory, setActual, parseActual, countAccuracy, countsReps, ACTUAL_MAX } from '../analysis/session.js';
+import { missesCount, summarize, compare, describe, lowestText, autoList, AUTO_LIST_MAX, saveSession, previousOf, loadHistory, clearHistory, setActual, parseActual, countAccuracy, countsReps, ACTUAL_MAX } from '../analysis/session.js';
 import { historyCsv, historyFileName } from '../data/history-csv.js';
 import { repSeries } from '../analysis/rep-series.js';
 import { renderRepChart } from '../ui/rep-chart.js';
@@ -69,7 +69,7 @@ import { ActivityMeter, ActivityDisplay, ACTIVITY_NAMES, hasActivityModel } from
 import { AutoSwitch, dropRecounted, StuckMeter, stuckHint } from '../analysis/auto-mode.js';
 import { RaiseHand, HOLD_MS, SHOW_AFTER_MS } from '../analysis/gesture.js';
 import { Voice, loadVoiceMode } from '../ui/voice.js';
-import { SpeechPlan, ErrorStreak, DepthStreak, LastingError, speaks, spokenHint, framingWords, repLine } from '../ui/speech-plan.js';
+import { NOT_COUNTED, SpeechPlan, ErrorStreak, DepthStreak, LastingError, missLine, speaks, spokenHint, framingWords, repLine } from '../ui/speech-plan.js';
 import { setupVoicePick } from '../ui/voice-pick.js';
 import { LightMeter, averageLuma } from '../analysis/light.js';
 import { setupOffline, forgetAiFiles } from '../platform/offline.js';
@@ -1810,7 +1810,7 @@ function showCount(tracked) {
             // 正面數的那一下（12/14）沒有深度：提示、語音都只說第幾下
             finishRep(result.rep, result.rep.front ? 'front' : result.rep.depth);
             if (plan && plan.reached(workout.id, result.reps, tracker.items) && planReached()) return null;
-        }
+        } else if (result.missed && !(strict && !strict.covers(result.missed))) missRep();
         // 測驗只寫合格的幾下
         text = String(strict ? strict.valid : testSet && recorder.recording ? setReps(testSet) : result.reps);
     }
@@ -1888,6 +1888,18 @@ function finishRep(rep, depth) {
         record ? '新紀錄，以前最多 ' + recordWatch.best + ' 下' : fixed.length ? fixed.map(id => (id === FAST.id ? FAST.short : errorShort(id))).join('、') + '改好了' : null);
     if (judge) sayJudge(judge);
     else sayRep(rep, depth, { tired, score, cues, record, fixed: fixed.length > 0 && !wrong });
+}
+
+// 太淺、沒有算的那一下（12/27，js/analysis/reps.js 的 tried）：次數不變、不記成一下，但是要說，不然新手會以為網站壞了
+function missRep() {
+    const again = depthStreak.update('shallow').again ? DEPTH_AGAIN[workout.id] : '';
+    showRepToast([NOT_COUNTED, strict ? '' : '再蹲低一點才算', ''], 'shallow');      // 測驗不教怎麼改
+    if (hushed()) return;
+    speech.started();
+    // 測驗：只講錯誤時也說，不講話時「逼逼」（和 sayJudge 一樣）
+    const line = strict ? { kind: 'form', text: NOT_COUNTED } : missLine(voiceMode, again);
+    if (line && canSpeak(line.kind)) speech.offer(line.kind, line.text, performance.now());
+    else if (strict) sound.play('wrong');
 }
 
 // 測驗的每一下（12/24）：合格報第幾下，不算的說為什麼。只講錯誤時合格的「叮」一聲；不講話時合格「叮」、不算「逼逼」
@@ -2106,6 +2118,7 @@ function finishSession() {
     // items 是這次每一下的複本：resetCounter 會清掉計次，成績單點長條時還要用
     const items = tracker.items.slice();
     if (s) {
+        if (workout.kind === 'reps' && tracker.counter.misses.length) s.misses = tracker.counter.misses.length;
         s.marks = marksOf(workout.id, items);
         if (average !== null) s.score = average;
     }
@@ -2301,7 +2314,7 @@ function showSummary(s, previous, { fromDemo = false, series = null, goal = null
     setRow('rowSides', shortSides(sides));
     setRow('rowShadow', shadow ? '看同步幾分' : null);
     setRow('rowAi', ai ? shortAi(card && card.judged, unit) : null);
-    setRow('rowActual', actualForm.hidden ? null : Number.isInteger(s.actual) ? '你數的 ' + s.actual + ' 下' : '告訴網站');
+    setRow('rowActual', actualForm.hidden ? null : Number.isInteger(s.actual) ? '你數的 ' + s.actual + ' 下' : missesCount(s) ? missesCount(s) + ' 下太淺，沒有算' : '告訴網站');
     rsAgain.hidden = fromDemo;
     rsAgain.textContent = '再做一組';
     againTest = false;
@@ -2803,7 +2816,7 @@ function closeCamera({ quiet = false } = {}) {
     const asking = !demo && !testMode.on;
     const guessing = workout.id === 'free' && aiAutoAllowed();      // AI 全自動，一直沒有認出來（12/27）
     const silent = quiet || demo || testMode.on || plan || aiAutoDone.length || !currentStream || (!tracker.counter && !guessing);
-    const why = silent ? null : pose ? whyEmpty(setWatch, workout.id, tracker.counter ? tracker.counter.config : {}, spokenHint, guessing)
+    const why = silent ? null : pose ? whyEmpty(setWatch, workout.id, tracker.counter ? tracker.counter.config : {}, spokenHint, guessing, (tracker.counter?.misses ?? []).length)
         : performance.now() - openedAt > 8000 ? AI_MISSING : null;
     if (speedCard) speedCard.close('關掉鏡頭了');
     cameraRequest++;

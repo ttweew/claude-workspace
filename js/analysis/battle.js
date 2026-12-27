@@ -101,7 +101,7 @@ export const tallyText = wins => (wins.left + wins.right < 2 ? '' : '。目前�
 
 // 一場比賽
 //   每一格 update：分人 → 各自的骨架處理、計次 → 回傳這一格發生的事：
-//     { type: 'rep', side, n }（某一位多做了一下，n 是第幾下）、{ type: 'win', side, ms }（某一位先做到目標，ms 是從開始到做完幾毫秒；
+//     { type: 'rep', side, n }（某一位多做了一下，n 是第幾下）、{ type: 'miss', side }（這一下太淺，沒有算；12/27，reps.js 的 tried）、{ type: 'win', side, ms }（某一位先做到目標，ms 是從開始到做完幾毫秒；
 //     兩位在同一格做到：side 是 'tie'，平手。12/23 以前一定算左邊贏，手機慢的時候一格 0.1 秒，實力差不多的兩個人會遇到）
 //   還沒開始（start 之前）：骨架照樣處理、計次照樣跑（站直不動時個人校正，和首頁一樣），只是不算數；start 時記下各自已經數了幾下，之後多的才算
 //   分出勝負後就不再數（比賽結束）
@@ -157,8 +157,10 @@ export class Battle {
             }
             p.processed = p.pipeline.process(person ? person.landmarks : null, nowMs, width, height);
             if (this.winner) continue;      // 上一格就分出勝負了
-            p.tracker.update(p.processed, nowMs);
+            const r = p.tracker.update(p.processed, nowMs);
             if (this.startAt === null) continue;
+            const shy = r && r.count && r.count.missed;
+            if (shy && shy.start * 1000 >= this.startAt) events.push({ type: 'miss', side });
             const count = p.tracker.items.length - p.base;
             if (count <= p.count) continue;
             p.count = count;

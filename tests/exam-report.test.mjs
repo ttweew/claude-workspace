@@ -98,7 +98,7 @@ test('沒數到的也算（12/27）：新手第 1 組 5 下太淺，網站沒數
     const rows = await read([examSet('A', 'try1', { low: 5, minute: 1 }), examSet('A', 'try2', { coach: true, minute: 2 }), examSet('A', 'try3', { minute: 3 })]);
     assert.deepEqual(rows.map(r => [r.counted, r.marks]), [[5, 'ggggg'], [10, 'gggggggggg'], [10, 'gggggggggg']]);
     assert.ok(rows[0].seen > 0.95, '從頭到尾都看得到腿：' + rows[0].seen);
-    // 沒算的那 5 下知道在第幾秒（js/data/shy-reps.js）：每 2.7 秒一下，專家按的才對得起來
+    // 沒算的那 5 下知道在第幾秒（js/analysis/reps.js 的 tried）：每 2.7 秒一下，專家按的才對得起來
     const at = rows[0].reps.map(x => x.end), gaps = at.slice(1).map((t, i) => t - at[i]);
     assert.deepEqual(rows[0].reps.map(x => x.mark), [null, null, null, null, null, 'g', 'g', 'g', 'g', 'g']);
     assert.ok(gaps.every(g => Math.abs(g - 2.7) < 0.5), gaps.map(g => g.toFixed(1)).join(' '));
