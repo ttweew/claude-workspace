@@ -138,3 +138,14 @@ test('壓縮成 zip：檔名、大小、CRC 都對；壓縮後解得回原本的
     assert.equal(stored[0].method, 0);
     assert.equal(new TextDecoder().decode(stored[0].data), big);
 });
+
+test('很多段壓縮成 zip（12/28）：壓縮到哪一段才去讀哪一段，前一段壓好了才讀下一段；內容和一次全部給的一樣', async () => {
+    const texts = ['甲', '乙', '丙'].map(t => t.repeat(3000)), log = [];
+    const files = texts.map((t, i) => ({ name: i + '.json', read: async () => { log.push('讀 ' + i); return new Blob([t]); } }));
+    const zip = await makeZip(files, { onProgress: n => log.push('壓好 ' + (n - 1)) });
+    assert.deepEqual(log, ['讀 0', '壓好 0', '讀 1', '壓好 1', '讀 2', '壓好 2']);
+    const all = await makeZip(texts.map((t, i) => ({ name: i + '.json', blob: new Blob([t]) })));
+    assert.deepEqual(new Uint8Array(await zip.arrayBuffer()), new Uint8Array(await all.arrayBuffer()));
+    // 有一段讀不到：整個停下來說，不會給一個少了東西的 zip
+    await assert.rejects(makeZip([{ name: 'a.json', read: async () => { throw new Error('這一段的檔案不見了'); } }]), /不見了/);
+});
