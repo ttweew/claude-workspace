@@ -87,6 +87,25 @@ test('AI 和規則用同一把尺：每一種錯，數字慢慢加大，AI 改�
     }
 });
 
+// 12/28：火柴人的棒式從頭到尾姿勢一樣，「塌腰」「屁股太高」永遠一正一負，晃動也只有做對的量得到。看哪一個都考 100 分，AI 就會拿不相干的當替身：
+//   換 10 個亂數種子重練，每一種組合只答對 52%～90%；塌腰 18～22° 的真人（EC3D，標準 16°）被說成做對（docs/score.md「棒式的 AI 會拿不相干的數字當替身」）
+test('塌腰、屁股太高：AI 看的是那一個數字；另一邊的數字、晃動是多少，答案都一樣（棒式、伏地挺身）', async () => {
+    const real = [...await table('mendeley-rows.json'), ...await table('mmfit-rows.json')], yolo = await table('yolo-rows.json'), cartoon = await cartoonRows(MODELS.subjects);
+    for (const [who, models, people] of [['MediaPipe', MODELS.models, real], ['YOLO', MODELS.yolo.models, yolo]]) {
+        for (const model of models.filter(m => m.workout === 'plank' || m.workout === 'pushup')) {
+            const good = [...people, ...cartoon].filter(r => r.workout === model.workout && r.condition === 'good'), typical = {}, limits = Object.fromEntries(sideRules(model.workout).map(r => [r.id, r.why.limit]));
+            for (const key of model.features) { const v = good.map(r => r.features[key]).filter(x => typeof x === 'number').sort((a, b) => a - b); typical[key] = v.length ? v[v.length >> 1] : null; }
+            for (const [id, other] of [['sag', 'pike'], ['pike', 'sag']]) for (const size of [0.8, 1.25, 1.5, 2]) {
+                // 另一邊：剛好相反（整次姿勢都一樣）、零、快要超過標準（撐上去時經過另一邊）；晃動：量不到、很穩、真人那麼多
+                for (const side of [-limits[id] * size, 0, limits[other] * 0.8]) for (const holdSway of [null, 0.3, 3, 8]) {
+                    const f = { ...typical, ...(model.workout === 'plank' ? { holdSway } : {}), [id]: limits[id] * size, [other]: side };
+                    assert.equal(predictModel(model, f).label, size < 1 ? 'good' : id, who + ' ' + model.workout + ' ' + JSON.stringify(f));
+                }
+            }
+        }
+    }
+});
+
 // 12/22：改相似度的算法時，只用火柴人訓練的弓箭步模型學成「分數沒那麼高就是做錯」（火柴人做對的接近 100 分，真人多半 80～95 分），
 // MM-Fit 真人的弓箭步說做對的從 87% 掉到 4%；上面那項只核對「和訓練出來的一樣」，抓不到這種。真人的錄製檔不放進 repo，用量到的中位數守著
 test('真人沒做錯的典型數字（MM-Fit 弓箭步、Mendeley 深蹲和伏地挺身的中位數）：相似度 80～95 分，AI 都要說做對', () => {

@@ -24,7 +24,7 @@ import { splitBySubject, checkSplit, splitLine } from './split.mjs';
 import { rulePrediction, fitSimilarity, similarityPrediction, score, addScores, ratio, learnedLimit, SOURCES, standardLabel } from './evaluate.mjs';
 import { curveLines } from './curve.mjs';
 import { spanOf, spanText, sum } from './span.mjs';
-import { trainModel, predictModel, featureUse } from '../js/analysis/forest.js';
+import { trainModel, predictModel, featureUse, rng } from '../js/analysis/forest.js';
 import { featureColumns } from '../js/analysis/features.js';
 import { sideRules } from '../js/analysis/form.js';
 import { WORKOUTS } from '../js/analysis/workouts.js';
@@ -176,7 +176,22 @@ export function withoutFeet(rows) {
 export async function cartoonRows(codes) {
     const { syntheticSubject } = await import('../tests/synthetic-sets.mjs');
     const sets = [codes.flatMap(c => syntheticSubject(c)), ...[2, 3, 4, 5, 6].map(seed => codes.flatMap(c => syntheticSubject(c, ['plank'], seed)))];
-    return (await Promise.all(sets.map(s => buildDataset(s)))).flatMap(d => d.rows).map(standardLabel).filter(Boolean);
+    const rows = (await Promise.all(sets.map(s => buildDataset(s)))).flatMap(d => d.rows).map(standardLabel).filter(Boolean);
+    return [...rows, ...mixedPlanks(rows)];
+}
+
+// 棒式的每一次再各做幾份（12/28）：不是答案的那兩個數字換成隨機的，標記不變
+//   為什麼：火柴人從頭到尾姿勢都一樣，「塌腰」「屁股太高」永遠一正一負，晃動也是做對的才量得到。看哪一個都能考 100 分，AI 會拿不相干的當替身：
+//   重新訓練一次，塌腰 18～22° 的真人就被說成做對（EC3D，標準 16°；真人撐上去時屁股先翹再塌下去，兩個數字不會剛好一正一負）。
+//   換成隨機的，只有看對數字才考得好（tests/ai-judge.test.mjs 每一種組合都考）
+export const PLANK_COPIES = 3;
+export function mixedPlanks(rows, copies = PLANK_COPIES, seed = 1228) {
+    const random = rng(seed), between = (a, b) => Math.round((a + (b - a) * random()) * 10) / 10;
+    const limit = id => sideRules('plank').find(r => r.id === id).why.limit;
+    return rows.filter(r => r.workout === 'plank' && r.features.sag !== null && r.features.pike !== null).flatMap(r => Array.from({ length: copies }, () => {
+        const other = r.features.sag > r.features.pike ? 'pike' : 'sag';   // 比較小的那一邊：從本來的數字，到快要超過標準
+        return { ...r, features: { ...r.features, [other]: between(r.features[other], limit(other) * 0.95), holdSway: random() < 0.3 ? null : between(0, 10) } };
+    }));
 }
 
 // 網站用的模型檔（JS 模組）：開頭寫怎麼產生的、交叉驗證的成績，內容是一行 JSON
