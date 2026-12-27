@@ -84,6 +84,12 @@
 
         <!-- 題目是 js/data/survey.js 寫的，寫好才一次出現（js/pages/survey.js）：先出現空的框再填，下面的東西會往下跳 -->
         <div id="result" hidden>
+        <!-- 傳過以後重新打開（或按了換下一位）：上一份不見了，沒傳成功時可以再傳一次（12/27） -->
+        <div id="lastRow" class="card survey-last" hidden>
+            <p>這支手機剛才傳過一份了，下面是新的一份。剛才沒有傳成功的話：</p>
+            <button id="againBtn" type="button">再傳一次剛才那份</button>
+            <p id="againStatus" class="load-status" role="status" aria-live="polite"></p>
+        </div>
         <form id="form" class="card" aria-labelledby="askTitle" novalidate>
             <h2 id="askTitle">2. 回答問題</h2>
             <div id="askFirst"></div>

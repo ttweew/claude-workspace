@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { RATE_WORKOUTS, RATE_STANDARD, looksLikeRatings, rateChoices, rateName, ratingText, readRatings, shuffled, videoWho } from '../js/data/ratings.js';
-import { agreement, alignMarks, expertReport, panelSays } from '../js/data/expert-report.js';
+import { agreement, alignMarks, expertReport, panelSays, sameReps } from '../js/data/expert-report.js';
 import { trialVerdict } from '../js/data/trial-report.js';
 import { analyzeOne } from '../js/data/report-core.js';
 import { markRedos, setResult } from '../js/data/test-report.js';
@@ -73,8 +73,31 @@ test('專家按的和網站數到的對起來：影片比較早開始、按得�
     assert.deepEqual(alignMarks(press, ends.slice(1)), all.slice(1));
     // 專家多按一下（按錯沒取消）
     assert.deepEqual(alignMarks([...press.slice(0, 5), press[4] + 1.4, ...press.slice(5)], ends), [0, 1, 2, 3, 4, 6, 7, 8, 9, 10]);
+    // 漏按第 4 下、第 7 下又多按一次：一樣是 10 個，照順序對的話中間 4 下都會錯開（12/27）
+    assert.deepEqual(alignMarks([...press.slice(0, 3), ...press.slice(4, 7), press[6] + 1.4, ...press.slice(7)], ends), [0, 1, 2, null, 3, 4, 5, 7, 8, 9]);
+    // 影片比網站晚開始也一樣
+    assert.deepEqual(alignMarks(press.map(t => t - 20), ends), all);
     assert.deepEqual(alignMarks([], ends), ends.map(() => null));
     assert.deepEqual(alignMarks([5, 8], []), []);
+});
+
+test('專家彼此先對起來（同一段影片）：漏按、多按都不影響別的；一個人多按的不算有這一下；每一下一樣長也不會整排錯開', () => {
+    const at = Array.from({ length: 10 }, (_, i) => 4 + i * 3), marks = (times, wrong = []) => times.map((t, i) => ({ t, label: wrong.includes(i) ? 'shallow' : 'good' }));
+    const slow = at.map(t => t + 0.8);
+    // T2 漏按最後一下（剛好等距，整排往後錯一下也對得起來）、T3 第 5 下不小心多按一次
+    const reps = sameReps([{ rater: 'T1', marks: marks(at, [0, 9]) }, { rater: 'T2', marks: marks(slow.slice(0, 9), [0]) }, { rater: 'T3', marks: marks([...at.slice(0, 5), at[4] + 1, ...at.slice(5)], [0, 1]) }]);
+    assert.equal(reps.length, 10);
+    assert.deepEqual(reps.map(x => x.panel), [false, true, true, true, true, true, true, true, true, null], '第 1 下三位都說錯；最後一下一個說對、一個說錯，算不出來');
+    assert.deepEqual(reps.map(x => Object.keys(x.says).length), [3, 3, 3, 3, 3, 3, 3, 3, 3, 2]);
+    // 三位各漏一下（都不一樣）：每一下都還有兩位按，10 下都在
+    const lost = (rater, i) => ({ rater, marks: marks(at.filter((_, k) => k !== i)) });
+    assert.deepEqual(sameReps([lost('T1', 2), lost('T2', 5), lost('T3', 9)]).map(x => x.t), at);
+    // 兩位都沒按的那一下：不算
+    assert.equal(sameReps([{ rater: 'T1', marks: marks(at) }, lost('T2', 4), lost('T3', 4)]).length, 9);
+    // 按錯又馬上按對：看後面那個
+    assert.deepEqual(sameReps([{ rater: 'T1', marks: [{ t: 4, label: 'good' }, { t: 4.6, label: 'heel' }, { t: 7, label: 'good' }, { t: 10, label: 'good' }] }]).map(x => x.panel), [false, true, true]);
+    assert.deepEqual(sameReps([]), []);
+    assert.deepEqual(sameReps([{ rater: 'T1', marks: marks([5], [0]) }]), [{ t: 5, says: { T1: false }, panel: false }]);
 });
 
 test('一致程度（kappa）：和教科書的例子一樣；兩邊都只按一種時算不出來；過半數怎麼算', () => {
@@ -109,6 +132,22 @@ test('從錄製檔和三位專家的評分檔算到結論：和網站比、專�
     assert.deepEqual(r.trial.groups.map(g => g.shares.map(x => (x === null ? null : Math.round(x * 100)))), [[35, null, 85], [55, null, 55]]);
     assert.equal(trialVerdict(r.trial, percentText).head, '有提示的人多進步 50 個百分點，但是人還太少');
     assert.deepEqual(r.missing, []);
+    assert.deepEqual([r.missed, r.extra], [0, 0]);
+    // 網站漏數 A 第 1 組的 3 下（太淺）：專家看的下數、結論都不變，只有和網站比的少 3 下，而且寫出來（12/27，以前這 3 下直接不見）
+    const three = [file('T1'), file('T2', (s, t, i) => i === 9), file('T3', (s, t, i) => t === 1 && i === 0)];
+    const blind = rows.map(x => (x.subject === 'A' && x.trial === 1 ? { ...x, counted: 7, reps: x.reps.filter((_, i) => ![1, 3, 4].includes(i)) } : x)), less = expertReport(three, blind);
+    assert.deepEqual([less.missed, less.extra, less.site.n, less.site.same], [3, 0, 77, 1]);
+    assert.deepEqual(less.trial, r.trial);
+    assert.deepEqual(less.between, r.between);
+    // 前 5 下都太淺、每一下一樣長：專家按 10 下、網站數到後 5 下。沒有「有蹲下去但是沒算」的那幾下，會對到前 5 下（12/27）
+    const low = await analyzeOne(examSet('E', 'try1', { low: 5, minute: 9 }).text), row = setResult(low.info, low.items, low.kind, low.startedAt, 'E', low.model, low.more);
+    const e = readRatings(ratingText({ rater: 'T1', workout: 'squat', videos: [{ name: 'E1.mp4', size: 1, marks: Array.from({ length: 10 }, (_, i) => ({ t: 9 + i * 2.7, label: i < 5 ? 'shallow' : 'good' })) }] }));
+    const shy = expertReport([e], [row]);
+    assert.deepEqual([shy.missed, shy.extra, shy.site.n, shy.site.same], [5, 0, 5, 1]);
+    assert.ok(expertReport([e], [{ ...row, reps: row.reps.filter(x => x.mark) }]).site.same < 1, '只給網站數到的：對錯了');
+    // 網站多數一下（走開的時候）：專家沒按，不算進比例，也寫出來
+    const walk = rows.map(x => (x.subject === 'B' && x.trial === 3 ? { ...x, counted: 11, reps: [...x.reps, { end: x.reps[9].end + 4, mark: 's' }] } : x)), more = expertReport(three, walk);
+    assert.deepEqual([more.missed, more.extra, more.site.n, more.trial], [0, 1, 80, r.trial]);
     // 網站把一下說錯：算誤報
     const broken = rows.map(x => (x.subject === 'B' && x.trial === 3 ? { ...x, reps: x.reps.map((y, i) => (i === 9 ? { ...y, mark: 'c' } : y)) } : x));
     assert.deepEqual(expertReport([file('T1')], broken).site.counts, { tp: 34, fn: 0, fp: 1, tn: 45 });

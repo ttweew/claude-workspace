@@ -35,6 +35,10 @@ test('錄到了但一下都沒數到：也提醒；重錄過的、手機怎麼�
     assert.deepEqual(missingLines([row('A', 'squat', c, { n: 0, redo: true }), good, ...rest]), [], '後來重錄成功了');
     const place = all('A', 'place', ['squat']);
     assert.deepEqual(missingLines([row('A', 'squat', conditionsFor('squat', 'place')[0], { n: 0 }), ...place.slice(1)]), []);
+    // 「提示有沒有用」：腿一直看得到、每一下都太淺，是 0／10，不用重錄；常常看不到腿才提醒
+    const trial = seen => conditionsFor('squat', 'trial', 'A').map((t, k) => ({ ...row('A', 'squat', t, { n: k ? 10 : 0 }), seen }));
+    assert.deepEqual(missingLines(trial(0.97)), []);
+    assert.deepEqual(missingLines(trial(0.3)), ['受測者 A「提示有沒有用」：深蹲「第 1 組（不提示）」有錄，但一下都沒數到。人在不在畫面裡？要的話重錄']);
     assert.deepEqual(missingLines([row('B', 'pushup', conditionsFor('pushup', 'tired')[0], { n: 0 })]), ['受測者 B「做到累」：伏地挺身「做到做不動」有錄，但一下都沒數到。人在不在畫面裡？要的話重錄']);
     assert.deepEqual(missingSets([row('A', 'squat', c, { n: 0 }), ...rest]).map(m => m.empty), [[{ workout: 'squat', name: '做對' }]]);
 });

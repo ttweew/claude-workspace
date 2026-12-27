@@ -76,13 +76,33 @@ test('自己用一次 → 回來填 → 傳出去；沒答完會說還有幾題�
     assert.notEqual(people[0].phone, '不明');
     assert.deepEqual(await violations(page), []);
 
-    // 同一支手機給下一位：答案、剛才做的都清掉，編號換新的
+    // 傳完手機把分頁關掉、下一位再打開（12/27）：不能看到上一位的答案、用同一個編號（主持人會以為是同一個人重傳，上一位就不見了）
+    const code = () => page.evaluate(() => JSON.parse(localStorage.getItem('surveyDraft')).code);
+    assert.equal(await page.isHidden('#lastRow'), true);
+    await page.reload();
+    assert.equal(await page.$$eval('#form input:checked', l => l.length), 0);
+    assert.notEqual(await code(), people[0].code);
+    assert.match(await text(page, 'didNote'), /^做完回到這一頁/, '上一位做的深蹲不算他的');
+    assert.equal(await page.isHidden('#nextBtn'), true);
+    assert.equal(await page.isVisible('#lastRow'), true);
+    assert.deepEqual(await violations(page), []);
+    assert.equal(await scrolls(page), false);
+    // 剛才沒傳成功：再傳一次，一模一樣
+    await page.click('#againBtn');
+    assert.deepEqual(await page.evaluate(() => window.__shared), [{ text: shown }]);
+    assert.equal(await text(page, 'againStatus'), '已經送到分享選單');
+    // 沒有重新整理：按「換下一位填」也一樣，答案、剛才做的都清掉，編號換新的
+    await page.evaluate(v => localStorage.setItem('surveyDraft', v), JSON.stringify({ code: people[0].code, since: 0, asks: people[0].asks, sus: people[0].sus, note: '' }));
+    await page.reload();
+    assert.equal(await page.isHidden('#nextBtn'), true, '還沒傳過的：答案都在，沒有「換下一位」');
+    assert.equal(await page.$$eval('#form input:checked', l => l.length), 14);
+    await page.click('#sendBtn');
     await page.click('#nextBtn');
     assert.equal(await page.$$eval('#form input:checked', l => l.length), 0);
     assert.equal(await page.inputValue('#noteInput'), '');
     assert.match(await text(page, 'didNote'), /^做完回到這一頁/, '上一位做的深蹲不算他的');
     assert.equal(await page.isHidden('#nextBtn'), true);
-    assert.notEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('surveyDraft')).code), people[0].code);
+    assert.notEqual(await code(), people[0].code);
     assert.equal(await scrolls(page), false);
     assert.deepEqual(page.errors, []);
     await context.close();
@@ -99,12 +119,19 @@ test('分享選單自己關掉：不算傳了；不能分享的瀏覽器改成�
         assert.equal(await page.$$eval('#form fieldset', l => l.length), 14, broken);
         assert.equal(await page.$$eval('#susList input:checked', l => l.length), 0, broken);
     }
+    // 「傳過了」那幾格被改壞：當作還沒傳，答案留著
+    for (const odd of [{ sent: 5, last: {} }, { sent: '<b>', last: '別的字' }, { sent: '', sentAt: 'x', last: null }]) {
+        await page.evaluate(v => localStorage.setItem('surveyDraft', v), JSON.stringify({ ...full, ...odd }));
+        await page.reload();
+        assert.deepEqual([await page.$$eval('#form input:checked', l => l.length), await page.isHidden('#lastRow'), await page.isHidden('#nextBtn')], [14, true, true], JSON.stringify(odd));
+    }
     await page.evaluate(v => localStorage.setItem('surveyDraft', v), JSON.stringify(full));
     await page.reload();
     await page.evaluate(() => { navigator.share = async () => { throw Object.assign(new Error('x'), { name: 'AbortError' }); }; });
     await page.click('#sendBtn');
     assert.equal(await text(page, 'sendStatus'), '');
     assert.equal(await page.isHidden('#nextBtn'), true);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('surveyDraft')).sent), '', '重新整理答案還要在');
     await page.evaluate(() => { navigator.share = undefined; });
     await page.click('#sendBtn');
     assert.equal(await text(page, 'sendStatus'), '已複製，可以貼到 LINE 或訊息裡');

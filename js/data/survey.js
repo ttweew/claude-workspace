@@ -56,21 +56,25 @@ export function recentWork(history, since) {
 // 意見只留一行：換行、太長的收起來（不然讀回來時會和別的欄位混在一起）
 export const oneLine = text => String(text === undefined || text === null ? '' : text).replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX);
 
+const NO_RECORD = '沒有紀錄';
 // 要傳出去的文字。code：這一份的編號（隨機的，同一份傳兩次才認得出來）；did：recentWork 的字；phone：「iOS 18.2 · Safari 18」
 export function surveyText({ code, asks, sus, note }, { did = '', phone = '' } = {}) {
-    const lines = [HEAD + ' ' + code, '好不好用：' + sus.join(' '), ...ASKS.map(a => a.label + '：' + asks[a.id]), '剛才做的：' + (did || '沒有紀錄'), '手機：' + (phone || '不明')];
+    const lines = [HEAD + ' ' + code, '好不好用：' + sus.join(' '), ...ASKS.map(a => a.label + '：' + asks[a.id]), '剛才做的：' + (did || NO_RECORD), '手機：' + (phone || '不明')];
     const words = oneLine(note);
     if (words) lines.push('意見：' + words);
     return lines.join('\n');
 }
 
 // 主持人把 LINE 收到的整段貼上來 → 每一份。中間夾著名字、時間、別的對話都沒關係：只認得自己的那幾行
+//   LINE「傳送聊天記錄」存成的檔，好幾行的訊息前後有引號：最後一行的引號拿掉，不然同一種手機會變成兩種（12/27）
 //   同一份傳了兩次（編號一樣）只算最後一次；10 題沒有答完、數字不對的不算，回傳有幾份（bad）
 export function readSurveys(text) {
-    const parts = String(text).split(HEAD).slice(1), byCode = new Map();
+    const parts = String(text).split(HEAD), byCode = new Map();
     let bad = 0;
-    for (const part of parts) {
-        const line = label => { const m = new RegExp('(?:^|\\n)\\s*' + label + '：([^\\n]*)').exec(part); return m ? m[1].trim() : ''; };
+    for (const [i, part] of parts.entries()) {
+        if (!i) continue;       // 第一份以前的對話
+        const quoted = /"\s*$/.test(parts[i - 1]);
+        const line = label => { const m = new RegExp('(?:^|\\n)\\s*' + label + '：([^\\n]*)').exec(part), v = m ? m[1].trim() : ''; return quoted ? v.replace(/"$/, '').trim() : v; };
         const code = (/^\s*([A-Z0-9]{4})(?![A-Z0-9])/.exec(part) || [])[1], sus = line('好不好用').split(/\s+/).filter(Boolean).map(Number);
         if (!code || !susDone(sus)) { bad++; continue; }
         const asks = {};
@@ -93,7 +97,8 @@ export function surveySummary(people) {
         low: Math.min(...scores), high: Math.max(...scores),
         self: count('done', ASKS[0].options[0]), helped: count('done', ASKS[0].options[1]), knows: count('next', ASKS[1].options[0]), first: count('before', ASKS[3].options[0]),
         train: ASKS[2].options.map(o => [o, count('train', o)]),
-        squats: squat.length, exact: squat.filter(c => c === TRY_REPS).length,
+        // 沒有紀錄的（none）不能當作沒這個人（12/27）：可能沒做，也可能做了、一下都沒數到
+        squats: squat.length, exact: squat.filter(c => c === TRY_REPS).length, none: people.filter(p => !p.did || p.did === NO_RECORD).length,
         phones: [...new Set(people.map(p => p.phone).filter(p => p && p !== '不明'))].sort(),
         notes: people.map(p => p.note).filter(Boolean)
     };
@@ -114,6 +119,7 @@ export function surveyLines(s) {
         '第一次用：' + of(s.first),
         '平常一週運動：' + s.train.map(([o, c]) => o + ' ' + c + ' 人').join('、'),
         s.squats ? '做 ' + TRY_REPS + ' 下深蹲，剛好數到 ' + TRY_REPS + ' 下：' + s.exact + '／' + s.squats + ' 支手機' : '沒有人的手機留下深蹲的紀錄',
+        ...(s.none ? ['沒有紀錄的 ' + s.none + ' 支手機：沒有做，或做了但一下都沒數到，要問他'] : []),
         '手機：' + (s.phones.length ? s.phones.length + ' 種（' + s.phones.join('；') + '）' : '不明')
     ];
 }

@@ -15,7 +15,7 @@ import { examOrder } from './exams.js';
 // startedAt：開始錄的時間（毫秒，同一組重錄時用最後一次）；name：檔名
 // model：錄的時候用哪個 AI 模型（js/ai/models.js 的代號，例如 'lite'、'yolo-n'；檔案的 meta.model 經過 keyOfFile）；
 //   不認得的（很舊的錄製檔沒寫、被改過）當作 MediaPipe（重播分析也這樣算，11/21 以前只有 MediaPipe）
-// more：有的組才有的 { marks（每一下做對沒有）, score（AI 評分的平均） }：提示有沒有用（12/24）；{ fatigue（tired-report.js 的 tiredOf） }：做到累、做對（12/27）
+// more：有的組才有的 { marks（每一下做對沒有）, score（AI 評分的平均）, seen（幾成的時間看得到腿）, shy（有蹲下去但是沒算的，在第幾秒） }：提示有沒有用（12/24）；{ fatigue（tired-report.js 的 tiredOf） }：做到累、做對（12/27）
 export function setResult(info, items, kind, startedAt = 0, name = '', model = '', more = {}) {
     const errorsOf = item => (Array.isArray(item.errors) ? item.errors : []);
     const counts = {};
@@ -34,9 +34,10 @@ export function setResult(info, items, kind, startedAt = 0, name = '', model = '
     if (info.exam) {
         const { exam, trial, coach, angle, cm } = info;
         return Object.assign(row, exam === 'trial' ? {
-            exam, trial, coach, marks: more.marks || '', score: more.score ?? null,
+            exam, trial, coach, marks: more.marks || '', score: more.score ?? null, seen: more.seen ?? null,
             // 每一下做完的時間、對還是錯：和專家看影片按的對起來（expert-report.js）
-            reps: items.map((it, i) => ({ end: it.end, mark: (more.marks || '')[i] || 'f' }))
+            //   沒算的（太淺）也在裡面，mark 是 null（12/27）：專家每一下都會按，少了這幾個，後面的會對錯
+            reps: [...items.map((it, i) => ({ end: it.end, mark: (more.marks || '')[i] || 'f' })), ...(more.shy || []).map(end => ({ end, mark: null }))].sort((a, b) => a.end - b.end)
         } : exam === 'tired' ? { exam, fatigue: more.fatigue || null } : { exam, angle, cm },
             // countOk：做到累的沒有應該幾下，是 null
             { front: items.filter(i => i && i.front === true).length, unseen: 0, counted: items.length, countOk: info.amount ? items.length === info.amount : null, caught: null, falseAlarms: null, otherErrors: null });
@@ -235,7 +236,8 @@ export function verdictText(r) {
     // 提示有沒有用：做對幾下、太淺幾下…（成績單圓環的說法），後面括號是犯了哪些錯
     if (r.exam === 'trial') {
         const say = Object.entries(MARKS).map(([m, { name }]) => [name, [...r.marks].filter(x => x === m).length]).filter(([, n]) => n).map(([name, n]) => name + ' ' + n).join('、');
-        return (say || '一下都沒看到') + (errs ? '（' + errs + '）' : '');
+        // 沒數到的（太淺）也寫出來：做對的比例把它們當作沒做對（trial-report.js）
+        return (say ? say + (r.counted < r.expected ? '、沒數到 ' + (r.expected - r.counted) : '') : '一下都沒數到') + (errs ? '（' + errs + '）' : '');
     }
     if (r.condition === 'good') {
         if (r.kind === 'hold') return r.falseAlarms ? '誤報：' + errs : '沒有誤報';

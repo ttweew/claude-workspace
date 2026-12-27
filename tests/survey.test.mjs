@@ -53,6 +53,10 @@ test('主持人把 LINE 整段貼上來：夾著名字、時間、聊天都讀�
     const { people, bad } = readSurveys(chat);
     assert.deepEqual(people.map(p => [p.code, p.score, p.did]), [['BBBB', 100, '沒有紀錄'], ['AAAA', 0, '深蹲 5 下']]);
     assert.equal(bad, 0);
+    // 「傳送聊天記錄」存的檔前後有引號：最後一行（手機、意見）不能多一個引號，不然同一種手機變成兩種
+    const phone = 'iOS 18.2 · Safari 18', saved = [person('CCCC', best), person('DDDD', best, {}, '說「太快」"很好"')].map(p => '14:02\t小明\t"' + surveyText(p, { phone }) + '"\n').join('');
+    assert.deepEqual(readSurveys(saved).people.map(p => [p.phone, p.note]), [[phone, ''], [phone, '說「太快」"很好"']]);
+    assert.equal(readSurveys(surveyText(person('EEEE', best, {}, '他說"很好"'))).people[0].note, '他說"很好"', '沒有包引號的，自己寫的引號留著');
     for (const broken of [one.replace('AAAA', ''), one.replace('5 1 5', '5 9 5'), one.replace(/好不好用：.*/, '好不好用：5 1 5'), HEAD]) assert.deepEqual(readSurveys(broken), { people: [], bad: 1 }, broken);
     assert.deepEqual(readSurveys('沒有問卷的聊天'), { people: [], bad: 0 });
     for (const odd of ['', null, undefined, 5]) assert.deepEqual(readSurveys(odd), { people: [], bad: 0 });
@@ -76,6 +80,7 @@ test('全部的人：平均、標準差、最低最高，幾個人自己做完�
         '第一次用：2／3 人',
         '平常一週運動：幾乎沒有 1 人、1～2 天 2 人、3 天以上 0 人',
         '做 5 下深蹲，剛好數到 5 下：1／2 支手機',
+        '沒有紀錄的 1 支手機：沒有做，或做了但一下都沒數到，要問他',
         '手機：2 種（Pixel 9 · Android 16 · Chrome 143；iOS 18.2 · Safari 18）'
     ]);
     assert.deepEqual(s.notes, ['字太小']);
@@ -85,5 +90,8 @@ test('全部的人：平均、標準差、最低最高，幾個人自己做完�
     const alone = surveyLines(surveySummary(readSurveys(surveyText(person('DDDD', best))).people));
     assert.equal(alone[0], '好不好用（SUS）：平均 100 分（1 人，最低 100、最高 100）');
     assert.equal(alone[6], '沒有人的手機留下深蹲的紀錄');
-    assert.equal(alone[7], '手機：不明');
+    assert.equal(alone[7], '沒有紀錄的 1 支手機：沒有做，或做了但一下都沒數到，要問他');
+    assert.equal(alone[8], '手機：不明');
+    // 做了別的動作的：有紀錄，不寫
+    assert.equal(surveyLines(surveySummary(readSurveys(surveyText(person('FFFF', best), { did: '弓箭步 6 下' })).people)).some(l => l.startsWith('沒有紀錄')), false);
 });
