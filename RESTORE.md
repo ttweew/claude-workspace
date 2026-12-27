@@ -447,3 +447,8 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
   - 臉打馬賽克會不會比較容易亂掉（`PREREG_face.md`，跑之前寫好；答案是不會）：`facebox.py` 算每一格臉在哪裡、`mosaic.mjs` 打上馬賽克再給 AI 看、`facecmp.mjs` 比兩次、`facerun.sh` 一次跑完（約 5 分鐘）。`trig24.mjs`：REHAB24-6 會觸發幾次。
 - 12/27 錄影日的數字、「太淺，沒有算」（#231、#232）：`rev231/` 放回 `$S/rev231`。`missed*.mjs` 拿真人的錄製檔看會不會亂說、`auto_shy.mjs` 看 AI 全自動、`panel_sim.mjs` 模擬三位專家、`shots*.mjs` 拍手機大小的畫面。只有程式，真人的資料不放。
 - 12/27 側面深蹲沒有完全站直就再蹲（#233，`docs/mendeley.md`）：`top_exp/` 放回 `$S/top_exp`（只有程式）。`cmp.mjs <舊專案> <新專案> <骨架資料夾> <名字裡有> <動作>`：兩個版本各數到幾下，只列有差的；`curve.mjs <專案> <檔案>`：膝蓋、屁股的曲線和每一下畫成文字；`gapdist.mjs`、`valley.mjs`：起來多久又往下（分得出骨架跳一下和真的又蹲）；`variants.sh`：三種寫法各跑一次五份資料。
+- 12/27 動作體檢走不走得完、弓箭步哪隻腳在前（#234，`docs/mmfit.md`）：`ck_exp/` 放回 `$S/ck_exp`（只有程式；真人算出來的特徵不放，照 `lead_feat.mjs` 重做）。`stuck.mjs`：模擬的人從頭做體檢，看停在哪一項；`real_items.mjs`：真人的片段走不走得完；`lead_*.mjs`：試各種看前腳的方法；`lead_r24.mjs <專案> <rehab24>`：沒調過的考題。
+- 12/27 「提示有沒有用」要幾個人（#236，`docs/january-plan.md`，正式的程式是專案的 `tools/power.mjs`）、手機放多高（#237，`docs/phone-placement.md`「放多高」）：`plan_exp2/` 放回 `$S/plan_exp2`（只有程式）。
+  - 真人的誤差：`real_front.mjs`＋`noise.mjs`（MM-Fit 沒有提示連做三組，正面換算）、`side_noise.mjs`（Mendeley 側面）、`side_r24.mjs`（REHAB24-6 側面，只拿來考試）。
+  - 手機高度：`height.mjs`、`yaw.mjs`（整套流程）、`heights4.mjs`（四個動作，只算幾何）、`lean.mjs`（往後仰）、`r26_height.mjs`（和 REHAB26 真人比）、`camheight.mjs`（從兩腳的高低估公開影片的手機放多高）。
+  - 看畫面：`make_demo.mjs <資料夾>` 做 12 個模擬的人，`shot_report.mjs <專案> <資料夾> <輸出>` 拍報表卡片；`shot_home.mjs <專案> <輸出>` 拍首頁「手機怎麼擺」。

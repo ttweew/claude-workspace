@@ -1,0 +1,7 @@
+import { pathToFileURL } from 'node:url'; import { join } from 'node:path'; import { readdirSync, readFileSync } from 'node:fs';
+const [W, dir] = process.argv.slice(2), imp = p => import(pathToFileURL(join(W, p)).href);
+const { seesOcclusion, keyOfFile } = await imp('js/ai/models.js'), { WorkoutTracker } = await imp('js/analysis/tracker.js'), { PosePipeline } = await imp('js/skeleton/pipeline.js'), { parseRecording } = await imp('js/data/replay-core.js');
+const got = {}; for (const f of readdirSync(dir).filter(x => /lunge.*_[AB]\.json$/.test(x)).sort()) { const rec = parseRecording(readFileSync(join(dir, f), 'utf8')), pipe = new PosePipeline(), t = new WorkoutTracker('lunge'); pipe.nearByFacing = !seesOcclusion(keyOfFile(rec.meta.model));
+  for (const g of rec.frames) t.update(pipe.process(g.raw, g.t, rec.meta.videoWidth, rec.meta.videoHeight), g.t); (got[f.replace(/_[AB]\.json/, '')] ??= {})[f.at(-6)] = t.items.map(r => (r.lead || '－')[0]).join(''); }
+const alt = q => [0, 1].some(k => [...q].every((c, i) => c === ((i + k) % 2 ? 'R' : 'L'))); let both = 0, one = 0; const no = [];
+for (const [k, v] of Object.entries(got)) { const n = [v.A, v.B].filter(alt).length; if (n === 2) both++; else if (n) one++; else no.push(k + ' ' + v.A + ' ' + v.B); } console.log('兩個都完整', both, '一個完整', one, '都不完整', no.length, no.join('；')); for (const k of Object.keys(got).filter(k => /w18|w20/.test(k))) console.log(k, got[k].A, got[k].B);

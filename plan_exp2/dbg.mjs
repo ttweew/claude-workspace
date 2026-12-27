@@ -1,0 +1,4 @@
+import { pathToFileURL } from 'node:url'; import { join } from 'node:path'; const W = process.argv[2], imp = p => import(pathToFileURL(join(W, p)).href);
+const P = await imp('tests/person.mjs'), { PosePipeline } = await imp('js/skeleton/pipeline.js'), { WorkoutTracker } = await imp('js/analysis/tracker.js');
+const pipe = new PosePipeline(), tr = new WorkoutTracker('squat'); let i = 0;
+for (let k = 0; k < 200; k++) { const t = k * 33.3, u = k < 60 ? 0 : ((k - 60) % 78) / 78, h = P.hump(u); const pose = P.squat({ knee: 172 - 90 * h }); const raw = P.shoot(pose, { x: 0, z: 3, yaw: 0 }, P.PHONES.桌上, {}); const p = pipe.process(raw, t, 480, 640); const r = tr.update(p, t); if (k % 20 === 0) console.log(k, p ? 'pose' : 'null', p && p.angles.LEFT_KNEE, r.count && r.count.state, r.count && r.count.reps); }

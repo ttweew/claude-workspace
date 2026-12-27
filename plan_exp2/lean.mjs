@@ -1,0 +1,3 @@
+const W = '/tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad/wt_height/';
+const { shoot, squat } = await import(W + 'tests/person.mjs'), { LANDMARKS } = await import(W + 'js/skeleton/landmarks.js'), K = LANDMARKS.map(([k]) => k), deg = r => r * 180 / Math.PI;
+for (const h of [0.45, 1]) for (const pitch of [0, 10, 15, 25]) console.log(h + ' 公尺 仰 ' + pitch + '°', [-20, -10, 0, 10, 20].map(yaw => { const p = Object.fromEntries(shoot(squat({ knee: 90 }), { x: 0, z: 3, yaw }, { h, pitch }, { noise: 0 }).map(([x, y], i) => [K[i], [x * 480, y * 640]])); return yaw + '°：' + (deg(Math.atan2(p.RIGHT_KNEE[1] - p.RIGHT_HIP[1], Math.abs(p.RIGHT_HIP[0] - p.RIGHT_KNEE[0]))) - 23.4).toFixed(1); }).join('  '));
