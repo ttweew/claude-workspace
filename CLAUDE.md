@@ -3,7 +3,7 @@
 ## 專案
 
 - AI 智慧運動分析系統：在瀏覽器裡用 MediaPipe 偵測骨架、算關節角度、計次、判斷動作錯誤。純 HTML／CSS／JavaScript（ES 模組），不打包、不用安裝套件；推到 `main` 就自動發布到 GitHub Pages。
-- 先讀：[docs/architecture.md](docs/architecture.md)（程式架構、怎麼測試）。其他：資料格式 [docs/data-format.md](docs/data-format.md)、路線圖 [docs/roadmap.md](docs/roadmap.md)、動作標準 [docs/standards.md](docs/standards.md)（蹲多深、多直才算到位照哪些論文；改門檻前先看）、成功的產品有、我們沒有的細節 [docs/benchmark.md](docs/benchmark.md)（12/24 起照這張表一項一項做）、雲端 [docs/firebase-setup.md](docs/firebase-setup.md)、開發日誌 `docs/devlog.md`（每天一段）。
+- 先讀：[docs/architecture.md](docs/architecture.md)（程式架構、怎麼測試）。其他：資料格式 [docs/data-format.md](docs/data-format.md)、路線圖 [docs/roadmap.md](docs/roadmap.md)、動作標準 [docs/standards.md](docs/standards.md)（蹲多深、多直才算到位照哪些論文；改門檻前先看）、成功的產品有、我們沒有的細節 [docs/benchmark.md](docs/benchmark.md)（12/24 起照這張表一項一項做）、1 月的錄影看哪個數字、怎樣算過關 [docs/january-plan.md](docs/january-plan.md)（12/27 錄影前寫好的，看到結果不能改；真的要改就寫進最後的「改過什麼」）、雲端 [docs/firebase-setup.md](docs/firebase-setup.md)、開發日誌 `docs/devlog.md`（每天一段）。
 
 ## 和使用者溝通
 

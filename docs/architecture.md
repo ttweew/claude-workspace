@@ -68,6 +68,7 @@ claude-workspace/
 │                       totals.mjs 四個大數字、休息時亂數幾下一次算完，加 95% 範圍（span.mjs）、baseline.mjs 換成別人論文的計次規則、
 │                       ablation.mjs 關掉一個步驟會差多少（12/27，見 baseline.md）、
 │                       exam-report.mjs 錄影日的結果 → 書面報告 5.8 節和簡報要填的字（12/26）、
+│                       power.mjs 「提示有沒有用」要幾個人才看得出來：照真人的誤差模擬，比兩把尺（12/27，見 january-plan.md）、
 │                       spoken.mjs 一整組看，網站會不會開口：同一種錯連續兩下才算（12/26，alexgym.mjs、mendeley.mjs 共用）、
 │                       curve.mjs 學習曲線：多找幾個人、同一群人多做幾下，AI 模型各準多少（12/5）、
 │                       ec3d-mix.mjs EC3D 混進網站的 AI 會不會變好（12/5：四種訓練法、做出來的前傾）、
@@ -264,7 +265,7 @@ claude-workspace/
 | `data/` | `recorder.js` | 錄製：每一格的原始與處理後資料，匯出 CSV、JSON；上限可選 5～20 分鐘；時間存到 0.01 毫秒、點存 5 位小數；運動中先取到同樣的位數再算（`recordedTime`、`recordedPoints`，12/24），重播才會和運動時一模一樣 |
 | | `test-mode.js` | 實測模式（10/20）：受測者代號、每個動作可以選的組（做對、故意做哪一種錯）、錄製檔裡的實測資訊（`meta.test`）、檔名 `test_A_squat_heel_…`；考哪一種（12/24）見 `exams.js` |
 | | `exams.js` | 實測模式的另外三種考法（12/24；12/27 加「做到累」：一組伏地挺身或深蹲做到做不動）：「提示有沒有用」三組深蹲，誰第 2 組有提示照代號排好（A 有、B 沒有、C 沒有、D 有…）；「手機怎麼擺」照論文的 12 種擺法。每一組的代號（`try1`、`side200`…）、設定裡的說明、報表排順序 |
-| | `trial-report.js` | 「提示有沒有用」的報表（12/24）：每個人第 3 組做對的比例比第 1 組多多少，有提示和沒提示的人比；每組都除以 10 下，網站沒數到的當作沒做對、常常看不到腿的那一組不算（12/27）；靠運氣的機會（排列檢定：每一種分法都算一遍）、結論用白話寫、CSV |
+| | `trial-report.js` | 「提示有沒有用」的報表（12/24）：第 3 組比第 1 組好多少，有提示和沒提示的人比。主要看大腿平均還差幾度才平行（12/27，`shortOf`，太淺沒算的也在裡面），做對的比例當第二把尺；每組都除以 10 下，網站沒數到的當作沒做對、常常看不到腿的那一組不算；靠運氣的機會（排列檢定：每一種分法都算一遍）、結論用白話寫、CSV |
 | | `place-report.js` | 「手機怎麼擺」的報表（12/24）：論文（Oliosi 等人 2026）表 2、表 3 的數字、排成同一張表、只和有錄的那幾種比 |
 | | `ratings.js` | 專家評分的評分檔（12/24）：每個動作按得到哪些、看檔名是誰的第幾組、每位專家的順序、讀寫檔案（被改過的不收） |
 | | `expert-report.js` | 專家和網站比（12/24）：先把幾位專家按的對在一起（同一段影片，12/27），再和網站的每一下照時間差對起來；看法一樣的比例和 kappa、過半數、四格、專家看到但網站沒數到的有幾下；照專家看的重算「提示有沒有用」，下數不靠網站；同一位專家的好幾份評分檔合起來（12/25） |
@@ -354,6 +355,7 @@ npm test
 | `tests/exams.test.mjs` | 另外兩種考法（12/24）：誰有提示照代號、每 4 個人一半一半；12 種擺法、代號不會撞到；錄製檔記得有沒有提示、被改過的不算；不放進 AI 模型的資料；做到累（12/27）：沒有應該幾下 |
 | `tests/exam-report.test.mjs`（用 `tests/exam-sets.mjs`：模擬的人錄的假實測檔） | 兩張報表（12/24）：靠運氣的機會和用手算的一樣、人太少要說、沒有用也要說；從錄製檔算到結論；論文的表照抄對了；不混進抓到、誤報、四個指標；做到累（12/27）：說得出累的、還不累不亂說、不到 6 下比不出來 |
 | `tests/exam-report-tool.test.mjs`（同上） | 錄影日的結果直接印成書面報告、簡報要填的字（12/26，`tools/exam-report.mjs`）：每一格和實測報表同一套函式算出來的一樣；還沒錄到的寫出來，不當成 0；壞掉的檔寫原因 |
+| `tests/power.test.mjs` | 「提示有沒有用」要幾個人（12/27）：真的沒有用時不會亂說、度數比做對的比例看得出來；[january-plan.md](january-plan.md) 抄的數字和程式印的一樣 |
 | `tests/missing-sets.test.mjs` | 還沒錄到的（12/24）：都錄到了一句都沒有、整個動作沒錄的寫在一起、沒做過的考法不算漏、重錄成功的不提醒 |
 | `tests/task-words.test.mjs` | 實測任務卡引號裡的字（按鈕、開關），網站上真的有（12/24）：介面改了名字、卡片忘了改，錄影那天會找不到 |
 | `tests/ratings.test.mjs` | 專家評分（12/24）：看檔名是誰的、順序、被改過的評分檔不收；漏按、多按、網站漏數時對得起來；kappa 和教科書的例子一樣；從錄製檔和三份評分檔算到結論 |
@@ -560,6 +562,7 @@ BROWSER=webkit npm run test:browser
 | 用公開資料集（EC3D）算網站在真人身上準不準 | 照 [ec3d.md](ec3d.md)：`tools/ec3d-export.py`（作者的 pickle → JSON）、`node tools/ec3d.mjs datasets/ec3d/ec3d.json`（報告）；標籤怎麼對到網站的說法在 `tools/ec3d-convert.mjs` 的 `LABELS` |
 | 改膝蓋內夾的門檻，或重考一次 | `js/analysis/form.js` 的 `CAVE`、`js/analysis/front-count.js` 的 `FACING`；`node tools/knees.mjs datasets`（四份資料約 25 秒，[knees.md](knees.md)），總表和研究成果頁一起改 |
 | 1/1～1/8 錄完，把結果填進書面報告、簡報 | 大家的 zip、評分檔，和 LINE 收到的問卷結果（整段貼成一個 .txt）放同一個資料夾（不要放進 repo），`node tools/exam-report.mjs <資料夾> --out 結果.md`：印出報告 5.8 節每一張表、素材的表 5～7、簡報那一頁要填的字，照著貼就好 |
+| 「提示有沒有用」要找幾個人、換一把尺看不看得出來 | `node tools/power.mjs`（約 20 秒）；真人的誤差在 `NOISE`，後面加 MM-Fit 的錄製檔資料夾會重新量。改了要一起改 [january-plan.md](january-plan.md)（`tests/power.test.mjs` 會核對） |
 | 組員錄了歪的手機，要不要打開「自動扣掉」 | `node tools/tilt.mjs <錄製檔資料夾>`：說「可以打開」再改 `js/analysis/squat.js` 的 `thighLevel`（路線圖 133） |
 | 用 Zenodo 的深蹲資料（MediaPipe 的 CSV）算網站準不準 | 照 [zenodo-squat.md](zenodo-squat.md)：`node tools/zenodo-squat.mjs datasets/zenodo-squat`；資料夾怎麼對到網站的說法在 `tools/zenodo-squat.mjs` 的 `CLASSES`，畫面寬高比 `--aspect` |
 | 用影片＋標註（MM-Fit）算網站的伏地挺身、深蹲、弓箭步數得準不準、門檻改了會怎樣 | 照 [mmfit.md](mmfit.md)：剪出每一組 → 模型對照頁算兩個模型的錄製檔 → `node tools/mmfit.mjs 標註資料夾 錄製檔資料夾 [--exercise squats]`；要試的伸直門檻在 `tools/mmfit.mjs` 的 `UP_TRIALS` |

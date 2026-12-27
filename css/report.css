@@ -210,7 +210,8 @@
     text-align: left;
     white-space: nowrap;
 }
-.place-table small {
+.place-table small,
+.trial-table small {
     display: block;
     color: var(--muted);
     font-size: 12px;
