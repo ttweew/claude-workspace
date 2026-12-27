@@ -107,7 +107,7 @@
                     <h4>前一天</h4>
                     <ul class="task-list">
                         <li><label><input type="checkbox" data-task="day-people"> <span>找人：至少 8 個，<strong>12 個比較好</strong>。盡量找<strong>平常不太練深蹲、沒用過這個網站的朋友</strong>：本來就蹲得好的人（組員也是），提示再有用也看不出進步。請他們穿看得到膝蓋、腳踝的衣服，<strong>帶自己的手機</strong><small>先說清楚：會錄影片，只給評分的人看，報告結束就刪掉；膝蓋、腰會痛的人不要做。先問老師要不要簽同意書</small></span></label></li>
-                        <li><label><input type="checkbox" data-task="day-phones"> <span>兩支手機充飽電。拍骨架的那支先打開網站、按一次「開始」，AI 就先下載好了；錄影片的那支空出 10 GB<small>拍骨架的那支不要用私密瀏覽（無痕）：分頁一關，錄好的就全部不見。錄影片的那支，相機設定選 1080p、每秒 30 格就好，一分鐘約 60～130 MB。用 iPhone 錄影片的話，先到手機的「設定 → 相機 → 格式」選「最相容」：不然評分的人用電腦可能打不開</small></span></label></li>
+                        <li><label><input type="checkbox" data-task="day-phones"> <span>兩支手機充飽電。拍骨架的那支先打開網站、按一次「開始」，AI 就先下載好了；錄影片的那支空出 10 GB。<strong>有第三支更好</strong>，專門錄棒式，也先打開網站按一次「開始」<small>拍骨架的那支不要用私密瀏覽（無痕）：分頁一關，錄好的就全部不見。錄影片的那支，相機設定選 1080p、每秒 30 格就好，一分鐘約 60～130 MB。用 iPhone 錄影片的話，先到手機的「設定 → 相機 → 格式」選「最相容」：不然評分的人用電腦可能打不開</small></span></label></li>
                         <li><label><input type="checkbox" data-task="day-things"> <span>帶放手機的<strong>椅子</strong>（椅面離地 45～60 公分）、手機架或幾本書（把手機撐直）、第二支手機的腳架、捲尺、膠帶、紙筆、<strong>行動電源和充電線</strong><small>鏡頭加 AI 很耗電，一個下午要邊充邊錄</small></span></label></li>
                         <li><label><input type="checkbox" data-task="day-roles"> <span>分工：一個人按手機、唸卡片、數次數；一個人錄影片、改檔名；一個人帶下一位進來</span></label></li>
                     </ul>
@@ -117,9 +117,12 @@
                         <li><label><input type="checkbox" data-task="day-trial"> <span><strong>第一件，8 個人約 50 分鐘、12 個人約 75 分鐘</strong>：每個人做「<a href="#trialTasksCard">提示有沒有用</a>」<small>還沒做的人先在外面等，不要在旁邊看：看到別人被提醒，自己就學會了</small></span></label></li>
                         <!-- 試用問卷（12/27，survey.html）：一定要排在三組做完以後，先用過網站就知道標準了；和下一位的三組同時做，不多花時間 -->
                         <li><label><input type="checkbox" data-task="day-survey"> <span>做完三組的人先不要走，到旁邊用<strong>他自己的手機</strong>用一次網站，再填問卷，約 6 分鐘：打開「<a href="survey.html">試用問卷</a>」，最下面有 QR code 給他掃<small>不要教他怎麼用：想知道的是網站夠不夠清楚。填完他會傳一段文字給你，全部收齊後貼在同一頁最下面，馬上看得到平均幾分。這是唯一問得到「好不好用」的機會，人走了就補不回來</small></span></label></li>
+                        <!-- 每個人撐三次棒式（12/28）：專業的標準是屁股偏 5 公分，網站放寬到 9、12 公分，因為真人只有 10/20 的兩位組員，還不知道撐棒式時 AI 會飄多少（tools/plank-line.mjs）。
+                             用第三支手機在旁邊錄，下一位照樣做三組深蹲，不多花時間；要排在填完問卷以後，先教過就不知道網站夠不夠清楚了 -->
+                        <li><label><input type="checkbox" data-task="day-plank"> <span>填完問卷，<strong>每個人再撐三次棒式</strong>，約 2 分鐘：做對 30 秒、故意塌腰 10 秒、故意屁股太高 10 秒，做法在<a href="#subjectCard">受測者卡</a>最後一項<small>用第三支手機錄，立直放在地上、離 2～3 公尺拍側面：打開實測模式，「這次考什麼」選「做對、故意做錯」，代號和他前面用的一樣，首頁按棒式。棒式的真人只有 10 月那兩位組員，人夠多才知道標準能不能收緊到專業的 5 公分。撐不住可以跪著；手機或人手不夠就跳過</small></span></label></li>
                         <!-- 先存一份（12/28）：「提示有沒有用」是整份報告最重要的資料，手機沒電、壞掉就補不回來 -->
                         <li><label><input type="checkbox" data-task="day-save"> <span>第一件全部做完，<strong>先存一份</strong>（1 分鐘）：回首頁，「錄製檔」→「全選」→「壓縮成 zip 下載」<small>這是整份報告最重要的資料。先有一份，手機沒電、壞掉都不怕。最後還會再存一次</small></span></label></li>
-                        <li><label><input type="checkbox" data-task="day-main"> <span><strong>第二件，約 80 分鐘</strong>：挑 3～4 個人做完整的實測（<a href="#taskCard">主持人卡</a>、<a href="#subjectCard">受測者卡</a>），每人約 20 分鐘<small>同一個人用同一個代號；沒做過第一件的人，代號接著往下給</small></span></label></li>
+                        <li><label><input type="checkbox" data-task="day-main"> <span><strong>第二件，約 80 分鐘</strong>：挑 3～4 個人做完整的實測（<a href="#taskCard">主持人卡</a>、<a href="#subjectCard">受測者卡</a>），每人約 20 分鐘<small>同一個人用同一個代號；沒做過第一件的人，代號接著往下給。前面撐過棒式的，不用再撐一次</small></span></label></li>
                         <li><label><input type="checkbox" data-task="day-tired"> <span><strong>第三件，約 10 分鐘</strong>：做完第二件的 3～4 個人，輪流再做一組「<a href="#tiredTasksCard">做到累</a>」<small>一定要放最後：這一組最累，做完其他的都會變差。網站看不看得出人累了，只有這一組考得到</small></span></label></li>
                         <li><label><input type="checkbox" data-task="day-place"> <span><strong>第四件，約 15 分鐘</strong>：一個人做「<a href="#placeTasksCard">手機怎麼擺</a>」。旁邊還有空地、有第三支手機的話，可以和第二件同時做</span></label></li>
                         <li><label><input type="checkbox" data-task="day-end"> <span><strong>最後 15 分鐘，人先不要走</strong>：「重播分析」→「<a href="report.html">實測報表</a>」→「讀這支手機裡的實測檔」，看「還沒錄到的」，有寫就馬上補錄；問卷的結果每個人都傳了沒。每支手機的錄製檔和影片，<strong>當天</strong>就放到 Google Drive 共用資料夾<small>iPhone 的 Safari 7 天沒打開這個網站，會自己清掉存在裡面的錄製檔。影片看得到臉：資料夾只分享給組員和評分的人，不要選「知道連結的任何人」</small></span></label></li>
@@ -176,7 +179,7 @@
                     <ol class="subject-list">
                         <li><strong>做對 10 下</strong>：腳跟踩穩、胸口挺起來，蹲到大腿差不多和地面平行</li>
                         <li><strong>故意上身前傾 5 下</strong>：蹲的時候上身往前倒，胸口朝向地板</li>
-                        <li><strong>故意腳跟離地 5 下</strong>：蹲的時候墊腳尖，腳跟明顯抬起來</li>
+                        <li><strong>故意腳跟離地 5 下</strong>：站直時腳跟先踩平，往下蹲的時候才墊腳尖，腳跟明顯抬起來</li>
                         <li><strong>轉過來面對手機，故意膝蓋內夾 5 下</strong>：蹲的時候兩個膝蓋往中間靠，腳不要動；做完再轉回側面</li>
                     </ol>
                     <h4>2. 伏地挺身</h4>

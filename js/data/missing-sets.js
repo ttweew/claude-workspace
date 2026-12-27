@@ -2,6 +2,7 @@
 //   只看這個人做過的考法：錄過「提示有沒有用」的才算他缺第幾組；「手機怎麼擺」「做到累」只算他做的那個動作（一個人選一種就好）
 //   錄到了、但是網站一下都沒數到的也列出來：多半是人不在畫面裡、按錯按鈕。「手機怎麼擺」不列，太近本來就可能數不到
 //     「提示有沒有用」從頭到尾都看得到腿的也不列（12/27）：每一下都太淺，就是 0／10，重錄反而不是他平常的樣子了
+//   「做對、故意做錯」只撐了棒式的人，只看棒式的三次（12/28）：每個人都撐，其他三個動作只有 3～4 個人做
 import { WORKOUTS } from '../analysis/workouts.js';
 import { conditionsFor } from './test-mode.js';
 import { EXAMS } from './exams.js';
@@ -21,8 +22,8 @@ export function missingSets(rows) {
     for (const subject of [...new Set(rows.map(r => r.subject))].sort((a, b) => a.localeCompare(b))) for (const exam of Object.keys(EXAMS)) {
         const took = rows.filter(r => r.subject === subject && (r.exam || 'basic') === exam);
         if (!took.length) continue;
-        const missing = [];
-        for (const workout of WORKOUT_ORDER) {
+        const missing = [], plankOnly = exam === 'basic' && took.every(r => r.workout === 'plank');
+        for (const workout of plankOnly ? ['plank'] : WORKOUT_ORDER) {
             const mine = took.filter(r => r.workout === workout);
             if ((exam === 'place' || exam === 'tired') && !mine.length) continue;
             const sets = conditionsFor(workout, exam, subject), names = sets.filter(c => !mine.some(r => r.condition === c.id)).map(c => c.name);

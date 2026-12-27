@@ -133,6 +133,8 @@ const HEEL_LOST_MS = 150;
 //   拿掉的話 ALEX-GYM-1 教練評「貼地」的誤報 54 → 62 下（205 下），多抓到的只有 1 下
 export const HEEL_SPREAD = 0.3;
 const median = list => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
+// 捷徑：跟「這一下開始前站直的時候」比，從頭到尾都踮著腳的人看不出來（12/28 模擬的人試過，5 下抓到 0 下；蹲下去才踮的三種演法都抓得到）。
+//   要看得出來，得知道腳掌平放是什麼樣子；腳跟、腳尖在畫面上的高低每個人差太多（10/20 A 正常蹲也差小腿的 22～44%），等有很多人的站姿再做
 export class HeelBase {
     constructor() {
         this.reset();
