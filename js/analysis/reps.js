@@ -68,6 +68,10 @@ export const repSeconds = rep => (rep.phases && Number.isFinite(rep.phases.total
 
 // 屁股（伏地挺身是肩膀）回到上面一大半時，關節多半還在伸直的路上：再等這麼久。等到一半又往下了就不等
 export const WAIT_MS = 600;
+// 屁股回到上面，不到這麼久又往下：是骨架跳了一下，不是又蹲一下，這一下還沒做完
+//   Mendeley 的側面深蹲，真的又蹲下去的最快 0.4 秒，骨架跳的 0.07、0.27 秒（12/27）
+//   只回來一半就又往下的（front-count.js 的 AGAIN），數到的那一格本來就已經在往下了，不算跳
+const BOUNCE_MS = 300;
 // 身體最低的前後這麼久量得到關節，才判斷這一下多深
 const SEEN_MS = 200;
 // 停在上面時關節的角度會上下跳幾度：第一次到「最直 − 這麼多」就算伸到最直了，後面停著的時間不算進這一下
@@ -144,22 +148,25 @@ export class RepCounter {
         //   有就算最好（MM-Fit 弓箭步 MediaPipe 正面 43 組數對 34 組，其他三種 27～30 組），側面拍的組三份資料都沒有多數；
         //   正面的格子不到 3 成的那幾下（MM-Fit 弓箭步 14 下），12 下在數對的組裡
         // 不重複數：角度那邊這一格剛數了、或蹲到底的那一下還在進行（等它數），正面這邊就不數；角度那邊數了的那一下 finish 會 clearLow
-        // 弓箭步（anyView，12/27，REHAB24-6）：側面也看屁股。
-        //   有人兩下之間不會完全站直（兩個人膝蓋最直只到 136～148°），以前一直等 150°，好幾下併成一下：屁股回到上面就等 WAIT_MS，
-        //     膝蓋還沒伸直、或又往下了，就在膝蓋最直的那一格結束（split）。伏地挺身 12/22 起就是這樣（pushup.js）
-        //   遠的那隻腳被擋住時常常讀得太直 10～20°，膝蓋這邊看不出有彎下去：屁股有往下就算，只數次數
+        // 兩下之間沒有完全站直的人（12/27，REHAB24-6 的弓箭步有兩位膝蓋最直只到 136～148°）：以前一直等 150°，好幾下併成一下。
+        //   屁股回到上面就等 WAIT_MS，膝蓋還沒伸直、或又往下了，就在膝蓋最直的那一格結束（split）。伏地挺身 12/22 起就是這樣（pushup.js）
+        //   側面的深蹲同一天也照做：Mendeley 有一位做了 14 下，以前只數到 8 下。知道次數的深蹲（REHAB 兩份）一下都沒有多，休息時也沒有
+        // 弓箭步（anyView）還有一種：遠的那隻腳被擋住時常常讀得太直 10～20°，膝蓋這邊看不出有彎下去：屁股有往下就算，只數次數
+        //   深蹲不要：兩腳並排，看得到膝蓋；沒彎到 135° 是真的太淺，要說「太淺，沒有算」（tried），不是只數次數
         const any = this.config.anyView, down = !!this.current && this.current.reachedDown;
         let rep = null;
         if (out.rep || !down) this.due = null;
         if (fr && fr.rep && !out.rep && !this.grounded(fr.rep.start, fr.rep.end)) {
-            if (down) this.due = any ? { rep: fr.rep, until: timeMs + WAIT_MS } : null;
+            if (down) this.due = { rep: fr.rep, at: timeMs };
             else if (any || this.frontFrames(fr.rep) > 0) {
                 rep = this.finishFront(fr.rep);
                 // 屁股回來一大半就算了，膝蓋可能還沒伸直：角度那邊要先看到伸直，才能開始下一下（不然同一次站起來會再算一次）
                 if (out.value === null || out.value < this.config.up) this.state = 'wait';
             }
         }
-        if (this.due && (timeMs >= this.due.until || this.front.low)) {
+        const wait = this.due ? timeMs - this.due.at : 0;
+        if (this.due && this.front.low && wait > 0 && wait < BOUNCE_MS) this.due = null;
+        if (this.due && (wait >= WAIT_MS || this.front.low)) {
             rep = this.split(this.due.rep);
             this.due = null;
         }
@@ -213,13 +220,18 @@ export class RepCounter {
         const seen = bottom.v <= this.config.down && own.some(s => Math.abs(s.t - by.bottom) <= SEEN_MS);
         // 關節常常只看得到一部分的格子：頭尾照身體的時間，秒數才對
         Object.assign(cur, { samples: own, min: bottom.v, bottom: bottom.t, start: Math.min(cur.start, by.start) });
+        // 深蹲：兩下的大腿各看各的，不然淺的那一下會借到另一下的深度
+        const early = cur.levels.filter(x => x.t <= at.t), later = cur.levels.filter(x => x.t >= at.t);
+        if (early.length) cur.level = least(early).v;
         const rep = seen ? this.finish(Math.max(at.t, by.end), true) : this.finishFront(by);
         this.lastTop = at;
         // 身體比關節晚一點到最高：下一下從這一下結束的地方開始，兩下才不會重疊
         // 捷徑：伏地挺身照舊從手肘那一格開始（648 下有 3 下重疊，最多 0.27 秒）：AI 訓練用的秒數是這樣量的，下次重新訓練時再一起改
-        const from = ms => (this.config.anyView ? Math.max(ms, rep.end * 1000) : ms);
-        this.current = rest.length > 1
-            ? { start: from(rest[1].t), min: next.v, minAux: null, bottom: next.t, reachedDown: next.v <= this.config.down, views: new Set(cur.views), samples: rest, after: by.end } : null;
+        const from = ms => (this.config.position ? ms : Math.max(ms, rep.end * 1000));
+        this.current = rest.length > 1 ? {
+            start: from(rest[1].t), min: next.v, level: later.length ? least(later).v : next.v, levels: later, minAux: null, bottom: next.t,
+            reachedDown: next.v <= this.config.down, views: new Set(cur.views), samples: rest, after: by.end
+        } : null;
         this.state = this.current ? (this.current.reachedDown ? 'squat' : 'down') : 'stand';
         return rep;
     }
@@ -255,7 +267,7 @@ export class RepCounter {
             // 只限站著做的動作（沒有 position，例如深蹲）：伏地挺身做完起身時（已經不是趴著）常常轉成正面、手撐一下地，
             // 10/20 實測受測者 B 的兩組都因此多算一下；伏地挺身轉成正面拍時照舊等 frontMs 作廢
             const cur = this.current;
-            if (cur && c.level && level < cur.level) cur.level = level;
+            if (cur && c.level) this.noteLevel(cur, level, timeMs);
             if (cur && cur.reachedDown && !c.position) {
                 this.lastSeen = timeMs;
                 // 伸直了：這一下結束。太快的作廢，和側面拍一樣（見 counts）；
@@ -325,7 +337,7 @@ export class RepCounter {
             this.lastTop = { t: timeMs, v: value };
         } else if (this.state === 'stand' || this.state === 'down' || this.state === 'squat') {
             if (!this.current) {
-                this.current = { start: timeMs, min: value, level, minAux: aux, bottom: timeMs, reachedDown: false, views: new Set(),
+                this.current = { start: timeMs, min: value, level, levels: [], minAux: aux, bottom: timeMs, reachedDown: false, views: new Set(),
                     samples: this.lastTop ? [this.lastTop] : [] };
             }
             const cur = this.current;
@@ -335,7 +347,7 @@ export class RepCounter {
                 cur.min = value;
                 cur.bottom = timeMs;
             }
-            if (level < cur.level) cur.level = level;   // 只有深蹲用（config.level）
+            if (c.level) this.noteLevel(cur, level, timeMs);
             if (aux !== null && (cur.minAux === null || aux < cur.minAux)) cur.minAux = aux;
             if (value <= c.down) cur.reachedDown = true;
             this.state = cur.reachedDown ? 'squat' : 'down';
@@ -343,6 +355,12 @@ export class RepCounter {
         out.reps = this.reps.length;
         out.state = this.state;
         return out;
+    }
+
+    // 深蹲（config.level）：大腿最低時離水平幾度，每一格也留著，兩下分開時（split）各算各的
+    noteLevel(cur, level, timeMs) {
+        cur.levels.push({ t: timeMs, v: level });
+        if (level < cur.level) cur.level = level;
     }
 
     // 這個角度算不算伸直（伏地挺身多看肩膀，見 pushup.js）
@@ -375,7 +393,9 @@ export class RepCounter {
     // 捷徑：伏地挺身不說：撐在上面時手肘本來就會量到 130 幾度，肩膀下去兩成就已經算一下了，中間那一小段分不出來
     tried(cur, timeMs) {
         const c = this.config;
-        if (c.position || timeMs - cur.start < TRY.MS || cur.min > c.up - TRY.BEND || cur.min <= (c.quick ?? c.close)) return false;
+        // 起來時膝蓋還彎著的人（split 分出來的那一段），最後站直的時候不是又蹲了一下：要比那時候再多彎一點
+        const top = Math.min(c.up, cur.samples[0].v);
+        if (c.position || timeMs - cur.start < TRY.MS || cur.min > top - TRY.BEND || cur.min <= (c.quick ?? c.close)) return false;
         if (this.lifted(cur, timeMs) || this.grounded(cur.start, timeMs)) return false;
         // 屁股那邊正在數這一下：有算
         const hips = c.anyView || this.frontFrames({ start: cur.start, end: timeMs }) > 0;
