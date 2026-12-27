@@ -82,6 +82,12 @@ const HELD = 0.06;
 const PLANTED = 0.2, NEAR_TOP = 0.05;   // NEAR_TOP：屁股離站直的位置還不到腿長的這麼多，都算還沒開始往下（兩下之間挪一下腳沒關係）
 // 蹲得淺的（不到 deep），最低時軀幹在畫面上的長度要是開始時的這麼多倍：真的蹲得淺 325 下是 0.49～0.95，彎腰撿東西是 0.14 以下、甚至倒過來，骨架亂掉的 1.1 以上
 const UPRIGHT = [0.4, 1.1];
+// 站直的位置只認上半身立著的那幾格（12/27，upright）：軀幹至少是站直時的這麼多倍
+//   AI 的骨架亂掉時（js/ai/refind.js）常常上下顛倒、屁股跑到頭上。以前會把那裡當成站直的位置，
+//   骨架恢復以後再也回不到那麼高，要卡滿 12 秒才放棄，中間每一下都漏掉（Mendeley 有一段連漏 4 下）
+//   和同一段影片 YOLO 數到的比，正面、斜面 100 段多對到 6 下、少多算 1 下。試過 0（不是顛倒的就好）、0.25、0.5，0.5 最多
+//   也試過「屁股一下子跳很遠」「低超過一條腿」就從頭找：有的變好、有的變差（蹲到底時 AI 也會把人畫成顛倒的，那時候站直的位置是對的），沒有用
+const STAND_UP = 0.5;
 
 // 正對手機嗎（12/24，看膝蓋有沒有內夾用）：蹲下去時，肩膀寬至少是站直時腿長的這麼多倍。再斜一點，遠的那隻膝蓋被擋住，模型用猜的，會冤枉人
 //   EC3D 的真人轉不同的角度投影：30° 以內全部在 0.34 以上，45° 全部在 0.34 以下
@@ -252,7 +258,7 @@ export class FrontCounter {
     step(row) {
         const { t, hip } = row, seen = row.feet === 2 ? { y: hip, leg: row.leg, ankles: row.ankles } : null, here = { y: hip, t, leg: seen ? row.leg : this.leg };
         if (!this.low) {
-            if (!this.top || hip <= this.top.y) this.top = here;
+            if (!this.top || (hip <= this.top.y && this.upright(row))) this.top = here;
             else if (hip > this.top.y + this.rule.drop * this.leg) this.low = { start: this.top.t, bottom: t, y: hip, torso: row.torso, seen, peak: null };
             if (hip <= this.top.y + NEAR_TOP * this.leg) this.feet = row.ankles || this.feet;
             return null;
@@ -265,14 +271,20 @@ export class FrontCounter {
             low.bottom = t;
             low.torso = row.torso;
             low.peak = null;
-        } else if (!low.peak || hip < low.peak.hip) low.peak = row;
+        } else if ((!low.peak || hip < low.peak.hip) && this.upright(row)) low.peak = row;
         const away = t - low.start > MAX_REP_MS;
         if (!away && hip > low.y - BACK * (low.y - this.top.y)) return null;
         const rep = away || this.moved(row) ? null : this.finish(t);
         this.low = null;
-        this.top = here;
+        this.top = this.upright(row) ? here : { ...this.top, t };
         this.feet = row.ankles;
         return rep;
+    }
+
+    // 上半身是立著的嗎（STAND_UP）：不是上下顛倒的骨架、也不是彎著腰
+    upright(row) {
+        const { tall } = this;
+        return !tall || row.torso >= STAND_UP * tall.torso / tall.leg * this.leg;
     }
 
     // 起來了一半以上（而且至少 drop）、還沒回到 BACK，又往下 drop 以上

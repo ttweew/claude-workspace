@@ -42,7 +42,8 @@ export async function openSource(key, onProgress, attempt = 0, { loaders = LOADE
         get gpuName() { return current.gpuName; },
         get timings() { return current.timings; },
         get background() { return current.background; },
-        // options（12/1）：{ all: true } 一次回傳畫面裡的每一個人（雙人對戰，YOLO 才有；MediaPipe 不看這個）
+        // options：{ all: true }（12/1）一次回傳畫面裡的每一個人（雙人對戰，YOLO 才有；MediaPipe 不看這個）；
+        //   { again: true }（12/27）放掉現在跟的、整個畫面重新找人（js/ai/refind.js，MediaPipe 才要；YOLO 不看這個）
         detect: (video, timeMs, options) => current.detect(video, timeMs, options),
         lostReason: () => current.lostReason(),
         restart: () => current.restart(),

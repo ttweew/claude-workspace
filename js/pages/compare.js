@@ -8,7 +8,8 @@ import { setupOffline } from '../platform/offline.js';
 import { looksLikeVideo } from '../platform/video-source.js';
 import { plainError } from '../platform/plain-error.js';
 import { openSource } from '../ai/pose-source.js';
-import { MODEL_KEYS, profileOf, shortName, hasFeet } from '../ai/models.js';
+import { Refind } from '../ai/refind.js';
+import { MODEL_KEYS, profileOf, shortName, hasFeet, seesOcclusion } from '../ai/models.js';
 import { analyzeRecording, ANGLE_KEYS } from '../data/replay-core.js';
 import { compareResults, jointsFor, errorCounts, repsInRows } from '../analysis/model-compare.js';
 import { scores, percentText } from '../data/metrics.js';
@@ -168,11 +169,11 @@ async function load(label, key) {
     });
 }
 
-// 一格交給一個模型：回傳 { raw, world, ms }；這一格出錯（偶爾）當作沒找到人，不中斷整段
-async function detectOne(detector, ts) {
+// 一格交給一個模型：回傳 { raw, world, ms }；這一格出錯（偶爾）當作沒找到人，不中斷整段。again：叫 AI 重新找人
+async function detectOne(detector, ts, again) {
     const t0 = performance.now();
     try {
-        const r = await detector.detect(video, ts);
+        const r = await detector.detect(video, ts, { again });
         return { raw: r && r.landmarks ? r.landmarks : null, world: r && r.world ? r.world : null, ms: performance.now() - t0 };
     } catch (err) {
         console.warn('這一格偵測出錯（當作沒找到人）：', err);
@@ -207,6 +208,8 @@ async function run() {
         const frames = { A: [], B: [] }, ms = { A: [], B: [] };
         const times = [];
         const started = performance.now();
+        // 骨架亂掉、好不回來時叫 AI 重新找人（js/ai/refind.js，和首頁一樣）
+        const refind = { A: new Refind(), B: new Refind() }, again = { A: false, B: false };
         // 給 AI 的時間：MediaPipe 規定一直往前，而且要比暖機時用的時間（載入時的「現在」）晚，所以從現在開始、照影片裡的間隔往後加
         // （照片量角器 10/22 踩過：從 100 開始，在主畫面跑 AI 時比暖機早，AI 直接出錯）；錄製檔記的是影片裡的時間
         const base = Math.ceil(performance.now()) + 1000;
@@ -215,9 +218,11 @@ async function run() {
             await seek(t);
             const at = Math.round(i * 1000 / rate);
             for (const side of ['A', 'B']) {
-                const r = await detectOne(detectors[side], base + at);
+                const r = await detectOne(detectors[side], base + at, again[side]);
                 // 點先取到錄製檔的小數位數：下載的錄製檔拿去重播，數字和這一頁一樣（js/data/recorder.js）
-                frames[side].push({ t: at, raw: recordedPoints(r.raw), world: r.world });
+                const raw = recordedPoints(r.raw);
+                frames[side].push({ t: at, raw, world: r.world });
+                again[side] = seesOcclusion(keys[side]) && refind[side].take(raw, at, workout);
                 ms[side].push(r.ms);
             }
             times.push(t);

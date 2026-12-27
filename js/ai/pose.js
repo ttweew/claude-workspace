@@ -257,15 +257,20 @@ async function createPoseLandmarker(vision, fileset, delegate, model) {
     return { landmarker: landmarker, lost: () => !!gl && gl.isContextLost() };
 }
 
+// 一張空白的小圖：暖機、重新找人用
+function blankFrame() {
+    const blank = document.createElement('canvas');
+    blank.width = 64;
+    blank.height = 64;
+    blank.getContext('2d').fillRect(0, 0, 64, 64);
+    return blank;
+}
+
 // 暖機：先用一張空白小圖跑一次偵測。第一次偵測特別慢，提早在首頁把這段時間花掉，
 // 按下「開啟鏡頭」後骨架就能馬上出現
 function warmUp(landmarker) {
     try {
-        const blank = document.createElement('canvas');
-        blank.width = 64;
-        blank.height = 64;
-        blank.getContext('2d').fillRect(0, 0, 64, 64);
-        landmarker.detectForVideo(blank, performance.now());
+        landmarker.detectForVideo(blankFrame(), performance.now());
     } catch (err) {
         console.warn('暖機失敗，不影響使用：', err);
     }
@@ -427,7 +432,9 @@ async function loadOnMain({ onProgress, attempt, watch, state, t0, tracker, down
         background: false,
         // 偵測一格：回傳 Promise { landmarks（33 點）, world（3D 座標） }，沒有人時兩者為 null
         // async：偵測出錯時變成 Promise 失敗，交給 main.js 的出錯計數（不會讓偵測迴圈停住）
-        async detect(video, timeMs) {
+        // again（12/27，js/ai/refind.js）：重新找人。先給一張空白的，AI 發現人不見了，這一格就會整個畫面找
+        async detect(video, timeMs, { again = false } = {}) {
+            if (again) pose.landmarker.detectForVideo(blankFrame(), timeMs - 1);
             const r = pose.landmarker.detectForVideo(video, timeMs);
             return { landmarks: r.landmarks[0] || null, world: (r.worldLandmarks && r.worldLandmarks[0]) || null };
         },
@@ -672,7 +679,7 @@ function workerPose(firstWorker, { computeMode, computeDetail, gpu, timings, dow
         model, computeMode, computeDetail: computeDetail + '（背景運算）', gpuName: gpu ? gpu.name : '', timings,
         background: true,
         // 偵測一格：複製一份鏡頭畫面送到背景執行緒；同時只會有一格在處理
-        async detect(video, timeMs) {
+        async detect(video, timeMs, { again = false } = {}) {
             if (pending) throw new Error('上一格還在處理');
             let bitmap;
             try {
@@ -687,7 +694,7 @@ function workerPose(firstWorker, { computeMode, computeDetail, gpu, timings, dow
                 pending = { id, resolve, reject };
                 watchDetect(id, performance.now());
                 try {
-                    worker.postMessage({ type: 'detect', id, bitmap, ts: timeMs }, [bitmap]);
+                    worker.postMessage({ type: 'detect', id, bitmap, ts: timeMs, again }, [bitmap]);
                 } catch (err) {
                     clearTimeout(pending.timer);
                     pending = null;
