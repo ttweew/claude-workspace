@@ -1,0 +1,6 @@
+const { chromium } = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
+const W = process.argv[2], page0 = process.argv[3], out = process.argv[4], w = Number(process.argv[5] || 390), h = Number(process.argv[6] || 844), full = process.argv[7] === 'full';
+const T = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/json', '.svg': 'image/svg+xml' };
+const srv = http.createServer((q, r) => { const f = path.join(W, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); r.end(b); } }); }).listen(0, async () => {
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 }); const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+  await p.goto('http://127.0.0.1:' + srv.address().port + '/' + page0); await p.waitForTimeout(900); await p.screenshot({ path: out, fullPage: full }); console.log(out, errs.slice(0, 3)); await b.close(); srv.close(); });

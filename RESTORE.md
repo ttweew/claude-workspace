@@ -431,3 +431,8 @@ for i in 0 1 2; do certutil -d sql:/root/.pki/nssdb -A -t "C,," -n "proxy$i" -i 
 - 12/27 練習卡教的每一種做法考一次（#225，`docs/drills-check.md`）：`drill_exp/` 放回 `$S/` 底下（只有程式；真人的骨架、畫面不放）。
   - 模擬的人：`run.mjs <專案>` 每一種做法 × 手機四種高度 × 側面／斜／正面，數到幾下、有沒有被冤枉；`auto_all.mjs <專案>` 同樣的動作改成不選動作（AI 全自動）；`resid.mjs <專案>`、`kneel_scan.mjs`、`kneel_plank.mjs`：跪著、小腿翹 4～90°；`desk_sag.mjs`、`desk_pike.mjs`：手撐桌子塌腰、翹屁股；`score_knee.mjs`、`score_plank.mjs`：AI 給幾分。
   - 真人：`errs.mjs <專案> <骨架資料夾> <名字裡有> <A|B>` 印出每一段幾下、塌腰、太高、棒式計到幾秒（JSON），改規則前後各跑一次，用 `cmp.mjs` 比；A 是 MediaPipe、B 是 YOLO（一定要 `pipe.nearByFacing = true`，忘了的話 YOLO 的數字全錯，12/27 就踩過一次）；`hold_any.mjs`：做深蹲、弓箭步的人選了棒式，會不會亂計時。
+- 12/27 疲勞分析（#227，`docs/fatigue.md`）、和別人的做法比（#228，`docs/baseline.md`）、試用問卷（#226）：`fat_exp/`、`base_exp/`、`qr/` 放回 `$S/` 底下（只有程式；真人的骨架、畫面不放）。專案裡已經有 `tools/fatigue.mjs`、`baseline.mjs`、`ablation.mjs`、`totals.mjs`，平常用那些就好。
+  - `fat_exp/dump.mjs <專案> <骨架資料夾> <動作> [A|B]`：每一下的開始、到底、往下多少（找門檻用）；`new.mjs`、`old.mjs`：改規則前後，每一組說不說累；`item.mjs`：單獨看一組。
+  - `base_exp/sweep.mjs`：把別人的門檻用答案調到最好；`calib.mjs`：手機歪幾度、有沒有個人校正；`paths.sh`：五份資料的路徑（`. base_exp/paths.sh` 以後用 `$P`）。
+  - `base_exp/slide.cjs <簡報的 project 資料夾> <輸出> <投影片名稱…>`：把投影片畫成圖，順便看有沒有超出版面。
+  - `qr/survey.cjs`：做問卷頁的 QR code 再讀回來確認；`qr/shot.cjs <專案> <頁面> <輸出.png> <寬> <高> [full]`：網頁截圖。
