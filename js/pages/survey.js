@@ -5,7 +5,7 @@ import { describeDevice } from '../platform/support.js';
 import { loadHistory } from '../analysis/session.js';
 import { shareOrCopy } from '../ui/share.js';
 import { copyText } from '../ui/copy.js';
-import { ASKS, NOTE_MAX, SUS, SUS_ENDS, readSurveys, recentWork, surveyLines, surveySummary, surveyText, unanswered } from '../data/survey.js';
+import { ASKS, HEAD, NOTE_MAX, SUS, SUS_ENDS, readSurveys, recentWork, surveyLines, surveySummary, surveyText, unanswered } from '../data/survey.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'surveyDraft';
@@ -18,7 +18,10 @@ function newCode() {
     const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     return [...crypto.getRandomValues(new Uint8Array(4))].map(v => letters[v % letters.length]).join('');
 }
-const blank = since => ({ code: newCode(), since, asks: {}, sus: Array(SUS.length).fill(null), note: '' });
+// since：這個時間以後做的運動才算他的；sent、sentAt：這一份傳出去的文字、時間（還沒傳是空字串）；last：上一份傳出去的，沒傳成功可以再傳一次
+const blank = (since, last = '') => ({ code: newCode(), since, asks: {}, sus: Array(SUS.length).fill(null), note: '', sent: '', sentAt: 0, last });
+// 下一位：上一位傳出去以後做的才算他的
+const next = v => blank(Number.isFinite(v.sentAt) ? Math.min(v.sentAt, Date.now()) : Date.now(), v.sent);
 
 // 存的答案可能被改過：一項一項比對，看不懂的就當作還沒答
 function load() {
@@ -26,6 +29,10 @@ function load() {
     try {
         const v = JSON.parse(localStorage.getItem(KEY) || 'null');
         if (!v || typeof v !== 'object' || !/^[A-Z0-9]{4}$/.test(v.code)) return fresh;
+        // 傳過的那一份不再放回來（12/27）：手機常常自己把分頁關掉，下一位打開會看到上一位的答案，編號也一樣，傳出去就把上一位的蓋掉了
+        const old = x => (typeof x === 'string' && x.startsWith(HEAD) && x.length < 2000 ? x : '');
+        if (old(v.sent)) return next(v);
+        fresh.last = old(v.last);
         for (const a of ASKS) if (v.asks && a.options.includes(v.asks[a.id])) fresh.asks[a.id] = v.asks[a.id];
         fresh.sus = SUS.map((_, i) => (Array.isArray(v.sus) && Number.isInteger(v.sus[i]) && v.sus[i] >= 1 && v.sus[i] <= 5 ? v.sus[i] : null));
         return { ...fresh, code: v.code, since: Number.isFinite(v.since) ? v.since : fresh.since, note: typeof v.note === 'string' ? v.note.slice(0, NOTE_MAX) : '' };
@@ -81,6 +88,8 @@ function render() {
         [1, 2, 3, 4, 5].map(v => ({ value: v, text: String(v), extra: v === 1 ? SUS_ENDS[0] : v === 5 ? SUS_ENDS[1] : '' })), me.sus[i], v => { me.sus[i] = v; }, true)));
     $('askLast').replaceChildren(...ASKS.slice(2).map(ask));
     $('noteInput').value = me.note;
+    $('nextBtn').hidden = !me.sent;
+    $('lastRow').hidden = !me.last;
     update();
 }
 const did = () => recentWork(loadHistory(), me.since);
@@ -105,13 +114,18 @@ $('form').addEventListener('submit', async e => {
         sets[0].querySelector('input').focus({ preventScroll: true });
         return;
     }
-    const how = await shareOrCopy(text(), $('sendBtn'), status);
-    if (how !== 'cancelled') $('nextBtn').hidden = false;
+    // 先記成傳過了，再打開分享選單：切到 LINE 時手機可能就把這一頁關掉。自己關掉選單的不算
+    const words = text();
+    Object.assign(me, { sent: words, sentAt: Date.now() });
+    save();
+    if (await shareOrCopy(words, $('sendBtn'), status) === 'cancelled') Object.assign(me, { sent: '', sentAt: 0 });
+    save();
+    $('nextBtn').hidden = !me.sent;
 });
+$('againBtn').addEventListener('click', () => shareOrCopy(me.last, $('againBtn'), $('againStatus')));
 // 換下一位：同一支手機給下一個人填；之前做的運動不算他的
 $('nextBtn').addEventListener('click', () => {
-    me = blank(Date.now());
-    $('nextBtn').hidden = true;
+    me = next(me);
     $('sendStatus').textContent = '';
     render();
     $('tryTitle').scrollIntoView({ block: 'start' });

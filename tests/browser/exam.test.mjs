@@ -67,7 +67,7 @@ test('提示有沒有用：不提示的組什麼都看不到、聽不到；有�
     await count(page, 2);
     for (const id of ['hudReps', 'overlay', 'repToast', 'formTip']) assert.equal(await shown(page, id), false, id);
     await finish(page);
-    assert.equal(await text(page, 'testState'), '✓ 已存好：第 1 組（不提示） 10 下（網站算 2 下）');
+    assert.equal(await text(page, 'testState'), '✓ 已存好：第 1 組（不提示） 10 下（網站算 2 下。有做滿 10 下就不用重錄，太淺的本來就不算）');
     assert.match(await text(page, 'testClock'), /^休息 (1:00|0:5\d)$/);
     const quiet = await page.evaluate(() => window.__said.filter(t => / 下|胸口|肚臍|改好了/.test(t)));
     assert.deepEqual(quiet, [], '不提示的組不報數、不糾正：' + JSON.stringify(quiet));
@@ -185,8 +185,9 @@ test('手機怎麼擺：12 顆按鈕排成一張表、念得出是哪一種；�
 });
 
 test('實測報表：「提示有沒有用」「手機怎麼擺」兩張卡片和 node 算的一樣，不混進抓到、誤報、四個指標', async () => {
-    const sets = [['A', true, 5, 1, 1], ['B', false, 4, 4, 4]].flatMap(([s, coach, a, b, c]) => [
-        examSet(s, 'try1', { wrong: a, minute: 1 }), examSet(s, 'try2', { wrong: b, coach, minute: 2 }), examSet(s, 'try3', { wrong: c, minute: 3 })
+    // B 的第 1 組有 2 下太淺，網站沒數到（12/27）：是 8／10，不是 8／8
+    const sets = [['A', true, 5, 1, 1, 0], ['B', false, 4, 4, 4, 2]].flatMap(([s, coach, a, b, c, low]) => [
+        examSet(s, 'try1', { wrong: low ? 0 : a, low, minute: 1 }), examSet(s, 'try2', { wrong: b, coach, minute: 2 }), examSet(s, 'try3', { wrong: c, minute: 3 })
     ]).concat(examSet('A', 'side200', { minute: 4 }), examSet('A', 'side90', { minute: 5 }));
     const rows = markRedos(await Promise.all(sets.map(async s => { const r = await analyzeOne(s.text); return setResult(r.info, r.items, r.kind, r.startedAt, s.name, r.model, r.more); })));
     const { context, page } = await open(browser, FRAMES, { width: 390, height: 844, mobile: true });
@@ -197,7 +198,8 @@ test('實測報表：「提示有沒有用」「手機怎麼擺」兩張卡片�
     assert.equal(await text(page, 'trialVerdict'), verdict.head);
     assert.equal(await text(page, 'trialWhy'), verdict.why);
     assert.deepEqual(await page.$$eval('#trialCharts figcaption', l => l.map(f => f.textContent)), ['第 2 組有提示：1 人', '第 2 組也不提示（對照）：1 人']);
-    assert.deepEqual(await page.$$eval('#trialTable tbody tr', l => l.map(tr => [...tr.children].map(c => c.textContent).join(' '))), ['A 有提示 5／10 9／10 9／10 +40%', 'B 對照 6／10 6／10 6／10 0%']);
+    assert.deepEqual(await page.$$eval('#trialTable tbody tr', l => l.map(tr => [...tr.children].map(c => c.textContent).join(' '))), ['A 有提示 5／10 9／10 9／10 +40%', 'B 對照 8／10 6／10 6／10 −20%']);
+    assert.match(await text(page, 'trialFacts'), /網站沒數到的當作沒做對（蹲得太淺，或沒站直就再蹲）：受測者 B 第 1 組 2 下/);
     assert.equal(await page.$eval('#placeTables .place-line', e => e.textContent), placeLine(placeTables(rows)[0], percentText));
     assert.deepEqual(await page.$$eval('#placeTables tbody tr:first-child td', l => l.map(c => c.firstChild.textContent)), ['0 下', '—', '5 下', '—']);
     assert.deepEqual(await page.$$eval('#reportSummary li', l => l.map(x => x.textContent)), ['「提示有沒有用」：A、B，6 組，結果在下面', '「手機怎麼擺」：A，2 組，結果在下面']);

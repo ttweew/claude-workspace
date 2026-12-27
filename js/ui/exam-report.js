@@ -1,6 +1,6 @@
 // 實測報表的三張卡片（12/24，report.html）：「提示有沒有用」的結論、圖、每個人的表；「手機怎麼擺」和論文並排的表；「做到累」看不看得出來（12/27）
 // 怎麼算在 js/data/trial-report.js、place-report.js、tired-report.js；這裡只管畫面。文字都用 textContent（檔案是外部來的）
-import { trialSummary, trialVerdict, LUNA } from '../data/trial-report.js';
+import { missedText, trialSummary, trialVerdict, LUNA } from '../data/trial-report.js';
 import { placeTables, placeCell, placeLine } from '../data/place-report.js';
 import { tiredSummary, tiredText } from '../data/tired-report.js';
 import { metres, PLACE_CM } from '../data/exams.js';
@@ -101,13 +101,14 @@ export function showTrial(rows) {
     }
     if (control.people.length) facts.push('沒提示的人，第 1 組和第 3 組平均就差 ' + whole(control.again) + '：同一個人做兩次本來就會不一樣，進步要比這個大才算數');
     const scored = groups.filter(g => g.scores[0] !== null && g.scores[2] !== null);
-    if (scored.length) facts.push('AI 評分，第 1 組 → 第 3 組：' + scored.map(g => (g.coach ? '有提示的 ' : '沒提示的 ') + Math.round(g.scores[0]) + ' → ' + Math.round(g.scores[2]) + ' 分').join('、'));
+    if (scored.length) facts.push('AI 評分（只評數到的那幾下），第 1 組 → 第 3 組：' + scored.map(g => (g.coach ? '有提示的 ' : '沒提示的 ') + Math.round(g.scores[0]) + ' → ' + Math.round(g.scores[2]) + ' 分').join('、'));
+    if (missedText(s)) facts.push('網站沒數到的當作沒做對（蹲得太淺，或沒站直就再蹲）：' + missedText(s));
     for (const p of s.left) facts.push('受測者 ' + p.subject + ' 沒有算進來：' + p.why);
     $('trialFacts').replaceChildren(...facts.map(t => html('li', '', t)));
 
     $('trialTable').replaceChildren(scroller('每個人三組做對的比例', table('trial-table', ['受測者', '分組', '第 1 組', '第 2 組', '第 3 組', '多了'], s.people.map(p => {
         const tr = html('tr');
-        const share = x => (x ? (x.share === null ? '看不清楚' : x.right + '／' + x.judged) : '沒錄');
+        const share = x => (x ? (x.share === null ? '看不清楚' : x.right + '／' + x.total) : '沒錄');
         tr.append(cell('th', p.subject, 'row'), cell('td', p.coach === null ? '—' : p.coach ? '有提示' : '對照'), ...p.sets.map(x => cell('td', share(x))), cell('td', p.change === null ? '—' : signed(p.change)));
         return tr;
     }))));

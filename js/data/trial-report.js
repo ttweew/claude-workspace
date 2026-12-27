@@ -2,11 +2,16 @@
 // 看什麼：第 3 組做對的比例比第 1 組多多少（兩組都沒有提示）。有提示的人進步得比沒提示的人多，才是提示有用；
 //   只看有提示的人不夠：多做幾下、熱開了，本來就會變好
 // 做對：到位，而且沒有任何錯誤（成績單圓環的綠色，js/analysis/score-card.js 的 markOf）；面對手機、看不到姿勢的不算
+// 每組都是 10 下，網站沒數到的（蹲得太淺、沒站直就再蹲）當作沒做對（12/27）：以前只除以數到的那幾下，
+//   新手第 1 組 5 下太淺、5 下做對會寫「5／5」，是滿分，第 3 組 10 下都做對也看不出進步
 // 考法照哥倫比亞大學的研究（Luna 等人 2021，docs/final-report.md 的 [15]）；那篇用 3 位專家看影片算對錯，這裡是網站自己算的，
 //   所以要再請專家看影片（專家評分頁）才算數：自己考自己、自己改考卷，只能當第一步
 
+import { SET_CHECK } from '../analysis/set-check.js';
+
 export const TRIAL = {
-    least: 5,      // 一組至少要看清楚幾下才算比例（要做 10 下；只看到兩三下的話，差一下就差三四成）
+    least: 5,      // 一組至少要有幾下才算比例（要做 10 下；只有兩三下的話，差一下就差三四成）
+    seen: 1 - SET_CHECK.part,   // 有沒數到的時候：至少這麼多比例的時間看得到側面的腿，才說得出是蹲太淺，不是沒拍到（和當場叫人重錄同一條線）
     sure: 0.05,    // 靠運氣的機會在 5% 以下，才說提示有用（一般研究的習慣）
     exact: 20      // 人數在這以內就把每一種分法都算一遍；更多的話種類太多，改抽 2 萬種
 };
@@ -16,11 +21,16 @@ export const LUNA = { app: 0.27, therapist: 0.6 };
 const mean = list => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null);
 const count = (marks, letters) => [...marks].filter(m => letters.includes(m)).length;
 
-// 一組：{ judged（看得清楚的下數）, right（做對幾下）, share（0～1，看不清楚的太多時是 null）, score（AI 評分的平均） }
+// 一組：{ right（做對幾下）, total（除以幾下：看得清楚的＋沒數到的）, judged（看得清楚的下數）, missed（沒數到的）, share（0～1，算不出來是 null）,
+//   blind（有沒數到的，又常常看不到腿：整組不算）, seen（幾成的時間看得到側面的腿）, score（AI 評分的平均） }
 export function trialSet(row) {
     const marks = typeof row.marks === 'string' ? row.marks : '';
-    const judged = count(marks, 'gcs'), right = count(marks, 'g');
-    return { judged, right, share: judged >= TRIAL.least ? right / judged : null, score: Number.isFinite(row.score) ? row.score : null, counted: row.counted, errors: row.errorCounts, close: count(marks, 'c'), shallow: count(marks, 's') };
+    const judged = count(marks, 'gcs'), right = count(marks, 'g'), missed = Math.max(0, (row.expected || 0) - row.counted), total = judged + missed;
+    const seen = Number.isFinite(row.seen) ? row.seen : null, blind = missed > 0 && seen !== null && seen < TRIAL.seen;
+    return {
+        judged, right, missed, total, seen, blind, share: total >= TRIAL.least && !blind ? right / total : null,
+        score: Number.isFinite(row.score) ? row.score : null, counted: row.counted, errors: row.errorCounts, close: count(marks, 'c'), shallow: count(marks, 's')
+    };
 }
 
 // 每個人的三組：[{ subject, coach（第 2 組有沒有提示；沒錄第 2 組是 null）, sets: [第 1 組, 第 2 組, 第 3 組]（沒錄是 null）, change（第 3 組比第 1 組多幾成；算不出來是 null） }]
@@ -105,8 +115,16 @@ export function trialSummary(rows) {
 function whyLeft(p) {
     const missing = p.sets.flatMap((s, i) => (s ? [] : ['第 ' + (i + 1) + ' 組']));
     if (missing.length) return '少了' + missing.join('、');
-    const blurred = [0, 2].filter(i => p.sets[i].share === null).map(i => '第 ' + (i + 1) + ' 組');
-    return blurred.join('、') + '看得清楚的不到 ' + TRIAL.least + ' 下';
+    const bad = [0, 2].filter(i => p.sets[i].share === null), name = i => '第 ' + (i + 1) + ' 組';
+    const dark = bad.filter(i => p.sets[i].blind), few = bad.filter(i => !p.sets[i].blind);
+    return [...dark.map(i => name(i) + '有 ' + Math.floor((1 - p.sets[i].seen) * 100) + '% 的時間看不到側面的腿，只數到 ' + p.sets[i].counted + ' 下'),
+        ...(few.length ? [few.map(name).join('、') + '看得清楚的不到 ' + TRIAL.least + ' 下'] : [])].join('；');
+}
+
+// 沒數到、當作沒做對的有哪幾組（算進來的人才寫）：「受測者 A 第 1 組 5 下、第 3 組 1 下」；都數到了是空字串
+export function missedText(s) {
+    return s.used.map(p => [p, p.sets.flatMap((x, i) => (x && x.missed ? ['第 ' + (i + 1) + ' 組 ' + x.missed + ' 下'] : []))]).filter(([, l]) => l.length)
+        .map(([p, l]) => '受測者 ' + p.subject + ' ' + l.join('、')).join('；');
 }
 
 const points = x => (Math.round(Math.abs(x) * 1000) / 10) + ' 個百分點';
@@ -127,10 +145,11 @@ export function trialVerdict(s, percent) {
 
 // 下載用的 CSV：一個人一組一列（Excel 打得開；欄位都是數字和固定的字，代號只有英文數字）
 export function trialCsv(rows) {
-    const head = ['受測者', '第 2 組', '第幾組', '這一組', '數到', '看得清楚', '做對', '做對的比例', 'AI 評分', '再改一點', '太淺', '上身前傾', '腳跟離地'];
+    const head = ['受測者', '第 2 組', '第幾組', '這一組', '數到', '看得清楚', '沒數到', '做對', '做對的比例', 'AI 評分', '再改一點', '太淺', '上身前傾', '腳跟離地', '看得到腿的時間'];
     const lines = trialPeople(rows).flatMap(p => p.sets.flatMap((s, i) => (s ? [[
-        p.subject, p.coach === null ? '沒錄' : p.coach ? '有提示' : '不提示', i + 1, i === 1 && p.coach ? '有提示' : '不提示', s.counted, s.judged, s.right,
-        s.share === null ? '' : Math.round(s.share * 1000) / 1000, s.score ?? '', s.close, s.shallow, s.errors.lean || 0, s.errors.heel || 0
+        p.subject, p.coach === null ? '沒錄' : p.coach ? '有提示' : '不提示', i + 1, i === 1 && p.coach ? '有提示' : '不提示', s.counted, s.judged, s.missed, s.right,
+        s.share === null ? '' : Math.round(s.share * 1000) / 1000, s.score ?? '', s.close, s.shallow, s.errors.lean || 0, s.errors.heel || 0,
+        s.seen === null ? '' : Math.round(s.seen * 1000) / 1000
     ].join(',')] : [])));
     return '\uFEFF' + [head.join(','), ...lines].join('\r\n') + '\r\n';
 }

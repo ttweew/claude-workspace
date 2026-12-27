@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { analyzeOne } from '../js/data/report-core.js';
 import { markRedos, ruleTables, setResult, summarizeReport, FAMILY_NAME } from '../js/data/test-report.js';
-import { trialSummary, trialVerdict } from '../js/data/trial-report.js';
+import { missedText, trialSummary, trialVerdict } from '../js/data/trial-report.js';
 import { expertReport } from '../js/data/expert-report.js';
 import { placeCell, placeLine, placeTables } from '../js/data/place-report.js';
 import { tiredSummary, tiredText } from '../js/data/tired-report.js';
@@ -21,6 +21,7 @@ import { percentText } from '../js/data/metrics.js';
 import { metres } from '../js/data/exams.js';
 import { readZip } from '../js/data/unzip.js';
 import { WORKOUTS } from '../js/analysis/workouts.js';
+import { gapSpan, spanOf, spanText, sum } from './span.mjs';
 
 const wanted = name => /\.(json|txt)$/i.test(name) && !/(^|\/)(\.|__MACOSX)/.test(name);
 
@@ -71,15 +72,29 @@ const span = (list, text) => {
 const row = cells => '| ' + cells.join(' | ') + ' |';
 const table = (head, lines) => [row(head), row(head.map(() => '---')), ...lines.map(row)];
 
+const scoreSpan = people => { const s = spanOf(people.map(p => ({ source: '', person: p.code, ok: p.score, all: 100 }))); return [s.lo, s.hi].map(x => Math.round(x * 100)).join('～'); };
+
 function trialRows(s) {
     return s.groups.map(g => [g.coach ? '第 2 組有提示' : '第 2 組也不提示（對照）', String(g.people.length), percentText(g.shares[0]), percentText(g.shares[2]),
         g.change === null ? '—' : (g.change > 0 ? '+' : '') + percentText(g.change), g.people.length ? g.better + '／' + g.people.length + ' 人' : '—']);
 }
 const TRIAL_HEAD = ['', '人數', '第 1 組', '第 3 組', '多了', '變好的人'];
 function trialLines(s) {
-    const v = trialVerdict(s, percentText);
+    const v = trialVerdict(s, percentText), wide = gapSpan(...s.groups.map(g => g.people.map(p => p.change)));
     return [...table(TRIAL_HEAD, trialRows(s)), '', '- 靠運氣的機會：' + percentText(s.chance) + '（5% 以下才說提示有用）', '- 結論：' + v.head + '。' + v.why,
+        ...(wide ? ['- 有提示的人多進步幾個百分點，95% 範圍：' + wide.map(x => Math.round(x * 100)).join('～') + '（照人重抽；人少，只是大概）'] : []), ...(missedText(s) ? ['- 網站沒數到、當作沒做對的：' + missedText(s)] : []),
         ...s.left.map(p => '- 沒有算進來：受測者 ' + p.subject + '，' + p.why)];
+}
+
+// 做錯的抓到、做對的沒被說錯，合計和 95% 範圍（一個人一份，照人重抽；棒式的單位是一組，不加進來）
+function basicSpans(rows, people) {
+    const each = people.map(person => ({ person, s: summarizeReport(rows.filter(r => r.subject === person)) }));
+    const caught = each.map(({ person, s }) => s.errors.filter(e => e.kind === 'reps').reduce((a, e) => ({ ...a, ok: a.ok + e.caught, all: a.all + e.total }), { source: '', person, ok: 0, all: 0 }));
+    const right = each.map(({ person, s }) => ({ source: '', person, ok: s.falseAlarms.of - s.falseAlarms.reps, all: s.falseAlarms.of }));
+    return [['做錯的，有抓到', caught], ['做對的，沒被說錯', right]].flatMap(([name, list]) => {
+        const t = sum(list);
+        return t.all ? ['- 合計' + name + '：' + t.ok + '／' + t.all + ' 下（' + percentText(t.ok / t.all) + '，95% 範圍 ' + spanText(spanOf(list)) + '）'] : [];
+    });
 }
 
 // 全部的結果 → Markdown（一行一行）
@@ -89,7 +104,7 @@ export function reportText({ rows, ratings, bad, surveys = [] }) {
 
     out.push('## 提示有沒有用（報告表 5-5、素材表 5）', '');
     if (trial.people.length) out.push(...trialLines(trial)); else out.push('沒有「提示有沒有用」的錄製檔。');
-    if (experts && experts.trial.used.length) out.push('', '照專家看的（同一張表，對錯換成專家過半數）：', '', ...trialLines(experts.trial));
+    if (experts && experts.trial.used.length) out.push('', '照專家看的（同一張表，幾下、對還是錯都照專家的，對錯看過半數）：', '', ...trialLines(experts.trial));
 
     out.push('', '## 網站和專家看法一不一樣（報告表 5-6、素材表 7）', '');
     if (experts && experts.site.n) {
@@ -97,8 +112,11 @@ export function reportText({ rows, ratings, bad, surveys = [] }) {
         out.push(...table(['誰和誰', '比了幾下', '看法一樣', '一致程度（kappa）'], [
             ['網站和專家' + (experts.raters.length > 1 ? '（過半數）' : ''), String(experts.site.n), percentText(experts.site.same), kappaText(experts.site.kappa)],
             ['專家彼此' + (pairs.length > 1 ? '（兩兩比）' : ''), span(pairs.map(b => b.n), String), span(pairs.map(b => b.same), percentText), span(pairs.map(b => b.kappa).filter(Number.isFinite), kappaText)]
-        ]), '', '- 專家 ' + experts.raters.length + ' 位：' + experts.raters.join('、'), ...experts.missing.map(m => '- 沒有算進來：' + m));
+        ]), '', '- 專家 ' + experts.raters.length + ' 位：' + experts.raters.join('、'),
+            ...(experts.missed || experts.extra ? ['- 不在上面的比例裡：專家看到、網站沒數到的 ' + experts.missed + ' 下；網站數到、專家沒按的 ' + experts.extra + ' 下'] : ['- 專家看到的每一下，網站都數到了']), ...experts.missing.map(m => '- 沒有算進來：' + m));
     } else out.push(ratings.length ? '評分檔和錄製檔對不起來。' : '沒有專家的評分檔。');
+
+    if (experts && experts.site.n) out.push('- 換一批人，網站和專家看法一樣的 95% 範圍：' + spanText(spanOf(experts.reps.filter(x => x.panel !== null && x.clear).map(x => ({ source: '', person: x.subject, ok: x.site === x.panel ? 1 : 0, all: 1 })))) + '（照人重抽；人少，只是大概）');
 
     out.push('', '## 手機怎麼擺（報告 5.8 節、素材表 6）', '');
     if (!places.length) out.push('沒有「手機怎麼擺」的錄製檔。');
@@ -112,7 +130,7 @@ export function reportText({ rows, ratings, bad, surveys = [] }) {
         const f = basic.falseAlarms;
         out.push('- ' + basic.people.length + ' 位、' + basic.sets + ' 組；次數剛好的 ' + basic.count.ok + '／' + basic.count.total + ' 組',
             ...basic.errors.map(e => '- ' + WORKOUTS[e.workout].name + '「' + e.name + '」：抓到 ' + e.caught + '／' + e.total + (e.kind === 'hold' ? ' 組' : ' 下') + '（' + percentText(e.caught / e.total) + '）'),
-            '- 做對的被說錯：' + f.reps + '／' + f.of + ' 下' + (f.holdSets ? '，棒式 ' + f.holds + '／' + f.holdSets + ' 組' : ''), '');
+            '- 做對的被說錯：' + f.reps + '／' + f.of + ' 下' + (f.holdSets ? '，棒式 ' + f.holds + '／' + f.holdSets + ' 組' : ''), ...basicSpans(rows, basic.people), '');
         for (const t of ruleTables(rows)) {
             out.push('老師的四個指標（' + FAMILY_NAME[t.family] + ' 錄的）：', '', ...table(['動作', '精確率', '召回率', '準確率', 'F1', '抓到', '漏掉', '誤報', '沒事'], t.lines.map(l => [l.label,
                 percentText(l.precision), percentText(l.recall), percentText(l.accuracy), percentText(l.f1), ...['tp', 'fn', 'fp', 'tn'].map(k => String(l.counts[k]))])), '');
@@ -128,6 +146,7 @@ export function reportText({ rows, ratings, bad, surveys = [] }) {
         const one = v => (v === null ? '—' : String(Math.round(v * 10) / 10));
         out.push(...table(['填問卷的人', 'SUS 平均', '標準差', '最低～最高', '不用人幫忙就做完', '知道先改哪裡', '做 ' + TRY_REPS + ' 下剛好數到 ' + TRY_REPS], [[poll.n + ' 人', one(poll.mean) + ' 分', one(poll.sd),
             one(poll.low) + '～' + one(poll.high), poll.self + '／' + poll.n, poll.knows + '／' + poll.n, poll.squats ? poll.exact + '／' + poll.squats + ' 支手機' : '—']]), '', ...surveyLines(poll).map(l => '- ' + l),
+            ...(poll.n > 1 ? ['- 換一批人，SUS 平均的 95% 範圍：' + scoreSpan(surveys) + ' 分（照人重抽；人少，只是大概）'] : []),
             ...(poll.notes.length ? ['', '大家寫的意見（挑幾個寫進報告，不要寫名字）：', '', ...poll.notes.map(n => '- ' + n)] : []));
     } else out.push('沒有問卷。把 LINE 收到的結果貼成一個 .txt 檔放進同一個資料夾。');
 

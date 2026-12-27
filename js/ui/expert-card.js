@@ -53,6 +53,9 @@ export function showExperts(ratings, rows) {
         const v = trialVerdict(r.trial, percentText);
         facts.push('照專家看的，「提示有沒有用」：' + v.head + '。' + v.why);
     }
+    // 對不起來的不在上面的比例裡，要寫出來（12/27）：以前直接不見，看起來比較準
+    if (r.missed) facts.push('專家看到、網站沒數到的有 ' + r.missed + ' 下（多半是蹲得太淺），不在上面的比例裡');
+    if (r.extra) facts.push('網站數到、專家沒按的有 ' + r.extra + ' 下，也不在上面的比例裡');
     if (r.raters.length < 2) facts.push('只有一位專家：最好請兩位以上，才知道專家彼此看法一不一樣（那篇研究的三位專家，一致程度只有 ' + LUNA_KAPPA + '）');
     facts.push(...r.missing.map(m => m + '，沒有算進來'));
     $('expertFacts').replaceChildren(...facts.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));

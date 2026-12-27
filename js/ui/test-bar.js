@@ -173,7 +173,9 @@ export class TestBar {
         this.action.classList.remove('stop');
         this.file.textContent = fileName;
         this.file.hidden = false;
-        this.idle('✓ ' + how + '：' + label(c) + (count === null ? '' : '（網站算 ' + count + ' 下）'));
+        // 「提示有沒有用」數到的比較少：多半是蹲得太淺，報表會當作沒做對。重錄的話，第 1 組就不是他平常的樣子了（12/27）
+        const few = c.exam === 'trial' && count < c.amount && !note ? '。有做滿 ' + c.amount + ' 下就不用重錄，太淺的本來就不算' : '';
+        this.idle('✓ ' + how + '：' + label(c) + (count === null ? '' : '（網站算 ' + count + ' 下' + few + '）'));
         this.warn.textContent = note;
         if (c.exam === 'trial' && c.trial < 3) this.rest(c.trial + 1);
     }

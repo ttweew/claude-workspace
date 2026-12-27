@@ -5,7 +5,7 @@ import { examSet } from './exam-sets.mjs';
 import { syntheticSet } from './synthetic-sets.mjs';
 import { analyzeOne } from '../js/data/report-core.js';
 import { setResult, markRedos, sortReport, summarizeReport, ruleTables, reportCsv, verdictText } from '../js/data/test-report.js';
-import { leastChance, luckChance, trialCsv, trialPeople, trialSummary, trialVerdict } from '../js/data/trial-report.js';
+import { leastChance, luckChance, missedText, trialCsv, trialPeople, trialSummary, trialVerdict } from '../js/data/trial-report.js';
 import { PAPER, placeCell, placeLine, placeTables } from '../js/data/place-report.js';
 import { tiredOf, tiredSummary, tiredText } from '../js/data/tired-report.js';
 import { percentText } from '../js/data/metrics.js';
@@ -58,7 +58,7 @@ test('結論用白話說：先說看不看得出有用，再說是不是運氣�
 });
 
 test('一個人的三組：看得清楚的不到 5 下、少錄一組的不算進來，說得出原因；變好的人數、前後差多少', () => {
-    const rows = [...person('A', true, 4, 8, 8), ...person('B', false, 5, 5, 4), fake('C', 1, 5), fake('C', 3, 6), fake('D', 1, 2, { of: 3 }), fake('D', 2, 8, { coach: true }), fake('D', 3, 8)];
+    const rows = [...person('A', true, 4, 8, 8), ...person('B', false, 5, 5, 4), fake('C', 1, 5), fake('C', 3, 6), { ...fake('D', 1, 2), marks: 'ggcfffffff' }, fake('D', 2, 8, { coach: true }), fake('D', 3, 8)];
     const s = trialSummary(rows);
     assert.deepEqual(s.left, [{ subject: 'C', why: '少了第 2 組' }, { subject: 'D', why: '第 1 組看得清楚的不到 5 下' }]);
     const [yes, no] = s.groups;
@@ -84,7 +84,7 @@ test('從錄製檔算到結論：做錯的那幾下抓得到、太淺的不算�
     assert.ok(s.groups[0].scores[2] > s.groups[0].scores[0]);
     const csv = trialCsv(rows).split('\r\n');
     assert.equal(csv.length, 8);
-    assert.match(csv[1], /^A,有提示,1,不提示,10,10,4,0\.4,\d+,6,0,6,0$/);
+    assert.match(csv[1], /^A,有提示,1,不提示,10,10,0,4,0\.4,\d+,6,0,6,0,(1|0\.9\d*)$/);
     assert.match(csv[2], /^A,有提示,2,有提示,10,/);
     // 不混進本來的報表：抓到、誤報、四個指標都沒有這些組
     const basic = await read([syntheticSet('Z', 'squat', 'good')]);
@@ -92,6 +92,34 @@ test('從錄製檔算到結論：做錯的那幾下抓得到、太淺的不算�
     assert.deepEqual(summarizeReport(all), summarizeReport(basic));
     assert.deepEqual(ruleTables(all), ruleTables(basic));
     assert.ok(reportCsv(all).includes('第 2 組（有提示）'));
+});
+
+test('沒數到的也算（12/27）：新手第 1 組 5 下太淺，網站沒數到，是 5／10，不是 5／5；常常看不到腿的那一組不算', async () => {
+    const rows = await read([examSet('A', 'try1', { low: 5, minute: 1 }), examSet('A', 'try2', { coach: true, minute: 2 }), examSet('A', 'try3', { minute: 3 })]);
+    assert.deepEqual(rows.map(r => [r.counted, r.marks]), [[5, 'ggggg'], [10, 'gggggggggg'], [10, 'gggggggggg']]);
+    assert.ok(rows[0].seen > 0.95, '從頭到尾都看得到腿：' + rows[0].seen);
+    // 沒算的那 5 下知道在第幾秒（js/data/shy-reps.js）：每 2.7 秒一下，專家按的才對得起來
+    const at = rows[0].reps.map(x => x.end), gaps = at.slice(1).map((t, i) => t - at[i]);
+    assert.deepEqual(rows[0].reps.map(x => x.mark), [null, null, null, null, null, 'g', 'g', 'g', 'g', 'g']);
+    assert.ok(gaps.every(g => Math.abs(g - 2.7) < 0.5), gaps.map(g => g.toFixed(1)).join(' '));
+    assert.ok(rows.slice(1).every(r => r.reps.length === 10), '都數到的組沒有多出來的');
+    const [p] = trialPeople(rows);
+    assert.deepEqual(p.sets.map(s => [s.right, s.total, s.share]), [[5, 10, 0.5], [10, 10, 1], [10, 10, 1]]);
+    assert.equal(p.change, 0.5, '以前是 0：第 1 組就滿分，看不出進步');
+    assert.equal(verdictText(rows[0]), '做對 5、沒數到 5');
+    assert.match(trialCsv(rows).split('\r\n')[1], /^A,有提示,1,不提示,5,5,5,5,0\.5,/);
+    assert.equal(missedText(trialSummary(rows)), '受測者 A 第 1 組 5 下');
+    assert.equal(missedText(trialSummary(person('B', false, 5, 5, 6))), '');
+    // 一下都沒數到、可是腿一直看得到：每一下都太淺，是 0／10
+    const none = { ...fake('C', 1, 0, { of: 0 }), seen: 0.97 }, one = row => trialPeople([row])[0].sets[0];
+    assert.deepEqual([one(none).share, one(none).total], [0, 10]);
+    // 沒數到、腿也常常看不到：分不出是太淺還是沒拍到，整組不算，說得出原因。都數到了就不管
+    const dark = { ...fake('C', 1, 4, { of: 6 }), seen: 0.6 };
+    assert.equal(one(dark).share, null);
+    assert.equal(one({ ...fake('C', 1, 4), seen: 0.6 }).share, 0.4);
+    assert.deepEqual(trialSummary([dark, fake('C', 2, 5), fake('C', 3, 6)]).left, [{ subject: 'C', why: '第 1 組有 40% 的時間看不到側面的腿，只數到 6 下' }]);
+    // 多數到一下（站起來走開）：照數到的算
+    assert.equal(one(fake('C', 1, 8, { of: 11 })).total, 11);
 });
 
 test('論文的表照抄對了：12 格的平均和論文寫的平均對得起來', () => {

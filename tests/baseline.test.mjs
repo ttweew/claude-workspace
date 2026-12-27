@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { angleSeries, best, countBy, gap, PAPER, reportText as baselineText, scored } from '../tools/baseline.mjs';
 import { STEPS, applyEdit, reportText as ablationText } from '../tools/ablation.mjs';
 import { parsePaths, reportText as totalsText, summary } from '../tools/totals.mjs';
-import { spanOf, spanText, sum } from '../tools/span.mjs';
+import { gapSpan, spanOf, spanText, sum } from '../tools/span.mjs';
 import { realLines } from '../tools/train.mjs';
 
 const series = (values, step = 0.1) => values.map((v, i) => ({ t: Math.round(i * step * 10) / 10, left: v, right: v, mean: v, sure: v !== 99 }));
@@ -117,4 +117,15 @@ test('AI 只看真人的成績：火柴人（A～H）不算', () => {
     const lines = realLines([fold('A', 10), fold('s001', 8), fold('s002', 6)]);
     assert.equal(lines.length, 2);
     assert.match(lines[1], /深蹲（2 段）：AI 14／20.*60%～80%.*規則 10／20/);
+});
+
+test('兩邊的人差多少的 95% 範圍：各自重抽，每次都一樣；有一邊不到兩個人就說不出來', () => {
+    const a = [0.3, 0.4, 0.5, 0.4], b = [0, 0.1, 0, 0.1], [lo, hi] = gapSpan(a, b);
+    assert.deepEqual(gapSpan(a, b), [lo, hi]);
+    assert.ok(lo > 0.2 && lo < 0.35 && hi > 0.35 && hi < 0.5, lo + '～' + hi);
+    // 每個人都一樣：沒有誤差；反過來比就是負的
+    assert.deepEqual(gapSpan([0.2, 0.2], [0.1, 0.1]).map(x => Math.round(x * 100)), [10, 10]);
+    assert.deepEqual(gapSpan([0.1, 0.1], [0.2, 0.2]).map(x => Math.round(x * 100)), [-10, -10]);
+    assert.equal(gapSpan([1], [0, 0]), null);
+    assert.equal(gapSpan([1, 1], []), null);
 });

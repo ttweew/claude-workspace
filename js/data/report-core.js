@@ -2,16 +2,26 @@
 // 不是實測模式錄的、實測資訊被改壞的檔案：丟出錯誤，報表列成「不是實測檔」
 // 每一下除了錯誤，也帶 AI 模型的資料要用的數字（js/data/dataset.js：最低角度、秒數、相似度、晃動、卡住、每條規則量到的數字）
 
-import { parseRecording, needsFrameSize, analyzeRecording } from './replay-core.js';
+import { ANGLE_KEYS, VIEW_CODES, parseRecording, needsFrameSize, analyzeRecording } from './replay-core.js';
 import { testInfo } from './test-mode.js';
 import { WORKOUTS } from '../analysis/workouts.js';
 import { marksOf } from '../analysis/score-card.js';
 import { judgeReps, scoreAverage } from '../analysis/ai-judge.js';
+import { shyReps } from './shy-reps.js';
 import { keyOfFile } from '../ai/models.js';
 import { tiredOf } from './tired-report.js';
 
 export async function analyzeOne(text) {
     return analyzeParsed(parseRecording(text));
+}
+
+// 幾成的時間看得到側面的腿（0～1）：側面或斜側面，而且至少一邊的膝蓋算得出角度
+//   「提示有沒有用」用（12/27）：沒數到的是蹲太淺，還是根本沒拍到，要分得出來
+const KNEES = ['LEFT_KNEE', 'RIGHT_KNEE'].map(k => ANGLE_KEYS.indexOf(k));
+function legsSeen(r) {
+    let ok = 0;
+    for (let i = 0; i < r.n; i++) if (['side', 'oblique'].includes(VIEW_CODES[r.view[i]]) && KNEES.some(k => Number.isFinite(r.angles[i * ANGLE_KEYS.length + k]))) ok++;
+    return r.n ? ok / r.n : 0;
 }
 
 // 已經讀好的錄製檔（parseRecording 的結果）：tools/dataset.mjs 先讀一次看是不是標好答案的檔案（12/5），不用再讀第二次
@@ -29,8 +39,8 @@ export async function analyzeParsed(parsed) {
         synthetic: parsed.meta.synthetic === true,
         // 錄的時候用哪個 AI 模型（meta.model 是模型的檔名，先比對清單；不認得的是空字串，報表當作 MediaPipe）：四個指標分開算
         model: keyOfFile(parsed.meta.model),
-        // 「提示有沒有用」（12/24）：每一下做對沒有、AI 評分的平均（和成績單、重播分析同一套算法）
-        ...(info.exam === 'trial' ? { more: { marks: marksOf(info.workout, r.reps), score: scoreAverage(info.workout, r.reps, judgeReps(info.workout, r.reps)) } } : {}),
+        // 「提示有沒有用」（12/24）：每一下做對沒有、AI 評分的平均（和成績單、重播分析同一套算法）、幾成的時間看得到腿、有蹲下去但是沒算的在第幾秒
+        ...(info.exam === 'trial' ? { more: { marks: marksOf(info.workout, r.reps), score: scoreAverage(info.workout, r.reps, judgeReps(info.workout, r.reps)), seen: legsSeen(r), shy: shyReps(r).map(x => x.end) } } : {}),
         // 「做到累」（12/27）和還不累的「做對」那幾組：疲勞分析說不說累
         ...(info.exam === 'tired' || info.condition === 'good' ? { more: { fatigue: tiredOf(info.workout, r.reps) } } : {}),
         // 只留比對、AI 模型的資料要用的（每一下的錯誤、棒式的秒數、上面那些數字）：角度曲線那些大陣列不傳回主畫面
