@@ -1,0 +1,14 @@
+// EC3D 棒式：膝蓋在 120～155° 的格子，腳踝在「膝蓋到手（手肘）」線的上面還是下面；和模擬的跪姿比
+import { readFile } from 'node:fs/promises'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
+import { film, PHONES, FRAME, kneelPlank } from './person_x.mjs'; import { kneePushup } from './moves.mjs';
+const [N, FILE] = process.argv.slice(2), imp = p => import(pathToFileURL(join(N, p)).href), C = await imp('tools/ec3d-convert.mjs'), { PosePipeline } = await imp('js/skeleton/pipeline.js'), F = await imp('js/analysis/form.js'), { P } = await imp('js/skeleton/landmarks.js'), { parseRecording } = await imp('js/data/replay-core.js');
+export function footSide(pose, k) {
+    const at = part => { const q = pose.landmarks[P[k + '_' + part]]; return q && q.visibility >= 0.5 ? { x: q.x * pose.width, y: q.y * pose.height } : null; }, h = at('HIP'), n = at('KNEE'), a = at('ANKLE'), w = at('WRIST') || at('ELBOW'); if (!h || !n || !a || !w) return null;
+    const dx = w.x - n.x, dy = w.y - n.y, L = Math.hypot(dx, dy), cross = q => (dx * (q.y - n.y) - dy * (q.x - n.x)) / L; return Math.sign(cross(h)) * cross(a) / Math.hypot(a.x - n.x, a.y - n.y);
+}
+const q = (a, p) => (a.length ? [...a].sort((x, y) => x - y)[Math.round((a.length - 1) * p)].toFixed(2) : '-');
+const seqs = JSON.parse(await readFile(FILE, 'utf8')), list = (Array.isArray(seqs) ? seqs : seqs.sequences).filter(s => s.exercise === 'Plank'), by = {};
+for (const s of list) { const rec = C.toRecording(s), pipe = new PosePipeline(); for (const f of rec.frames) { const p = pipe.process(f.raw, f.t, rec.meta.videoWidth, rec.meta.videoHeight); if (!p) continue; const m = F.measure(p); if (!m.lying || m.sag === null || !m.kneelLow || m.kneelNow) continue; if (F.bendDegrees(m.sag) < 16) continue; (by[s.subject + ' ' + s.label] ||= []).push(footSide(p, m.side)); } }
+for (const [k, v] of Object.entries(by)) console.log('EC3D', k, v.length, '格（膝 120～155°、肩腳踝線塌 16° 以上）：腳踝', [0, .1, .5, .9, 1].map(p => q(v.filter(Number.isFinite), p)).join(' / '));
+const rad = d => d * Math.PI / 180;
+for (const [name, make, back] of [['棒式', shin => kneelPlank({ shin }), 0.65], ['伏地挺身撐直', shin => kneePushup({ shin }), 0.35], ['伏地挺身最低', shin => kneePushup({ shin, bend: 1 }), 0.35]]) for (const shin of [4, 8, 12, 20, 30, 40]) { const v = []; for (const yaw of [0, 30, 45, 135, 180]) for (const ph of Object.values(PHONES)) { const pose = make(shin), pipe = new PosePipeline(); for (const f of parseRecording(JSON.stringify(film([[2, () => ({ pose, x: -Math.cos(rad(yaw)) * back, z: 2.6 + Math.sin(rad(yaw)) * back, yaw })]], ph, { seed: 4, workout: 'plank', fps: 15 }))).frames) { const p = pipe.process(f.raw, f.t, FRAME.w, FRAME.h); if (p) { const m = F.measure(p); v.push(footSide(p, m.side)); } } } const ok = v.filter(Number.isFinite); console.log(`跪姿${name} 小腿 ${shin}°：腳踝`, [0, .05, .5, 1].map(p => q(ok, p)).join(' / ')); }

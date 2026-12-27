@@ -1,0 +1,5 @@
+import { readFileSync } from 'node:fs';
+const [a, b, name = ''] = process.argv.slice(2), A = JSON.parse(readFileSync(a)), B = JSON.parse(readFileSync(b)), sum = (o, f, k = () => true) => Object.entries(o).filter(([n]) => k(n)).reduce((s, [, v]) => s + f(v), 0);
+const groups = { 全部: () => true, ...(Object.keys(A).some(n => /_bad_/.test(n)) ? { 做對: n => /_good_/.test(n), 做錯: n => /_bad_/.test(n) } : { 跪姿: n => /^w19/.test(n), 標準: n => !/^w19/.test(n) }) };
+for (const [g, k] of Object.entries(groups)) console.log(`${name} ${g}：下數 ${sum(A, v => v.reps, k)}→${sum(B, v => v.reps, k)}　塌腰 ${sum(A, v => v.sag.length, k)}→${sum(B, v => v.sag.length, k)}　太高 ${sum(A, v => v.pike.length, k)}→${sum(B, v => v.pike.length, k)}　選棒式計到 ${sum(A, v => v.hold, k).toFixed(0)}→${sum(B, v => v.hold, k).toFixed(0)} 秒`);
+for (const n of Object.keys(A)) if (JSON.stringify([A[n].sag, A[n].pike, A[n].reps]) !== JSON.stringify([B[n].sag, B[n].pike, B[n].reps])) console.log(`   ${n} ${A[n].reps} 下：塌 ${A[n].sag.join(',') || '-'} → ${B[n].sag.join(',') || '-'}｜高 ${A[n].pike.join(',') || '-'} → ${B[n].pike.join(',') || '-'}`);
