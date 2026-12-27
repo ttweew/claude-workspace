@@ -65,11 +65,11 @@ export function whyEmpty(watch, workoutId, config = {}, hintText = t => t, auto 
     // 全身都看得到、只是太小（12/27）：以前也寫「沒有拍到全身，往後退」，方向剛好相反
     if (body < seen * LITTLE && watch.topHint === TOO_FAR.text) return {
         id: 'far', title: '站得太遠了', text: '人在畫面裡太小，AI 看不清楚。',
-        steps: ['往前走，站在手機前面 2～3 公尺', '手機立直，放在腰的高度']
+        steps: ['往前走，站在手機前面 2～3 公尺', '手機立直，放在椅子上（膝蓋的高度）']
     };
     if (body < seen * LITTLE) return {
         id: 'cut', title: '沒有拍到全身', text: watch.topHint ? '最常出現的提示是「' + hintText(watch.topHint) + '」。' : '頭到腳都要在畫面裡才數得到。',
-        steps: ['往後退，到頭和腳都在畫面裡', '手機立直，放在腰的高度']
+        steps: ['往後退，到頭和腳都在畫面裡', '手機立直，放在椅子上（膝蓋的高度）']
     };
     if (!w.kind) return {
         id: 'unknown', title: '沒有認出你在做什麼', text: 'AI 全自動認得深蹲、伏地挺身、棒式、弓箭步，這次看不出是哪一個。',
