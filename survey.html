@@ -29,6 +29,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <title>試用問卷 · AI 智慧運動分析系統</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23131416'/%3E%3Cg stroke='%23EDEBE6' stroke-width='2.6' stroke-linecap='round' fill='none'%3E%3Ccircle cx='16' cy='7.5' r='2.6'/%3E%3Cpath d='M16 11v8M9 14l7-2 7 2M16 19l-5 7M16 19l5 7'/%3E%3C/g%3E%3C/svg%3E">
+    <!-- 有一個檔案沒下載到時：自己重新整理一次，還是不行就說出來（12/27）。要放在樣式和其他程式之前 -->
+    <script src="js/ui/load-guard.js"></script>
     <!-- 換頁時新的一頁淡入（12/22）：這一行要直接寫在每一頁裡。放在 css/style.css 時瀏覽器太早判斷「這一頁沒有開」，一次都不會淡入（量過） -->
     <style>@view-transition { navigation: auto; }</style>
     <link rel="stylesheet" href="css/style.css">
