@@ -17,6 +17,7 @@
 - 進度地圖（每天的工作表）：https://claude.ai/artifact/2QcNyXe2VCMAvk1GhrcPrd 。簡報：https://claude.ai/artifact/DLE3Mgj4qAsx34vkhtTfN1 （82 頁的完整版備份：https://claude.ai/artifact/ALKASDfHHtmo5d3w8HK7cN ）。
   - 書面報告初稿（Claude 文件，12/25 起）：https://claude.ai/artifact/C6cHMEZMQzrF2RQmErSVii 。數字和 [docs/final-report.md](docs/final-report.md) 同一份：改了一邊，另一邊也要改。參考文獻的編號照正文出現的順序，中間插一篇，後面的都要順延。
     - 同一份文件的第二個分頁是「老師可能會問的問題」（12/26 起）：https://claude.ai/artifact/C6cHMEZMQzrF2RQmErSVii#ed0eed46-38e3 。裡面有報告的數字、章節和表的編號，報告改了，這裡也要改。
+    - 「英文摘要」分頁的數字和中文摘要是同一批，中文改了英文也要改（12/28 漏改過一次）。
   - 期末報告簡報（12/26 起，35 頁，講約 15 分鐘）：https://claude.ai/artifact/V2qxSWMxWZWpngNBJbZ8Nc 。數字和報告初稿一樣，報告改了也要改；示範影片在裡面。
   - 這四個頁面只有使用者看得到，分享由使用者處理。
   - 更新前先讀線上版本再改。
@@ -63,11 +64,11 @@
   - 其他電腦的準備步驟見 docs/architecture.md「怎麼測試」。
   - Safari 的核心（12/26 起）：`BROWSER=webkit`，GitHub 上的 `browser` 也包括它。改到存檔（IndexedDB）、影片、版面時最容易只在 Safari 壞。這個環境裝不了 WebKit（要 Ubuntu 的系統套件）：第一個對話的暫存區有微軟官方映像檔解開的 `webkit/`，`webkit/run.sh webkit <工作資料夾> --test tests/browser/<哪一個>`；不見了就用 `test-tools` 分支的 `webkit/setup.sh` 重建，約 2 分鐘。
 - 其他的（更多情境、完整回歸測試）放在第一個對話的暫存區：`/tmp/claude-0/-home-user-claude-workspace/06177a5d-45ba-5b18-b395-0fd8d80e2079/scratchpad`。
-  - 內容：`reg2.sh`、`*check/`、`audit2/`、`fbcheck/`、`mp/`（MediaPipe）、`fb/`（Firebase）。
+  - 內容：`reg3.sh`、`reg_cmp.py`、`*check/`、`audit2/`、`fbcheck/`、`mp/`（MediaPipe）、`fb/`（Firebase）。
   - 容器被回收時會不見：照 GitHub 上 `test-tools` 分支的 `RESTORE.md` 還原。
-- 完整回歸測試：`bash reg2.sh`，約 50 分鐘，結果和 `reg_r22.txt` 比對。三項都要符合：
-  - 摘要行相同
-  - 39 個 PASS
+- 完整回歸測試：`bash reg3.sh > reg_<名字>.txt`，約 30 分鐘，再跑 `python3 -I reg_cmp.py reg_r22.txt reg_<名字>.txt`，印「和基準一樣」才算過。它看：
+  - 摘要行、段落相同，39 個 PASS、沒有 FAIL
+  - 每一段的行數一樣、沒有錯誤訊息。12/28 加的：以前只比另外兩項，有一段（`labels_test`）從 12/22 起每次都逾時，跑到第 48 次才看到。**結果不能只看「有沒有寫過」，要看「該有的有沒有少」**
   - 擋鬼點評估那一段的 md5 是 `8344fe5fe40668c8ea81b9739ac47348`（12/24 #202 起；#188～#201 是 `9ea6b302ce712e91d21a1ae4f024a6a4`，`reg_r22.txt` 裡還是最早的 `f2f5250e138b2bf6ea05b7e5d62db9da`）
     - #202 差一行，在 `<` 那一邊（拿來對照的舊演算法）：同一個情況 19% → 20%。示範的深蹲蹲得比較深，考題變了；網站自己的（`>` 那一邊）沒變
     - #188 差一行：「鬼骨架越縮越小，3 秒縮到 4 成後停住」從 19% 變成 100% 照畫。那是一整個人都看得到、慢慢變小再站著不動，和真人走到 4 公尺外一模一樣，本來就該畫；真人影片走出畫面時的鬼骨架還是 2%（docs/phone-placement.md）
