@@ -146,9 +146,7 @@ async function init(m) {
     // 暖機：第一次偵測特別慢，先用一張空白小圖跑一次
     const t0 = performance.now();
     try {
-        const blank = new OffscreenCanvas(64, 64);
-        blank.getContext('2d').fillRect(0, 0, 64, 64);
-        landmarker.detectForVideo(blank.transferToImageBitmap(), nextTs(performance.now()));
+        landmarker.detectForVideo(blankFrame(), nextTs(performance.now()));
     } catch (err) {
         // 暖機失敗不影響使用
     }
@@ -171,6 +169,13 @@ function modelDone() {
     });
 }
 
+// 一張空白的小圖：暖機、重新找人用
+function blankFrame() {
+    const blank = new OffscreenCanvas(64, 64);
+    blank.getContext('2d').fillRect(0, 0, 64, 64);
+    return blank.transferToImageBitmap();
+}
+
 function nextTs(ts) {
     lastTs = ts > lastTs ? ts : lastTs + 1;
     return lastTs;
@@ -180,6 +185,8 @@ function nextTs(ts) {
 function detect(m) {
     try {
         if (!landmarker) throw new Error('偵測器還沒準備好');
+        // 重新找人（js/ai/refind.js）：先給一張空白的，AI 發現人不見了，這一格就會整個畫面找
+        if (m.again) landmarker.detectForVideo(blankFrame(), nextTs(m.ts - 1));
         const r = landmarker.detectForVideo(m.bitmap, nextTs(m.ts));
         self.postMessage({
             type: 'result', id: m.id,

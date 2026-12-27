@@ -252,6 +252,38 @@ test('正面也數：蹲到底停一下，軀幹、肩膀和腿一起變短，�
     }
 });
 
+// 12/27（js/ai/refind.js）：Mendeley 有一段，AI 的骨架上下顛倒 2 秒，屁股跑到頭上。以前那裡被當成站直的位置，恢復以後 12 秒內的每一下都漏掉
+test('正面也數：骨架上下顛倒 2 秒，不會被當成站直的位置：恢復以後每一下都數得到，中間不會亂數', () => {
+    for (const rule of Object.values(HIP_RULES)) {
+        const c = new FrontCounter(rule), s = { t: 0 }, reps = [];
+        const squat = () => [[0.4, 0.22, 600], [0.22, 0.4, 600], [0.4, 0.4, 300]].forEach(([a, b, ms]) => reps.push(...feed(c, s, a, b, ms)));
+        // 顛倒的骨架：屁股在畫面上面、肩膀在屁股下面、腳看不到，每一格亂跳
+        const flipped = ms => {
+            for (let k = 0, n = Math.round(ms / 33); k < n; k++) {
+                s.t += 33;
+                const lm = points(0.8 + 0.03 * Math.sin(k * 2.1), { ankleVis: 0.3 });
+                [11, 12].forEach(i => { lm[i].y = lm[23].y + 0.2; });
+                const r = c.update(lm, s.t);
+                if (r.rep) reps.push(r.rep);
+            }
+        };
+        feed(c, s, 0.4, 0.4, 800);
+        squat();
+        assert.equal(reps.length, 1);
+        flipped(2000);
+        assert.equal(reps.length, 1, '顛倒的時候不算');
+        for (let i = 0; i < 4; i++) squat();
+        assert.equal(reps.length, 5, '恢復以後 4 下');
+        // 蹲到一半顛倒，站起來才恢復：這一下算不算都可以（真的有一下），後面的不能漏
+        reps.push(...feed(c, s, 0.4, 0.3, 300));
+        flipped(1000);
+        feed(c, s, 0.4, 0.4, 600);
+        const before = reps.length;
+        for (let i = 0; i < 3; i++) squat();
+        assert.equal(reps.length - before, 3);
+    }
+});
+
 test('正面也數：clearLow（角度那邊已經數了這一下）以後要重新站直才數下一下', () => {
     const c = new FrontCounter(HIP_RULES.squat), s = { t: 0 };
     feed(c, s, 0.4, 0.4, 1000);

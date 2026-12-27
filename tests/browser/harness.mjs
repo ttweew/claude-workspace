@@ -191,8 +191,11 @@ function frameAt(ts) {
     return t0 === null ? 0 : Math.floor((ts - t0) / (1000 / 30));
 }`;
 const BUSY = BROWSER === 'webkit' ? 'for (const until = performance.now() + 2; performance.now() < until;);' : '';
-function fakeBody(frames) {
-    return `const FRAMES = ${JSON.stringify(frames)};
+// stuck（12/27，js/ai/refind.js）：AI 一開始骨架就亂掉、好不回來，一直重複播這一串；網站叫它重新找（給一張空白的小圖）之後才開始播 frames。
+//   有給 stuck（空的也算）才把每一次重新找記下來（seenFrames 的 again 1、2…）：平常不記，換模型時的暖機也是一張空白的小圖，分不出來
+function fakeBody(frames, stuck = null) {
+    return `const FRAMES = ${JSON.stringify(frames)}, STUCK = ${JSON.stringify(stuck)};
+let calls = 0, again = 0;
 const toPoints = f => f.map(([x, y, z, visibility]) => ({ x, y, z, visibility }));
 const toWorld = f => f.map(([x, y]) => ({ x: x - 0.5, y: y - 0.5, z: 0 }));
 const used = self.__fakeUsed = [];
@@ -211,7 +214,15 @@ const fake = {
     detectForVideo(source, ts) {
         ${BUSY}
         // 網站量畫面亮度、開頭試算用的小圖（64 寬）：不算
-        if (source && source.width === 64) return { landmarks: [], worldLandmarks: [] };
+        if (source && source.width === 64) {
+            if (STUCK && calls) seenChannel.postMessage('again ' + (++again));     // 不是開頭暖機的那一張
+            return { landmarks: [], worldLandmarks: [] };
+        }
+        if (STUCK && STUCK.length && !again) {
+            const f = STUCK[calls++ % STUCK.length];
+            return { landmarks: [toPoints(f)], worldLandmarks: [toWorld(f)] };
+        }
+        calls++;
         if (source && (source.videoWidth || source.width) === 96 && (source.videoHeight || source.height) === 32) seenChannel.postMessage(frameCode(source));
         const i = frameAt(ts);
         used.push([i, ts]);
@@ -223,10 +234,10 @@ const fake = {
 const FilesetResolver = { async forVisionTasks(base) { return { wasmLoaderPath: base + '/vision_wasm_internal.js', wasmBinaryPath: base + '/vision_wasm_internal.wasm' }; } };
 class PoseLandmarker { static async createFromOptions() { return fake; } }`;
 }
-export const fakeModule = frames => fakeBody(frames) + '\nexport { FilesetResolver, PoseLandmarker };\n';
+export const fakeModule = (frames, stuck) => fakeBody(frames, stuck) + '\nexport { FilesetResolver, PoseLandmarker };\n';
 // AI_FREEZE=900 npm run test:browser：AI 的背景執行緒每 5 秒停住 900 毫秒（12/27；網頁停住的是 FREEZE，見 open）
 const AI_FREEZE = process.env.AI_FREEZE ? `setInterval(() => { for (const until = Date.now() + ${Number(process.env.AI_FREEZE)}; Date.now() < until;); }, 5000);\n` : '';
-export const fakeWorkerScript = frames => '(() => {\n' + fakeBody(frames) + '\nself.Vision = { FilesetResolver, PoseLandmarker };\n' + AI_FREEZE + '})();\n';
+export const fakeWorkerScript = (frames, stuck) => '(() => {\n' + fakeBody(frames, stuck) + '\nself.Vision = { FilesetResolver, PoseLandmarker };\n' + AI_FREEZE + '})();\n';
 
 // 假的 YOLO（11/21）：YOLO 的背景執行緒（js/ai/yolo-worker.js）向網站要 vendor/litertjs/litert-core.js（LiteRT.js）時給假的：
 //   不載入 AI 引擎、不跑模型；每一格照網站送來的時間（和假的 MediaPipe 一樣：第一次偵測開始，每 1000/30 毫秒換下一格）
@@ -494,7 +505,7 @@ const MODEL = 'https://storage.googleapis.com/mediapipe-models/**';
 // yoloOthers：假的 YOLO 畫面裡另外站著的人（fakeLiteRt 的 others，11/22）；yoloGpu：假的 GPU（fakeLiteRt 的 gpu，11/27）
 // yoloFrames：假的 YOLO 改播這一串（12/5，模型對照測「YOLO 中間漏數一下」）；沒給就和 MediaPipe 播同一串 frames
 // offline（12/26）：這個測試要斷網（cutNetwork）；tall（12/26）：鏡頭是手機直拿的 480×640
-export async function open(browser, frames, { width = 1280, height = 900, mobile = false, yoloOthers = [], yoloGpu = null, yoloFrames = null, offline = false, tall = false } = {}) {
+export async function open(browser, frames, { width = 1280, height = 900, mobile = false, yoloOthers = [], yoloGpu = null, yoloFrames = null, offline = false, tall = false, stuck = null } = {}) {
     // Safari 核心（12/26）：離線功能（Service Worker）自己去抓的檔案，Playwright 攔不到（只有 Chromium 攔得到），假的 AI 送不進去，
     //   會變成真的連到外面。平常就不裝離線功能；要斷網的測試（offline）照樣裝，但是外面的網址一律連不到（proxy 指到沒有人的地方），所以沒有 AI
     const real = BROWSER === 'webkit' && offline;
@@ -529,8 +540,8 @@ export async function open(browser, frames, { width = 1280, height = 900, mobile
         await context.route(cdn, route => {
             const file = new URL(route.request().url()).pathname.split('/').pop();
             const headers = { 'Access-Control-Allow-Origin': '*' };
-            if (file === 'vision_bundle.mjs') return route.fulfill({ body: fakeModule(frames), contentType: 'text/javascript', headers });
-            if (file === 'vision_bundle.js') return route.fulfill({ body: fakeWorkerScript(frames), contentType: 'text/javascript', headers });
+            if (file === 'vision_bundle.mjs') return route.fulfill({ body: fakeModule(frames, stuck), contentType: 'text/javascript', headers });
+            if (file === 'vision_bundle.js') return route.fulfill({ body: fakeWorkerScript(frames, stuck), contentType: 'text/javascript', headers });
             return route.fulfill({ status: 404, headers });
         });
     }

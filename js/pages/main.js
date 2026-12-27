@@ -6,6 +6,7 @@ import { videoFileSupported, looksLikeVideo, openVideoFile } from '../platform/v
 import { loadPose } from '../ai/pose-source.js';
 import { MODEL_CHOICES, getModelChoice, setModelChoice, rememberAutoModel, autoRemembered, modelToLoad, choiceForFamily } from '../ai/model-choice.js';
 import { shortName, hasFeet, profileOf, familyOf, seesOcclusion } from '../ai/models.js';
+import { Refind } from '../ai/refind.js';
 import { drawSkeleton, drawBalance } from '../ui/draw.js';
 import { videoRect, updateLabels, hideLabels, nearestPoint, fromScreen } from '../ui/labels.js';
 import { FpsCounter } from '../ai/fps.js';
@@ -876,6 +877,20 @@ function countCameraFrame(frame) {
     if (cameraFps.tick(performance.now(), frames)) updatePerfInfo();
 }
 
+// AI 的骨架整個亂掉、好不回來時，叫它放掉、整個畫面重新找人（12/27，js/ai/refind.js）；換動作、重開鏡頭就從頭看
+// YOLO 不用：它每一格都整個找，「看得清楚」的意思也不一樣（被擋住的那一側照樣很高）
+const refind = new Refind();
+let refindFor = '';
+let lookAgain = false;        // 下一格叫 AI 重新找
+function watchLost(raw, now) {
+    const key = streamGeneration + ' ' + workout.id;
+    if (key !== refindFor) {
+        refindFor = key;
+        refind.reset();
+    }
+    lookAgain = seesOcclusion(currentModel()) && refind.take(raw, now, workout.id);
+}
+
 // 送一格去偵測；結果回來後畫出來，若等待期間又有新畫面，馬上接著偵測
 function startDetect(frameId) {
     lastVideoTime = frameId;
@@ -888,7 +903,9 @@ function startDetect(frameId) {
         waitingFrame = null;
         if (next !== null && next !== lastVideoTime && generation === streamGeneration && currentStream && !restarting) startDetect(next);
     };
-    pose.detect(video, now).then(result => {
+    const again = lookAgain;
+    lookAgain = false;
+    pose.detect(video, now, { again }).then(result => {
         // 等結果的期間換了鏡頭、關了鏡頭或 AI 重新啟動：這一格作廢
         if (generation === streamGeneration && currentStream && !restarting) {
             measureFrame(performance.now() - now, !!result.landmarks);
@@ -1199,6 +1216,7 @@ function showResult(result, now) {
     // 畫面上用平滑後的點（不抖動）；原始的點保留在 raw，之後分析資料時使用
     // 時間（now）和點都先取到錄製檔的小數位數：錄下來重播，每一個數字都和運動中一樣（js/data/recorder.js）
     const raw = recordedPoints(result.landmarks);
+    watchLost(raw, now);
     // world：以公尺為單位的 3D 座標（髖部中心為原點），錄製時保存
     const rawWorld = result.world;
     // 平滑 → 擋鬼點 → 角度 → 拍攝方向（js/skeleton/pipeline.js）；沒有人或是鬼骨架時為 null

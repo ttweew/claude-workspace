@@ -108,6 +108,7 @@ claude-workspace/
 | | `yolo-core.js` | YOLO 的數字：補灰邊縮成 320×320、先框出人的範圍、模型的輸出換回畫面上的位置（不碰畫布和模型，node 直接測）；官方的 17 點、自己訓練的 21 點都讀得懂；每一個人都讀出來（`decodeAll`）、跟著誰（`pickPerson`：上一格重疊最多的、一開始最大的、點的那個，11/22）；GPU 和 CPU 對答案（11/27）：全灰的畫面輸出差不多（`outputLooksSame`）、有人的畫面找到同一個人和姿勢（`compareRuns`） |
 | | `keypoints.js` | 別家的 17 點（COCO 格式）換成網站的 33 點：沒有的點放在附近、看不到；可信度換成 visibility（「看得到」的界線對齊）。21 點（自己訓練、多了腳跟腳尖的 YOLO）的腳跟、腳尖放進 MediaPipe 的 29～32 號 |
 | | `pose-worker.js` | 背景執行緒：在這裡跑 AI，主畫面不會卡 |
+| | `refind.js` | MediaPipe 的骨架整個亂掉、好不回來時，叫它放掉、整個畫面重新找一次人（12/27）：動作要看的關節連續 1.5 秒都看不清楚就重找，找不到越隔越久（3～24 秒）；怎麼找到的、考試的結果見 [angle-accuracy.md](angle-accuracy.md) |
 | | `fps.js` | 計算每秒偵測幾格 |
 | | `model-choice.js` | AI 模型的選擇：lite、full 或自動（先用 full，這台裝置跟不上就改用 lite 並記住）；11/21 起也有 YOLO26n、26s。每一家記住上次選的大小（11/24，選 AI 的畫面換家時用） |
 | | `advisor.js` | 速度建議：量 AI 每格幾毫秒、每秒幾格，建議要不要換每秒格數或模型（只建議，不自動改） |
@@ -298,6 +299,7 @@ flowchart LR
     PIPE --- PIPE_IN
     PIPE --> PRED["往前預測<br>skeleton/predict.js"] --> DRAW["畫骨架、標籤<br>ui/draw.js、ui/labels.js"]
     PIPE --> HUD["大字儀表板、入鏡提示、次數、錯誤<br>ui/hud.js、analysis/framing.js、analysis/workouts.js、analysis/form.js"]
+    AI -- "看不清楚 1.5 秒：重新找人" --> AGAIN["ai/refind.js"] --> AI
     AI --> REC["錄製（原始＋處理後）<br>data/recorder.js"]
     AI --> WORLD["3D 座標穩定化<br>skeleton/world.js"] --> REC
 ```
@@ -418,6 +420,7 @@ npm test
 | `tests/placing.test.mjs` | 教人擺手機（12/22）：本來就站好的不出現、一步一步的順序、6 秒照他的、趴著的動作、手機斜了；手機的角度直拿橫拿都對；感測器要不要先問 |
 | `tests/baseline.test.mjs` | 和別人的做法比（12/27）：別人的規則照論文寫的算、挑對它最有利的寫法、95% 範圍照人重抽、關掉步驟要換的那一行網站的程式裡剛好有一次（改寫了要一起改）、手機歪 8° 的骨架只有轉、沒有變形 |
 | `tests/live-site.test.mjs` | 正式網站的檢查不用網路的部分（12/27）：`sw.js` 有指紋的每一個檔案都知道去哪裡下載、讀得出網站上是哪一版、`live.yml` 等的工作名字和 `deploy.yml` 一樣 |
+| `tests/refind.test.mjs` | 叫 AI 重新找人的規則（12/27，`js/ai/refind.js`）：正常的人一次都不重找、半秒看不清楚不算、亂掉 1.5 秒後重找、找不到越隔越久、換動作從頭算 |
 | `tests/results.test.mjs` | 研究成果頁（12/22）：長條、百分比和旁邊的幾分之幾一樣、最上面的合計是下面每一列加起來的、每個數字在 `docs/public-data.md` 都找得到、深度的圖沒有超出刻度、「動作標準」寫的門檻和程式一樣而且每個都有出處（[standards.md](standards.md)）、目錄沒有漏、外面的連結和授權；公開資料的報告照網站現在的模型寫 AI 用什麼訓練；慢的手機那一列、期末報告素材的數字和出處一樣（12/23）；沒看過的考題寫的是第一次考的成績，不是改了以後的（12/27） |
 | `tests/squat-depth.test.mjs` | 深蹲蹲多深的試算（12/22，`tools/squat-depth.mjs`）：四分之一、中位數、四分之三和 ALEX-GYM-1 的報告同一種算法，門檻「以下」含剛好等於，讀不到資料不當掉 |
 | `tests/empty-set.test.mjs` | 一下都沒數到（12/22）：照順序找第一個卡住的地方、寫的門檻和計次的一樣、太短不說、切到別的 App 的時間不算；AI 全自動一直沒有認出來也說；一直站太遠的不能叫他往後退（12/27） |
@@ -521,6 +524,7 @@ BROWSER=webkit npm run test:browser
 | `tests/browser/exam.test.mjs` | 另外兩種考法（12/24）：不提示的組次數、角度、骨架都看不到、不講話，休息時也一樣；有提示的組從第 1 下算、會糾正；三組做完換下一位；12 顆按鈕念得出是哪一種；報表兩張卡片和 node 算的一樣 |
 | `tests/browser/rate.test.mjs` | 專家評分頁（12/24）：看不到檔名、沒有聲音、按鈕和鍵盤、改刪取消、接著評、下載；實測檔和評分檔一起選，報表和 node 算的一樣 |
 | `tests/browser/survey.test.mjs` | 試用問卷頁（12/27）：開新分頁真的做 5 下深蹲再回來填、沒答完不能傳、重新整理答案還在、換下一位全部清掉、主持人貼上算平均；最小的手機每一格都按得到 |
+| `tests/browser/refind.test.mjs` | AI 的骨架一開始就亂掉（假的 AI，收到空白的小圖才放掉）：網站叫它重找一次，3 下深蹲都數到；好好的人一次都不叫 |
 | `tests/browser/offline.test.mjs` | 沒有網路也打得開（12/26）：有網路時每一頁打開過，斷網之後每一頁的標題、樣式、按鈕、選單都和有網路時一樣 |
 | `tests/browser/library.test.mjs` | 錄製檔存進手機（12/26）：存、列、讀、刪，內容一樣；存的是內容不是 Blob（Safari 私密瀏覽放不進 Blob）；以前存的 Blob 照樣讀得到 |
 | `tests/browser/growth.test.mjs` | 成長曲線（11/1）：這台裝置的紀錄（一天一個點、選動作和數字、表格）、雲端同步打開時只在雲端的也畫進來（被改過的不算、讀一次就記著）、雲端讀不到先畫這台裝置的、運動完多一個點、320 寬、axe-core；重播分析的疲勞分析、流暢度、穩定度和 node 用同一套程式算的一樣 |
