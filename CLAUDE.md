@@ -19,7 +19,8 @@
     - 同一份文件的第二個分頁是「老師可能會問的問題」（12/26 起）：https://claude.ai/artifact/C6cHMEZMQzrF2RQmErSVii#ed0eed46-38e3 。裡面有報告的數字、章節和表的編號，報告改了，這裡也要改。
     - 「英文摘要」分頁的數字和中文摘要是同一批，中文改了英文也要改（12/28 漏改過一次）。
   - 期末報告簡報（12/26 起，35 頁，講約 15 分鐘）：https://claude.ai/artifact/V2qxSWMxWZWpngNBJbZ8Nc 。數字和報告初稿一樣，報告改了也要改；示範影片在裡面。
-  - 四部門進度簡報（1/2 起，40 頁，網頁）：https://claude.ai/artifact/2ZvjtHhzneFFwDiNAULxhe 。遊戲、MEDIA、YOLO、設計規劃創作思想四個部門，每個部門講現在有的、改了什麼、進步多少、接下來。數字和報告初稿一樣，報告改了也要改。
+  - 四部門進度簡報（1/2 起，網頁）：https://claude.ai/artifact/2ZvjtHhzneFFwDiNAULxhe 。報告時一個人講一個部門（遊戲、MEDIA、YOLO、設計規劃創作思想）：要講的 38 頁，約 12 分鐘；備用 20 頁放最後，老師問到才翻。數字和報告初稿一樣，報告改了也要改。
+    - 原始檔在同一個頁面的 `source/deck-source.json`，先讀裡面的 `README.md`（怎麼改、怎麼重組、怎麼檢查）。
   - 這五個頁面只有使用者看得到，分享由使用者處理。
   - 更新前先讀線上版本再改。
 
